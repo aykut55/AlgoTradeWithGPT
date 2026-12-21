@@ -1,0 +1,286 @@
+# AlgoTrade mimarisi
+
+[Yapılacaklar](TODO.md)
+
+[Çözüm](../../codes/AlgoTrade.sln) iki uygulamadan ve ortak bir .NET 10 kütüphanesinden oluşur. Aşağıdaki oklar proje bağımlılıklarını gösterir.
+
+```mermaid
+flowchart LR
+    Console[AlgoTrade.Console] --> Core[AlgoTrade.Core]
+    WinForms[AlgoTrade.WinForms] --> Core
+```
+
+| Bileşen | Bugünkü sorumluluğu |
+| --- | --- |
+| [Console / Program.cs](../../codes/AlgoTrade.Console/Program.cs) | Log hedeflerini kaydeder, bir AlgoTrader oluşturur ve kapanışı yönetir. |
+| [WinForms / Program.Main](../../codes/AlgoTrade.WinForms/Program.cs) | Form1 penceresini açar. Henüz AlgoTrader veya loglama kullanmıyor. |
+| [Core / Trading / AlgoTrader](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs) | Tek dosya okur, dizin tarama API’sini sağlar ve yüklenen verileri `Bars` ve `Metadata` üzerinden sunar. Henüz işlem stratejisi çalıştırmıyor. |
+| [Core / Data / DataDirectoryScanner](../../codes/src/AlgoTrade.Core/Data/DataDirectoryScanner.cs) | Verilen dizinleri tarar. Dosya listelerini ayar adına göre saklar. |
+| [Core / Logging / LogManager](../../codes/src/AlgoTrade.Core/Logging/LogManager.cs) | Log kayıtlarını etkin hedeflere dağıtır ve kapanışta hedefleri kapatır. |
+| [Core / Timer / TimeManager](../../codes/src/AlgoTrade.Core/Timer/TimeManager.cs) | Adlandırılmış kronometreleri yönetir. Süreleri milisaniye cinsinden verir. |
+
+## Merkezi ayarlar ve verinin tekrar kullanımı
+
+[AppConfigLoader.Load](../../codes/src/AlgoTrade.Core/AppConfig/AppConfigLoader.cs) normal başlangıçta ve çoklu sembol modunda JSON dosyasını bir kez okuyup bir [AppConfig](../../codes/src/AlgoTrade.Core/AppConfig/AppConfig.cs) nesnesi oluşturur. Tarayıcıya `appConfig.AppSettings.DataDirectories`, okuyucuya `appConfig.AppSettings.ReadData` verilir. Komut satırı yönlendirmesi devre dışıdır.
+
+Bir çalıştırmaya özel değişiklik için `var settings = appConfig.AppSettings.ReadData with { N1 = 50 };` kullanılabilir. Bu işlem ilk ayarları ve JSON dosyasını korur. `AppConfigLoader.Load(configPath)` tekrar çağrıldığında yeni ayarlar döner. Mevcut barlar değişmez. Farklı dosyanın veya filtrenin uygulanması için açıkça yeni bir okuma başlatılır.
+
+Aynı bar listesini `StockDataReader` ve [LoadedStockData](../../codes/src/AlgoTrade.Core/Data/LoadedStockData.cs) paylaşır. `AlgoTrader.SetData(reader, settings)` yalnızca metadata sözlüğünü kopyalar. `Bars` listeyi salt okunur gösterir. `AlgoTrader` yeni okuma ve kapanış öncesinde kendi iç okuyucusunu paylaşılan listeden ayırır. Okuyucunun listesini doğrudan değiştirmek veya okuyucuda `Clear()` ya da `Dispose()` çağırmak paylaşılan veriyi etkiler. Bağımsız bir kopya istenirse çağıran kod `Bars.ToList()` kullanabilir.
+
+```csharp
+if (algoTrader.IsDataReady)
+{
+    var data = algoTrader.LoadedData;
+    var lowest = data.Bars.Min(bar => bar.Low);
+    var highest = data.Bars.Max(bar => bar.High);
+
+    using var otherTrader = new AlgoTrader();
+    otherTrader.SetData(data);
+}
+```
+
+Bu örnekte ikinci bir CSV okuması yapılmaz. Ayrı uygulama çalıştırmaları arasında veri saklanmaz.
+
+## CSV okuma
+
+[StockDataReader](../../codes/src/AlgoTrade.Core/StockDataReader/StockDataReader.cs), [MarketDataProvider](../../codes/src/AlgoTrade.Core/DataProvider/MarketDataProvider.cs) sınıfından türetilmiştir. `ReadMetaData(path)` başlık bilgilerini, `ReadDataFast(path, mode, n1, n2, dt1, dt2)` ise [StockData](../../codes/src/AlgoTrade.Core/StockData/StockData.cs) kayıtlarını okur. Okuyucu barları kimlik sırasına dizer ve filtreyi uygular. Dosya yolu ve filtre değerleri çağıran kod tarafından verilir.
+
+`All` tüm barları, `FirstN` ve `LastN` ilk veya son N1 barı seçer. `IndexRange` sıfır tabanlı N1 ve N2 sınırlarını dahil eder. `AfterDateTime` başlangıç için Dt1, `BeforeDateTime` bitiş için Dt2 kullanır. Referans okuyucu `BeforeDateTime` için ilk tarih parametresini kullandığından `AlgoTrader` bu parametreye Dt2 değerini verir. `DateTimeRange` her iki sınırı da dahil eder.
+
+### Okuma metotları ve periyotlar
+
+`Main()` önce config ayarlarıyla tek dosyayı, sonra THYAO’nun 5 dakikalık son 1.000 barını okur. Çoklu okuma önce config filtreleriyle çalışır. Ardından aynı dosyalar `LastN` ve `N1 = 1000` ile tekrar okunur. Daha kısa serilerde mevcut barların tamamı alınır.
+
+```csharp
+AppConfig appConfig = LoadConfig();
+algoTrader = new AlgoTrader(appConfig);
+// Önce config ayarlarıyla oku.
+try
+{
+    var settings = algoTrader.Settings.ReadData;
+
+    if (ReadSingleData(settings))
+        UseSingleSample();
+    else
+        Environment.ExitCode = 1;
+}
+finally
+{
+    algoTrader.ClearAllData();
+}
+
+// Ardından THYAO için son 1000 barı oku.
+try
+{
+    var settings = algoTrader.Settings.ReadData with
+    {
+        StockDataFile = @"C:\data\csvFiles\IMKBH\05\THYAO.csv",
+        Mode = StockDataReader.FilterMode.LastN,
+        N1 = 1000
+    };
+
+    if (ReadSingleData(settings))
+        UseSingleSample();
+    else
+        Environment.ExitCode = 1;
+}
+finally
+{
+    algoTrader.ClearAllData();
+}
+
+// Çoklu okuma: önce config filtrelerini kullan.
+try
+{
+    var settings = algoTrader.Settings.ReadData;
+
+    if (ReadMultipleData(settings))
+        UseMultipleSample();
+    else
+        Environment.ExitCode = 1;
+}
+finally
+{
+    algoTrader.ClearAllData();
+}
+
+// Her sembol ve periyot için son 1000 barı oku.
+try
+{
+    var settings = algoTrader.Settings.ReadData with
+    {
+        Mode = StockDataReader.FilterMode.LastN,
+        N1 = 1000
+    };
+
+    if (ReadMultipleData(settings))
+        UseMultipleSample();
+    else
+        Environment.ExitCode = 1;
+}
+finally
+{
+    algoTrader.ClearAllData();
+}
+```
+
+Tekli okuma veriyi aktardığında başarılıdır. Çoklu okuma `ScanFiles(symbols, periods, skipMissing: true)` çağrısıyla eksik dosyaları loglar ve bulunan dosyaları işler. Her dosyada sembol ve periyot kontrol edilir. Tüm seriler hazırsa `UseMultipleSample()` çalışır. Eksik veya boş seri varsa çıkış kodu 1 olur. Her iki akışta da `finally` veriyi temizler.
+
+Tekli okuma için `with` kullanılarak yalnızca dosya yolu, filtre modu ve bar sayısı değiştirilir. JSON ve çoklu okuma ayarları korunur. Config değerlerini doğrudan kullanmak için `ReadSingleData(algoTrader.Settings.ReadData)` çağrılır. `algoTrader.LoadData(dosyaYolu)` yalnızca o çağrıda yolu değiştirir. `ScanFiles` yalnızca `CsvFilesDir` altında dosyaları bulur. `foreach` döngüsünde `ReadData` okuyucuyu hazırlar, `SetData` hazır seriyi belleğe ekler. `ReadData` önceki serileri temizlemez. Her sembol için istenen periyotları listedeki sırayla işler. Periyot verilmezse her sembolün bulunan tüm periyotları seçilir. Tüm dosyalara `ReadData` filtreleri uygulanır. `ReadSingleData(settings)` tek dosyayı okur. `UseSingleSample()` aktif seriyi gösterir. `ClearAllData()` sonrasında döngü seçilen tüm dosyaları yeniden okur.
+
+Liste yüklemesi önceki seçimi değiştirir. Seçilen tüm sembol ve periyotlar bellekte birlikte tutulur. Parametresiz `GetData()` son başarılı seriyi döndürür. Ayrı bir metot olan `LoadAllSymbols` tüm CSV dosyalarını sırayla işler ve her turda önceki seriyi bırakır.
+
+Kök dizin, piyasa, sembol ve periyot listesi birlikte verildiğinde `AlgoTrader.ResolveFiles` doğrudan `kök/piyasa/periyot/sembol.csv` yollarını oluşturur. Dönen liste `LoadMultipleData` metoduna verilir. Dizin taraması yapmaz. Tüm dosyaların varlığını okumadan önce kontrol eder. `List<string>` veya tek tek periyotlar verilebilir. Tekrarlanan periyotlar ilk geçtikleri sırayla bir kez okunur. Boş liste kabul edilmez.
+
+Periyot metotlarında `symbol` dosyanın uzantısız adıdır. Piyasa adı gerekmez. CSV’nin bulunduğu klasör periyodu gösterir. Aynı sembol farklı üst dizinlerde bulunursa tarama durur. Varsayılan tarama eksik periyotta da durur. Tüm periyotlar okunurken önce sayısal periyotlar küçükten büyüğe, ardından harfli periyotlar alfabetik sırada işlenir. Dosyanın sembol ve periyot başlıkları denetlenir. Filtre sonucu boş olan dosya atlanır.
+
+Console üç callback’i `ReadData` çağrısına verir. `AlgoTrader` olayları okuma boyunca bağlar ve hata durumunda da `finally` içinde ayırır. Callback gerekmiyorsa `ReadData(settings)` kullanılabilir. `SetData(data)` aktif veriyi değiştirir. Sembol ve periyot birlikte anahtar olarak kullanılır. Boş veri atandığında veya nesne kapatıldığında tüm seriler bırakılır.
+
+```csharp
+var active = algoTrader.GetData();
+if (algoTrader.HasData("VIP-X030-T", "05", "60", "G"))
+{
+    var data05 = algoTrader.GetData("VIP-X030-T", "05");
+    var data60 = algoTrader.GetData("VIP-X030-T", "60");
+    var dataG = algoTrader.GetData("VIP-X030-T", "G");
+}
+```
+
+`HasData` belirtilen periyotların tamamının bellekte olup olmadığını kontrol eder. Parametresiz çağrı `LoadedData` ile aynı nesneyi, ilk yükleme öncesinde `LoadedStockData.Empty` döndürür. İki parametreli çağrı aktif veriyi değiştirmez ve CSV okumaz. `5` ile `05` aynı periyodu belirtir. Yüklenmemiş bir periyot veya farklı bir sembol istenirse `KeyNotFoundException` oluşur.
+
+### Bellekteki verileri bırakma
+
+[AlgoTrader.ClearData.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.ClearData.cs) içindeki metotlar yalnızca bellekteki referansları yönetir. CSV dosyaları değişmez.
+
+| Çağrı | Etki |
+| --- | --- |
+| `ClearActiveData()` | Aktif seçimi kaldırır. `GetData()` boş döner. Sembol ve periyotla erişim devam eder. |
+| `ClearData("THYAO", "05")` | THYAO’nun 5 dakikalık serisini kaldırır. |
+| `ClearData("THYAO")` | THYAO’nun tüm periyotlarını hem kısa hem de piyasa önekli adla erişimden kaldırır. |
+| `ClearAllData()` | Aktif seçimi, tüm serileri ve iç okuyucunun tuttuğu verileri bırakır. |
+
+Kaldırılan seri aktifse aktif seçim de temizlenir. İç okuyucu aynı listeyi tutuyorsa önce listeyi bırakır. Dışarıdaki `active` veya `bars` gibi değişkenler veriyi kullanmaya devam edebilir. Belleği ancak son referans bırakıldıktan sonra .NET geri alabilir.
+
+Dosya başına işlem yaparken sonuçları kaydettikten sonra `ClearAllData()` çağrılabilir. Yalnızca bir seriyi bırakmak için `ClearData(symbol, period)` yeterlidir. Mevcut Console döngüsü tüm serileri saklamaya devam eder.
+
+## Süre ölçümü
+
+`TimeManager.GetInstance()` ve `TimeManager.Instance` aynı yöneticiyi döndürür. `GetNewInstance()` bağımsız bir yönetici oluşturur. Her yönetici, kronometreleri ve toplu işlemleri aynı kilitle korur. Kilit ölçülen iş boyunca tutulmaz. Paralel işlerin sürelerini ayrı ölçmek için farklı kimlikler veya bağımsız yöneticiler kullanılır.
+
+`RestartTimer(id)` sıfırdan başlatır. `StopTimer(id)` durdurur, `StartTimer(id)` kaldığı yerden devam eder. `GetElapsedTime(id)` geçen süreyi, `GetAllTimers()` tüm kronometrelerin anlık durumunu verir. Başlangıç taraması henüz bu sınıfı kullanmıyor.
+
+## İş akışının merkezi
+
+`Main()` içinde `LoadConfig()` bir `AppConfig` döndürür. `AlgoTrader` aynı nesneyi alır. `ReadSingleData(settings)` ve `ReadMultipleData(settings)` ortak ayarları `algoTrader.Settings.ReadData` üzerinden okur. Önce `algoTrader.ReadData(settings, OnReadMetaData, OnProgress, OnReadData)` çağrılır. Veri hazırsa `SetData(stockDataReader, settings)` barları, başlık bilgilerini ve okuma ayarlarını saklar. Çoklu okuma örneğinde `ScanFiles()` sonrasında her yeni dosya için aynı okuma ve aktarma adımları uygulanır. Tek dosya akışı dizinleri taramaz. `LoadAllSymbols` içinde `ScanInputFiles()` yalnızca CSV kökünü tarar.
+
+Tarayıcı her kök dizini ve alt klasörlerini tarar. Dosyaların adını ve tam yolunu saklar. Aynı adı taşıyan farklı dosyalar korunur. Bağlantılar takip edilmez. Tüm taramalar tamamlanınca yeni listeler birlikte yayımlanır. Başlangıç taraması başarısız olursa hata kaydedilir ve uygulama kapanır.
+
+### Sembol verilerinin konumu
+
+[AppConfig.json](../../codes/inputs/configs/appConfig/AppConfig.json) dosyasının tek kök bölümü `AppSettings` olur. Bu bölümde önce `DataDirectories`, ardından `ReadData` gelir. `AppSettings.DataDirectories` altında adı `Dir` ile biten her ayar bir tarama köküdür. `CsvFilesDir` ve `ConfigDir` zorunludur.
+
+`AppSettings.ReadData.StockDataFile` tek dosya modunda okunacak veri dosyasını belirtir. Başlangıç değeri `C:\data\csvFiles\VIP\05\VIP-X030-T.csv`. Aynı bölümde `FilterMode` varsayılan olarak `All` değerini alır. `N1` ve `N2` bar sayısı veya indeks aralığı, `Dt1` ve `Dt2` tarih sınırları için kullanılır. Filtre açıklamaları geçerli JSON metin alanları olarak `Comment1` ile `Comment6` arasında tutulur. Merkezi yükleyicinin hazırladığı [ReadDataSettings](../../codes/src/AlgoTrade.Core/Data/ReadDataSettings.cs) nesnesini `AlgoTrader`, `AppSettings` üzerinden alır. `AlgoTrader.ReadStockData()` tek bir CSV okur. Bu metot başlık ve veri okuma sürelerini ayrı ölçer, ilerlemeyi gösterir. `addHeadTailInfo` açıldığında ilk ve son kayıtları da gösterir. Veri hazırsa `SetData()` ile barlar ve başlık bilgileri birlikte aktarılır.
+
+| Ayar | Dizin | İçerik |
+| --- | --- | --- |
+| `CsvFilesDir` | `C:\data\csvFiles` | Sembollerin CSV verileri |
+| `TxtFilesDir` | `C:\data\txtFiles` | Sembollerin TXT verileri |
+| `ConfigDir` | `C:\data\config` | Sembol ayarları ve referans dosyaları |
+
+CSV kök dizininde `CRP`, `DFN`, `FX`, `IMKBH`, `IMKBX`, `KIYM` ve `VIP` klasörleri bulunuyor.
+
+Sembol verilerine ait yapılandırma ve referans dosyaları `C:\data\config` altında bulunur. Bu dizinde `semboller.csv`, `teminatlar.csv`, `bistEndeksleri.csv`, `bistEndeksBilesenleri.csv` ve `sembolIstatistikleri` dosyasının CSV, JSON ve TXT sürümleri yer alır.
+
+### Agent ve WinForms için veri okuma
+
+[AlgoTrader.SingleData.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.SingleData.cs) içindeki tek dosya API’si Core üzerinde çalışır. Uygulama, yüklediği `AppConfig` nesnesini doğrudan `AlgoTrader` kurucusuna verir. `AlgoTrader` aynı nesnenin `AppSettings` bölümünü kullanır. Console olaylarına abone olmak isteğe bağlıdır.
+
+```csharp
+using var trader = new AlgoTrader(config);
+trader.LoadData();
+var series = trader.GetData();
+```
+
+Her bağımsız çalışma kendi `AlgoTrader` nesnesini kullanır. Aynı nesne üzerinde eş zamanlı yükleme desteklenmez. Parametresiz kurucu hazır veriyi `SetData` ile devralan tüketiciler için kullanılabilir.
+
+[AlgoTrader.Scan.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.Scan.cs) dosya arama ve seçimi yönetir. [AlgoTrader.MultipleData.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.MultipleData.cs) seçilen dosyaları yükler. Agent kendi listelerini verebilir.
+
+```csharp
+var files = trader.ScanFiles(symbols, periods);
+var result = trader.LoadMultipleData(files);
+if (result.Failed == 0 && result.Skipped == 0)
+{
+    var bars = trader.GetData(symbols[0], periods[0]).Bars;
+}
+```
+
+Bu örnekte iki liste de doludur. Agent arayüzü ve strateji çalıştırma henüz uygulanmadı.
+
+### Planlanan sınıf: SingleTrader
+
+`SingleTrader` ileride `AlgoTrader` üzerinden çalıştırılacak. Henüz bu projede oluşturulmadı. refProje’deki örnek `Trading/Traders/SingleTrader.cs` dosyasında bulunuyor. Orada `AlgoTrader`, `SingleTrader` nesnesini oluşturup bar döngüsünde `Run(i)` çağırıyor. Yeni sınıfın arayüzü henüz belirlenmedi.
+
+## Ortak loglama kararı
+
+Aynı uygulama sürecindeki tüm sınıflar tek bir `LogManager` kullanır. `GetInstance()` ve `Instance` aynı nesneyi döndürür. Statik `LogError()` da bu nesneye yazar. `GetNewInstance()` ayrı bir nesne ürettiği için ortak loglama akışında kullanılmaz.
+
+Console ve WinForms ayrı çalıştırıldığında her sürecin kendi logger'ı olur. Bir uygulamanın kaydettiği hedefler diğerine aktarılmaz.
+
+### Console nasıl çalışır?
+
+1. `Program.cs` ortak logger'ı alır. Her başlangıçta `outputs/logs` klasörünü oluşturur veya içindeki tüm dosya ve alt klasörleri siler. Ardından aşağıdaki beş hedefi kaydeder. Temizlik başarısız olursa program hata koduyla çıkar.
+2. `new AlgoTrader(appConfig)` aynı logger'ı alır ve oluşturulduğunu kaydeder.
+3. Hata olursa `catch` hatayı kaydeder ve çıkış kodunu 1 yapar. Konsol hedefi henüz kaydedilmemişse hata standart hata akışına da yazılır.
+4. `finally` içinde `AlgoTrader` kapatılırken kendi okuyucusunu da kapatır. Ardından programın bitişini kaydeder ve en son logger'ı kapatır. Böylece kapanış mesajları da hedeflere ulaşır.
+
+| Hedef | Varsayılan davranış |
+| --- | --- |
+| [ConsoleSink](../../codes/src/AlgoTrade.Core/Logging/Sinks/ConsoleSink.cs) | Kendisine yönlendirilen mesajları konsola yazar. |
+| [TraceSink](../../codes/src/AlgoTrade.Core/Logging/Sinks/TraceSink.cs) | Debug ve Release sürümlerinde `System.Diagnostics.Trace` dinleyicilerine yazar. IDE özelinde kod içermez. |
+| [DebugSink](../../codes/src/AlgoTrade.Core/Logging/Sinks/DebugSink.cs) | Kendisine yönlendirilen kayıtları debug.log dosyasına ekler. |
+| [LogSink](../../codes/src/AlgoTrade.Core/Logging/Sinks/LogSink.cs) | Kendisine yönlendirilen mesajları app.log dosyasına ekler. |
+| [ErrorSink](../../codes/src/AlgoTrade.Core/Logging/Sinks/ErrorSink.cs) | Yalnızca Error ve Fatal kayıtlarını error.log dosyasına yazar ve hemen diske aktarmayı dener. |
+
+Dosyalar çözümün yanındaki `outputs/logs` altında tutulur. Çözüm bulunamazsa uygulama dizinindeki `outputs/logs` kullanılır. [NetworkSink](../../codes/src/AlgoTrade.Core/Logging/Sinks/NetworkSink.cs) UDP üzerinden gönderim için mevcut, ancak kayıtlı değil.
+
+`WriteDebug()` ve `LogDebug()` varsayılan olarak `LogSinks.Diagnostics` grubuna gider. Bu grup `DebugSink` ve `TraceSink` hedeflerini içerir. Her iki derlemede de ilgili kayıt satırı yorum yapılarak dosya ve Trace çıktıları bağımsız kapatılır. İki satır da kapatılırsa bu mesajlar yalnızca bellek tamponunda kalır. `WriteLog()` ile açıkça hedef seçilebilir. Hatalar varsayılan olarak tüm etkin hedeflere gider.
+
+### Koşullu bilgi mesajları
+
+`logger.WriteInfo(1 == 1, "Program started.")` koşul doğru olduğu için `logger.WriteInfo("Program started.")` ile aynı şekilde çalışır. Koşul `1 == 0` olduğunda bu çağrı için kayıt oluşturulmaz. Mesaj bellekteki tampona veya herhangi bir hedefe gitmez. Bu seçenek ortak logger'ın ayarlarını değiştirmez.
+
+### Düz metin ve boş satırlar
+
+`logger.Write("Süre: ")` satırı açık bırakır. Ardından `logger.Write("125", ConsoleColor.Green)` ve `logger.WriteLine(" ms.")` aynı satırı tamamlar. `logger.WriteLine()` tek başına satır sonu ekler. Her iki metot da ilk parametre olarak isteğe bağlı bir koşul alır. Örneğin `logger.WriteLine(1 == 0, "Test")` hiçbir kayıt üretmez.
+
+Bu çağrılar konsol, Trace, app.log ve debug.log hedeflerine ön eksiz yazılır. Renk yalnızca konsola uygulanır. Her çağrı ayrı işlendiğinden paralel işlerde tek satırın bölünmemesi için mesajın tamamını bir `WriteLine` çağrısıyla gönder.
+
+`logger.WriteBlankLines()` bir boş satır, `logger.WriteBlankLines(5)` beş boş satır yazar. `logger.WriteBlankLines(1 == 1, 5)` aynı işlemi koşula bağlar. Koşul yanlışsa hiçbir kayıt oluşmaz. Boş satırlarda zaman damgası, seviye veya kaynak bilgisi görünmez.
+
+### Eş zamanlı kullanım
+
+`LogManager` ve `ConsoleLogger` ortak örneklerini `Lazy<T>` oluşturur. Logger aynı kilitle kayıtları tamponlar, hedeflere dağıtır ve kapanışı yönetir. Kapanıştan sonra yazılan kayıtlar yok sayılır. Uygulama arka plan işlerinin tamamlanmasını bekledikten sonra logger'ı kapatmalıdır.
+
+## Doğrulama
+
+Depo kökünde `dotnet run --project codes/AlgoTrade.Console` çalıştırıldığında aşağıdaki örnek akış görülür. Programın başlangıç ve bitiş mesajları, AlgoTrader oluşturma ve kapatma mesajları, dizin sayımları ve çoklu okuma özetleri düz metin olarak yazılır. Sayılar ve süre değişebilir.
+
+```text
+AlgoTrader created.
+Reading Meta Data from   : ...
+    Chart Symbol     : VIP'VIP-X030-T
+    ...
+is completed in 1 ms.
+Loading data from        : ...
+    Record count     : 567983
+is completed in 760 ms.
+    Data count       : 567983
+AlgoTrader disposed.
+Program finished.
+```
+
+## refProje ile farklar
+
+Referans dosya `D:\Aykut\Projects\AlgoTrade\AlgoTrade.Console\Program.cs`. Orada üst düzey kod `await main()` çağırır. Bu metot dizinleri hazırlar, konsol, debug ve dosya hedeflerini kaydeder, log dizinini temizler ve `AppConfig.json` ayarlarını yükler. Otomatik çalıştırma ve menü aynı dosyadadır. İşlem modları `AlgoTrader` oluşturup ortak logger'ı `RegisterLogger(logger)` ile aktarır.
+
+Console uygulaması `Program.Main()` ile başlar. `AlgoTrader` ortak logger'a doğrudan erişiyor. Log klasörünü ilk mesajdan önce temizliyoruz. Referans projede Program.cs, StockDataReader ile barları okuyup AlgoTrader.SetData() üzerinden listeyi paylaşır. Bu projede Console, callback’leri `AlgoTrader.ReadData` çağrısına verir. Hazır veriyi `SetData` ile aktarır. Referanstaki menü ve otomatik çalıştırma davranışları taşınmadı.

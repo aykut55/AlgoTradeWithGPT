@@ -66,3 +66,13 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# .NET build outputs and local project settings
+[Bb]in/
+[Oo]bj/
+*.csproj.user
+.vs/
+[Dd]ebug/
+[Rr]elease/
+TestResults/
+artifacts/

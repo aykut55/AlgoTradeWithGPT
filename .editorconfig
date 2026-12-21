@@ -1,0 +1,7 @@
+root = true
+
+[*]
+end_of_line = crlf
+
+[AppConfig.json]
+charset = utf-8-bom

@@ -1,0 +1,25 @@
+{
+  "AppSettings": {
+    "DataDirectories": {
+      "CsvFilesDir": "C:\\data\\csvFiles",
+      "TxtFilesDir": "C:\\data\\txtFiles",
+      "ConfigDir": "C:\\data\\config"
+    },
+
+    "ReadData": {
+      "StockDataFile": "C:\\data\\csvFiles\\VIP\\05\\VIP-X030-T.csv",
+      "FilterMode": "All",
+      "N1": 100000,
+      "N2": 100000,
+      "Dt1": "2020.01.01 00:00:00",
+      "Dt2": "2025.12.31 23:59:59",
+
+      "Comment1": "FilterMode: All | LastN | FirstN | IndexRange | AfterDateTime | BeforeDateTime | DateTimeRange",
+      "Comment2": "N1: LastN ve FirstN için bar sayısı, IndexRange için sıfır tabanlı başlangıç indeksi.",
+      "Comment3": "N2: IndexRange için bitiş indeksi (dahil).",
+      "Comment4": "Tarih biçimi: yyyy.MM.dd HH:mm:ss",
+      "Comment5": "Dt1: AfterDateTime ve DateTimeRange için başlangıç tarihi.",
+      "Comment6": "Dt2: BeforeDateTime ve DateTimeRange için bitiş tarihi."
+    }
+  }
+}
