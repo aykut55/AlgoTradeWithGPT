@@ -1,0 +1,66 @@
+using AlgoTrade.Core.Logging;
+using Microsoft.CodeAnalysis.CSharp.Scripting;
+using Microsoft.CodeAnalysis.Scripting;
+
+namespace AlgoTrade.Core.Trading.Strategies;
+
+public sealed class StrategyManager
+{
+    private readonly LogManager _logger = LogManager.GetInstance();
+    private readonly Lock _lock = new();
+    private string _scriptPath = "";
+    private string _source = "";
+    private Func<IStrategy> _factory = () => EmptyStrategy.Instance;
+
+    //Aykut Boorkmark 081 - Script kaynağını kontrol et.
+    public Func<IStrategy> Load(string scriptPath)
+    {
+        lock (_lock)
+        {
+            if (string.IsNullOrEmpty(scriptPath))
+            {
+                _logger.WriteLine("[StrategyManager] No script configured. Using EmptyStrategy.");
+                _factory = () => EmptyStrategy.Instance;
+                _scriptPath = "";
+                _source = "";
+            }
+            else
+            {
+                _logger.WriteLine($"[StrategyManager] Script={scriptPath}");
+                string source = File.ReadAllText(scriptPath);
+                if (_scriptPath != scriptPath || _source != source)
+                {
+                    //Aykut Boorkmark 082 - İlk yüklemede veya içerik değiştiğinde derle.
+                    _factory = Compile(scriptPath, source);
+                    _scriptPath = scriptPath;
+                    _source = source;
+                    _logger.WriteLine("[StrategyManager] Script compiled.");
+                }
+                else
+                {
+                    _logger.WriteLine("[StrategyManager] Reusing compiled script.");
+                }
+            }
+
+            return _factory;
+        }
+    }
+
+    //Aykut Boorkmark 083 - CSX derleyicisini hazırla.
+    private static Func<IStrategy> Compile(string path, string source)
+    {
+        var options = ScriptOptions.Default
+            .WithFilePath(path)
+            .AddReferences(typeof(IStrategy).Assembly)
+            .AddImports("System", "System.Collections.Generic", "AlgoTrade.Core",
+                        "AlgoTrade.Core.Trading.Strategies");
+
+        var script = CSharpScript.Create<IStrategy>(source, options);
+        //Aykut Boorkmark 084 - Derlenmiş koddan çağrılabilir fonksiyon oluştur.
+        var create = script.CreateDelegate();
+
+        // Derlenmiş kod ortak, scriptin döndürdüğü nesne her trader için ayrı.
+        return () => create().GetAwaiter().GetResult()
+            ?? throw new InvalidDataException($"Strategy script did not return an IStrategy: {path}");
+    }
+}

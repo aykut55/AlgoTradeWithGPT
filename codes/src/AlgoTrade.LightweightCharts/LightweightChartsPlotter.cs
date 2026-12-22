@@ -25,6 +25,7 @@ public sealed class LightweightChartsPlotter
         this.settings = settings;
     }
 
+    //Aykut Boorkmark 121 - Sembol ve periyodu grafik kataloğuna ekle.
     public void Add(LoadedStockData data)
     {
         if (data.Bars.Count == 0)
@@ -53,6 +54,7 @@ public sealed class LightweightChartsPlotter
         }
     }
 
+    //Aykut Boorkmark 123 - Grafik sayfası ve veri yollarını hazırla.
     public async Task ShowAsync(bool openBrowser = true, int port = 18765)
     {
         if (series.Count == 0)
@@ -96,6 +98,7 @@ public sealed class LightweightChartsPlotter
         server.MapGet("/", () => Results.Content(html, "text/html; charset=utf-8"));
         server.MapGet("/symbols", () => Results.Json(markets));
         server.MapGet("/watch", Watch);
+        //Aykut Boorkmark 124 - Tarayıcıdaki bar isteklerini WriteBarsAsync ile eşleştir.
         server.MapGet("/bars", WriteBarsAsync);
         server.MapGet("/favicon.ico", () => Results.NoContent());
         foreach (string file in new[] { "chart.js", "chart.css", "vendor/lightweight-charts.js", "vendor/drawing.js" })
@@ -107,6 +110,7 @@ public sealed class LightweightChartsPlotter
 
         try
         {
+            //Aykut Boorkmark 125 - Sunucuyu dinlemeye başlat.
             await server.StartAsync();
         }
         catch (IOException ex) when (port != 0 && ex.InnerException is AddressInUseException)
@@ -119,9 +123,11 @@ public sealed class LightweightChartsPlotter
             string url = server.Urls.Single();
             Console.WriteLine($"Grafik {url}");
             if (openBrowser)
+                //Aykut Boorkmark 126 - OpenBrowser etkinse tarayıcıyı aç.
                 Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
             Console.WriteLine("Grafiği kapatmak için Enter tuşuna basın.");
+            //Aykut Boorkmark 127 - Enter beklenirken tarayıcı bar isteği gönderebilir.
             await Console.In.ReadLineAsync(server.Lifetime.ApplicationStopping);
         }
         catch (OperationCanceledException) when (server.Lifetime.ApplicationStopping.IsCancellationRequested)
@@ -129,6 +135,7 @@ public sealed class LightweightChartsPlotter
         }
         finally
         {
+            //Aykut Boorkmark 131 - Enter sonrasında sunucuyu durdur.
             await server.StopAsync();
         }
     }
@@ -142,6 +149,7 @@ public sealed class LightweightChartsPlotter
         return reader.ReadToEnd();
     }
 
+    //Aykut Boorkmark 128 - Tarayıcı /bars istediğinde ilgili seriyi bul.
     private async Task WriteBarsAsync(HttpContext context)
     {
         var query = context.Request.Query;
@@ -153,6 +161,7 @@ public sealed class LightweightChartsPlotter
             return;
         }
 
+        //Aykut Boorkmark 129 - Seriyi grafik yanıtına dönüştür.
         await ChartFrame.WriteAsync(context, data.Bars, markets[key.Item1] == "CRP" ? 8 : 2);
     }
 

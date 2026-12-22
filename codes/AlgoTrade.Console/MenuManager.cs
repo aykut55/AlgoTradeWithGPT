@@ -1,0 +1,141 @@
+using System.Diagnostics;
+using System.Text;
+
+internal sealed class MenuManager
+{
+    private const string DefaultSelection = "5";
+    private int timeoutSeconds;
+
+    //Aykut Boorkmark 020 - İlk açılıştaki bekleme süresini sakla.
+    public MenuManager(int timeoutSeconds)
+    {
+        this.timeoutSeconds = timeoutSeconds;
+    }
+
+    //Aykut Boorkmark 025 - Menü ekranını hazırla.
+    public string ShowMainMenu()
+    {
+        PrintMenu();
+        //Aykut Boorkmark 026 - Kullanıcının seçimini veya sürenin dolmasını bekle.
+        string selection = ReadSelection(timeoutSeconds);
+        timeoutSeconds = 0; // Geri sayım yalnızca ilk açılışta çalışır.
+        //Aykut Boorkmark 028 - Seçimi Program.RunMenu metoduna döndür.
+        return selection.Length == 0 ? DefaultSelection : selection.ToLowerInvariant();
+    }
+
+    private static void PrintMenu()
+    {
+        Console.WriteLine();
+        Console.WriteLine("╔════════════════════════════════════════════════════════════════════╗");
+        Row("    AlgoTrade — Main Menu");
+        Divider();
+        Row("[1]  Read Data");
+        Divider("Trader");
+        Row("[2]  SingleTrader");
+        Row("[3]  MultipleTrader");
+        Row("[4]  SingleTraderOptimizer");
+        Divider("Read Data + Run");
+        Row("[5]  Read Data + SingleTrader");
+        Row("[6]  Read Data + MultipleTrader");
+        Row("[7]  Read Data + SingleTraderOptimizer");
+        Divider("Script");
+        Row("[8]  Run Script");
+        Divider("DataPlotter");
+        Row("[9]   DearPyGuiDataPlotter");
+        Row("[9b]  DearImGuiBundleDataPlotter");
+        Row("[9c]  LightweightCharts");
+        Divider();
+        Row("[0]  Exit");
+        Row();
+        Console.WriteLine("╚════════════════════════════════════════════════════════════════════╝");
+        Console.WriteLine();
+    }
+
+    private static void Row(string text = "") => Console.WriteLine($"║    {text,-64}║");
+
+    private static void Divider(string title = "")
+    {
+        if (title.Length > 0)
+            Row();
+
+        string label = title.Length == 0 ? "" : $"═══ {title} ";
+        Console.WriteLine("╠" + label.PadRight(68, '═') + "╣");
+        Row();
+    }
+
+    //Aykut Boorkmark 027 - Elle 5 girilebilir, süre dolunca varsayılan 5 seçilir.
+    private static string ReadSelection(int seconds)
+    {
+        if (Console.IsInputRedirected)
+        {
+            Console.Write("Selection: ");
+            return (Console.ReadLine() ?? "0").Trim();
+        }
+
+        var timer = Stopwatch.StartNew();
+        bool paused = false;
+        int lastShown = -1;
+        while (seconds > 0)
+        {
+            int remaining = seconds - (int)timer.Elapsed.TotalSeconds;
+            if (remaining <= 0)
+            {
+                Console.WriteLine($"\rSelection (00 s): {DefaultSelection}");
+                return DefaultSelection;
+            }
+
+            if (remaining != lastShown)
+            {
+                string state = paused ? "PAUSED " : "";
+                Console.Write($"\rSelection ({state}{remaining:D2} s):        \b\b\b\b\b\b\b");
+                lastShown = remaining;
+            }
+
+            if (!Console.KeyAvailable)
+            {
+                Thread.Sleep(50);
+                continue;
+            }
+
+            var key = Console.ReadKey(intercept: true);
+            if (key.Key != ConsoleKey.T)
+                return ReadKeys(key);
+
+            paused = !paused;
+            if (paused)
+                timer.Stop();
+            else
+                timer.Start();
+            lastShown = -1;
+        }
+
+        Console.Write("Selection: ");
+        return ReadKeys(Console.ReadKey(intercept: true));
+    }
+
+    private static string ReadKeys(ConsoleKeyInfo key)
+    {
+        var input = new StringBuilder();
+        while (true)
+        {
+            if (key.Key == ConsoleKey.Escape || key.Key == ConsoleKey.Enter)
+            {
+                Console.WriteLine();
+                return key.Key == ConsoleKey.Escape ? "0" : input.ToString().Trim();
+            }
+
+            if (key.Key == ConsoleKey.Backspace && input.Length > 0)
+            {
+                input.Length--;
+                Console.Write("\b \b");
+            }
+            else if (!char.IsControl(key.KeyChar))
+            {
+                input.Append(key.KeyChar);
+                Console.Write(key.KeyChar);
+            }
+
+            key = Console.ReadKey(intercept: true);
+        }
+    }
+}

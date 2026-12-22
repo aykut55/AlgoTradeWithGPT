@@ -7,6 +7,7 @@ namespace AlgoTrade.Core.Configuration;
 
 public static class AppConfigLoader
 {
+    //Aykut Boorkmark 009 - JSON dosyasını aç.
     public static AppConfig Load(string configPath)
     {
         using var stream = File.OpenRead(configPath);
@@ -16,6 +17,7 @@ public static class AppConfigLoader
             AllowTrailingCommas = true
         });
 
+        //Aykut Boorkmark 010 - AppSettings altındaki okuma ayarlarını çöz.
         var settings = config.RootElement.GetProperty("AppSettings");
         var directories = ReadDirectories(settings.GetProperty("DataDirectories"), configPath);
         var readData = settings.GetProperty("ReadData");
@@ -40,8 +42,49 @@ public static class AppConfigLoader
 
         ValidateSelection(multipleMode, multiple);
 
+        //Aykut Boorkmark 011 - Grafik, menü, trader sayısı ve strateji ayarlarını oku.
         var chartSettings = ReadChartSettings(settings);
-        return new AppConfig(new AppSettings(directories, new ReadDataConfig(mode, single, multiple), chartSettings));
+        int timeout = 5;
+        if (settings.TryGetProperty("MenuTimeoutSeconds", out var seconds) &&
+            (seconds.ValueKind != JsonValueKind.Number || !seconds.TryGetInt32(out timeout) || timeout < 0))
+            throw new InvalidDataException("AppSettings.MenuTimeoutSeconds must be a non-negative integer.");
+
+        int singleTraderCount = 1;
+        if (settings.TryGetProperty("SingleTraderCount", out var count) &&
+            (count.ValueKind != JsonValueKind.Number || !count.TryGetInt32(out singleTraderCount) || singleTraderCount < 1))
+            throw new InvalidDataException("AppSettings.SingleTraderCount must be a positive integer.");
+
+        string strategyFile = "";
+        if (settings.TryGetProperty("StrategyFile", out var script))
+        {
+            if (script.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(script.GetString()) ||
+                !string.Equals(Path.GetExtension(script.GetString()), ".csx", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("AppSettings.StrategyFile must be a .csx file.");
+
+            string directory = new FileInfo(configPath).DirectoryName!;
+            strategyFile = Path.GetFullPath(script.GetString()!, directory);
+        }
+
+        var selection = new ReadDataConfig(mode, single, multiple);
+        //Aykut Boorkmark 012 - AppConfig nesnesini Program.LoadConfig metoduna döndür.
+        return new AppConfig(new AppSettings(directories, selection, chartSettings, timeout, ReadRunMode(settings), singleTraderCount, strategyFile));
+    }
+
+    private static RunMode ReadRunMode(JsonElement settings)
+    {
+        if (!settings.TryGetProperty("RunMode", out var value))
+            return RunMode.Interactive;
+
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            string mode = value.GetString() ?? "";
+            if (mode.Equals("Interactive", StringComparison.OrdinalIgnoreCase))
+                return RunMode.Interactive;
+            if (mode.Equals("Automatic", StringComparison.OrdinalIgnoreCase))
+                return RunMode.Automatic;
+        }
+
+        throw new InvalidDataException("AppSettings.RunMode must be Interactive or Automatic.");
     }
 
     private static ChartSettings ReadChartSettings(JsonElement settings)
@@ -59,6 +102,9 @@ public static class AppConfigLoader
         if (options.Charts == null || options.Charts.LightweightCharts == null ||
             options.Charts.LightweightCharts.ShowWatermark is not (0 or 1))
             throw new InvalidDataException("ChartSettings.Charts.LightweightCharts.ShowWatermark must be 0 or 1.");
+
+        if (options.Charts.LightweightCharts.OpenBrowser is not (0 or 1))
+            throw new InvalidDataException("ChartSettings.Charts.LightweightCharts.OpenBrowser must be 0 or 1.");
 
         return options;
     }

@@ -10,14 +10,14 @@
 
     "ReadData": 
     {
-      "ReadMode": "SingleSymbolMultiPeriod",
+      "ReadMode": "SingleData",
       "Comment1": "ReadMode: SingleData | SingleSymbolSinglePeriod | SingleSymbolMultiPeriod | MultiSymbolSinglePeriod | MultiSymbolMultiPeriod",
 
       "ReadSingleData":
       {
         "SingleData":
         {
-          "StockDataFile": "C:\\data\\csvFiles\\VIP\\05\\VIP-X030-T.csv",
+          "StockDataFile": "C:\\data\\csvFiles\\VIP\\01\\VIP-X030-T.csv",
           "FilterMode": "All",
           "N1": 100000,
           "N2": 100000,
@@ -35,7 +35,7 @@
         "SingleSymbolSinglePeriod":
         {
           "Symbol": "VIP-X030-T",
-          "Period": "05",
+          "Period": "01",
           "FilterMode": "All",
           "N1": 100000,
           "N2": 100000,
@@ -57,7 +57,7 @@
         {
           "Symbol": ["VIP-X030-T"],
           "Periods": ["01", "05", "10", "15", "20", "30", "60", "120", "240", "G", "H", "A"],
-          "DefaultPeriod": "05",
+          "DefaultPeriod": "01",
           "FilterMode": "All",
           "N1": 100000,
           "N2": 100000,
@@ -110,6 +110,12 @@
       }
     },
 
+    "RunMode": "Interactive",
+    "RunModeComment1": "RunMode: Interactive | Automatic. Interactive menüyü gösterir. Automatic menüyü atlayıp bir kez çalışır. Her iki modda da grafiği ChartSettings.Enabled belirler.",
+    "MenuTimeoutSeconds": 5,
+    "SingleTraderCount": 5,
+    "StrategyFile": "../../scripts/strategies/SimpleStrategy.csx",
+
     "ChartSettings":
     {
       "Enabled": 1,
@@ -119,6 +125,7 @@
       {
         "LightweightCharts":
         {
+          "OpenBrowser": 1,
           "ShowWatermark": 0
         },
 

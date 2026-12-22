@@ -4,6 +4,7 @@
     <ProjectReference Include="..\src\AlgoTrade.Core\AlgoTrade.Core.csproj" />
     <ProjectReference Include="..\src\AlgoTrade.LightweightCharts\AlgoTrade.LightweightCharts.csproj" />
     <None Include="..\inputs\configs\appConfig\AppConfig.json" Link="inputs\configs\appConfig\AppConfig.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\inputs\scripts\strategies\**\*.csx" Link="inputs\scripts\strategies\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <PropertyGroup>

@@ -6,6 +6,7 @@ namespace AlgoTrade.Core.Trading;
 
 public partial class AlgoTrader
 {
+    //Aykut Boorkmark 045 - Okuyucuyu ve dosya yolunu hazırla.
     private void ReadStockData(Reader reader, ReadDataSettings settings, bool addHeadTailInfo = false)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -20,6 +21,7 @@ public partial class AlgoTrader
         _logger.WriteLine($"Reading Meta Data from   : {filePath}");
 
         reader.ReStartTimer();
+        //Aykut Boorkmark 046 - Önce CSV üst bilgisini oku.
         reader.ReadMetaData(filePath);
         reader.StopTimer();
         PrintElapsed(reader.GetElapsedTimeMsec());
@@ -32,6 +34,7 @@ public partial class AlgoTrader
 
         reader.ReStartTimer();
         var dt1 = settings.Mode == FilterMode.BeforeDateTime ? settings.Dt2 ?? settings.Dt1 : settings.Dt1;
+        //Aykut Boorkmark 050 - Seçilen filtre ile barları oku.
         reader.ReadDataFast(filePath, settings.Mode, settings.N1, settings.N2, dt1, settings.Dt2);
         reader.StopTimer();
         PrintElapsed(reader.GetElapsedTimeMsec());
@@ -48,6 +51,7 @@ public partial class AlgoTrader
         }
     }
 
+    //Aykut Boorkmark 062 - Bar listesini ve üst bilgiyi LoadedStockData içinde birleştir.
     private static LoadedStockData ShareData(StockDataReader.StockDataReader reader) =>
         new(reader.GetData(), reader.GetMetaData());
 

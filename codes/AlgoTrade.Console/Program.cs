@@ -1,16 +1,11 @@
-﻿using AlgoTrade.Core;
-using AlgoTrade.Core.Configuration;
-using AlgoTrade.Core.Data;
+﻿using AlgoTrade.Core.Configuration;
 using AlgoTrade.Core.Logging;
 using AlgoTrade.Core.Logging.Sinks;
-using AlgoTrade.Core.StockDataReader;
 using AlgoTrade.Core.Trading;
-using AlgoTrade.LightweightCharts;
-using System.Collections.Concurrent;
-using System.Diagnostics;
+using AlgoTrade.Core.Trading.Traders;
 using System.Text;
 
-internal static class Program
+internal static partial class Program
 {
     private static readonly LogManager logger = LogManager.GetInstance();
     private static readonly string rootDirectory = GetRootDirectory();
@@ -18,41 +13,36 @@ internal static class Program
     private static AlgoTrader algoTrader = null;
 #nullable restore
 
-    private static void Main(string[] args)
+    private static void Main()
     {
         try
         {
+            Console.OutputEncoding = Encoding.UTF8;
+
+            //Aykut Boorkmark 001 - Başlangıçta loglamayı hazırla.
             InitializeLogger();
 
+            //Aykut Boorkmark 006 - JSON ayarlarını yükle.
             AppConfig appConfig = LoadConfig();
 
-            var readMode = appConfig.AppSettings.ReadData.ReadMode;
-            if (readMode == ReadMode.SingleSymbolMultiPeriod)
-            {
-                var settings = appConfig.AppSettings.ReadData.ReadMultipleData;
-                var symbol = settings.Symbols[0];
-                var defaultPeriod = settings.DefaultPeriod;
+            logger.WriteLine();
 
-                logger.WriteLine($"Symbol : {symbol}");
-                logger.WriteLine($"Period : {defaultPeriod}");
-                logger.WriteLine();
-            }
-
+            //Aykut Boorkmark 013 - AlgoTrader nesnesini oluştur.
             algoTrader = new AlgoTrader(appConfig);
+            //Aykut Boorkmark 017 - Grafik yöneticisini oluştur.
+            var chartManager = new ChartManager(algoTrader);
+            //Aykut Boorkmark 019 - Menü yöneticisini oluştur.
+            var menuManager = new MenuManager(appConfig.AppSettings.MenuTimeoutSeconds);
 
-            bool showChart = algoTrader.Settings.ChartSettings.Enabled == 1 && !args.Contains("--no-chart");
-            bool openBrowser = !args.Contains("--no-browser");
-            switch (readMode)
+            //Aykut Boorkmark 021 - Interactive için aşağıdaki RunMenu çağrısına geç.
+            if (appConfig.AppSettings.RunMode == RunMode.Automatic)
             {
-                case ReadMode.SingleData:
-                case ReadMode.SingleSymbolSinglePeriod:
-                    RunSingleData(showChart, openBrowser);
-                    break;
-                case ReadMode.SingleSymbolMultiPeriod:
-                case ReadMode.MultiSymbolSinglePeriod:
-                case ReadMode.MultiSymbolMultiPeriod:
-                    RunMultipleData(showChart, openBrowser);
-                    break;
+                RunOnce(chartManager);
+            }
+            else
+            {
+                //Aykut Boorkmark 022 - Menü döngüsünü başlat.
+                RunMenu(menuManager, chartManager);
             }
         }
         catch (Exception ex)
@@ -65,6 +55,7 @@ internal static class Program
         finally
         {
             if (algoTrader != null)
+                //Aykut Boorkmark 134 - Main içindeki finally bloğunda kaynakları bırak.
                 algoTrader.Dispose();
 
             logger.WriteLine();
@@ -72,259 +63,230 @@ internal static class Program
             logger.WriteLine(1 == 1, "Program finished.");
 
             logger.WriteLine();
+            //Aykut Boorkmark 136 - Log hedeflerini kapat ve uygulamayı bitir.
             logger.Dispose();
+        }
+    }
+
+    //Aykut Boorkmark 023 - Program.RunMenu içinde seçimleri işle.
+    private static void RunMenu(MenuManager menuManager, ChartManager chartManager)
+    {
+        while (true)
+        {
+            //Aykut Boorkmark 024 - Menüyü göster ve seçimi al.
+            string selection = menuManager.ShowMainMenu();
+            LogManager.LogRaw($"[Menu] Selection={selection}", LogSinks.Log);
+            try
+            {
+                //Aykut Boorkmark 029 - Seçime göre ilgili dala geç.
+                switch (selection)
+                {
+                    case "1":
+                        ReadData();
+                        break;
+                    case "2":
+                        RunSingleTrader();
+                        break;
+                    case "3":
+                        RunMultipleTrader();
+                        break;
+                    //Aykut Boorkmark 030 - [5] Veriyi oku ve SingleTrader çalıştır.
+                    case "5":
+                        //Aykut Boorkmark 031 - Okuma başarılı olursa devam et.
+                        if (ReadData())
+                        {
+                            //Aykut Boorkmark 066 - [5] Okuma başarılı. SingleTrader akışını başlat.
+                            RunSingleTrader();
+                            //Aykut Boorkmark 115 - [5] Grafik etkinse göster, kapalıysa menüye dön.
+                            if (chartManager.Enabled)
+                                //Aykut Boorkmark 116 - Grafik yöneticisine geç.
+                                chartManager.Show();
+                        }
+                        //Aykut Boorkmark 132 - [5] bitti. Menü döngüsüne dön.
+                        break;
+                    case "6":
+                        if (ReadData())
+                        {
+                            RunMultipleTrader();
+                            if (chartManager.Enabled)
+                                chartManager.Show();
+                        }
+                        break;
+                    case "9c":
+                        chartManager.Show();
+                        break;
+                    case "4":
+                    case "7":
+                    case "8":
+                    case "9":
+                    case "9b":
+                        Console.WriteLine("This option is not implemented yet.");
+                        break;
+                    //Aykut Boorkmark 133 - [0] veya Esc seçilince menüden çık.
+                    case "0":
+                        return;
+                    default:
+                        Console.WriteLine("Invalid selection.");
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                LogManager.LogError("Menu action failed.", ex);
+            }
+        }
+    }
+
+    //Aykut Boorkmark 067 - Program.RunSingleTrader içinde veriyi kontrol et.
+    private static void RunSingleTrader()
+    {
+        if (HasData())
+        {
+            //Aykut Boorkmark 068 - Kayıtlı ve hedef trader sayılarını karşılaştır.
+            var manager = algoTrader.TraderManager;
+            int targetCount = algoTrader.Settings.SingleTraderCount;
+            int existingCount = manager.GetTraders().OfType<SingleTrader>().Count();
+
+            for (int i = existingCount; i < targetCount; i++)
+            {
+                //Aykut Boorkmark 069 - Her eksik trader için yeni kimlik al.
+                long id = Trader.GetNextId();
+                //Aykut Boorkmark 071 - Kimliği yöneticiye geçir.
+                manager.CreateSingleTrader(id);
+                logger.WriteLine($"SingleTrader #{id} created.");
+            }
+
+            //Aykut Boorkmark 076 - Tüm SingleTrader nesnelerini yapılandır.
+            algoTrader.Configure((data, createStrategy) =>
+            {
+                for (int idx = 0; idx < targetCount; idx++)
+                {
+                    //Aykut Boorkmark 087 - Sıradaki trader için parametre ve strateji oluştur.
+                    var trader = manager.GetSingleTrader(idx);
+                    var tradeParams = new TradeParams();
+                    var strategy = createStrategy();
+
+                    //Aykut Boorkmark 089 - Veri, işlem parametreleri ve stratejiyi ata.
+                    trader.SetData(data);
+                    trader.SetTradeParams(tradeParams);
+                    trader.SetStrategy(strategy);
+                }
+            });
+
+            RunTraders();
+        }
+    }
+
+    private static void RunMultipleTrader()
+    {
+        if (!HasData())
+            return;
+
+        var manager = algoTrader.TraderManager;
+        manager.CreateMultipleTrader();
+        algoTrader.Configure();
+        RunTraders();
+        Console.WriteLine($"MultipleTrader created. Traders: {manager.Count}. MultipleTrader consensus is not implemented yet.");
+    }
+
+    private static void RunTraders()
+    {
+        try
+        {
+            algoTrader.Reset();
+
+            algoTrader.Init();
+
+            //Aykut Boorkmark 095 - Bar döngüsünü başlat.
+            algoTrader.Run();
+        }
+        finally
+        {
+            //Aykut Boorkmark 106 - Döngü bittiğinde veya hata durumunda kapanışı başlat.
+            algoTrader.Terminate();
+        }
+    }
+
+    private static bool HasData()
+    {
+        if (algoTrader.IsDataReady)
+            return true;
+
+        Console.WriteLine("Read data first with [1].");
+        return false;
+    }
+
+    private static void RunOnce(ChartManager chartManager)
+    {
+        try
+        {
+            if (!ReadData())
+            {
+                Environment.ExitCode = 1;
+                return;
+            }
+
+            if (chartManager.Enabled)
+                chartManager.Show();
+
+            if (IsSingle)
+                UseSingleSample();
+            else
+                UseMultipleSample();
+        }
+        finally
+        {
+            algoTrader.ClearAllData();
         }
     }
 
     #region Başlangıç
 
+    //Aykut Boorkmark 002 - Log ayarlarını burada kur.
     private static void InitializeLogger()
     {
         var logDirectory = Path.Combine(rootDirectory, "outputs", "logs");
+        //Aykut Boorkmark 003 - Önce eski logları temizle.
         ClearLogDirectory(logDirectory);
 
+        //Aykut Boorkmark 005 - Ortak log hedeflerini bağla.
         logger.RegisterSink(new ConsoleSink());
         logger.RegisterSink(new TraceSink());
         logger.RegisterSink(new DebugSink(logDirectory));
         logger.RegisterSink(new ErrorSink(logDirectory));
         logger.RegisterSink(new LogSink(logDirectory));
+
+        logger.WriteLine("Application started", ConsoleColor.Green);
+        logger.WriteLine();
+        logger.WriteLine($"{logDirectory} cleared...");
+        logger.WriteLine();
     }
 
+    //Aykut Boorkmark 007 - AppConfig.json yolunu belirle.
     private static AppConfig LoadConfig()
     {
         var configPath = Path.Combine(rootDirectory, "inputs", "configs", "appConfig", "AppConfig.json");
-        return AppConfigLoader.Load(configPath);
-    }
-
-    #endregion
-
-    private static LightweightChartsPlotter CreateChart()
-    {
-        var settings = algoTrader.Settings.ChartSettings;
-        return settings.Provider switch
+        //Aykut Boorkmark 008 - Dosyayı merkezi yükleyiciye ver.
+        var config = AppConfigLoader.Load(configPath);
+        logger.WriteLine($"[AppConfig] Loaded: {configPath}");
+        logger.WriteLine();
+        var data = config.AppSettings.ReadData;
+        if (data.ReadMode == ReadMode.SingleData)
+            logger.WriteLine($"[AppConfig] StockDataFile: {data.ReadSingleData.SingleData.StockDataFile}");
+        else if (data.ReadMode == ReadMode.SingleSymbolMultiPeriod)
         {
-            "LightweightCharts" => new LightweightChartsPlotter(settings.Charts.LightweightCharts),
-            _ => throw new NotSupportedException($"Unsupported chart provider: {settings.Provider}")
-        };
-    }
-
-    private static void RunSingleData(bool showChart, bool openBrowser)
-    {
-        try
-        {
-            var settings = algoTrader.GetSingleDataSettings();
-
-            if (ReadSingleData(settings))
-            {
-                UseSingleSample();
-                if (showChart)
-                {
-                    var chart = CreateChart();
-                    chart.Add(algoTrader.GetData());
-                    chart.ShowAsync(openBrowser).GetAwaiter().GetResult();
-                }
-            }
-            else
-                Environment.ExitCode = 1;
-        }
-        finally
-        {
-            algoTrader.ClearAllData();
-        }
-    }
-
-    private static void RunMultipleData(bool showChart, bool openBrowser)
-    {
-        try
-        {
-            var settings = algoTrader.Settings.ReadData.ReadMultipleData;
-
-            if (ReadMultipleData(settings))
-            {
-                algoTrader.SelectDefaultPeriod(settings);
-
-                if (showChart)
-                {
-                    var chart = CreateChart();
-                    chart.AddMultiple(algoTrader);
-                    chart.ShowAsync(openBrowser).GetAwaiter().GetResult();
-                }
-                UseMultipleSample();
-            }
-            else
-                Environment.ExitCode = 1;
-        }
-        finally
-        {
-            algoTrader.ClearAllData();
-        }
-    }
-
-    private static bool ReadSingleData(ReadDataSettings settings)
-    {
-        try
-        {
-            var stockDataReader = algoTrader.ReadData(settings, OnReadMetaData, OnProgress, OnReadData);
-            if (stockDataReader == null || !stockDataReader.IsDataReady)
-                return false;
-
-            algoTrader.SetData(stockDataReader, settings);
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            logger.WriteError($"Could not read {settings.StockDataFile}", ex);
-            return false;
-        }
-    }
-
-    private static void UseSingleSample()
-    {
-        // Aktif veriyi kullanma örneği
-        var active = algoTrader.GetData();
-        var bars = active.Bars;
-        var metadata = active.Metadata;
-
-        var symbol = metadata.GetValueOrDefault("GrafikSembol", "N/A");
-        var period = metadata.GetValueOrDefault("GrafikPeriyot", "N/A");
-        int count = bars.Count;
-
-        /*logger.WriteLine($"{symbol} | {period} | {count} bars");
-
-        if (count > 0)
-        {
-            var firstBar = bars[0];
-            var lastBar = bars[count - 1];
-
-            logger.WriteLine($"First bar: {firstBar.DateTime:yyyy.MM.dd HH:mm:ss}");
-            logger.WriteLine($"Last bar : {lastBar.DateTime:yyyy.MM.dd HH:mm:ss}");
-
-            // Son üç bar
-            for (int i = Math.Max(0, count - 3); i < count; i++)
-            {
-                var bar = bars[i];
-                logger.WriteLine($"{bar.DateTime:yyyy.MM.dd HH:mm:ss} | Open {bar.Open} | High {bar.High} | Low {bar.Low} | Close {bar.Close} | Volume {bar.Volume}");
-            }
-        }*/
-    }
-
-    private static bool ReadMultipleData(ReadMultipleDataSettings settings)
-    {
-        // Çoklu sembol ve periyot okuma
-        var symbols = settings.Symbols;
-        var periods = settings.Periods;
-
-        var files = algoTrader.ScanFiles(symbols, periods, skipMissing: true);
-        int expected = symbols.Count * periods.Count;
-        int loaded = 0;
-
-        foreach (var file in files)
-        {
-            var fileSettings = settings.ForFile(file.FullName);
-            try
-            {
-                var reader = algoTrader.ReadData(fileSettings, OnReadMetaData, OnProgress, OnReadData);
-                if (reader == null || !reader.IsDataReady)
-                    continue;
-
-                if (!AlgoTrader.MatchesFile(reader.GetMetaData(), file))
-                {
-                    logger.WriteError($"CSV symbol or period does not match {file.FullName}");
-                    continue;
-                }
-
-                algoTrader.SetData(reader, fileSettings);
-                loaded++;
-
-                // İleride burada çalıştırabiliriz.
-                // algoTrader.RunSingleTrader();
-                // algoTrader.RunOptimization();
-                // algoTrader.RunAgent();
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-            {
-                logger.WriteError($"Could not read {file.FullName}", ex);
-            }
+            logger.WriteLine($"Symbol : {data.ReadMultipleData.Symbols[0]}");
+            logger.WriteLine($"Period : {data.ReadMultipleData.DefaultPeriod}");
         }
 
-        logger.WriteLine($"CSV files loaded: {loaded}/{expected}");
-        return loaded == expected;
-    }
-
-    private static void UseMultipleSample()
-    {
-        // Bellekteki verilere sembol ve periyot ile erişim örneği
-        if (algoTrader.HasData("VIP-X030-T", "05") &&
-            algoTrader.HasData("THYAO", "60") &&
-            algoTrader.HasData("GARAN", "G"))
-        {
-            var data1 = algoTrader.GetData("VIP-X030-T", "05");
-            var data2 = algoTrader.GetData("THYAO", "60");
-            var data3 = algoTrader.GetData("GARAN", "G");
-        }
-
-        // Temizleme örnekleri
-        algoTrader.ClearActiveData();             // Aktif seçimi bırak, serileri sakla.
-        algoTrader.ClearData("VIP-X030-T", "05"); // Yalnızca 5 dakikalık seriyi kaldır.
-        algoTrader.ClearData("THYAO", "60");      // Yalnızca 60 dakikalık seriyi kaldır.
-        algoTrader.ClearData("GARAN");            // GARAN'ın tüm periyotlarını kaldır.
-
-        // Kalan tüm seriler için Main() içinde algoTrader.ClearAllData() çağrılıyor.
-    }
-
-    #region Okuyucu olayları
-
-    private static void OnReadMetaData(StockDataReader sender, ConcurrentDictionary<string, string> metaData)
-    {
-        if (!sender.IsMetaDataRead) return;
-
-        const int padding = 18;
-        var sb = new StringBuilder();
-        sb.AppendLine($"{"\tRecord Time".PadRight(padding)}: {metaData.GetValueOrDefault("Kayit_Zamani", "N/A")}");
-        sb.AppendLine($"{"\tChart Symbol".PadRight(padding)}: {metaData.GetValueOrDefault("GrafikSembol", "N/A")}");
-        sb.AppendLine($"{"\tChart Period".PadRight(padding)}: {metaData.GetValueOrDefault("GrafikPeriyot", "N/A")}");
-        sb.AppendLine($"{"\tBar Count".PadRight(padding)}: {metaData.GetValueOrDefault("BarCount", "N/A")}");
-        sb.AppendLine($"{"\tStart Date".PadRight(padding)}: {metaData.GetValueOrDefault("Baslangic_Tarihi", "N/A")}");
-        sb.AppendLine($"{"\tEnd Date".PadRight(padding)}: {metaData.GetValueOrDefault("Bitis_Tarihi", "N/A")}");
-        sb.Append($"{"\tFormat".PadRight(padding)}: {metaData.GetValueOrDefault("Format", "N/A")}");
-        logger.WriteLine(sb.ToString());
-    }
-
-    private static void OnProgress(StockDataReader sender, int count, bool isCompleted)
-    {
-        var consoleLogger = LogManager.GetConsoleLogger();
-        if (isCompleted)
-        {
-            consoleLogger.Write($"\r\tRecord count     : {count}");
-            consoleLogger.WriteLine("");
-        }
-        else
-        {
-            consoleLogger.Write($"\r\tRecord no        : {count}");
-        }
-    }
-
-    private static void OnReadData(StockDataReader sender, List<StockData> data, long elapsedMs)
-    {
-        /*
-        const int padding = 18;
-        const string dateFormat = "yyyy.MM.dd HH:mm:ss";
-        var firstBar = data.Count > 0 ? data[0].DateTime.ToString(dateFormat) : "N/A";
-        var lastBar = data.Count > 0 ? data[^1].DateTime.ToString(dateFormat) : "N/A";
-
-        var sb = new StringBuilder();
-        sb.AppendLine($"{"\tBar Count".PadRight(padding)}: {data.Count}");
-        sb.AppendLine($"{"\tElapsed".PadRight(padding)}: {elapsedMs} ms");
-        sb.AppendLine($"{"\tFirst Bar".PadRight(padding)}: {firstBar}");
-        sb.Append($"{"\tLast Bar".PadRight(padding)}: {lastBar}");
-        logger.WriteLine(sb.ToString());
-        */
+        return config;
     }
 
     #endregion
 
     #region Dizin işlemleri
 
+    //Aykut Boorkmark 004 - Log dizinini kontrol et ve içeriğini sil.
     private static void ClearLogDirectory(string path)
     {
         var logs = new DirectoryInfo(path);

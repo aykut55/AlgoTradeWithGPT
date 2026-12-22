@@ -7,7 +7,17 @@ public sealed record AppConfig(AppSettings AppSettings);
 public sealed record AppSettings(
     IReadOnlyDictionary<string, string> DataDirectories,
     ReadDataConfig ReadData,
-    ChartSettings ChartSettings);
+    ChartSettings ChartSettings,
+    int MenuTimeoutSeconds = 5,
+    RunMode RunMode = RunMode.Interactive,
+    int SingleTraderCount = 1,
+    string StrategyFile = "");
+
+public enum RunMode
+{
+    Interactive,
+    Automatic
+}
 
 public sealed record ChartSettings
 {
@@ -25,6 +35,7 @@ public sealed record ChartProviders
 
 public sealed record LightweightChartsSettings
 {
+    public int OpenBrowser { get; init; } = 1;
     public int ShowWatermark { get; init; }
 }
 

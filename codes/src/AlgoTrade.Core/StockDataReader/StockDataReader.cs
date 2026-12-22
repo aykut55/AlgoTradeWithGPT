@@ -63,6 +63,7 @@ namespace AlgoTrade.Core.StockDataReader
             _data.Clear();
         }
 
+        //Aykut Boorkmark 047 - Dosyadaki üst bilgileri ayrıştır.
         public ConcurrentDictionary<string, string> ReadMetaData(string filePath)
         {
             if (!File.Exists(filePath))
@@ -112,10 +113,12 @@ namespace AlgoTrade.Core.StockDataReader
             }
 
             IsMetaDataRead = true;
+            //Aykut Boorkmark 048 - Üst bilgi hazır olduğunda Program metoduna bildir.
             OnReadMetaData?.Invoke(this, _metaData);
             return _metaData;
         }
 
+        //Aykut Boorkmark 051 - Paralel CSV okumasını başlat.
         public List<StockData> ReadDataFast(string filePath, FilterMode mode = FilterMode.All, int n1 = 0, int n2 = 0, DateTime? dt1 = null, DateTime? dt2 = null)
         {
             if (!File.Exists(filePath))
@@ -136,9 +139,11 @@ namespace AlgoTrade.Core.StockDataReader
 
                     try
                     {
+                        //Aykut Boorkmark 052 - Her geçerli satırı StockData nesnesine dönüştür.
                         bag.Add(CreateStockData(parts, culture));
                         var count = Interlocked.Increment(ref processedCount);
                         if (count % 1000 == 0)
+                            //Aykut Boorkmark 054 - Her 1000 kayıtta ilerleme bildir.
                             OnProgress?.Invoke(this, count, false);
                     }
                     catch (FormatException)
@@ -148,11 +153,13 @@ namespace AlgoTrade.Core.StockDataReader
                 });
 
             var sorted = bag.ToList();
+            //Aykut Boorkmark 056 - Barları sırala ve filtreyi uygula.
             sorted.Sort((x, y) => x.Id.CompareTo(y.Id));
 
             var filtered = ApplyFilter(sorted, mode, n1, n2, dt1, dt2);
             _data = filtered;
             // IsDataRead = true;  // [MarketDataProvider] _data.Count > 0 oldugu icin otomatik true olur
+            //Aykut Boorkmark 057 - Son sayıyı bildir, ardından OnReadData çağır.
             OnProgress?.Invoke(this, filtered.Count, true);
             OnReadData?.Invoke(this, filtered, _stopwatch.ElapsedMilliseconds);
             return filtered;
@@ -305,6 +312,7 @@ namespace AlgoTrade.Core.StockDataReader
             _data.Clear();
         }
 
+        //Aykut Boorkmark 053 - CSV alanlarından bir bar oluştur.
         private static StockData CreateStockData(string[] parts, CultureInfo culture)
         {
             var dateTimePart = parts[1];

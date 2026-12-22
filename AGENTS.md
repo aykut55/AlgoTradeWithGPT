@@ -6,6 +6,8 @@ Bu projede tüm metin dosyalarında Windows satır sonu (CRLF, `\r\n`) kullan. Y
 
 Kullanıcı `refProje` dediğinde `D:\Aykut\Projects\AlgoTrade` dizinini kastediyor. “refProjeye bak” dediğinde bu dizindeki proje kodlarını incele.
 
+refProje hakkındaki soruları yanıtlarken önce [refProje kaynak haritasını](docs/design/refProje/README.md) ve ilgili Markdown bölümünü kullan. Kullanıcı doğrudan kodu incelemeyi isterse veya belge eksikse, kaynak değişmişse ya da ayrıntı belirsizse ilgili koddan doğrula. Doğrulanan farkları ilgili belgeye işle. refProje ile AlgoTradeWithGPT davranışlarını ayrı belirt.
+
 Güncel odak `D:\Aykut\Projects\AlgoTrade\src\AlgoTrade.Core` dizini ve alt klasörleridir. Kullanıcı başka bir hedef belirtmeden “bak” veya “refProjeye bak” dediğinde önce burada konuyla ilgili sınıfları ve diğer kaynak kodları incele.
 
 ## Geliştirme yaklaşımı
@@ -13,6 +15,8 @@ Güncel odak `D:\Aykut\Projects\AlgoTrade\src\AlgoTrade.Core` dizini ve alt klas
 Kodu bu projede sıfırdan yaz. Gerektiğinde refProje’den ilgili kodları bu projeye kopyala ve mevcut yapıya uyarla.
 
 ## C# kod tercihi
+
+C# kodunda erken return kullanmaktan kaçın. Alternatif çalışma yollarını açık if/else bloklarıyla göster ve mümkün olduğunda metodu tek noktadan sonlandır.
 
 Başlangıçta null olan referans değişkenlerini türün sonuna `?` eklemeden açık türle tanımla. Örneğin `AlgoTrader algoTrader = null;` yaz. Kullanım yerinde `if (algoTrader != null)` ile açık kontrol yap. Bu değişkenlerde `?.` kullanma. Proje genelindeki nullable denetimini koru.
 
@@ -22,17 +26,19 @@ Debug ve Release sürümlerinde aynı hedef kayıtlarını kullan. Kullanıcı D
 
 ## Mimari belgeler
 
+İşlem motoru, stratejiler, göstergeler ve grafik etkileşimi üzerinde çalışırken önce [tasarım kararlarını](docs/design/Trader.md) oku. Kararları, önerileri ve uygulanmış özellikleri ayrı tut.
+
 Mimari değişikliklerden önce `docs/design/README.md` dosyasını incele. Proje bağımlılıkları, sınıf sorumlulukları, çalışma akışı veya mimari kararlar değiştiğinde aynı çalışmada `docs/design` altındaki ilgili belgeleri Türkçe güncelle. Çalışan kod ile henüz uygulanmamış önerileri ayır.
 
 ## Çalışma parametreleri
 
-AppConfig.json değerlerini başlangıç ayarları olarak ele al. Tasarımda, ayarlar yüklendikten sonra kullanıcı seçimi veya çalışma argümanlarıyla belirli değerlerin geçersiz kılınabilmesini gözet. Örneğin refProje'de SingleTraderRunMode kullanıcı seçimine göre sonradan değiştiriliyor.
+Çalışma ve grafik ayarlarını yalnızca AppConfig.json üzerinden yönet. Kullanıcı istemeden komut satırı seçenekleri ekleme. Agent testlerinde ayrı kopyadaki JSON dosyasını düzenleyip aynı derlemeyi argümansız çalıştır. RunMode ve ChartSettings.Enabled bağımsızdır. Kullanıcı girişi beklemeyen testler için AppSettings.RunMode değerini Automatic ve AppSettings.ChartSettings.Enabled değerini 0 yap.
 
 JSON dosyalarında kullanıcının belirlediği bölüm ve alan sırasını koru. AppConfig.json dosyasında tek kök bölüm AppSettings olmalıdır. Tüm ayarlar bu bölümün içinde yer alır. Önce DataDirectories, ardından ReadData gelir. StockDataFile ve okuma filtreleri ReadData içinde yer alır.
 
 ## Yapay zekâ agent'larıyla test
 
-Kullanıcı “agent” dediğinde öncelikle kod geliştiren ve test eden yapay zekâ asistanını kastediyor. Test senaryolarını bağımsız deneyebilmelisin. Hedef, C# kodunu değiştirmeden ve yeniden derlemeden AppConfig.json üzerinden senaryo ve parametreleri seçebilmek. Mevcut derlemeyi çalıştır, logları ve sonuçları beklenen değerlerle karşılaştır, gerekirse ayarları değiştirip tekrar dene. Kullanıcının ayarlarını ve loglarını korumak için testleri ayrı bir kopyada yap. Kodda sabit değerlerin test ayarlarını ezip ezmediğini kontrol et.
+Kullanıcı “agent” dediğinde öncelikle kod geliştiren ve test eden yapay zekâ asistanını kastediyor. Test senaryolarını bağımsız deneyebilmelisin. Hedef, C# kodunu değiştirmeden ve yeniden derlemeden AppConfig.json üzerinden senaryo ve parametreleri seçebilmek. Şimdilik kullanıcı uygulamayı kendisi çalıştırıp logları inceleyecek. Açıkça koşum veya test istemedikçe uygulamayı başlatma. Derlemeyi kontrol edebilirsin. Kullanıcının logdan takip edebileceği kısa ve açıklayıcı kayıtları önceliklendir. Kullanıcının ayarlarını ve loglarını korumak için testleri ayrı bir kopyada yap. Kodda sabit değerlerin test ayarlarını ezip ezmediğini kontrol et.
 
 ## Oturum açılışı ve kapanışı
 

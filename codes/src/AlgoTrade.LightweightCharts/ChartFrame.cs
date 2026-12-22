@@ -7,6 +7,7 @@ namespace AlgoTrade.LightweightCharts;
 internal static class ChartFrame
 {
     // 15'in sütun sırası ve ölçekleri korunur. Her istekte tek bir sabit boyutlu tampon kullanılır.
+    //Aykut Boorkmark 130 - Bar sütunlarını HTTP yanıtına yaz.
     public static async Task WriteAsync(HttpContext context, IReadOnlyList<StockData> bars, int precision)
     {
         if (!BitConverter.IsLittleEndian)

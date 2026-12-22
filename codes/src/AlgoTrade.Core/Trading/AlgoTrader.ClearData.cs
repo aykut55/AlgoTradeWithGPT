@@ -37,6 +37,7 @@ public partial class AlgoTrader
         RemoveSymbolNames(periods);
     }
 
+    //Aykut Boorkmark 034 - Aktif seri ve sembol kayıtlarını bırak.
     public void ClearAllData()
     {
         ClearActiveData();

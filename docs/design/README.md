@@ -1,6 +1,6 @@
 # AlgoTrade mimarisi
 
-[Yapılacaklar](TODO.md)
+[Menü 5 kod akışı](Aykut-05.md) · [Yapılacaklar](TODO.md) · [İşlem motoru kararları](Trader.md) · [refProje kaynak haritası](refProje/README.md)
 
 [Çözüm](../../codes/AlgoTrade.sln) iki uygulamadan ve iki .NET 10 kütüphanesinden oluşur. Aşağıdaki oklar proje bağımlılıklarını gösterir.
 
@@ -17,26 +17,41 @@ flowchart LR
 | [Console / Program.cs](../../codes/AlgoTrade.Console/Program.cs) | Log hedeflerini kaydeder, bir AlgoTrader oluşturur ve kapanışı yönetir. |
 | [LightweightCharts](../../codes/src/AlgoTrade.LightweightCharts/LightweightChartsPlotter.cs) | Bellekteki serileri tarayıcıya sunar. Mum grafiği, gösterge panelleri ve çizimler burada yönetilir. |
 | [WinForms / Program.Main](../../codes/AlgoTrade.WinForms/Program.cs) | Form1 penceresini açar. Henüz AlgoTrader veya loglama kullanmıyor. |
-| [Core / Trading / AlgoTrader](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs) | Tek dosya okur, dizin tarama API’sini sağlar ve yüklenen verileri `Bars` ve `Metadata` üzerinden sunar. Henüz işlem stratejisi çalıştırmıyor. |
+| [Core / Trading / AlgoTrader](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs) | Tek dosya okur, dizin tarama API’sini sağlar ve yüklenen verileri `Bars` ve `Metadata` üzerinden sunar. Seçili stratejinin yüklenmesini ve trader yaşam döngüsünü yönetir. |
+| [Core / Trading / Traders / Trader](../../codes/src/AlgoTrade.Core/Trading/Traders/Trader.cs) | Ortak Data, Init(), Run(int barIndex) ve Terminate() üyelerini tanımlar. |
+| [Core / Trading / Traders / SingleTrader](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs) | Kendi IStrategy nesnesinden her bar için sinyal alır ve sayar. Emir yürütmez. |
 | [Core / Data / DataDirectoryScanner](../../codes/src/AlgoTrade.Core/Data/DataDirectoryScanner.cs) | Verilen dizinleri tarar. Dosya listelerini ayar adına göre saklar. |
 | [Core / Logging / LogManager](../../codes/src/AlgoTrade.Core/Logging/LogManager.cs) | Log kayıtlarını etkin hedeflere dağıtır ve kapanışta hedefleri kapatır. |
 | [Core / Timer / TimeManager](../../codes/src/AlgoTrade.Core/Timer/TimeManager.cs) | Adlandırılmış kronometreleri yönetir. Süreleri milisaniye cinsinden verir. |
 
+## Konsol menüsü
+
+[Program.cs](../../codes/AlgoTrade.Console/Program.cs) logları, AppConfig ve AlgoTrader nesnesini hazırlar. Başlangıç mesajını yeşil yazar. Tek seferlik çalışmayı veya menü döngüsünü seçer. RunMenu içindeki switch her seçimin hangi işlemleri hangi sırayla başlattığını gösterir.
+
+- [MenuManager](../../codes/AlgoTrade.Console/MenuManager.cs) yalnızca menüyü çizer, geri sayımı ve klavye girişini yönetir, seçimi döndürür. Uygulama nesnelerine erişmez.
+- [Program.Data.cs](../../codes/AlgoTrade.Console/Program.Data.cs) aynı Program sınıfının veriyle ilgili bölümüdür. AlgoTrader üzerinden tekli ve çoklu okumaları, konsol olaylarını ve veri kullanım örneklerini içerir.
+- [ChartManager](../../codes/AlgoTrade.Console/ChartManager.cs) sağlayıcı seçimi, veri aktarımı ve grafik gösterimini üstlenir. Grafik bağımlılığı Core projesine taşınmaz.
+
+- Etkileşimli açılışta AppSettings.MenuTimeoutSeconds varsayılan 5 saniyedir. 0 süre sınırını kaldırır. T duraklatır veya devam ettirir. Yazmaya başlayınca sayaç durur. İlk süre dolduğunda veya boş Enter ile 5 seçilir. Menüye dönüşte tekrar sayım yapılmaz. Esc veya 0 çıkış yapar.
+- 1 seçili ReadMode ile veri yükler. 2 ve 5 mevcut SingleTrader sayısını AppSettings.SingleTraderCount değerine tamamlar. 3 ve 6 bir MultipleTrader ekler. 2 ve 3 mevcut veriyi kullanır. 5 ve 6 önce veriyi okur, koşumdan sonra etkinse grafiği açar. 2, 3, 5 ve 6 seçeneklerinde oluşturma sonrasında Configure() tamamlanır. Program.RunTraders() sırasıyla Reset(), Init(), Run() ve Terminate() çağırır. Run() aktif serinin her barını tüm kayıtlı nesnelere iletir. SingleTrader, AppSettings.StrategyFile ile seçilen CSX stratejisini çalıştırır. Yeniden oluşturulan nesneler TraderManager'da kapanışa kadar tutulur.
+- 9c grafik açıksa bellekteki veriyi kullanır. 4, 7, 8, 9 ve 9b henüz uygulanmadığına ilişkin bilgi verir.
+- Menüde veri yeniden okumaya veya kapanışa kadar saklanır. Tek seferlik çalışmada RunOnce sonunda temizlenir. AppSettings.RunMode için Interactive (varsayılan) menüyü gösterir. Automatic menüyü atlar, veriyi bir kez okur ve grafik etkinse örnek temizleme işlemlerinden önce grafiği gösterir. Strateji çalıştırmaz. Çalışma ve grafik ayarları yalnızca AppConfig.json üzerinden seçilir. Yönlendirilmiş girişte seçimler satır satır okunur, sayaç yoktur.
+
 ## Verileri grafikte gösterme
 
-`codes` dizininde `dotnet run --project AlgoTrade.Console` çalıştırılır. `AppSettings.ChartSettings.Enabled` değeri `0` ise veriler okunur ve grafik açılmaz. `1` ise başarılı okumanın ardından `Provider` ile seçilen grafik açılır. `SingleData` ve `SingleSymbolSinglePeriod` için CSV başlığındaki tek periyot seçilir. `SingleSymbolMultiPeriod` için `DefaultPeriod` hem `AlgoTrader.GetData()` tarafından döndürülen aktif seriyi hem de grafiğin başlangıç periyodunu belirler. Değer `Periods` içinde bulunmalıdır. Alan verilmezse ilk periyot kullanılır. Grafikte daha sonra yapılan seçim henüz analizi tetiklemez. Grafik her sembol için bellekteki periyot listesini alır. 12 standart periyot her zaman görünür. Yalnızca seçili sembolde verisi bulunanlar etkinleşir. Standart liste dışındaki yüklü periyotlar da eklenir.
+`codes` dizininde `dotnet run --project AlgoTrade.Console` çalıştırılır. Her iki modda da `AppSettings.ChartSettings.Enabled` değeri `0` ise veriler okunur ve grafik açılmaz. `1` ise başarılı okumanın ardından `Provider` ile seçilen grafik açılır. `SingleData` ve `SingleSymbolSinglePeriod` için CSV başlığındaki tek periyot seçilir. `SingleSymbolMultiPeriod` için `DefaultPeriod` hem `AlgoTrader.GetData()` tarafından döndürülen aktif seriyi hem de grafiğin başlangıç periyodunu belirler. Değer `Periods` içinde bulunmalıdır. Alan verilmezse ilk periyot kullanılır. Grafikte daha sonra yapılan seçim henüz analizi tetiklemez. Grafik her sembol için bellekteki periyot listesini alır. 12 standart periyot her zaman görünür. Yalnızca seçili sembolde verisi bulunanlar etkinleşir. Standart liste dışındaki yüklü periyotlar da eklenir.
 
 - `ChartSettings.Charts` altında her grafik motoru için ayrı bir ayar bölümü bulunur. Yalnızca `LightweightCharts` uygulanmıştır. `DearImGuiBundleDataPlotter` ve `DearPyGuiDataPlotter` gelecekteki ayarlar için ayrılmıştır. Grafik etkinse desteklenmeyen bir motor seçildiğinde hata bildirilir.
 - OHLC yanındaki **Filigran** düğmesi fiyat panelinin ortasındaki yarı saydam sembol ve periyot bilgisini açıp kapatır. Başlangıç görünürlüğünü `ChartSettings.Charts.LightweightCharts.ShowWatermark` belirler. `0` gizli, `1` görünür anlamına gelir. Düğme her zaman görünür. Periyot değiştiğinde filigran güncellenir.
-- `dotnet run --project AlgoTrade.Console -- --no-chart` yalnızca veriyi okur. Tarayıcı ve sunucu açılmaz.
-- `--no-browser` ile sunucu başlatılır ve adres konsola yazılır. Enter ile sunucu durdurulur. Ardından örnek temizleme adımları ve `ClearAllData()` çalışır.
+- Kullanıcı girişi beklemeyen testler için `RunMode` değerini `Automatic`, `ChartSettings.Enabled` değerini `0` yap.
+- `ChartSettings.Charts.LightweightCharts.OpenBrowser` varsayılan olarak 1 değerini alır. Grafik etkin ve bu ayar 0 olduğunda tarayıcı açılmadan sunucu başlatılır ve adres konsola yazılır. Enter ile sunucu durdurulur. Ardından Interactive modunda menüye dönülür. Automatic modunda örnek işlemler tamamlanır, veriler temizlenir ve uygulama kapanır.
 - Sunucu yalnızca 127.0.0.1 üzerinde çalışır. Önce 18765 portu denenir. Doluysa işletim sistemi başka bir port seçer. Çizimler tarayıcının yerel deposunda sembol ve periyoda göre ayrılır. Port veya tarayıcı profili değişirse kayıtlı çizimlere aynı depodan erişilemez.
 - [ChartFrame](../../codes/src/AlgoTrade.LightweightCharts/ChartFrame.cs) bellekteki barları kopya liste oluşturmadan okur. `/bars` üzerinden yalnızca istenen serinin zamanı, OHLC, lot, EMA20, EMA50, RSI ve hacmi sütunlar halinde aktarılır. Periyot değiştirilirken CSV tekrar okunmaz. İzleme listesinde günlük fiyat bilgisi için G serisi yüklenmiş olmalıdır.
 - [Web arayüzü](../../codes/src/AlgoTrade.LightweightCharts/Web/Chart.html) 15-pylightcharts menülerini ve panellerini, 26-tradingview-advanced-drawing projesindeki Lightweight Charts 5.4.0 ve lightweight-charts-drawing 0.11.2 ile kullanır. Dosyalar derlemeye gömülür. Çalışma sırasında Python veya Node.js gerekmez. Pine betiği çalıştırma ve gerçek zamanlı alarm hizmeti yoktur.
 
 ## Merkezi ayarlar ve verinin tekrar kullanımı
 
-[AppConfigLoader.Load](../../codes/src/AlgoTrade.Core/AppConfig/AppConfigLoader.cs) normal başlangıçta ve çoklu sembol modunda JSON dosyasını bir kez okuyup bir [AppConfig](../../codes/src/AlgoTrade.Core/AppConfig/AppConfig.cs) nesnesi oluşturur. Tarayıcıya `appConfig.AppSettings.DataDirectories`, tekli okumaya `ReadData.ReadSingleData`, çoklu okumaya `ReadData.ReadMultipleData` verilir. Komut satırındaki grafik seçenekleri veri okuma modunu değiştirmez.
+[AppConfigLoader.Load](../../codes/src/AlgoTrade.Core/AppConfig/AppConfigLoader.cs) normal başlangıçta ve çoklu sembol modunda JSON dosyasını bir kez okuyup bir [AppConfig](../../codes/src/AlgoTrade.Core/AppConfig/AppConfig.cs) nesnesi oluşturur. Tarayıcıya `appConfig.AppSettings.DataDirectories`, tekli okumaya `ReadData.ReadSingleData`, çoklu okumaya `ReadData.ReadMultipleData` verilir. Grafik ayarları veri okuma modunu değiştirmez.
 
 Bir çalıştırmaya özel değişiklik için `var settings = appConfig.AppSettings.ReadData.ReadSingleData with { N1 = 50 };` kullanılabilir. Bu işlem ilk ayarları ve JSON dosyasını korur. `AppConfigLoader.Load(configPath)` tekrar çağrıldığında yeni ayarlar döner. Mevcut barlar değişmez. Farklı dosyanın veya filtrenin uygulanması için açıkça yeni bir okuma başlatılır.
 
@@ -74,7 +89,7 @@ Uygulama açılırken `AppSettings.ReadData.ReadMode` okunur. JSON değiştirild
 | MultiSymbolSinglePeriod | ReadMultipleData.MultiSymbolSinglePeriod | En az 2 | 1 |
 | MultiSymbolMultiPeriod | ReadMultipleData.MultiSymbolMultiPeriod | En az 2 | En az 2 |
 
-`ReadMode` eksikse `SingleSymbolMultiPeriod` kullanılır. `SingleSymbolSinglePeriod` modunda `GetSingleDataSettings()` sembol ve periyot için `CsvFilesDir` altında tek bir CSV bulur. `SingleData` modunda doğrudan `StockDataFile` kullanılır. Her iki bölüm de kendi filtrelerini kullanır. Diğer üç modda `RunMultipleData()` verilen listelerdeki tüm kombinasyonları okur. Tekrarlar çıkarıldıktan sonra sembol veya periyot sayısı moda uymuyorsa CSV okunmadan hata bildirilir.
+`ReadMode` eksikse `SingleSymbolMultiPeriod` kullanılır. `SingleSymbolSinglePeriod` modunda `GetSingleDataSettings()` sembol ve periyot için `CsvFilesDir` altında tek bir CSV bulur. `SingleData` modunda doğrudan `StockDataFile` kullanılır. Her iki bölüm de kendi filtrelerini kullanır. Diğer üç modda `ReadMultipleData()` verilen listelerdeki tüm kombinasyonları okur. Tekrarlar çıkarıldıktan sonra sembol veya periyot sayısı moda uymuyorsa CSV okunmadan hata bildirilir.
 
 Kod içinden ayar değiştirme örnekleri gerektiğinde kullanılabilir. Aşağıdaki örnekler otomatik çalışmaz.
 
@@ -185,11 +200,15 @@ if (result.Failed == 0 && result.Skipped == 0)
 }
 ```
 
-Bu örnekte iki liste de doludur. Agent arayüzü ve strateji çalıştırma henüz uygulanmadı.
+Bu örnekte iki liste de doludur. Bu örnek yalnızca veri erişimini gösterir.
 
-### Planlanan sınıf: SingleTrader
+### Trader yönetimi ve göstergeler
 
-`SingleTrader` ileride `AlgoTrader` üzerinden çalıştırılacak. Henüz bu projede oluşturulmadı. refProje’deki örnek `Trading/Traders/SingleTrader.cs` dosyasında bulunuyor. Orada `AlgoTrader`, `SingleTrader` nesnesini oluşturup bar döngüsünde `Run(i)` çağırıyor. Yeni sınıfın arayüzü henüz belirlenmedi.
+[StrategyManager](../../codes/src/AlgoTrade.Core/Trading/Strategies/StrategyManager.cs) seçili CSX kodunu derler. [SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx) ilk örnektir. Her trader kendi [IStrategy](../../codes/src/AlgoTrade.Core/Trading/Strategies/IStrategy.cs) örneğini alır. [Stratejilerin yaşam döngüsü](Trader.md) bölümünde davranış ve sınırlar açıklanır.
+
+[TraderManager](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs) her AlgoTrader için bir kez oluşturulur. [SingleTrader](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs) ve [MultipleTrader](../../codes/src/AlgoTrade.Core/Trading/Traders/MultipleTrader.cs) aynı Trader tabanından türetilir. [Tasarım kararları](Trader.md) mevcut API ile gelecek planlarını ayırır.
+
+[IndicatorManager](../../codes/src/AlgoTrade.Core/Trading/Indicators/IndicatorManager.cs) ve C# gösterge sınıfları refProje’den alındı. MA, Trend, Momentum, Volatility, VolumeInd, PriceAction, SupportResistance ve Utils üzerinden hesaplama yapılabilir. [Kaynak üye dizini](refProje/Gostergeler.md) yöntemleri listeler. Grafik ve trader akışları henüz bu yöneticiye bağlanmadı.
 
 ## Ortak loglama kararı
 
