@@ -41,3 +41,7 @@ Yeni oturumda çalışmaya başlamadan önce `docs/SESSION.md` dosyasını oku. 
 Kullanıcı “seni kapatacam”, “seni kapatacağım”, “oturumu kapatıyorum” veya aynı anlamda bir ifade kullandığında, son yanıtı vermeden önce mutlaka `docs/SESSION.md` dosyasını güncelle. Kullanıcının ayrıca hatırlatmasını bekleme. Tarihi, son çalışma noktasını, alınan kararları, güncel ayarları, yapılan testleri ve sonuçlarını, commit edilmemiş çalışmaları ve varsa açık işleri kaydet. Yapılmayan testleri ve henüz uygulanmamış önerileri açıkça ayır.
 
 Dosyayı kaydettikten sonra yeniden oku, son durumu yansıttığını ve CRLF satır sonlarını doğrula. Son yanıtta güncellemeyi kısaca bildir. Kaydetme başarısız olursa sebebini belirt ve oturum özetini yanıtta paylaş.
+
+## Git işlemleri
+
+Commitleri her zaman kullanıcı atar. Asistan commit atmaz. İstendiğinde dosyaları stage alanına ekler ve commit açıklamasını edilgen dilde hazırlar.
