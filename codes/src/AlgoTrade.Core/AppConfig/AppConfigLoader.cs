@@ -18,8 +18,44 @@ public static class AppConfigLoader
 
         var settings = config.RootElement.GetProperty("AppSettings");
         var directories = ReadDirectories(settings.GetProperty("DataDirectories"), configPath);
-        var readData = ReadSettings(settings.GetProperty("ReadData"));
-        return new AppConfig(new AppSettings(directories, readData));
+        var readData = settings.GetProperty("ReadData");
+        var mode = ReadMode.SingleSymbolSinglePeriod;
+        if (readData.TryGetProperty("ReadMode", out var value))
+        {
+            if (value.ValueKind != JsonValueKind.String ||
+                !Enum.TryParse(value.GetString(), ignoreCase: true, out mode) ||
+                !Enum.IsDefined(mode) || !mode.ToString().Equals(value.GetString(), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"ReadData.ReadMode must be one of: {string.Join(", ", Enum.GetNames<ReadMode>())}.");
+        }
+
+        var singleProfiles = readData.GetProperty("ReadSingleData");
+        var single = new ReadSingleDataConfig(
+            ReadSingleSettings(singleProfiles.GetProperty("SingleData")),
+            ReadSymbolSettings(singleProfiles.GetProperty("SingleSymbolSinglePeriod")));
+
+        var profiles = readData.GetProperty("ReadMultipleData");
+        var multipleMode = mode is ReadMode.SingleData or ReadMode.SingleSymbolSinglePeriod
+            ? ReadMode.MultiSymbolMultiPeriod : mode;
+        var multiple = ReadMultipleSettings(profiles.GetProperty(multipleMode.ToString()), multipleMode);
+
+        ValidateSelection(multipleMode, multiple);
+
+        return new AppConfig(new AppSettings(directories, new ReadDataConfig(mode, single, multiple)));
+    }
+
+    private static void ValidateSelection(ReadMode mode, ReadMultipleDataSettings settings)
+    {
+        int symbols = settings.Symbols.Count;
+        int periods = settings.Periods.Count;
+        if (mode == ReadMode.SingleSymbolMultiPeriod && symbols != 1)
+            throw new InvalidDataException($"{mode} requires exactly one symbol in ReadMultipleData.{mode}.Symbols.");
+        if (mode != ReadMode.SingleSymbolMultiPeriod && symbols < 2)
+            throw new InvalidDataException($"{mode} requires at least two distinct symbols in ReadMultipleData.{mode}.Symbols.");
+
+        if (mode == ReadMode.MultiSymbolSinglePeriod && periods != 1)
+            throw new InvalidDataException($"{mode} requires exactly one period in ReadMultipleData.{mode}.Periods.");
+        if (mode != ReadMode.MultiSymbolSinglePeriod && periods < 2)
+            throw new InvalidDataException($"{mode} requires at least two distinct periods in ReadMultipleData.{mode}.Periods.");
     }
 
     private static IReadOnlyDictionary<string, string> ReadDirectories(JsonElement data, string configPath)
@@ -43,15 +79,51 @@ public static class AppConfigLoader
         return paths.AsReadOnly();
     }
 
-    private static ReadDataSettings ReadSettings(JsonElement data)
+    private static ReadDataSettings ReadSingleSettings(JsonElement data)
     {
         var file = data.GetProperty("StockDataFile").GetString();
         if (string.IsNullOrWhiteSpace(file))
-            throw new InvalidDataException("AppSettings.ReadData.StockDataFile is required.");
+            throw new InvalidDataException("AppSettings.ReadData.ReadSingleData.SingleData.StockDataFile is required.");
 
+        var (mode, n1, n2, dt1, dt2) = ReadFilters(data, "ReadData.ReadSingleData.SingleData");
+        return new ReadDataSettings(file, mode, n1, n2, dt1, dt2);
+    }
+
+    private static SingleSymbolSettings ReadSymbolSettings(JsonElement data)
+    {
+        var symbol = data.GetProperty("Symbol").GetString();
+        var period = data.GetProperty("Period").GetString();
+        if (string.IsNullOrWhiteSpace(symbol) || string.IsNullOrWhiteSpace(period))
+            throw new InvalidDataException("ReadSingleData.SingleSymbolSinglePeriod requires Symbol and Period.");
+
+        var (mode, n1, n2, dt1, dt2) = ReadFilters(data, "ReadData.ReadSingleData.SingleSymbolSinglePeriod");
+        return new SingleSymbolSettings(symbol.Trim(), StockPeriod.Normalize(period.Trim()), mode, n1, n2, dt1, dt2);
+    }
+
+    private static ReadMultipleDataSettings ReadMultipleSettings(JsonElement data, ReadMode readMode)
+    {
+        var section = $"ReadData.ReadMultipleData.{readMode}";
+        var symbols = ReadList(data, section, "Symbols").Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var periods = ReadList(data, section, "Periods").Select(StockPeriod.Normalize).Distinct().ToArray();
+        var (mode, n1, n2, dt1, dt2) = ReadFilters(data, section);
+        return new ReadMultipleDataSettings(symbols, periods, mode, n1, n2, dt1, dt2);
+    }
+
+    private static string[] ReadList(JsonElement data, string section, string key)
+    {
+        var values = data.GetProperty(key).Deserialize<string[]>();
+        if (values == null || values.Length == 0 || values.Any(string.IsNullOrWhiteSpace))
+            throw new InvalidDataException($"{section}.{key} requires a non-empty list.");
+
+        return values.Select(value => value.Trim()).ToArray();
+    }
+
+    private static (FilterMode Mode, int N1, int N2, DateTime? Dt1, DateTime? Dt2)
+        ReadFilters(JsonElement data, string section)
+    {
         var name = data.TryGetProperty("FilterMode", out var filter) ? filter.GetString() : "All";
         if (!Enum.TryParse<FilterMode>(name, true, out var mode) || !Enum.IsDefined(mode))
-            throw new InvalidDataException($"Invalid ReadData.FilterMode: {name}");
+            throw new InvalidDataException($"Invalid {section}.FilterMode: {name}");
 
         DateTime ReadDate(string key) => DateTime.ParseExact(
             data.GetProperty(key).GetString() ?? "", "yyyy.MM.dd HH:mm:ss", CultureInfo.InvariantCulture);
@@ -63,8 +135,8 @@ public static class AppConfigLoader
         DateTime? dt2 = mode is FilterMode.BeforeDateTime or FilterMode.DateTimeRange ? ReadDate("Dt2") : null;
 
         if (n1 < 0 || (mode == FilterMode.IndexRange && n2 < n1) || dt2 < dt1)
-            throw new InvalidDataException($"Invalid ReadData range for {mode}.");
+            throw new InvalidDataException($"Invalid {section} range for {mode}.");
 
-        return new ReadDataSettings(file, mode, n1, n2, dt1, dt2);
+        return (mode, n1, n2, dt1, dt2);
     }
 }

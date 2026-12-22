@@ -27,73 +27,18 @@ internal static class Program
 
             algoTrader = new AlgoTrader(appConfig);
 
-            // Önce config ayarlarıyla oku.
-            try
+            var readMode = algoTrader.Settings.ReadData.ReadMode;
+            switch (readMode)
             {
-                var settings = algoTrader.Settings.ReadData;
-
-                if (ReadSingleData(settings))
-                    UseSingleSample();
-                else
-                    Environment.ExitCode = 1;
-            }
-            finally
-            {
-                algoTrader.ClearAllData();
-            }
-
-            // Ardından THYAO için son 1000 barı oku.
-            try
-            {
-                var settings = algoTrader.Settings.ReadData with
-                {
-                    StockDataFile = @"C:\data\csvFiles\IMKBH\05\THYAO.csv",
-                    Mode = StockDataReader.FilterMode.LastN,
-                    N1 = 1000
-                };
-
-                if (ReadSingleData(settings))
-                    UseSingleSample();
-                else
-                    Environment.ExitCode = 1;
-            }
-            finally
-            {
-                algoTrader.ClearAllData();
-            }
-
-            // Çoklu okuma: önce config filtrelerini kullan.
-            try
-            {
-                var settings = algoTrader.Settings.ReadData;
-
-                if (ReadMultipleData(settings))
-                    UseMultipleSample();
-                else
-                    Environment.ExitCode = 1;
-            }
-            finally
-            {
-                algoTrader.ClearAllData();
-            }
-
-            // Her sembol ve periyot için son 1000 barı oku.
-            try
-            {
-                var settings = algoTrader.Settings.ReadData with
-                {
-                    Mode = StockDataReader.FilterMode.LastN,
-                    N1 = 1000
-                };
-
-                if (ReadMultipleData(settings))
-                    UseMultipleSample();
-                else
-                    Environment.ExitCode = 1;
-            }
-            finally
-            {
-                algoTrader.ClearAllData();
+                case ReadMode.SingleData:
+                case ReadMode.SingleSymbolSinglePeriod:
+                    RunSingleData();
+                    break;
+                case ReadMode.SingleSymbolMultiPeriod:
+                case ReadMode.MultiSymbolSinglePeriod:
+                case ReadMode.MultiSymbolMultiPeriod:
+                    RunMultipleData();
+                    break;
             }
         }
         catch (Exception ex)
@@ -138,6 +83,40 @@ internal static class Program
     }
 
     #endregion
+
+    private static void RunSingleData()
+    {
+        try
+        {
+            var settings = algoTrader.GetSingleDataSettings();
+
+            if (ReadSingleData(settings))
+                UseSingleSample();
+            else
+                Environment.ExitCode = 1;
+        }
+        finally
+        {
+            algoTrader.ClearAllData();
+        }
+    }
+
+    private static void RunMultipleData()
+    {
+        try
+        {
+            var settings = algoTrader.Settings.ReadData.ReadMultipleData;
+
+            if (ReadMultipleData(settings))
+                UseMultipleSample();
+            else
+                Environment.ExitCode = 1;
+        }
+        finally
+        {
+            algoTrader.ClearAllData();
+        }
+    }
 
     private static bool ReadSingleData(ReadDataSettings settings)
     {
@@ -187,11 +166,11 @@ internal static class Program
         }*/
     }
 
-    private static bool ReadMultipleData(ReadDataSettings settings)
+    private static bool ReadMultipleData(ReadMultipleDataSettings settings)
     {
         // Çoklu sembol ve periyot okuma
-        var symbols = new List<string> { "VIP-X030-T", "THYAO", "GARAN" };
-        var periods = new List<string> { "01", "05", "10", "15", "20", "30", "60", "120", "240", "G", "H", "A" };
+        var symbols = settings.Symbols;
+        var periods = settings.Periods;
 
         var files = algoTrader.ScanFiles(symbols, periods, skipMissing: true);
         int expected = symbols.Count * periods.Count;
@@ -199,7 +178,7 @@ internal static class Program
 
         foreach (var file in files)
         {
-            var fileSettings = settings with { StockDataFile = file.FullName };
+            var fileSettings = settings.ForFile(file.FullName);
             try
             {
                 var reader = algoTrader.ReadData(fileSettings, OnReadMetaData, OnProgress, OnReadData);

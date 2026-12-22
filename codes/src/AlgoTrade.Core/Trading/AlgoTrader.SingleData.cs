@@ -14,13 +14,24 @@ public partial class AlgoTrader
         public void DetachBars() => _data = [];
     }
 
+    public ReadDataSettings GetSingleDataSettings()
+    {
+        var readData = Settings.ReadData;
+        if (readData.ReadMode != Configuration.ReadMode.SingleSymbolSinglePeriod)
+            return readData.ReadSingleData.SingleData;
+
+        var settings = readData.ReadSingleData.SingleSymbolSinglePeriod;
+        var file = ScanFiles([settings.Symbol], [settings.Period]).Single();
+        return settings.ForFile(file.FullName);
+    }
+
     public void LoadData(string stockDataFile = "")
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var settings = Settings.ReadData;
-        if (stockDataFile != "")
-            settings = settings with { StockDataFile = stockDataFile };
+        var settings = stockDataFile == ""
+            ? GetSingleDataSettings()
+            : Settings.ReadData.ReadSingleData.SingleData with { StockDataFile = stockDataFile };
 
         SetData(LoadedStockData.Empty);
         var reader = ReadData(settings);

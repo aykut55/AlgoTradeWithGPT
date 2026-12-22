@@ -21,9 +21,9 @@ flowchart LR
 
 ## Merkezi ayarlar ve verinin tekrar kullanımı
 
-[AppConfigLoader.Load](../../codes/src/AlgoTrade.Core/AppConfig/AppConfigLoader.cs) normal başlangıçta ve çoklu sembol modunda JSON dosyasını bir kez okuyup bir [AppConfig](../../codes/src/AlgoTrade.Core/AppConfig/AppConfig.cs) nesnesi oluşturur. Tarayıcıya `appConfig.AppSettings.DataDirectories`, okuyucuya `appConfig.AppSettings.ReadData` verilir. Komut satırı yönlendirmesi devre dışıdır.
+[AppConfigLoader.Load](../../codes/src/AlgoTrade.Core/AppConfig/AppConfigLoader.cs) normal başlangıçta ve çoklu sembol modunda JSON dosyasını bir kez okuyup bir [AppConfig](../../codes/src/AlgoTrade.Core/AppConfig/AppConfig.cs) nesnesi oluşturur. Tarayıcıya `appConfig.AppSettings.DataDirectories`, tekli okumaya `ReadData.ReadSingleData`, çoklu okumaya `ReadData.ReadMultipleData` verilir. Komut satırı yönlendirmesi devre dışıdır.
 
-Bir çalıştırmaya özel değişiklik için `var settings = appConfig.AppSettings.ReadData with { N1 = 50 };` kullanılabilir. Bu işlem ilk ayarları ve JSON dosyasını korur. `AppConfigLoader.Load(configPath)` tekrar çağrıldığında yeni ayarlar döner. Mevcut barlar değişmez. Farklı dosyanın veya filtrenin uygulanması için açıkça yeni bir okuma başlatılır.
+Bir çalıştırmaya özel değişiklik için `var settings = appConfig.AppSettings.ReadData.ReadSingleData with { N1 = 50 };` kullanılabilir. Bu işlem ilk ayarları ve JSON dosyasını korur. `AppConfigLoader.Load(configPath)` tekrar çağrıldığında yeni ayarlar döner. Mevcut barlar değişmez. Farklı dosyanın veya filtrenin uygulanması için açıkça yeni bir okuma başlatılır.
 
 Aynı bar listesini `StockDataReader` ve [LoadedStockData](../../codes/src/AlgoTrade.Core/Data/LoadedStockData.cs) paylaşır. `AlgoTrader.SetData(reader, settings)` yalnızca metadata sözlüğünü kopyalar. `Bars` listeyi salt okunur gösterir. `AlgoTrader` yeni okuma ve kapanış öncesinde kendi iç okuyucusunu paylaşılan listeden ayırır. Okuyucunun listesini doğrudan değiştirmek veya okuyucuda `Clear()` ya da `Dispose()` çağırmak paylaşılan veriyi etkiler. Bağımsız bir kopya istenirse çağıran kod `Bars.ToList()` kullanabilir.
 
@@ -49,84 +49,38 @@ Bu örnekte ikinci bir CSV okuması yapılmaz. Ayrı uygulama çalıştırmalar�
 
 ### Okuma metotları ve periyotlar
 
-`Main()` önce config ayarlarıyla tek dosyayı, sonra THYAO’nun 5 dakikalık son 1.000 barını okur. Çoklu okuma önce config filtreleriyle çalışır. Ardından aynı dosyalar `LastN` ve `N1 = 1000` ile tekrar okunur. Daha kısa serilerde mevcut barların tamamı alınır.
+Uygulama açılırken `AppSettings.ReadData.ReadMode` okunur. JSON değiştirildikten sonra uygulamayı yeniden başlatmak yeterlidir. Tekli ayarlar ve seçilen çoklu ayarlar başlangıçta doğrulanır. Tekli modda çoklu okuma için varsayılan ayarlar `MultiSymbolMultiPeriod` bölümünden alınır. Yalnızca seçilen akışın CSV dosyaları okunur.
+
+| ReadMode | Ayar bölümü | Sembol | Periyot |
+| --- | --- | --- | --- |
+| SingleData | ReadSingleData.SingleData | 1 | 1 |
+| SingleSymbolSinglePeriod | ReadSingleData.SingleSymbolSinglePeriod | 1 | 1 |
+| SingleSymbolMultiPeriod | ReadMultipleData.SingleSymbolMultiPeriod | 1 | En az 2 |
+| MultiSymbolSinglePeriod | ReadMultipleData.MultiSymbolSinglePeriod | En az 2 | 1 |
+| MultiSymbolMultiPeriod | ReadMultipleData.MultiSymbolMultiPeriod | En az 2 | En az 2 |
+
+Alan eksikse `SingleSymbolSinglePeriod` kullanılır. Bu modda `GetSingleDataSettings()` sembol ve periyot için `CsvFilesDir` altında tek bir CSV bulur. `SingleData` modunda doğrudan `StockDataFile` kullanılır. Her iki bölüm de kendi filtrelerini kullanır. Diğer üç modda `RunMultipleData()` verilen listelerdeki tüm kombinasyonları okur. Tekrarlar çıkarıldıktan sonra sembol veya periyot sayısı moda uymuyorsa CSV okunmadan hata bildirilir.
+
+Kod içinden ayar değiştirme örnekleri gerektiğinde kullanılabilir. Aşağıdaki örnekler otomatik çalışmaz.
 
 ```csharp
-AppConfig appConfig = LoadConfig();
-algoTrader = new AlgoTrader(appConfig);
-// Önce config ayarlarıyla oku.
-try
+var single = algoTrader.Settings.ReadData.ReadSingleData.SingleData with
 {
-    var settings = algoTrader.Settings.ReadData;
+    StockDataFile = @"C:\data\csvFiles\IMKBH\05\THYAO.csv",
+    Mode = StockDataReader.FilterMode.LastN,
+    N1 = 1000
+};
 
-    if (ReadSingleData(settings))
-        UseSingleSample();
-    else
-        Environment.ExitCode = 1;
-}
-finally
+var multiple = algoTrader.Settings.ReadData.ReadMultipleData with
 {
-    algoTrader.ClearAllData();
-}
-
-// Ardından THYAO için son 1000 barı oku.
-try
-{
-    var settings = algoTrader.Settings.ReadData with
-    {
-        StockDataFile = @"C:\data\csvFiles\IMKBH\05\THYAO.csv",
-        Mode = StockDataReader.FilterMode.LastN,
-        N1 = 1000
-    };
-
-    if (ReadSingleData(settings))
-        UseSingleSample();
-    else
-        Environment.ExitCode = 1;
-}
-finally
-{
-    algoTrader.ClearAllData();
-}
-
-// Çoklu okuma: önce config filtrelerini kullan.
-try
-{
-    var settings = algoTrader.Settings.ReadData;
-
-    if (ReadMultipleData(settings))
-        UseMultipleSample();
-    else
-        Environment.ExitCode = 1;
-}
-finally
-{
-    algoTrader.ClearAllData();
-}
-
-// Her sembol ve periyot için son 1000 barı oku.
-try
-{
-    var settings = algoTrader.Settings.ReadData with
-    {
-        Mode = StockDataReader.FilterMode.LastN,
-        N1 = 1000
-    };
-
-    if (ReadMultipleData(settings))
-        UseMultipleSample();
-    else
-        Environment.ExitCode = 1;
-}
-finally
-{
-    algoTrader.ClearAllData();
-}
+    Mode = StockDataReader.FilterMode.LastN,
+    N1 = 1000
+};
 ```
 
 Tekli okuma veriyi aktardığında başarılıdır. Çoklu okuma `ScanFiles(symbols, periods, skipMissing: true)` çağrısıyla eksik dosyaları loglar ve bulunan dosyaları işler. Her dosyada sembol ve periyot kontrol edilir. Tüm seriler hazırsa `UseMultipleSample()` çalışır. Eksik veya boş seri varsa çıkış kodu 1 olur. Her iki akışta da `finally` veriyi temizler.
 
-Tekli okuma için `with` kullanılarak yalnızca dosya yolu, filtre modu ve bar sayısı değiştirilir. JSON ve çoklu okuma ayarları korunur. Config değerlerini doğrudan kullanmak için `ReadSingleData(algoTrader.Settings.ReadData)` çağrılır. `algoTrader.LoadData(dosyaYolu)` yalnızca o çağrıda yolu değiştirir. `ScanFiles` yalnızca `CsvFilesDir` altında dosyaları bulur. `foreach` döngüsünde `ReadData` okuyucuyu hazırlar, `SetData` hazır seriyi belleğe ekler. `ReadData` önceki serileri temizlemez. Her sembol için istenen periyotları listedeki sırayla işler. Periyot verilmezse her sembolün bulunan tüm periyotları seçilir. Tüm dosyalara `ReadData` filtreleri uygulanır. `ReadSingleData(settings)` tek dosyayı okur. `UseSingleSample()` aktif seriyi gösterir. `ClearAllData()` sonrasında döngü seçilen tüm dosyaları yeniden okur.
+Tekli okuma için `with` kullanılarak yalnızca dosya yolu, filtre modu ve bar sayısı değiştirilir. JSON ve çoklu okuma ayarları korunur. Config değerlerini doğrudan kullanmak için `ReadSingleData(algoTrader.GetSingleDataSettings())` çağrılır. `algoTrader.LoadData(dosyaYolu)` yalnızca o çağrıda yolu değiştirir. `ScanFiles` yalnızca `CsvFilesDir` altında dosyaları bulur. `foreach` döngüsünde `ReadData` okuyucuyu hazırlar, `SetData` hazır seriyi belleğe ekler. `ReadData` önceki serileri temizlemez. Her sembol için istenen periyotları listedeki sırayla işler. Periyot verilmezse her sembolün bulunan tüm periyotları seçilir. Çoklu okumada her dosyaya `ReadMultipleData` filtreleri uygulanır. `ReadSingleData(settings)` tek dosyayı okur. `UseSingleSample()` aktif seriye erişir. `ClearAllData()` sonrasında döngü seçilen tüm dosyaları yeniden okur.
 
 Liste yüklemesi önceki seçimi değiştirir. Seçilen tüm sembol ve periyotlar bellekte birlikte tutulur. Parametresiz `GetData()` son başarılı seriyi döndürür. Ayrı bir metot olan `LoadAllSymbols` tüm CSV dosyalarını sırayla işler ve her turda önceki seriyi bırakır.
 
@@ -171,15 +125,17 @@ Dosya başına işlem yaparken sonuçları kaydettikten sonra `ClearAllData()` �
 
 ## İş akışının merkezi
 
-`Main()` içinde `LoadConfig()` bir `AppConfig` döndürür. `AlgoTrader` aynı nesneyi alır. `ReadSingleData(settings)` ve `ReadMultipleData(settings)` ortak ayarları `algoTrader.Settings.ReadData` üzerinden okur. Önce `algoTrader.ReadData(settings, OnReadMetaData, OnProgress, OnReadData)` çağrılır. Veri hazırsa `SetData(stockDataReader, settings)` barları, başlık bilgilerini ve okuma ayarlarını saklar. Çoklu okuma örneğinde `ScanFiles()` sonrasında her yeni dosya için aynı okuma ve aktarma adımları uygulanır. Tek dosya akışı dizinleri taramaz. `LoadAllSymbols` içinde `ScanInputFiles()` yalnızca CSV kökünü tarar.
+`Main()` içinde `LoadConfig()` bir `AppConfig` döndürür. `AlgoTrader` aynı nesneyi alır. `ReadSingleData(settings)` için `algoTrader.GetSingleDataSettings()`, `ReadMultipleData(settings)` için `algoTrader.Settings.ReadData.ReadMultipleData` kullanılır. Önce `algoTrader.ReadData(settings, OnReadMetaData, OnProgress, OnReadData)` çağrılır. Veri hazırsa `SetData(stockDataReader, settings)` barları, başlık bilgilerini ve okuma ayarlarını saklar. Çoklu okuma örneğinde `ScanFiles()` sonrasında her yeni dosya için aynı okuma ve aktarma adımları uygulanır. `SingleData` dizinleri taramaz. `LoadAllSymbols` içinde `ScanInputFiles()` yalnızca CSV kökünü tarar.
 
 Tarayıcı her kök dizini ve alt klasörlerini tarar. Dosyaların adını ve tam yolunu saklar. Aynı adı taşıyan farklı dosyalar korunur. Bağlantılar takip edilmez. Tüm taramalar tamamlanınca yeni listeler birlikte yayımlanır. Başlangıç taraması başarısız olursa hata kaydedilir ve uygulama kapanır.
 
 ### Sembol verilerinin konumu
 
-[AppConfig.json](../../codes/inputs/configs/appConfig/AppConfig.json) dosyasının tek kök bölümü `AppSettings` olur. Bu bölümde önce `DataDirectories`, ardından `ReadData` gelir. `AppSettings.DataDirectories` altında adı `Dir` ile biten her ayar bir tarama köküdür. `CsvFilesDir` ve `ConfigDir` zorunludur.
+[AppConfig.json](../../codes/inputs/configs/appConfig/AppConfig.json) dosyasının tek kök bölümü `AppSettings` olur. Bu bölümde önce `DataDirectories`, ardından `ReadData` bulunur. `ReadData` içinde `ReadMode` seçimi ile `ReadSingleData` ve `ReadMultipleData` bölümleri yer alır. `AppSettings.DataDirectories` altında adı `Dir` ile biten her ayar bir tarama köküdür. `CsvFilesDir` ve `ConfigDir` zorunludur.
 
-`AppSettings.ReadData.StockDataFile` tek dosya modunda okunacak veri dosyasını belirtir. Başlangıç değeri `C:\data\csvFiles\VIP\05\VIP-X030-T.csv`. Aynı bölümde `FilterMode` varsayılan olarak `All` değerini alır. `N1` ve `N2` bar sayısı veya indeks aralığı, `Dt1` ve `Dt2` tarih sınırları için kullanılır. Filtre açıklamaları geçerli JSON metin alanları olarak `Comment1` ile `Comment6` arasında tutulur. Merkezi yükleyicinin hazırladığı [ReadDataSettings](../../codes/src/AlgoTrade.Core/Data/ReadDataSettings.cs) nesnesini `AlgoTrader`, `AppSettings` üzerinden alır. `AlgoTrader.ReadStockData()` tek bir CSV okur. Bu metot başlık ve veri okuma sürelerini ayrı ölçer, ilerlemeyi gösterir. `addHeadTailInfo` açıldığında ilk ve son kayıtları da gösterir. Veri hazırsa `SetData()` ile barlar ve başlık bilgileri birlikte aktarılır.
+Çoklu okuma için `AppSettings.ReadData.ReadMultipleData` altında her çoklu modun kendi bölümü bulunur. Her bölümde `Symbols` ve `Periods` listeleri ile `FilterMode`, `N1`, `N2`, `Dt1` ve `Dt2` yer alır. JSON yüklenirken iki liste de dolu olmalıdır. Sembol ve periyot tekrarları kaldırılır. Örneğin `5` ve `05` tek periyot sayılır. `settings.ForFile(file.FullName)` seçilen dosya yolunu bu filtrelerle birleştirir. Tekli okuma ayarları korunur.
+
+`AppSettings.ReadData.ReadSingleData.SingleData.StockDataFile` tek dosya modunda okunacak veri dosyasını belirtir. Başlangıç değeri `C:\data\csvFiles\VIP\05\VIP-X030-T.csv`. Aynı bölümde `FilterMode` varsayılan olarak `All` değerini alır. `N1` ve `N2` bar sayısı veya indeks aralığı, `Dt1` ve `Dt2` tarih sınırları için kullanılır. Filtre açıklamaları geçerli JSON metin alanları olarak `Comment1` ile `Comment6` arasında tutulur. `GetSingleDataSettings()` seçilen tekli mod için [ReadDataSettings](../../codes/src/AlgoTrade.Core/Data/ReadDataSettings.cs) döndürür. `AlgoTrader.ReadStockData()` tek bir CSV okur. Bu metot başlık ve veri okuma sürelerini ayrı ölçer, ilerlemeyi gösterir. `addHeadTailInfo` açıldığında ilk ve son kayıtları da gösterir. Veri hazırsa `SetData()` ile barlar ve başlık bilgileri birlikte aktarılır.
 
 | Ayar | Dizin | İçerik |
 | --- | --- | --- |

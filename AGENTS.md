@@ -33,3 +33,11 @@ JSON dosyalarında kullanıcının belirlediği bölüm ve alan sırasını koru
 ## Yapay zekâ agent'larıyla test
 
 Kullanıcı “agent” dediğinde öncelikle kod geliştiren ve test eden yapay zekâ asistanını kastediyor. Test senaryolarını bağımsız deneyebilmelisin. Hedef, C# kodunu değiştirmeden ve yeniden derlemeden AppConfig.json üzerinden senaryo ve parametreleri seçebilmek. Mevcut derlemeyi çalıştır, logları ve sonuçları beklenen değerlerle karşılaştır, gerekirse ayarları değiştirip tekrar dene. Kullanıcının ayarlarını ve loglarını korumak için testleri ayrı bir kopyada yap. Kodda sabit değerlerin test ayarlarını ezip ezmediğini kontrol et.
+
+## Oturum açılışı ve kapanışı
+
+Yeni oturumda çalışmaya başlamadan önce `docs/SESSION.md` dosyasını oku. Güncel kod, ayarlar ve Git durumuyla karşılaştır. Kullanıcının son değişikliklerini koru.
+
+Kullanıcı “seni kapatacam”, “seni kapatacağım”, “oturumu kapatıyorum” veya aynı anlamda bir ifade kullandığında, son yanıtı vermeden önce mutlaka `docs/SESSION.md` dosyasını güncelle. Kullanıcının ayrıca hatırlatmasını bekleme. Tarihi, son çalışma noktasını, alınan kararları, güncel ayarları, yapılan testleri ve sonuçlarını, commit edilmemiş çalışmaları ve varsa açık işleri kaydet. Yapılmayan testleri ve henüz uygulanmamış önerileri açıkça ayır.
+
+Dosyayı kaydettikten sonra yeniden oku, son durumu yansıttığını ve CRLF satır sonlarını doğrula. Son yanıtta güncellemeyi kısaca bildir. Kaydetme başarısız olursa sebebini belirt ve oturum özetini yanıtta paylaş.

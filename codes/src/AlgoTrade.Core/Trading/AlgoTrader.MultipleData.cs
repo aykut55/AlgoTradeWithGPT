@@ -7,7 +7,7 @@ public partial class AlgoTrader
     public (int Loaded, int Skipped, int Failed) LoadMultipleData(IReadOnlyList<FileInfo> files)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        var settings = Settings.ReadData;
+        var settings = Settings.ReadData.ReadMultipleData;
         var previousSettings = _lastSingleSettings;
         var previousData = GetData();
         SetData(LoadedStockData.Empty);
@@ -15,7 +15,7 @@ public partial class AlgoTrader
         int loaded = 0, skipped = 0, failed = 0;
         foreach (var file in files)
         {
-            var current = settings with { StockDataFile = file.FullName };
+            var current = settings.ForFile(file.FullName);
             try
             {
                 LoadedStockData data;
@@ -62,7 +62,7 @@ public partial class AlgoTrader
             try
             {
                 SetData(LoadedStockData.Empty);
-                var data = ReadSeries(Settings.ReadData with { StockDataFile = file.FullName });
+                var data = ReadSeries(Settings.ReadData.ReadMultipleData.ForFile(file.FullName));
                 if (data.Bars.Count == 0)
                 {
                     skipped++;
