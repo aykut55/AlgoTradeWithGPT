@@ -223,12 +223,13 @@
   <button id="foldOhlc" aria-expanded="true" aria-controls="ohlc" title="Fiyat tablosunu gizle" aria-label="Fiyat tablosunu gizle">OHLC<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 12 5-5 5 5"/></svg></button>
   <button id="toggleWatermark" aria-pressed="false" title="Filigranı göster" aria-label="Filigranı göster">Filigran<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 12 5-5 5 5"/></svg></button>
  <table id="ohlc" aria-label="Mum fiyatları ve önceki kapanışa göre değişim">
-  <thead><tr><th>Tarih / Saat</th><th>Açılış</th><th>Yüksek</th><th>Düşük</th><th>Kapanış</th><th>Değişim</th><th>Değişim %</th></tr></thead>
-  <tbody><tr><td id="ohlcStamp">—</td><td data-short="A">—</td><td data-short="Y">—</td><td data-short="D">—</td><td data-short="K">—</td><td>—</td><td>—</td></tr></tbody>
+  <thead><tr><th>BarIndex</th><th>Tarih / Saat</th><th>Açılış</th><th>Yüksek</th><th>Düşük</th><th>Kapanış</th><th>Değişim</th><th>Değişim %</th></tr></thead>
+  <tbody><tr><td id="ohlcIndex" data-short="#">—</td><td id="ohlcStamp">—</td><td data-short="A">—</td><td data-short="Y">—</td><td data-short="D">—</td><td data-short="K">—</td><td>—</td><td>—</td></tr></tbody>
  </table>
   </div>
  </div>
  <dl id="verticalInfo" hidden>
+  <div><dt>BarIndex</dt><dd></dd></div>
   <div><dt>Tarih</dt><dd></dd></div><div><dt>Saat</dt><dd></dd></div>
   <div><dt>Açılış</dt><dd></dd></div><div><dt>Yüksek</dt><dd></dd></div>
   <div><dt>Düşük</dt><dd></dd></div><div><dt>Kapanış</dt><dd></dd></div>

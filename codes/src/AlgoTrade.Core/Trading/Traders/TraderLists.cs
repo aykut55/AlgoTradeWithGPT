@@ -26,100 +26,122 @@ public sealed partial class TraderLists
     public double InitialCapital => _capital;
 
     // Strateji çağrılmadan önce kapanış fiyatıyla değerlenen pozisyon.
-    public IReadOnlyList<sbyte> BeforeStrategyPositionsList { get; }
-    public IReadOnlyList<double> BeforeStrategyGrossUnrealizedProfitPointsList { get; }
-    public IReadOnlyList<double> BeforeStrategyGrossUnrealizedProfitContractPointsList { get; }
-    public IReadOnlyList<double> BeforeStrategyGrossUnrealizedProfitAmountList { get; }
-    public IReadOnlyList<double> BeforeStrategyGrossUnrealizedProfitPercentList { get; }
-    public IReadOnlyList<double> BeforeStrategyGrossRealizedProfitAmountList { get; }
-    public IReadOnlyList<double> BeforeStrategyTotalCommissionAmountList { get; }
-    public IReadOnlyList<double> BeforeStrategyGrossBalanceAmountList { get; }
-    public IReadOnlyList<double> BeforeStrategyNetBalanceAmountList { get; }
-    public IReadOnlyList<double> BeforeStrategyGrossEquityAmountList { get; }
-    public IReadOnlyList<double> BeforeStrategyNetEquityAmountList { get; }
-    public IReadOnlyList<double> BeforeStrategyGrossBalancePercentList { get; }
-    public IReadOnlyList<double> BeforeStrategyNetBalancePercentList { get; }
-    public IReadOnlyList<double> BeforeStrategyGrossEquityPercentList { get; }
-    public IReadOnlyList<double> BeforeStrategyNetEquityPercentList { get; }
+    public IReadOnlyList<sbyte> BeforeStrategyPositionsList { get; }                   // Strateji öncesi. Gerçek pozisyon yönü (+1 Long, 0 Flat, -1 Short).
+    public IReadOnlyList<double> BeforeStrategyGrossUnrealizedProfitPointsList { get; } // Strateji öncesi. Açık pozisyonun brüt puanı.
+    public IReadOnlyList<double> BeforeStrategyGrossUnrealizedProfitContractPointsList { get; } // Strateji öncesi. Açık brüt puan × kontrat sayısı, çarpan hariç.
+    public IReadOnlyList<double> BeforeStrategyGrossUnrealizedProfitAmountList { get; } // Strateji öncesi. Açık pozisyonun brüt parasal sonucu.
+    public IReadOnlyList<double> BeforeStrategyGrossUnrealizedProfitPercentList { get; } // Strateji öncesi. Açık pozisyonun brüt puanı / giriş fiyatı (%).
+    public IReadOnlyList<double> BeforeStrategyNetUnrealizedProfitPointsList { get; }  // Strateji öncesi. Açık pozisyonun net puanı, giriş komisyonu düşülür.
+    public IReadOnlyList<double> BeforeStrategyNetUnrealizedProfitAmountList { get; }  // Strateji öncesi. Açık pozisyonun net parasal sonucu.
+    public IReadOnlyList<double> BeforeStrategyNetUnrealizedProfitPercentList { get; } // Strateji öncesi. Açık pozisyonun net puanı / giriş fiyatı (%).
+    public IReadOnlyList<double> BeforeStrategyGrossRealizedProfitPointsList { get; }  // Strateji öncesi. Kapanan işlemlerin birikimli brüt puanı.
+    public IReadOnlyList<double> BeforeStrategyGrossRealizedProfitAmountList { get; }  // Strateji öncesi. Kapanan işlemlerin birikimli brüt parasal sonucu.
+    public IReadOnlyList<double> BeforeStrategyGrossRealizedProfitPercentList { get; } // Strateji öncesi. Kapanan işlemlerin brüt tutarı / başlangıç sermayesi (%).
+    public IReadOnlyList<double> BeforeStrategyNetRealizedProfitPointsList { get; }    // Strateji öncesi. Kapanan işlemlerin birikimli net puanı.
+    public IReadOnlyList<double> BeforeStrategyNetRealizedProfitAmountList { get; }    // Strateji öncesi. Kapanan işlemlerin birikimli net parasal sonucu.
+    public IReadOnlyList<double> BeforeStrategyNetRealizedProfitPercentList { get; }   // Strateji öncesi. Kapanan işlemlerin net tutarı / başlangıç sermayesi (%).
+    public IReadOnlyList<double> BeforeStrategyTotalCommissionPointsList { get; }      // Strateji öncesi. Tüm giriş ve çıkış komisyonlarının birikimli puan karşılığı.
+    public IReadOnlyList<double> BeforeStrategyTotalCommissionPercentList { get; }     // Strateji öncesi. Toplam komisyon / başlangıç sermayesi (%).
+    public IReadOnlyList<double> BeforeStrategyGrossReturnPointsList { get; }          // Strateji öncesi. Açık ve kapanmış işlemlerin toplam brüt puanı.
+    public IReadOnlyList<double> BeforeStrategyGrossReturnAmountList { get; }          // Strateji öncesi. Açık pozisyon dahil brüt getiri, başlangıç sermayesi hariç (ilk değer 0).
+    public IReadOnlyList<double> BeforeStrategyGrossReturnAmountPercentList { get; }   // Strateji öncesi. Toplam brüt getiri / başlangıç sermayesi (%).
+    public IReadOnlyList<double> BeforeStrategyNetReturnPointsList { get; }            // Strateji öncesi. Açık ve kapanmış işlemlerin toplam net puanı.
+    public IReadOnlyList<double> BeforeStrategyNetReturnAmountList { get; }            // Strateji öncesi. Komisyon sonrası getiri, başlangıç sermayesi hariç (ilk değer 0).
+    public IReadOnlyList<double> BeforeStrategyNetReturnAmountPercentList { get; }     // Strateji öncesi. Toplam net getiri / başlangıç sermayesi (%).
+    public IReadOnlyList<double> BeforeStrategyTotalCommissionAmountList { get; }      // Strateji öncesi. Başlangıçtan bu bara kadar ödenen toplam komisyon.
+    public IReadOnlyList<double> BeforeStrategyGrossBalanceAmountList { get; }         // Strateji öncesi. Başlangıç sermayesi + gerçekleşmiş brüt sonuç.
+    public IReadOnlyList<double> BeforeStrategyNetBalanceAmountList { get; }           // Strateji öncesi. Brüt bakiye eksi açık pozisyonun girişi dahil tüm komisyonlar.
+    public IReadOnlyList<double> BeforeStrategyGrossEquityAmountList { get; }          // Strateji öncesi. Başlangıç sermayesi + toplam brüt getiri.
+    public IReadOnlyList<double> BeforeStrategyNetEquityAmountList { get; }            // Strateji öncesi. Başlangıç sermayesi + toplam net getiri.
+    public IReadOnlyList<double> BeforeStrategyGrossBalancePercentList { get; }        // Strateji öncesi. Başlangıç sermayesine göre brüt bakiye değişimi (%).
+    public IReadOnlyList<double> BeforeStrategyNetBalancePercentList { get; }          // Strateji öncesi. Başlangıç sermayesine göre net bakiye değişimi (%).
+    public IReadOnlyList<double> BeforeStrategyGrossEquityPercentList { get; }         // Strateji öncesi. Başlangıç sermayesine göre brüt özsermaye değişimi (%).
+    public IReadOnlyList<double> BeforeStrategyNetEquityPercentList { get; }           // Strateji öncesi. Başlangıç sermayesine göre net özsermaye değişimi (%).
 
     // Bar ve yön
-    public IReadOnlyList<int> BarIndexList { get; }
-    public IReadOnlyList<string> DirectionList { get; }
-    public IReadOnlyList<double> ExecutionPriceList { get; }
-    public IReadOnlyList<sbyte> PositionsList { get; }
-    public IReadOnlyList<sbyte> SignalsList { get; }
+    public IReadOnlyList<int> BarIndexList { get; }                                    // Yüklenen serideki sıfır tabanlı bar indeksi.
+    public IReadOnlyList<string> DirectionList { get; }                                // Yön değiştiğinde yeni yönün adı, diğer barlarda boş.
+    public IReadOnlyList<double> ExecutionPriceList { get; }                           // Bu bardaki işlem fiyatı, işlem yoksa 0.
+    public IReadOnlyList<sbyte> PositionsList { get; }                                 // Gerçek pozisyon yönü (+1 Long, 0 Flat, -1 Short).
+    public IReadOnlyList<sbyte> SignalsList { get; }                                   // Son strateji yönü (+1 Al, 0 Flat, -1 Sat).
 
     // İşlem izinleri ve emirler
-    public IReadOnlyList<bool> IsTradeEnabledList { get; }
-    public IReadOnlyList<bool> IsCloseEnabledList { get; }
-    public IReadOnlyList<TradeSignals> OrderCommandList { get; }
-    public IReadOnlyList<OrderStatus> OrderStatusList { get; }
+    public IReadOnlyList<bool> IsTradeEnabledList { get; }                             // Long veya Short açılmasına izin veriliyor mu?
+    public IReadOnlyList<bool> IsCloseEnabledList { get; }                             // Strateji öncesinde kapatılabilecek açık pozisyon var mı?
+    public IReadOnlyList<TradeSignals> OrderCommandList { get; }                       // Stratejinin bu barda ürettiği komut.
+    public IReadOnlyList<OrderStatus> OrderStatusList { get; }                         // Bu bardaki pozisyon geçişi veya pas geçme durumu.
 
     // Açık kâr/zarar ve çıkışlar
-    public IReadOnlyList<double> GrossUnrealizedProfitContractPointsList { get; }
+    public IReadOnlyList<double> GrossUnrealizedProfitContractPointsList { get; }      // Açık brüt puan × kontrat sayısı, çarpan hariç.
 
-    public IReadOnlyList<double> GrossUnrealizedProfitPointsList { get; }
-    public IReadOnlyList<double> GrossUnrealizedProfitAmountList { get; }
-    public IReadOnlyList<double> GrossUnrealizedProfitPercentList { get; }
-    public IReadOnlyList<bool> TakeProfitList { get; }
-    public IReadOnlyList<bool> StopLossList { get; }
-    public IReadOnlyList<double> TrailingStopList { get; }
+    public IReadOnlyList<double> GrossUnrealizedProfitPointsList { get; }              // Açık pozisyonun brüt puanı.
+    public IReadOnlyList<double> GrossUnrealizedProfitAmountList { get; }              // Açık pozisyonun brüt parasal sonucu.
+    public IReadOnlyList<double> GrossUnrealizedProfitPercentList { get; }             // Açık pozisyonun brüt puanı / giriş fiyatı (%).
+    public IReadOnlyList<double> NetUnrealizedProfitPointsList { get; }                // Açık pozisyonun net puanı, giriş komisyonu düşülür.
+    public IReadOnlyList<double> NetUnrealizedProfitAmountList { get; }                // Açık pozisyonun net parasal sonucu.
+    public IReadOnlyList<double> NetUnrealizedProfitPercentList { get; }               // Açık pozisyonun net puanı / giriş fiyatı (%).
+    public IReadOnlyList<bool> TakeProfitList { get; }                                 // Bu barda kâr al sinyaliyle kapanış oldu mu?
+    public IReadOnlyList<bool> StopLossList { get; }                                   // Bu barda zarar kes sinyaliyle kapanış oldu mu?
+    public IReadOnlyList<double> TrailingStopList { get; }                             // İzleyen stop seviyesi, henüz hesaplanmıyor.
 
     // Sayaçlar
-    public IReadOnlyList<int> TradeCountList { get; }
-    public IReadOnlyList<int> BuyCountList { get; }
-    public IReadOnlyList<int> SellCountList { get; }
-    public IReadOnlyList<int> FlatCountList { get; }
-    public IReadOnlyList<int> SkipCountList { get; }
-    public IReadOnlyList<int> ProfitableBarCountList { get; }
-    public IReadOnlyList<int> LosingBarCountList { get; }
+    public IReadOnlyList<int> TradeCountList { get; }                                  // Toplam pozisyon değişimi, ters işlem bir kez sayılır.
+    public IReadOnlyList<int> BuyCountList { get; }                                    // Toplam Long açılışı.
+    public IReadOnlyList<int> SellCountList { get; }                                   // Toplam Short açılışı.
+    public IReadOnlyList<int> FlatCountList { get; }                                   // Toplam Flat durumuna geçiş.
+    public IReadOnlyList<int> SkipCountList { get; }                                   // Toplam pas geçme komutu.
+    public IReadOnlyList<int> ProfitableBarCountList { get; }                          // Açık brüt kârla kapanan bar sayısı.
+    public IReadOnlyList<int> LosingBarCountList { get; }                              // Açık brüt zararla kapanan bar sayısı.
 
     // Miktar ve komisyon
-    public IReadOnlyList<double> ContractCountList { get; }
-    public IReadOnlyList<double> QuantityList { get; }
-    public IReadOnlyList<double> MicroQuantityList { get; }
-    public IReadOnlyList<double> LastQuantityList { get; }
-    public IReadOnlyList<double> LastMicroQuantityList { get; }
-    public IReadOnlyList<double> CommissionQuantityList { get; }
-    public IReadOnlyList<double> CommissionMicroQuantityList { get; }
-    public IReadOnlyList<int> CommissionTradeCountList { get; }
-    public IReadOnlyList<double> CommissionAmountList { get; }
-    public IReadOnlyList<double> TotalCommissionAmountList { get; }
+    public IReadOnlyList<double> ContractCountList { get; }                            // Açık pozisyondaki kontrat sayısı.
+    public IReadOnlyList<double> QuantityList { get; }                                 // Kontrat sayısı × sözleşme çarpanı.
+    public IReadOnlyList<double> MicroQuantityList { get; }                            // Mikro miktar, henüz hesaplanmıyor.
+    public IReadOnlyList<double> LastQuantityList { get; }                             // İşlem barında pozisyonun yeni miktarı, diğer barlarda 0.
+    public IReadOnlyList<double> LastMicroQuantityList { get; }                        // İşlem sonrası mikro miktar, henüz hesaplanmıyor.
+    public IReadOnlyList<double> CommissionQuantityList { get; }                       // Komisyon alınan toplam kontrat sayısı, iki yön dahil.
+    public IReadOnlyList<double> CommissionMicroQuantityList { get; }                  // Komisyona tabi mikro miktar, henüz hesaplanmıyor.
+    public IReadOnlyList<int> CommissionTradeCountList { get; }                        // Ücretlendirilen işlem bacağı sayısı, ters işlem iki kez sayılır.
+    public IReadOnlyList<double> CommissionPointsList { get; }                         // Bu barda ödenen komisyonun puan karşılığı.
+    public IReadOnlyList<double> TotalCommissionPointsList { get; }                    // Tüm giriş ve çıkış komisyonlarının birikimli puan karşılığı.
+    public IReadOnlyList<double> CommissionAmountList { get; }                         // Bu bardaki komisyon tutarı, ters işlemde iki ücret.
+    public IReadOnlyList<double> TotalCommissionAmountList { get; }                    // Başlangıçtan bu bara kadar ödenen toplam komisyon.
 
-    public IReadOnlyList<double> CommissionPercentList { get; }
-    public IReadOnlyList<double> TotalCommissionPercentList { get; }
+    public IReadOnlyList<double> CommissionPercentList { get; }                        // Bu barın komisyonu / başlangıç sermayesi (%).
+    public IReadOnlyList<double> TotalCommissionPercentList { get; }                   // Toplam komisyon / başlangıç sermayesi (%).
 
     // Kapanan işlemlerin birikimli sonucu
-    public IReadOnlyList<double> GrossRealizedProfitPointsList { get; }
-    public IReadOnlyList<double> GrossRealizedProfitContractPointsList { get; }
-    public IReadOnlyList<double> GrossRealizedProfitAmountList { get; }
-    public IReadOnlyList<double> GrossRealizedProfitPercentList { get; }
-    public IReadOnlyList<double> NetRealizedProfitAmountList { get; }
-    public IReadOnlyList<double> NetRealizedProfitPercentList { get; }
+    public IReadOnlyList<double> GrossRealizedProfitPointsList { get; }                // Kapanan işlemlerin birikimli brüt puanı.
+    public IReadOnlyList<double> GrossRealizedProfitContractPointsList { get; }        // Kapanan işlemlerin kontrat sayısıyla ağırlıklandırılmış brüt puan toplamı.
+    public IReadOnlyList<double> GrossRealizedProfitAmountList { get; }                // Kapanan işlemlerin birikimli brüt parasal sonucu.
+    public IReadOnlyList<double> GrossRealizedProfitPercentList { get; }               // Kapanan işlemlerin brüt tutarı / başlangıç sermayesi (%).
+    public IReadOnlyList<double> NetRealizedProfitPointsList { get; }                  // Kapanan işlemlerin birikimli net puanı.
+    public IReadOnlyList<double> NetRealizedProfitAmountList { get; }                  // Kapanan işlemlerin birikimli net parasal sonucu.
+    public IReadOnlyList<double> NetRealizedProfitPercentList { get; }                 // Kapanan işlemlerin net tutarı / başlangıç sermayesi (%).
 
     // Bakiye ve açık pozisyon dahil toplam varlık
-    public IReadOnlyList<double> GrossBalancePercentList { get; }
-    public IReadOnlyList<double> NetBalancePercentList { get; }
-    public IReadOnlyList<double> GrossEquityAmountList { get; }
-    public IReadOnlyList<double> NetEquityAmountList { get; }
-    public IReadOnlyList<double> GrossEquityPercentList => GrossReturnAmountPercentList;
-    public IReadOnlyList<double> NetEquityPercentList => NetReturnAmountPercentList;
+    public IReadOnlyList<double> GrossBalancePercentList { get; }                      // Başlangıç sermayesine göre brüt bakiye değişimi (%).
+    public IReadOnlyList<double> NetBalancePercentList { get; }                        // Başlangıç sermayesine göre net bakiye değişimi (%).
+    public IReadOnlyList<double> GrossEquityAmountList { get; }                        // Başlangıç sermayesi + toplam brüt getiri.
+    public IReadOnlyList<double> NetEquityAmountList { get; }                          // Başlangıç sermayesi + toplam net getiri.
+    public IReadOnlyList<double> GrossEquityPercentList => GrossReturnAmountPercentList; // Başlangıç sermayesine göre brüt özsermaye değişimi (%).
+    public IReadOnlyList<double> NetEquityPercentList => NetReturnAmountPercentList;   // Başlangıç sermayesine göre net özsermaye değişimi (%).
 
     // Brüt bakiye ve getiri
-    public IReadOnlyList<double> GrossBalancePointsList { get; }
-    public IReadOnlyList<double> GrossBalanceAmountList { get; }
-    public IReadOnlyList<double> GrossReturnPointsList { get; }
-    public IReadOnlyList<double> GrossReturnAmountList { get; }
-    public IReadOnlyList<double> GrossReturnPointsPercentList { get; }
-    public IReadOnlyList<double> GrossReturnAmountPercentList { get; }
+    public IReadOnlyList<double> GrossBalancePointsList { get; }                       // Puan bazlı bakiye tanımsız, ayrılmış alan (0).
+    public IReadOnlyList<double> GrossBalanceAmountList { get; }                       // Başlangıç sermayesi + gerçekleşmiş brüt sonuç.
+    public IReadOnlyList<double> GrossReturnPointsList { get; }                        // Açık ve kapanmış işlemlerin toplam brüt puanı.
+    public IReadOnlyList<double> GrossReturnAmountList { get; }                        // Açık pozisyon dahil brüt getiri, başlangıç sermayesi hariç (ilk değer 0).
+    public IReadOnlyList<double> GrossReturnPointsPercentList { get; }                 // Brüt puan yüzdesi tanımsız, ayrılmış alan (0).
+    public IReadOnlyList<double> GrossReturnAmountPercentList { get; }                 // Toplam brüt getiri / başlangıç sermayesi (%).
 
     // Net bakiye ve getiri
-    public IReadOnlyList<double> NetBalancePointsList { get; }
-    public IReadOnlyList<double> NetBalanceAmountList { get; }
-    public IReadOnlyList<double> NetReturnPointsList { get; }
-    public IReadOnlyList<double> NetReturnAmountList { get; }
-    public IReadOnlyList<double> NetReturnPointsPercentList { get; }
-    public IReadOnlyList<double> NetReturnAmountPercentList { get; }
+    public IReadOnlyList<double> NetBalancePointsList { get; }                         // Puan bazlı bakiye tanımsız, ayrılmış alan (0).
+    public IReadOnlyList<double> NetBalanceAmountList { get; }                         // Brüt bakiye eksi açık pozisyonun girişi dahil tüm komisyonlar.
+    public IReadOnlyList<double> NetReturnPointsList { get; }                          // Açık ve kapanmış işlemlerin toplam net puanı.
+    public IReadOnlyList<double> NetReturnAmountList { get; }                          // Komisyon sonrası getiri, başlangıç sermayesi hariç (ilk değer 0).
+    public IReadOnlyList<double> NetReturnPointsPercentList { get; }                   // Net puan yüzdesi tanımsız, ayrılmış alan (0).
+    public IReadOnlyList<double> NetReturnAmountPercentList { get; }                   // Toplam net getiri / başlangıç sermayesi (%).
 
     public TraderLists()
     {
@@ -132,7 +154,6 @@ public sealed partial class TraderLists
         GrossBalancePointsList = zeros;
         GrossReturnPointsPercentList = zeros;
         NetBalancePointsList = zeros;
-        NetReturnPointsList = zeros;
         NetReturnPointsPercentList = zeros;
 
         BeforeStrategyPositionsList = new Series<sbyte>(this, i => (sbyte)BeforeState(i).Direction, Phase.Before);
@@ -141,7 +162,23 @@ public sealed partial class TraderLists
             i => Position.CalculateContractPoints(BarAt(i).BeforeProfitPoints, BeforeState(i).ContractCount), Phase.Before);
         BeforeStrategyGrossUnrealizedProfitAmountList = new Series<double>(this, i => Position.CalculateAmount(BarAt(i).BeforeProfitPoints, BeforeState(i).Quantity), Phase.Before);
         BeforeStrategyGrossUnrealizedProfitPercentList = new Series<double>(this, i => Position.CalculatePercent(BarAt(i).BeforeProfitPoints, BeforeState(i).Price), Phase.Before);
+        BeforeStrategyNetUnrealizedProfitPointsList = new Series<double>(this, i => BarAt(i).BeforeProfitPoints - BeforeState(i).EntryCommissionPoints, Phase.Before);
+        BeforeStrategyNetUnrealizedProfitAmountList = new Series<double>(this, i => BeforeStrategyGrossUnrealizedProfitAmountList[i] - BeforeState(i).EntryCommission, Phase.Before);
+        BeforeStrategyNetUnrealizedProfitPercentList = new Series<double>(this, i => Position.CalculatePercent(BeforeStrategyNetUnrealizedProfitPointsList[i], BeforeState(i).Price), Phase.Before);
+        BeforeStrategyGrossRealizedProfitPointsList = new Series<double>(this, i => BeforeState(i).RealizedPoints, Phase.Before);
         BeforeStrategyGrossRealizedProfitAmountList = new Series<double>(this, i => BeforeState(i).RealizedAmount, Phase.Before);
+        BeforeStrategyGrossRealizedProfitPercentList = new Series<double>(this, i => Percent(BeforeState(i).RealizedAmount, _capital), Phase.Before);
+        BeforeStrategyNetRealizedProfitPointsList = new Series<double>(this, i => BeforeState(i).RealizedPoints - BeforeState(i).ClosedCommissionPoints, Phase.Before);
+        BeforeStrategyNetRealizedProfitAmountList = new Series<double>(this, i => BeforeState(i).RealizedAmount - BeforeState(i).ClosedCommission, Phase.Before);
+        BeforeStrategyNetRealizedProfitPercentList = new Series<double>(this, i => Percent(BeforeStrategyNetRealizedProfitAmountList[i], _capital), Phase.Before);
+        BeforeStrategyTotalCommissionPointsList = new Series<double>(this, i => BeforeState(i).TotalCommissionPoints, Phase.Before);
+        BeforeStrategyTotalCommissionPercentList = new Series<double>(this, i => Percent(BeforeState(i).TotalCommission, _capital), Phase.Before);
+        BeforeStrategyGrossReturnPointsList = new Series<double>(this, i => BeforeStrategyGrossRealizedProfitPointsList[i] + BeforeStrategyGrossUnrealizedProfitPointsList[i], Phase.Before);
+        BeforeStrategyGrossReturnAmountList = new Series<double>(this, i => BeforeStrategyGrossRealizedProfitAmountList[i] + BeforeStrategyGrossUnrealizedProfitAmountList[i], Phase.Before);
+        BeforeStrategyGrossReturnAmountPercentList = new Series<double>(this, i => Percent(BeforeStrategyGrossReturnAmountList[i], _capital), Phase.Before);
+        BeforeStrategyNetReturnPointsList = new Series<double>(this, i => BeforeStrategyNetRealizedProfitPointsList[i] + BeforeStrategyNetUnrealizedProfitPointsList[i], Phase.Before);
+        BeforeStrategyNetReturnAmountList = new Series<double>(this, i => BeforeStrategyNetRealizedProfitAmountList[i] + BeforeStrategyNetUnrealizedProfitAmountList[i], Phase.Before);
+        BeforeStrategyNetReturnAmountPercentList = new Series<double>(this, i => Percent(BeforeStrategyNetReturnAmountList[i], _capital), Phase.Before);
         BeforeStrategyTotalCommissionAmountList = new Series<double>(this, i => BeforeState(i).TotalCommission, Phase.Before);
         BeforeStrategyGrossBalanceAmountList = new Series<double>(this, i => _capital + BeforeStrategyGrossRealizedProfitAmountList[i], Phase.Always);
         BeforeStrategyNetBalanceAmountList = new Series<double>(this, i => BeforeStrategyGrossBalanceAmountList[i] - BeforeStrategyTotalCommissionAmountList[i], Phase.Always);
@@ -149,8 +186,8 @@ public sealed partial class TraderLists
         BeforeStrategyNetEquityAmountList = new Series<double>(this, i => BeforeStrategyNetBalanceAmountList[i] + BeforeStrategyGrossUnrealizedProfitAmountList[i], Phase.Always);
         BeforeStrategyGrossBalancePercentList = new Series<double>(this, i => Percent(BeforeStrategyGrossRealizedProfitAmountList[i], _capital), Phase.Before);
         BeforeStrategyNetBalancePercentList = new Series<double>(this, i => Percent(BeforeStrategyNetBalanceAmountList[i] - _capital, _capital), Phase.Before);
-        BeforeStrategyGrossEquityPercentList = new Series<double>(this, i => Percent(BeforeStrategyGrossEquityAmountList[i] - _capital, _capital), Phase.Before);
-        BeforeStrategyNetEquityPercentList = new Series<double>(this, i => Percent(BeforeStrategyNetEquityAmountList[i] - _capital, _capital), Phase.Before);
+        BeforeStrategyGrossEquityPercentList = BeforeStrategyGrossReturnAmountPercentList;
+        BeforeStrategyNetEquityPercentList = BeforeStrategyNetReturnAmountPercentList;
         IsTradeEnabledList = new Series<bool>(this, i => BarAt(i).CanOpen, Phase.Before);
         IsCloseEnabledList = new Series<bool>(this, i => BeforeState(i).Direction != PositionType.Flat, Phase.Before);
 
@@ -168,6 +205,9 @@ public sealed partial class TraderLists
             i => Position.CalculateContractPoints(BarAt(i).ProfitPoints, State(i).ContractCount));
         GrossUnrealizedProfitAmountList = new Series<double>(this, i => Position.CalculateAmount(BarAt(i).ProfitPoints, State(i).Quantity));
         GrossUnrealizedProfitPercentList = new Series<double>(this, i => Position.CalculatePercent(BarAt(i).ProfitPoints, State(i).Price));
+        NetUnrealizedProfitPointsList = new Series<double>(this, i => BarAt(i).ProfitPoints - State(i).EntryCommissionPoints);
+        NetUnrealizedProfitAmountList = new Series<double>(this, i => GrossUnrealizedProfitAmountList[i] - State(i).EntryCommission);
+        NetUnrealizedProfitPercentList = new Series<double>(this, i => Position.CalculatePercent(NetUnrealizedProfitPointsList[i], State(i).Price));
         TakeProfitList = new Series<bool>(this, i => BarAt(i).Exit == TradeSignals.TakeProfit);
         StopLossList = new Series<bool>(this, i => BarAt(i).Exit == TradeSignals.StopLoss);
 
@@ -184,6 +224,8 @@ public sealed partial class TraderLists
         LastQuantityList = new Series<double>(this, i => Changed(i) ? State(i).Quantity : 0);
         CommissionQuantityList = new Series<double>(this, i => State(i).Volume);
         CommissionTradeCountList = new Series<int>(this, i => State(i).Legs);
+        CommissionPointsList = new Series<double>(this, i => Changed(i) ? State(i).CommissionPoints : 0);
+        TotalCommissionPointsList = new Series<double>(this, i => State(i).TotalCommissionPoints);
         CommissionAmountList = new Series<double>(this, i => Changed(i) ? State(i).Commission : 0);
         TotalCommissionAmountList = new Series<double>(this, i => State(i).TotalCommission);
 
@@ -194,6 +236,7 @@ public sealed partial class TraderLists
         GrossRealizedProfitContractPointsList = new Series<double>(this, i => State(i).RealizedContractPoints);
         GrossRealizedProfitAmountList = new Series<double>(this, i => State(i).RealizedAmount);
         GrossRealizedProfitPercentList = new Series<double>(this, i => Percent(GrossRealizedProfitAmountList[i], _capital));
+        NetRealizedProfitPointsList = new Series<double>(this, i => State(i).RealizedPoints - State(i).ClosedCommissionPoints);
         NetRealizedProfitAmountList = new Series<double>(this, i => State(i).RealizedAmount - State(i).ClosedCommission);
         NetRealizedProfitPercentList = new Series<double>(this, i => Percent(NetRealizedProfitAmountList[i], _capital));
 
@@ -205,6 +248,7 @@ public sealed partial class TraderLists
 
         GrossReturnPointsList = new Series<double>(this, i => GrossRealizedProfitPointsList[i] + GrossUnrealizedProfitPointsList[i]);
         GrossReturnAmountList = new Series<double>(this, i => GrossRealizedProfitAmountList[i] + GrossUnrealizedProfitAmountList[i]);
+        NetReturnPointsList = new Series<double>(this, i => GrossReturnPointsList[i] - TotalCommissionPointsList[i]);
         NetReturnAmountList = new Series<double>(this, i => GrossReturnAmountList[i] - TotalCommissionAmountList[i]);
         GrossReturnAmountPercentList = new Series<double>(this, i => Percent(GrossReturnAmountList[i], _capital));
         NetReturnAmountPercentList = new Series<double>(this, i => Percent(NetReturnAmountList[i], _capital));

@@ -13,3 +13,11 @@ Alanları `;` ile ayır. Sırasıyla zaman, log seviyesi, thread ID, satır numa
 ```
 
 Örnekteki sütun genişlikleri geçici. Kesin genişlikleri uygulama aşamasında belirleyeceğiz.
+
+## İşlem zamanı
+
+- [ ] Mimari, grafik ve hesaplama kontrolleri tamamlandığında [AppConfig.json](../../codes/inputs/configs/appConfig/AppConfig.json) içindeki `AppSettings.TradeParams.ExecutionMode` değerini `CurrentBarClose` yerine yeniden `NextBarOpen` olarak ayarla. Sinyalin üretildiği barı ve işlemin sonraki barın açılışında gerçekleştiğini doğrula.
+
+## Piyasa desteği
+
+- [ ] BIST, VİOP, Forex ve Crypto için miktar birimini, çarpanı ve komisyon hesabını piyasa ve enstrümana göre ayır. ABD borsası daha sonra eklenecek. Para birimini ve masrafları profil bazında tanımla.

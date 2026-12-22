@@ -14,7 +14,7 @@ public sealed class SimpleStrategy : IStrategy
         _logger.WriteLine("SimpleStrategy | Reset");
     }
 
-    //Aykut Boorkmark 093 - Kapanışlardan EMA(9) ve EMA(21) serilerini bir kez hesapla.
+    //Aykut Boorkmark 093 - Kapanışlardan EMA(20) ve EMA(50) serilerini bir kez hesapla.
     public void Init(IReadOnlyList<StockData> bars)
     {
         var closes = new double[bars.Count];
@@ -22,17 +22,19 @@ public sealed class SimpleStrategy : IStrategy
             closes[i] = bars[i].Close;
 
         using var manager = new IndicatorManager();
-        _fastEma = manager.MA.EMA(closes, 9);
-        _slowEma = manager.MA.EMA(closes, 21);
-        _logger.WriteLine($"SimpleStrategy | Init | Bars={bars.Count} | Fast=EMA(9) | Slow=EMA(21)");
+        _fastEma = manager.MA.EMA(closes, 20);
+        _slowEma = manager.MA.EMA(closes, 50);
+        _logger.WriteLine($"SimpleStrategy | Init | Bars={bars.Count} | Fast=EMA(20) | Slow=EMA(50)");
     }
 
     //Aykut Boorkmark 103 - Önceki ve güncel barda EMA kesişimini kontrol et.
     public TradeSignals Run(int barIndex, bool isFirstBar, bool isLastBar)
     {
+        // Bu indeksten önceki kesişimler sinyal üretmez.
+        const int firstSignalBarIndex = 565800;
         TradeSignals signal = TradeSignals.None;
 
-        if (barIndex > 0)
+        if (barIndex >= firstSignalBarIndex && barIndex > 0)
         {
             double previousFast = _fastEma[barIndex - 1];
             double previousSlow = _slowEma[barIndex - 1];
@@ -47,7 +49,7 @@ public sealed class SimpleStrategy : IStrategy
 
         if (isFirstBar || isLastBar || signal != TradeSignals.None)
         {
-            //_logger.WriteLine($"SimpleStrategy | Run({barIndex}) | EMA(9)={_fastEma[barIndex]:F4} | EMA(21)={_slowEma[barIndex]:F4} | Signal={signal}");
+            //_logger.WriteLine($"SimpleStrategy | Run({barIndex}) | EMA(20)={_fastEma[barIndex]:F4} | EMA(50)={_slowEma[barIndex]:F4} | Signal={signal}");
         }
 
         //Aykut Boorkmark 104 - Sinyali SingleTrader.Run metoduna döndür.

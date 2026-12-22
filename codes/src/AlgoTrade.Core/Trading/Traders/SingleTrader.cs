@@ -74,6 +74,7 @@ public class SingleTrader : Trader
     //Aykut Boorkmark 101 - Aktif barı ve indeksi güncelle.
     public override void Run(int barIndex, bool isFirstBar, bool isLastBar)
     {
+        var previousPosition = Position.Type;
         CurrentBar = Data.Bars[barIndex];
         CurrentBarIndex = barIndex;
 
@@ -122,7 +123,10 @@ public class SingleTrader : Trader
 
         ProcessedBarCount++;
 
-        // Milyonlarca log satırı üretmemek için yalnızca ilk ve son barı yaz.
+        if (previousPosition != Position.Type)
+            LogPositionChange(previousPosition);
+
+        // Pozisyon değişimlerinden bağımsız olarak koşum sınırlarını da logla.
         if (isFirstBar || isLastBar)
         {
             _logger.WriteLine($"SingleTrader #{Id} | Run({barIndex}) | {CurrentBar.DateTime:yyyy.MM.dd HH:mm:ss} | Close={CurrentBar.Close} | Signal={LastSignal}");
@@ -131,8 +135,33 @@ public class SingleTrader : Trader
         if (isLastBar)
         {
             Lists.FinalizeLists();
+            TraderValidator.Validate(this);
             _logger.WriteLine($"SingleTrader #{Id} | FinalizeLists | GrossReturn={Lists.CumulativeReturnPercent:F2}% | MaxDrawdown={Lists.MaxDrawdownPercent:F2}%");
         }
+    }
+
+    private void LogPositionChange(PositionType previous)
+    {
+        int i = CurrentBarIndex;
+        int signalBar = TradeParams.ExecutionMode == ExecutionMode.NextBarOpen ? i - 1 : i;
+        var signal = Lists.OrderCommandList[signalBar];
+        var trade = Position.IsOpen ? TradeHistory.OpenTrade : TradeHistory[^1];
+
+        _logger.WriteLine($"SingleTrader #{Id} | BarIndex={i} | {CurrentBar.DateTime:yyyy.MM.dd HH:mm:ss} | SignalBar={signalBar} | Signal={signal} | {previous} -> {Position.Type}");
+        _logger.WriteLine($"  ExecutionPrice={Lists.ExecutionPriceList[i]} | ContractCount={trade.ContractCount} | Multiplier={trade.ContractMultiplier} | Commission={Lists.CommissionAmountList[i]} | TotalCommission={Lists.TotalCommissionAmountList[i]}");
+        _logger.WriteLine($"  RealizedPnL={Lists.GrossRealizedProfitAmountList[i]} | PnL={Lists.GrossUnrealizedProfitAmountList[i]} | GrossReturn={Lists.GrossReturnAmountList[i]} | NetReturn={Lists.NetReturnAmountList[i]}");
+        _logger.WriteLine($"  GrossBalance={Lists.GrossBalanceAmountList[i]} | NetBalance={Lists.NetBalanceAmountList[i]} | GrossEquity={Lists.GrossEquityAmountList[i]} | NetEquity={Lists.NetEquityAmountList[i]}");
+
+        if (previous != PositionType.Flat)
+        {
+            var closed = TradeHistory[^1];
+            _logger.WriteLine($"  Closed #{closed.TradeId} | {closed.Transition} | Reason={closed.ExitReason} | Entry={closed.EntryPrice} (bar {closed.EntryBarIndex}) | Exit={closed.ExitPrice} (bar {closed.ExitBarIndex}) | Bars={closed.BarsInPosition}");
+            _logger.WriteLine($"  High={closed.HighestPrice} (bar {closed.HighestPriceBarIndex}) | Low={closed.LowestPrice} (bar {closed.LowestPriceBarIndex}) | MFE={closed.MfePercent:F4}% | MAE={closed.MaePercent:F4}%");
+            _logger.WriteLine($"  GrossProfit={closed.GrossProfit} | EntryCommission={closed.EntryCommission} | ExitCommission={closed.ExitCommission} | NetProfit={closed.NetProfit}");
+        }
+
+        if (Position.IsOpen)
+            _logger.WriteLine($"  Open #{trade.TradeId} | {trade.Direction} | Entry={trade.EntryPrice}");
     }
 
     private double GetExecutionPrice(TradeSignals signal, double referencePrice)
@@ -209,8 +238,6 @@ public class SingleTrader : Trader
 
             if (Position.IsOpen)
                 TradeHistory.Open(Position, CurrentBar.DateTime);
-
-            //_logger.WriteLine($"SingleTrader #{Id} | Bar={CurrentBarIndex} | {CurrentBar.DateTime:yyyy.MM.dd HH:mm:ss} | Signal={signal} | {previous} -> {Position.Type} | Price={price} | RealizedGross={Position.RealizedProfit}");
         }
     }
 

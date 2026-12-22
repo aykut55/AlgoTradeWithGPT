@@ -20,6 +20,8 @@ internal static class ChartFrame
         response.ContentType = "application/octet-stream";
         int columns = lists == null ? 10 : 21;
         response.Headers["X-Columns"] = columns.ToString();
+        if (lists != null)
+            response.Headers["X-Initial-Capital"] = lists.InitialCapital.ToString(System.Globalization.CultureInfo.InvariantCulture);
         response.Headers["X-Precision"] = precision.ToString();
         response.ContentLength = (long)columns * bars.Count * sizeof(double);
 

@@ -55,3 +55,24 @@ SimpleMostStrategy|v1|Default|mostMaMethod:0:2:1|period:10:50:10|percent:1.0:3.0
 5. `RunSingleTraderWithProgressAsync` içindeki strateji ve sorgu oluşturma dallarında gerçekten kullanılan modu doğrula. `QueryOnly` seçiliyse emir beklenmez.
 
 `StartupSequence.Load/Save` son başlangıç seçimlerini saklar. Console içinde `saveStartupSequence` (403), `runLastStartupSequence` (418), `editAndReload` (470) ve `reload` ile başlayan bölüm (489) tekrar çalıştırma ve ayar yenileme için izlenecek noktalardır. Önceden kurulmuş nesnenin disk değişikliğini kendiliğinden gördüğünü varsayma.
+
+## VİOP endeksinde kontrat ve komisyon
+
+[AppConfig_ViopEndex.json](../../../../AlgoTrade/inputs/configs/AppConfig/AppConfig_ViopEndex.json#L44) içinde MarketType ViopEndex, KontratSayisi 1, KomisyonCarpan 20 ve KaymaMiktari 0.5 olarak ayarlanmıştır. [InitialTradeParams.SetMarketType](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Core/InitialTradeParams.cs#L236) bu profil için VarlikAdedCarpani değerini 10 olarak atar. Komisyon miktarı kontrat sayısına dayanır. [SetKontratParamsViopEndex](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Core/InitialTradeParams.cs#L463) çarpanı parametre olarak da alır. ApplyFrom mevcut nesneye hazır ayarları kopyalar. Reset ve zincirleme setter çağrıları alternatif bir kurulum sağlar.
+
+## Piyasa profilleri ve miktar birimleri
+
+AppConfig dizinindeki 14 adet AppConfig_*.json piyasa dosyasında SingleTrader.TradeParams.MarketType dosya adına göre değişir. İlk bakiye 100000, kontrat sayısı 1, lot 0,01, hisse 1000, komisyon katsayısı 20 ve kayma 0,5 değerleri bu bölümde ortaktır. AppSettings.StockDataFile hepsinde VIP-X030-T bir dakikalık CSV dosyasını gösterir. Dosya adı tek başına veri kaynağını doğrulamaz. [Markets](../../../../AlgoTrade/inputs/configs/AppConfig/AppConfig_BistHisse.json#L428) altında ayrıca piyasa bazlı ayarlar vardır.
+
+[InitialTradeParams.SetMarketType](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Core/InitialTradeParams.cs#L236) içinde kullanılan başlangıç çarpanları aşağıdadır. Bunlar referans uygulamasının varsayımlarıdır.
+
+| Profil | Miktar | Çarpan |
+|---|---|---:|
+| BistEndex, BistHisse, BistMetal, BistParite | HisseSayisi | 1 |
+| ViopEndex | KontratSayisi | 10 |
+| ViopHisse, ViopMetal | KontratSayisi | 100 |
+| ViopParite | KontratSayisi | 1000 |
+| FxEndex, FxHisse, FxMetal, FxParite, FxCrypto | LotSayisi | 100000 |
+| Crypto | LotSayisi | 1 |
+
+[SingleTrader](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L930) standart işlem bacağında komisyon katsayısını çarpan öncesi miktarla çarpar. Bir profilin komisyon katsayısı başka piyasaya otomatik taşınmamalıdır. Örneğin BistHisse için 1000 × 20 tek bacakta 20000 üretir. Bu bir hesap örneğidir. Profil değerleri güncel piyasa tarifesi olarak doğrulanmadı.

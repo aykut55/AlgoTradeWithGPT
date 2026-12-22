@@ -6,9 +6,9 @@ public sealed partial class TraderLists
     private readonly List<double> _peaks = new();
 
     public bool IsFinalized { get; private set; }
-    public IReadOnlyList<double> GrossDrawdownAmountList { get; }
-    public IReadOnlyList<double> GrossDrawdownPercentList { get; }
-    public IReadOnlyList<double> NormalizedGrossEquityList { get; }
+    public IReadOnlyList<double> GrossDrawdownAmountList { get; }                      // Brüt özsermayenin zirvesinden düşüş tutarı.
+    public IReadOnlyList<double> GrossDrawdownPercentList { get; }                     // Brüt özsermaye düşüşünün zirveye oranı (%).
+    public IReadOnlyList<double> NormalizedGrossEquityList { get; }                    // Başlangıç değeri 100 olan brüt özsermaye.
 
     public double CumulativeReturnPercent { get; private set; }
     public double MaxDrawdownAmount { get; private set; }

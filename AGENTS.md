@@ -20,6 +20,11 @@ C# kodunda erken return kullanmaktan kaçın. Alternatif çalışma yollarını 
 
 Başlangıçta null olan referans değişkenlerini türün sonuna `?` eklemeden açık türle tanımla. Örneğin `AlgoTrader algoTrader = null;` yaz. Kullanım yerinde `if (algoTrader != null)` ile açık kontrol yap. Bu değişkenlerde `?.` kullanma. Proje genelindeki nullable denetimini koru.
 
+## SingleTrader yaşam döngüsü
+
+1. Reset() aynı SingleTrader nesnesini yeniden kullanılabilir hale getirmeli. Önceki koşumdan pozisyon, kâr/zarar, bar, sinyal, sayaç veya geçici strateji durumu kalmamalı.
+2. Init() tek başına da koşum durumunu ilklemeli ve stratejiyi güncel girdilerle hazırlamalı. Kimlik ve açıkça SetData, SetTradeParams, SetStrategy ile atanmış girdiler Reset ve Init sırasında korunmalı. Yeni alan eklerken koşum durumunu girdilerden ayır.
+
 ## Loglama tercihi
 
 Debug ve Release sürümlerinde aynı hedef kayıtlarını kullan. Kullanıcı DebugSink'i Program.cs içindeki kayıt satırını yorum yaparak yönetir. Bu satırı `#if DEBUG` koşuluna bağlama.

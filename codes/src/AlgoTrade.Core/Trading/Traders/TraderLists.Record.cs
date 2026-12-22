@@ -39,7 +39,12 @@ public sealed partial class TraderLists
         public double TotalCommission;
         public double RealizedPoints;
         public double RealizedContractPoints;
-        public double ClosedCommission;
+        public double EntryCommission;
+        public double EntryCommissionPoints;
+        public double CommissionPoints;
+        public double TotalCommissionPoints;
+        public double ClosedCommission => TotalCommission - EntryCommission;
+        public double ClosedCommissionPoints => TotalCommissionPoints - EntryCommissionPoints;
         public double RealizedAmount;
         public OrderStatus Status;
     }
@@ -130,18 +135,15 @@ public sealed partial class TraderLists
         if (trader.Position.Type != previous)
         {
             // Yön değişiminde kapanan ve açılan kontratların ücretleri aynı bara yazılır.
-            double commission = 0;
+            double exitCommission = 0;
             if (previous != PositionType.Flat)
             {
                 var closedTrade = trader.TradeHistory[^1];
                 bar.Exit = closedTrade.ExitSignal;
-                commission += closedTrade.ExitCommission;
+                exitCommission = closedTrade.ExitCommission;
             }
 
-            if (trader.Position.IsOpen)
-                commission += trader.Position.EntryCommission;
-
-            RecordExecution(trader.CurrentBarIndex, trader.Position, commission);
+            RecordExecution(trader.CurrentBarIndex, trader.Position, exitCommission);
             bar.StateIndex = _executions.Count - 1;
         }
     }
@@ -150,7 +152,7 @@ public sealed partial class TraderLists
     private Bar BarAt(int barIndex) => _bars[barIndex - FirstBarIndex];
     private Execution BeforeState(int i) => _executions[BarAt(i).BeforeStateIndex];
 
-    private void RecordExecution(int index, Position position, double commission)
+    private void RecordExecution(int index, Position position, double exitCommission)
     {
         var state = _executions[^1];
         var previous = state.Direction;
@@ -180,14 +182,20 @@ public sealed partial class TraderLists
         int legs = previous != PositionType.Flat && position.IsOpen ? 2 : 1;
         state.Legs += legs;
         state.Volume += volume;
-        state.Commission = commission;
-        state.TotalCommission += commission;
+
+        // Kapanış eski miktarla, yeni giriş kendi miktarıyla puana çevrilir.
+        double exitPoints = previous == PositionType.Flat ? 0 : exitCommission / state.Quantity;
+        state.EntryCommission = position.IsOpen ? position.EntryCommission : 0;
+        state.EntryCommissionPoints = position.IsOpen ? position.EntryCommission / position.Quantity : 0;
+        state.Commission = exitCommission + state.EntryCommission;
+        state.CommissionPoints = exitPoints + state.EntryCommissionPoints;
+        state.TotalCommission += state.Commission;
+        state.TotalCommissionPoints += state.CommissionPoints;
 
         state.Direction = position.Type;
         state.ContractCount = position.ContractCount;
         state.Quantity = position.Quantity;
         state.Price = price;
-        state.ClosedCommission = state.TotalCommission - (position.IsOpen ? position.EntryCommission : 0);
         state.RealizedContractPoints = position.RealizedProfitContractPoints;
         state.RealizedPoints = position.RealizedProfitPoints;
         state.RealizedAmount = position.RealizedProfit;

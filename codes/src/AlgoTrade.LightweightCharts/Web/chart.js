@@ -127,17 +127,28 @@ if(analysisMode){
  ];
  series.forEach(([column,name,color])=>{
   const read=i=>analysis&&data===sourceData?analysis.columns[column][i]:NaN;
-  panels.push({id:'pane'+(column+3),name,analysis:true,levels:[0],lines:[[name,color,read]]});
+  const lines=[[name,color,read]];
+  const equity=column>=4&&column<=7;
+  const equityPercent=column===5||column===7;
+  if(equity){
+   const title=name.replace('Return','Equity');
+   // Equity % and Return % both measure the change relative to initial capital.
+   const readEquity=equityPercent?read:i=>analysis?analysis.capital+read(i):NaN;
+   lines.push([title,column<=5?'#ffd54a':'#b6f554',readEquity]);
+  }
+  panels.push({id:'pane'+(column+3),name,analysis:true,levels:[0],lines,equity,separateScale:equity&&!equityPercent});
  });
 }
 const panelById=Object.fromEntries(panels.map((p,i)=>{
  p.id??='pane'+i;
  p.style={width:2,values:true,axis:false,hidden:false,down,
   ...Object.fromEntries(p.lines.map((line,j)=>['color'+j,line[1]]))};
+ if(p.equity)p.style.showEquity=p.separateScale;
  return [p.id,p];
 }));
 function plotPanel(p){
  p.series.forEach((s,j)=>{
+  if(p.equity&&j===1&&!p.style.showEquity){s.setData([]);return}
   const [,,read,hist]=p.lines[j],points=[];
   for(const bar of buckets){
    const value=read(bar.end-1);
@@ -368,12 +379,17 @@ function configurePanels(){
   if(!p.enabled)continue;
   p.index=++index;
   for(const [j,[,,,hist]] of p.lines.entries()){
-   const s=c.addSeries(hist?L.HistogramSeries:L.LineSeries,{color:p.style['color'+j],lineWidth:p.style.width,lineType:(p.name==='Signals'||p.name.startsWith('Realized PnL')||p.name==='Total Commission')?1:0,priceLineVisible:false,
-    visible:!p.style.hidden,lastValueVisible:p.style.axis,crosshairMarkerRadius:2,priceFormat:{type:'price',precision:p===panels[1]?3:2,minMove:p===panels[1]?.001:.01}},index);
+   const equity=p.equity&&j===1;
+   const s=c.addSeries(hist?L.HistogramSeries:L.LineSeries,{
+    ...(equity&&p.separateScale?{priceScaleId:'left'}:{}),
+    color:p.style['color'+j],lineWidth:p.style.width,lineType:(p.name==='Signals'||p.name.startsWith('Realized PnL')||p.name==='Total Commission')?1:0,priceLineVisible:false,
+    visible:equity?p.style.showEquity:!p.style.hidden,lastValueVisible:p.style.axis,crosshairMarkerRadius:2,priceFormat:{type:'price',precision:p===panels[1]?3:2,minMove:p===panels[1]?.001:.01}},index);
    p.series.push(s);
   }
   const main=p.series[0];
-  main.priceScale().applyOptions({scaleMargins:{top:.21,bottom:.07}});
+  // Equal price ranges with a small vertical offset keep the two parallel lines distinct.
+  main.priceScale().applyOptions({scaleMargins:{top:p.separateScale&&p.style.showEquity ? .35 : .21,bottom:.07}});
+  if(p.separateScale)p.series[1].priceScale().applyOptions({visible:p.style.showEquity,scaleMargins:{top:.21,bottom:.21}});
   if(p.levels.length===2)main.applyOptions({autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})});
   for(const price of p.levels)main.createPriceLine({price,color:'#52637c',lineWidth:1,lineStyle:2,axisLabelVisible:false});
   if(N)plotPanel(p);
@@ -397,7 +413,7 @@ configurePanels();
 window.addEventListener('pointerup',()=>requestAnimationFrame(positionTags));
 resize();window.addEventListener('resize',resize);
 const time=i=>data[i]*60,val=(k,i)=>data[k*N+i]/100;
-const [stampCell,...priceCells]=$('ohlc').tBodies[0].rows[0].cells;
+const [indexCell,stampCell,...priceCells]=$('ohlc').tBodies[0].rows[0].cells;
 const verticalCells=$('verticalInfo').querySelectorAll('dd');
 const percentFormat=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'});
 function label(i){
@@ -406,6 +422,8 @@ function label(i){
  const bar=displayed[i];if(!bar)return;
  const previous=displayed[i-1]?.close??(bar.start>0?val(4,bar.start-1):null);
  const t=bar.time;i=bar.end-1;
+ const barIndex=String(data.sourceIndices?data.sourceIndices[i]:i);
+ if(indexCell.textContent!==barIndex)indexCell.textContent=barIndex;
  const stamp=day(t)+(intraday()?' '+clock(t):'');
  $('stamp').textContent=day(t)+' '+clock(t,true);
  if(stampCell.textContent!==stamp)stampCell.textContent=stamp;
@@ -420,7 +438,7 @@ function label(i){
   const amount=bar.turnover;
   const equity=(instrumentInfo[sym]?.[0]??markets[sym])==='IMKBH';
   const average=equity&&bar.volume&&amount?num(amount/bar.volume):'—';
-  const details=[day(t),intraday()?clock(t):'—',...cells.slice(0,4),
+  const details=[barIndex,day(t),intraday()?clock(t):'—',...cells.slice(0,4),
    amount==null?'—':int(amount),int(bar.volume),average,cells[4]+' ('+cells[5]+')'];
   $('verticalInfo').style.setProperty('--change',$('ohlc').style.getPropertyValue('--change'));
   details.forEach((v,j)=>{verticalCells[j].textContent=v});
@@ -430,8 +448,12 @@ function label(i){
  $('ema20Value').textContent=num(emaAt('ema20',i));
  $('ema50Value').textContent=num(emaAt('ema50',i));
  for(const p of panels)studyRows[p.id].output.innerHTML=p.lines.map(([name,,read,hist],j)=>{
+  if(p.equity&&j===1){
+   if(p.style.showEquity)p.equityRow.output.textContent=num(read(i));
+   return '';
+  }
   const v=read(i),text=Number.isFinite(v)?(p===panels[1]?v.toFixed(3).replace('.',','):num(v)):'—';
-  return '<span style="color:'+(hist&&v<0?p.style.down:p.style['color'+j])+'">'+(p.lines.length>1?name+' ':'')+text+'</span>';
+  return '<span style="color:'+(hist&&v<0?p.style.down:p.style['color'+j])+'">'+(!p.equity&&p.lines.length>1?name+' ':'')+text+'</span>';
  }).join('');
  if(!$('treePanel').hidden&&!$('dataRows').hidden)drawData(bar,cells,i,direction);
 }
@@ -1296,7 +1318,7 @@ function renko(src,requested,precision){
    const start=last+reverse*sign*size;
    if(emit)for(let j=0;j<length;j++){
     const open=start+j*sign*size;
-    emit(count+j,src[i]+j/length,open,open+sign*size,volume/length);
+    emit(count+j,src[i]+j/length,open,open+sign*size,volume/length,i);
    }
    count+=length;direction=sign;last=start+length*sign*size;volume=0;
   }
@@ -1306,7 +1328,9 @@ function renko(src,requested,precision){
  if(!m)throw Error('Renko tuğlası oluşmadı. Daha küçük bir kutu boyutu seçin.');
  const out=new Float64Array(m*9);
  let fast,slow,gain=0,loss=0;
- walk((j,t,a,b,volume)=>{
+ out.sourceIndices=new Uint32Array(m);
+ walk((j,t,a,b,volume,sourceIndex)=>{
+  out.sourceIndices[j]=sourceIndex;
   const open=a/scale*100,close=b/scale*100;
   out[j]=t;out[m+j]=open;out[2*m+j]=Math.max(open,close);out[3*m+j]=Math.min(open,close);
   out[4*m+j]=close;out[5*m+j]=volume;
@@ -1580,8 +1604,8 @@ toggle('studies','ema50','EMA 50',blue);
 const studySeries={volume:h.volumeSeries,ema20:e20,ema50:e50};
 const studyDefaults={
  volume:{color:up,down,height:21,axis:true,values:true,removed:false},
- ema20:{color:gold,period:analysisMode?9:20,width:2,axis:false,values:true,removed:false},
- ema50:{color:blue,period:analysisMode?21:50,width:2,axis:false,values:true,removed:false}
+ ema20:{color:gold,period:20,width:2,axis:false,values:true,removed:false},
+ ema50:{color:blue,period:50,width:2,axis:false,values:true,removed:false}
 };
 const styles=structuredClone(studyDefaults),emaCache={},studyRows={};
 for(const p of panels){
@@ -1639,6 +1663,15 @@ function syncStudyRow(id){
  if(!panel)row.hidden=style.removed;
  row.classList.toggle('muted',!visible);
  title.textContent=name;output.hidden=!visible||!style.values;
+ if(panel?.equity){
+  const eq=panel.equityRow;
+  eq.row.classList.toggle('muted',!style.showEquity);
+  eq.output.hidden=!style.showEquity||!style.values;
+  eq.output.style.color=style.color1;
+  eq.eye.title=style.showEquity?'Gizle':'Göster';
+  eq.eye.setAttribute('aria-label',panel.lines[1][0]+' · '+eq.eye.title);
+  eq.eye.querySelector('path').setAttribute('d',studyIcons.eye+(style.showEquity?'':'M3 3l18 18'));
+ }
  if(!panel)output.style.color=style.color;
  eye.title=visible?'Gizle':'Göster';
  eye.setAttribute('aria-label',name+' · '+eye.title);
@@ -1650,9 +1683,13 @@ function applyStudyStyle(id,recalculate=false){
  const style=styles[id],series=studySeries[id],panel=panelById[id];
  if(series)series.applyOptions({lastValueVisible:style.axis});
  if(panel){
-  panel.series.forEach((s,j)=>s.applyOptions({visible:!style.hidden,lastValueVisible:style.axis,
+  if(panel.separateScale&&panel.series.length){
+   panel.series[0].priceScale().applyOptions({scaleMargins:{top:style.showEquity ? .35 : .21,bottom:.07}});
+   panel.series[1].priceScale().applyOptions({visible:style.showEquity});
+  }
+  panel.series.forEach((s,j)=>s.applyOptions({visible:panel.equity&&j===1?style.showEquity:!style.hidden,lastValueVisible:style.axis,
    color:style['color'+j],lineWidth:style.width}));
-  if(N&&panel.lines.some(line=>line[3]))plotPanel(panel);
+  if(N&&(panel.equity||panel.lines.some(line=>line[3])))plotPanel(panel);
  }else if(id==='volume'){
   series.priceScale().applyOptions({scaleMargins:{top:1-style.height/100,bottom:0}});
   if(N)series.setData(buckets.map(volumePoint));
@@ -1696,6 +1733,7 @@ function studyMenu(id,button,more){
    optionsMenu.append(expand);
   }
  }else if(panelById[id]){
+  if(panelById[id].equity)field('showEquity',panelById[id].lines[1][0]+' çizgisini göster','checkbox');
   panelById[id].lines.forEach(([name,,,hist],j)=>{
    field('color'+j,hist?'Pozitif histogram':name+' rengi','color');
    if(hist)field('down','Negatif histogram','color');
@@ -1724,14 +1762,14 @@ optionsMenu.addEventListener('beforetoggle',e=>{
  if(e.newState==='closed')for(const {row} of Object.values(studyRows))row.classList.remove('editing');
 });
 for(const id of Object.keys(styles)){
- const panel=panelById[id],row=panel?.tag??document.createElement('div'),title=document.createElement('span');
+ const panel=panelById[id],row=panel&&!panel.equity?panel.tag:document.createElement('div'),title=document.createElement('span');
  const output=document.createElement('output'),actions=document.createElement('div');
  row.classList.add('studyRow');row.tabIndex=0;actions.className='studyActions';
  output.id=id+'Value';output.setAttribute('aria-live','off');
- function action(icon,name,run){
+ function action(icon,name,run,host=actions){
   const b=document.createElement('button');b.title=name;b.setAttribute('aria-label',name);
   b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+studyIcons[icon]+'"/></svg>';
-  b.onclick=()=>run(b);actions.append(b);return b;
+  b.onclick=()=>run(b);host.append(b);return b;
  }
  const eye=action('eye','Gizle',()=>{
   if(panel){panel.style.hidden=!panel.style.hidden;applyStudyStyle(id)}
@@ -1743,6 +1781,20 @@ for(const id of Object.keys(styles)){
   change(id,false);syncStudyRow(id);updateLayoutStatus();
  });
  action('more','Daha Fazla',b=>studyMenu(id,b,true));
+ if(panel?.equity){
+  const eqRow=document.createElement('div'),eqTitle=document.createElement('span');
+  const eqOutput=document.createElement('output'),eqActions=document.createElement('div');
+  eqRow.className='studyRow';eqRow.tabIndex=0;
+  eqActions.className='studyActions';eqTitle.textContent=panel.lines[1][0];
+  const eqEye=action('eye','Göster',()=>{
+   panel.style.showEquity=!panel.style.showEquity;
+   applyStudyStyle(id);
+  },eqActions);
+  action('settings','Ayarlar',b=>studyMenu(id,b,false),eqActions);
+  eqRow.append(eqTitle,eqActions,eqOutput);
+  panel.equityRow={row:eqRow,output:eqOutput,eye:eqEye};
+  panel.tag.append(row,eqRow);
+ }
  row.append(title,actions,output);
  if(!panel)$('chartStudies').append(row);
  studyRows[id]={row,title,output,eye,remove};syncStudyRow(id);
@@ -2311,7 +2363,9 @@ async function readBars(symbol,period,signal){
   const columns=Array.from({length:count-10},(_,i)=>raw.subarray((10+i)*n,(11+i)*n));
   const side=columns[0],starts=new Int32Array(n);
   for(let i=1;i<n;i++)starts[i]=side[i]===side[i-1]?starts[i-1]:i;
-  trades={columns,side,starts};
+  const capital=Number(response.headers.get('X-Initial-Capital'));
+  if(!Number.isFinite(capital)||capital<=0)throw Error('Invalid initial capital');
+  trades={columns,side,starts,capital};
  }
   return {values:raw.subarray(0,9*n),turnover:raw.subarray(9*n,10*n),trades,precision:Number(response.headers.get('X-Precision'))};
 
@@ -2992,9 +3046,10 @@ function drawData(bar,cells,i,direction){
   const style=styles[id],panel=panelById[id];
   if(style.removed)continue;
   const section=block();section.append(studyTreeRow(id));
-  if(!prefs[id]||style.hidden)continue;
+  if(!prefs[id]||(style.hidden&&!style.showEquity))continue;
   if(id==='volume')pair(section,'Hacim',measureVolume(bar.volume),bar.close>=bar.open?style.color:style.down);
   else if(panel)panel.lines.forEach(([name,,read,hist],j)=>{
+   if(panel.equity&&(j===1?!style.showEquity:style.hidden))return;
    const value=read(i);
    pair(section,name,Number.isFinite(value)?(panel===panels[1]?value.toFixed(3).replace('.',','):num(value)):'—',hist&&value<0?style.down:style['color'+j]);
   });

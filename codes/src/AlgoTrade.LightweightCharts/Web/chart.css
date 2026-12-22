@@ -337,29 +337,32 @@ body:has(#replay:popover-open) #plotNav{display:none}
 #priceDisplay.inline #ohlc:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}
 #priceDisplay.inline #ohlc thead{display:none}
 #priceDisplay.inline #ohlc #ohlcStamp{display:none}
-#ohlc #ohlcStamp{color:#d2deec}
+#ohlc :is(#ohlcStamp,#ohlcIndex){color:#d2deec}
 #priceDisplay.inline #ohlc tbody,#priceDisplay.inline #ohlc tr{display:contents}
 #priceDisplay.inline #ohlc td{display:block;min-width:0;border:none;font-size:12px;padding:0;line-height:21px}
 #priceDisplay.inline td::before{content:attr(data-short);color:#b5c2d2;font-weight:400;margin-right:2px}
+#priceDisplay.inline #ohlc #ohlcIndex{color:var(--change)}
 #priceDisplay.inline td:last-child::before{content:"(" ;margin:0;color:inherit}
 #priceDisplay.inline td:last-child::after{content:")"}
 #verticalInfo{margin:3px 3px 4px;padding:4px 8px;background:#09131fea;border:1px solid #28495b;border-radius:4px;box-sizing:border-box;width:min(192px,calc(100vw - 70px));font-size:12px;font-variant-numeric:tabular-nums}
 #verticalInfo div{display:grid;grid-template-columns:56px minmax(0,1fr);gap:6px;line-height:17px}
 #verticalInfo dt{color:#afc0d3;font-size:13px}
 #verticalInfo dd{margin:0;color:#e5edf6;font-weight:500;text-align:right;white-space:nowrap}
-#verticalInfo div:nth-child(4) dd{color:#23c6a4}
-#verticalInfo div:nth-child(5) dd{color:#fa6578}
+#verticalInfo div:nth-child(5) dd{color:#23c6a4}
+#verticalInfo div:nth-child(6) dd{color:#fa6578}
 #verticalInfo div:last-child dd{color:var(--change)}
 #infoView{display:block;width:100%;box-sizing:border-box;margin:3px 0 7px;padding:7px;border:1px solid #384c65;border-radius:5px;background:#101b2b;color:#dce8fa;font:inherit}
 #settings .viewLabel{display:block;padding:7px 9px 0;color:#acbdd4;font-size:12px}
 @media(max-width:680px){
  :is(#priceDisplay.beside,#priceOverlay)>#ohlc:not([hidden]){display:grid;grid-template-columns:repeat(3,max-content)}
  #ohlc :is(thead,tbody,tr){display:contents}
- #ohlc th:first-child{display:none}
- #ohlc #ohlcStamp{grid-row:1;grid-column:1/-1;text-align:left}
- #ohlc th:nth-child(-n+4){grid-row:2}#ohlc td:nth-child(-n+4){grid-row:3}
- #ohlc th:nth-child(n+5){grid-row:4}#ohlc td:nth-child(n+5){grid-row:5}
- #ohlc :is(th,td):is(:nth-child(2),:nth-child(5)){border-left:none}
+ #ohlc th:nth-child(-n+2){display:none}
+ #ohlc #ohlcStamp{grid-row:1;grid-column:2/-1;text-align:right}
+ #ohlc #ohlcIndex{grid-row:1;grid-column:1;text-align:left}
+ :is(#priceDisplay.beside,#priceOverlay)>#ohlc #ohlcIndex::before{content:"BarIndex ";font-size:11px;color:#a6b7cb}
+ #ohlc th:nth-child(-n+5){grid-row:2}#ohlc td:nth-child(-n+5){grid-row:3}
+ #ohlc th:nth-child(n+6){grid-row:4}#ohlc td:nth-child(n+6){grid-row:5}
+ #ohlc :is(th,td):is(:nth-child(3),:nth-child(6)){border-left:none}
 }
 #tradeButton{display:flex;align-items:center;gap:6px;margin-left:4px;padding:0 0 0 6px;height:30px;border:1px solid #39475a;border-radius:15px;font:500 14px "Segoe UI";color:#edf2fa}
 #tradeButton span{display:grid;place-items:center;width:26px;height:100%;border-radius:0 15px 15px 0;background:#263448}

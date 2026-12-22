@@ -39,7 +39,7 @@
         "SingleSymbolSinglePeriod":
         {
           "Symbol": "VIP-X030-T",
-          "Period": "30",
+          "Period": "05",
           "FilterMode": "All",
           "N1": 100000,
           "N2": 100000,

@@ -36,7 +36,15 @@ public sealed class TradeRecord
         _ => ExitSignal.ToString()
     };
 
-    public double RealizedProfitPercent => IsOpen ? 0 : ProfitPercent(ExitPrice);
+    // İşlem yüzdeleri giriş fiyatına göredir. Açık kâr/zarar TraderLists üzerinden izlenir.
+    public double GrossProfitPoints => IsOpen ? 0 : (ExitPrice - EntryPrice) * (int)Direction;
+    public double NetProfitPoints => GrossProfitPoints - CommissionPoints;
+    public double GrossProfitPercent => Position.CalculatePercent(GrossProfitPoints, EntryPrice);
+    public double NetProfitPercent => Position.CalculatePercent(NetProfitPoints, EntryPrice);
+    public double RealizedProfitPercent => GrossProfitPercent;
+    public double EntryCommissionPoints => EntryCommission / Quantity;
+    public double ExitCommissionPoints => ExitCommission / Quantity;
+    public double CommissionPoints => EntryCommissionPoints + ExitCommissionPoints;
     public double GrossProfit { get; private set; }
     public double EntryCommission { get; }
     public double ExitCommission { get; private set; }
