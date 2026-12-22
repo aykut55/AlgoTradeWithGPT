@@ -1,0 +1,3093 @@
+(()=>{
+const $=id=>document.getElementById(id),L=LightweightCharts,div=$('container');
+const c=L.createChart(div,{layout:{background:{color:'#0c1420'},textColor:'#93a4b9'}}),ts=c.timeScale();
+const h={div,wrapper:div,series:c.addSeries(L.CandlestickSeries,{upColor:'#23c6a4',downColor:'#fa6578',borderVisible:false,wickUpColor:'#23c6a4',wickDownColor:'#fa6578'}),
+ volumeSeries:c.addSeries(L.HistogramSeries,{priceScaleId:'volume',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false})};
+
+const catalog=JSON.parse($('catalog').textContent);
+const available=new Map(catalog.map(row=>[row.symbol,row.periods]));
+const markets=Object.fromEntries(catalog.map(row=>[row.symbol,row.market]));
+const instrumentInfo=Object.fromEntries(catalog.map(row=>[row.symbol,[row.market,row.symbol]]));
+const standardPeriods=['01','05','10','15','20','30','60','120','240','G','H','A'];
+function showPeriods(){
+ const loadedPeriods=available.get(sym);
+ const periods=[...new Set([...standardPeriods,...loadedPeriods])];
+ const labels={G:'Günlük',H:'Haftalık',A:'Aylık',Y:'Yıllık'};
+ $('period').replaceChildren(...periods.map(period=>{
+  const b=document.createElement('button');
+  b.dataset.k=period;
+  b.textContent=labels[period]?period:(+period%60===0?+period/60+'s':+period+'d');
+  b.title=labels[period]||+period+' dakika';
+  b.classList.toggle('on',period===tf);
+  b.setAttribute('aria-pressed',String(period===tf));
+  b.disabled=!loadedPeriods.includes(period);
+  if(b.disabled)b.title+=' · Veri yüklenmedi';
+  return b;
+ }));
+}
+let fmt=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const num=x=>fmt.format(x),int=x=>x.toLocaleString('tr-TR');
+const iso=t=>new Date(t*1000).toISOString().slice(0,10),day=t=>iso(t).split('-').reverse().join('.');
+const clock=(t,seconds=false)=>new Date(t*1000).toISOString().slice(11,seconds?19:16);
+const up='#23c6a4',down='#fa6578',gold='#ffbe5b',blue='#5ab3ff';
+let sym=catalog[0].symbol,tf=catalog[0].defaultPeriod||catalog[0].periods[0],data,N=0,lo=0,hi=0,busy=false,token=0,job,key='',loaded=false;
+window.addEventListener('keydown',e=>{
+ if(e.target!==$('pineCode'))return;
+ e.stopImmediatePropagation();
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
+  e.preventDefault();savePine();
+ }else if(e.key==='Tab'&&!e.shiftKey){
+  e.preventDefault();document.execCommand('insertText',false,'    ');
+ }else if(e.key==='Escape')$('pineOptions').hidden=true;
+},true);
+const error=e=>{
+ const cause=e?.error??e;
+ const message=String(e?.message??cause);
+ if(message.startsWith('ResizeObserver loop')){console.warn(message);return}
+ const drawing=window.LightweightChartsDrawing?'Grafik':'Çizim modülü yüklenemedi';
+ const location=e?.lineno?'Satır '+e.lineno+', sütun '+e.colno:'';
+ const trace=[message,location,'Araç · '+drawing,cause?.stack].filter(Boolean).join('\n');
+ console.error(trace);
+ if(!$('errorDetails').hidden)return;
+ $('busy').textContent='';
+ $('errorTrace').textContent=trace;
+ $('errorCopy').textContent='Kopyala';
+ $('errorDetails').hidden=false;
+};
+$('errorClose').onclick=()=>{$('errorDetails').hidden=true};
+$('errorCopy').onclick=async()=>{
+ try{
+  await navigator.clipboard.writeText($('errorTrace').textContent);
+  $('errorCopy').textContent='Kopyalandı';
+ }catch{
+  const range=document.createRange();range.selectNodeContents($('errorTrace'));
+  const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
+  $('errorCopy').textContent='Ctrl+C';
+ }
+};
+window.addEventListener('error',error);window.addEventListener('unhandledrejection',e=>error(e.reason));
+
+c.applyOptions({layout:{fontFamily:'Segoe UI',fontSize:12,panes:{separatorColor:'#334359'}},
+ grid:{vertLines:{color:'#162234'},horzLines:{color:'#192638'}},
+ rightPriceScale:{borderColor:'#293749',minimumWidth:85,scaleMargins:{top:.08,bottom:.26}},
+ crosshair:{mode:0},timeScale:{timeVisible:true,secondsVisible:false,borderColor:'#293749',minBarSpacing:1.2},
+ localization:{locale:'tr-TR',timeFormatter:t=>day(t)+(intraday()?' '+clock(t):'')}});
+function intraday(){return /^\d+$/.test(tf)}
+h.series.applyOptions({priceFormat:{type:'price',precision:2,minMove:.01},priceLineStyle:2});
+h.volumeSeries.priceScale().applyOptions({scaleMargins:{top:.79,bottom:0}});
+const line=(color,pane=0)=>c.addSeries(L.LineSeries,{color,lineWidth:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerRadius:3},pane);
+const e20=line(gold),e50=line(blue);
+// Compute once per symbol/period, independent of the moving 6,000-bar window.
+function indicators(data,n){
+ const [macd,signal,k,d,mom]=Array.from({length:5},()=>new Float32Array(n).fill(NaN));
+ const raw=new Float64Array(3);
+ let fast=data[4*n]/100,slow=fast,sig=0;
+ for(let i=0;i<n;i++){
+  const close=data[4*n+i]/100;
+  fast+=(close-fast)*2/13;slow+=(close-slow)*2/27;
+  if(i>=25){
+   const m=fast-slow;macd[i]=m;
+   sig=i===25?m:sig+(m-sig)*.2;
+   if(i>=33)signal[i]=sig;
+  }
+  if(i>=10)mom[i]=(data[4*n+i]-data[4*n+i-10])/100;
+  if(i<13)continue;
+  let high=-Infinity,low=Infinity;
+  for(let j=i-13;j<=i;j++){
+   high=Math.max(high,data[2*n+j]);low=Math.min(low,data[3*n+j]);
+  }
+  raw[i%3]=high===low?50:100*(data[4*n+i]-low)/(high-low);
+  if(i>=15)k[i]=(raw[0]+raw[1]+raw[2])/3;
+  if(i>=17)d[i]=(k[i]+k[i-1]+k[i-2])/3;
+ }
+ return {macd,signal,k,d,mom};
+}
+let ind,buckets=[],viewStart=0,viewEnd=0,step=1;
+const panels=[
+ {name:'RSI 14',levels:[30,70],lines:[['RSI','#c3a5ff',i=>val(8,i)<0?NaN:val(8,i)]]},
+ {name:'MACD 12 · 26 · 9',levels:[0],lines:[['Hist.',up,i=>ind.macd[i]-ind.signal[i],true],['MACD',blue,i=>ind.macd[i]],['Sinyal',gold,i=>ind.signal[i]]]},
+ {name:'Stokastik 14 · 3 · 3',levels:[20,80],lines:[['%K','#55d7ec',i=>ind.k[i]],['%D','#ff9a62',i=>ind.d[i]]]},
+ {name:'Momentum 10',levels:[0],lines:[['MOM','#8edc85',i=>ind.mom[i]]]}
+];
+const panelById=Object.fromEntries(panels.map((p,i)=>{
+ p.id='pane'+i;
+ p.style={width:2,values:true,axis:false,hidden:false,down,
+  ...Object.fromEntries(p.lines.map((line,j)=>['color'+j,line[1]]))};
+ return [p.id,p];
+}));
+function plotPanel(p){
+ p.series.forEach((s,j)=>{
+  const [,,read,hist]=p.lines[j],points=[];
+  for(const bar of buckets){
+   const value=read(bar.end-1);
+   if(Number.isFinite(value))points.push(hist?{time:bar.time,value,color:(value>=0?p.style.color0:p.style.down)+'99'}:{time:bar.time,value});
+  }
+  s.setData(points);
+ });
+}
+let maximized=null,priceIndex=0;
+let paneOrder=['price',...panels.map(p=>p.id)];
+function activeOrder(){return paneOrder.filter(id=>id==='price'||panelById[id].enabled)}
+function syncPaneIndices(){
+ const order=activeOrder();
+ priceIndex=order.indexOf('price');
+ for(const p of panels)p.index=order.indexOf(p.id);
+}
+function arrangePanes(){
+ const current=['price',...panels.filter(p=>p.enabled).map(p=>p.id)];
+ activeOrder().forEach((id,i)=>{
+  const from=current.indexOf(id);
+  if(from!==i){
+   c.swapPanes(i,from);
+   [current[i],current[from]]=[current[from],current[i]];
+  }
+ });
+ syncPaneIndices();
+}
+const paneTools=document.createElement('div');
+paneTools.id='paneTools';paneTools.hidden=true;document.body.append(paneTools);
+let hoverPane=-1;
+const compactPanes=new Map();
+function paneButton(label,path,action){
+ const button=document.createElement('button');
+ button.title=label;button.setAttribute('aria-label',label);
+ button.innerHTML='<svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
+ button.onclick=()=>{
+  const i=hoverPane;
+  paneTools.hidden=true;
+  if(i<0||busy)return;
+  action(i,activeOrder()[i]);
+  requestAnimationFrame(positionTags);
+ };
+ paneTools.append(button);return button;
+}
+function shiftPane(i,delta){
+ const order=activeOrder(),j=i+delta;
+ if(maximized||!order[j])return;
+ dismissRuler();clearZoom();
+ const a=paneOrder.indexOf(order[i]),b=paneOrder.indexOf(order[j]);
+ c.swapPanes(i,j);
+ [paneOrder[a],paneOrder[b]]=[paneOrder[b],paneOrder[a]];
+ syncPaneIndices();updateLayoutStatus();
+}
+const paneUp=paneButton('Bölmeyi yukarı taşı','M12 20V4m-7 7 7-7 7 7',i=>shiftPane(i,-1));
+const paneDown=paneButton('Bölmeyi aşağı taşı','M12 4v16m-7-7 7 7 7-7',i=>shiftPane(i,1));
+const paneDelete=paneButton('Bölmeyi kaldır','M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',(_,id)=>studyRows[id].remove.click());
+const paneShrink=paneButton('Bölmeyi küçült','M6 4l6 6 6-6M6 20l6-6 6 6',(i,id)=>{
+ const pane=c.panes()[i];
+ if(compactPanes.has(id)||pane.getHeight()<=40){
+  pane.setHeight(compactPanes.get(id)??120);compactPanes.delete(id);
+ }else{
+  compactPanes.set(id,pane.getHeight());pane.setHeight(36);
+ }
+ requestAnimationFrame(updateLayoutStatus);
+});
+const paneExpand=paneButton('Bölmeyi büyüt','M3 9V4h6m6 0h6v5M3 15v5h6m6 0h6v-5',togglePane);
+function paneLabel(button,label){button.title=label;button.setAttribute('aria-label',label)}
+document.addEventListener('pointermove',e=>{
+ if(paneTools.contains(e.target))return;
+ if(e.buttons||!$('container').contains(e.target)||!loaded){paneTools.hidden=true;return}
+ if(!paneTools.hidden&&hoverPane>=0){
+  const rect=c.panes()[hoverPane]?.getHTMLElement()?.getBoundingClientRect();
+  if(rect&&e.clientY>=rect.top&&e.clientY<rect.bottom)return;
+ }
+ paneTools.hidden=true;
+ const panes=c.panes();
+ const i=panes.findIndex(p=>{
+  const r=p.getHTMLElement()?.getBoundingClientRect();
+  return r&&r.height&&e.clientY>=r.top&&e.clientY<r.bottom;
+ });
+ if(i<0||panes.length<2)return;
+ hoverPane=i;
+ const r=panes[i].getHTMLElement().getBoundingClientRect();
+ paneUp.hidden=!!maximized||i===0;
+ paneDown.hidden=!!maximized||i===panes.length-1;
+ paneDelete.hidden=i===priceIndex;
+ paneShrink.hidden=!!maximized;
+ const small=compactPanes.has(activeOrder()[i])||panes[i].getHeight()<=40;
+ paneLabel(paneShrink,small?'Bölmeyi geri yükle':'Bölmeyi küçült');
+ paneShrink.querySelector('path').setAttribute('d',small?'M6 10l6-6 6 6M6 14l6 6 6-6':'M6 4l6 6 6-6M6 20l6-6 6 6');
+ paneLabel(paneExpand,maximized?'Bölmeleri geri yükle':'Bölmeyi büyüt');
+ paneTools.style.top=(Math.max(r.top,$('container').getBoundingClientRect().top)+4)+'px';
+ paneTools.style.left=(r.left+ts.width()-5)+'px';
+ paneTools.hidden=false;
+});
+document.documentElement.addEventListener('pointerleave',()=>paneTools.hidden=true);
+let ruler=null,rulerButton=null,syncRuler=null,lastRulerClick=-Infinity;
+const zoomLayer=$('areaZoom'),zoomRect=zoomLayer.firstElementChild,zoomHistory=[];
+let zoomStart=null,zoomButton=null,zoomOutButton=null;
+function cancelZoom(){
+ zoomLayer.hidden=zoomRect.hidden=true;zoomStart=null;
+ zoomButton?.setAttribute('aria-pressed','false');
+ if(zoomOutButton)zoomOutButton.hidden=!zoomHistory.length;
+}
+function clearZoom(){
+ while(zoomHistory.length){
+  const {scale,range,auto}=zoomHistory.pop();
+  if(auto||!range)scale.setAutoScale(true);
+  else scale.setVisibleRange(range);
+ }
+ cancelZoom();
+}
+function armZoom(){
+ if(!zoomLayer.hidden){cancelZoom();return}
+ if(!loaded||busy||pickingCsv||!N)return;
+ resetTool();
+ flush();clearTimeout(job);
+ const r=$('container').getBoundingClientRect();
+ Object.assign(zoomLayer.style,{left:r.left+'px',top:r.top+'px',width:ts.width()+'px',height:(r.height-ts.height())+'px'});
+ zoomLayer.hidden=false;zoomButton.setAttribute('aria-pressed','true');
+}
+zoomLayer.onpointerdown=e=>{
+ if(e.button!==0||zoomStart)return;
+ const panes=c.panes(),index=panes.findIndex(p=>{
+  const r=p.getHTMLElement().getBoundingClientRect();
+  return r.height&&e.clientY>=r.top&&e.clientY<r.bottom;
+ });
+ if(index<0)return;
+ const series=index===priceIndex?h.series:panels.find(p=>p.enabled&&p.index===index)?.series[0];
+ if(!series)return;
+ const r=panes[index].getHTMLElement().getBoundingClientRect(),layer=zoomLayer.getBoundingClientRect();
+ zoomStart={id:e.pointerId,series,r,layer,x:e.clientX,y:e.clientY};
+ zoomLayer.setPointerCapture(e.pointerId);e.preventDefault();
+};
+function zoomBounds(e){
+ const {x,y,r,layer}=zoomStart;
+ const x2=clamp(e.clientX,layer.left,layer.right),y2=clamp(e.clientY,r.top,r.bottom);
+ return {left:Math.min(x,x2)-layer.left,top:Math.min(y,y2)-layer.top,width:Math.abs(x-x2),height:Math.abs(y-y2)};
+}
+zoomLayer.onpointermove=e=>{
+ if(zoomStart?.id!==e.pointerId)return;
+ const rect=zoomBounds(e);
+ for(const k in rect)zoomRect.style[k]=rect[k]+'px';
+ zoomRect.hidden=false;
+};
+zoomLayer.onpointerup=e=>{
+ if(zoomStart?.id!==e.pointerId)return;
+ const {series,r,layer}=zoomStart,{left,top,width,height}=zoomBounds(e);
+ cancelZoom();
+ if(width<5||height<5||!buckets.length)return;
+ const a=ts.coordinateToLogical(left),b=ts.coordinateToLogical(left+width);
+ if(a==null||b==null||b<0||a>buckets.length-1)return;
+ const first=buckets[clamp(Math.round(a),0,buckets.length-1)].start;
+ const last=buckets[clamp(Math.round(b),0,buckets.length-1)].end;
+ const y=top+layer.top-r.top,from=series.coordinateToPrice(y+height),to=series.coordinateToPrice(y);
+ if(!Number.isFinite(from)||!Number.isFinite(to)||from===to||last-first<minimum())return;
+ const scale=series.priceScale();
+ const visible=ts.getVisibleLogicalRange();
+ const offsets=visible?[visible.from-clamp(Math.round(visible.from),0,buckets.length-1),visible.to-lastVisible]:[0,0];
+ zoomHistory.push({scale,range:scale.getVisibleRange(),auto:scale.options().autoScale,start:viewStart,end:viewEnd,granularity:step,offsets});
+ render(first,last);
+ scale.setVisibleRange({from:Math.min(from,to),to:Math.max(from,to)});
+ zoomOutButton.hidden=false;
+};
+function undoZoom(){
+ if(!loaded||busy||!zoomHistory.length){cancelZoom();return}
+ const {start,end,granularity,offsets}=zoomHistory[0];
+ flush();
+ render(start,end,{granularity,offsets});
+ clearZoom();
+}
+zoomLayer.onpointercancel=zoomLayer.oncontextmenu=e=>{e.preventDefault();cancelZoom()};
+window.addEventListener('resize',cancelZoom);
+window.addEventListener('blur',cancelZoom);
+window.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!zoomLayer.hidden){cancelZoom();e.stopPropagation()}
+},true);
+function restorePanes(){
+ if(!maximized)return;
+ paneTools.hidden=true;
+ const {weights,rows}=maximized;
+ maximized=null;
+ for(const row of rows)row.classList.remove('collapsedPane');
+ c.panes().forEach((pane,i)=>pane.setStretchFactor(weights[i]));
+ requestAnimationFrame(positionTags);
+}
+function togglePane(index){
+ paneTools.hidden=true;
+ if(maximized){restorePanes();return}
+ const panes=c.panes();
+ if(!panes[index]||panes.length<2)return;
+ const rows=[];
+ maximized={index,weights:panes.map(p=>p.getStretchFactor()),rows};
+ panes.forEach((pane,i)=>{
+  const row=pane.getHTMLElement();
+  if(i!==index)rows.push(row);
+  // The separator follows each pane except the last, which precedes the time axis.
+  if(i<panes.length-1)rows.push(row.nextElementSibling);
+  pane.setStretchFactor(i===index?1:0);
+ });
+ for(const row of rows)row.classList.add('collapsedPane');
+ requestAnimationFrame(positionTags);
+}
+function positionTags(){
+ const panes=c.panes();
+ const main=panes[priceIndex]?.getHTMLElement();
+ $('priceOverlay').hidden=!!maximized&&maximized.index!==priceIndex;
+ if(main)$('priceOverlay').style.top=(main.getBoundingClientRect().top+3)+'px';
+ for(const p of panels){
+  p.tag.hidden=!p.enabled||!!maximized&&p.index!==maximized.index;
+  if(p.tag.hidden)continue;
+  const node=panes[p.index]?.getHTMLElement();
+  if(node)p.tag.style.top=(node.getBoundingClientRect().top+3)+'px';
+ }
+}
+function configurePanels(){
+ paneTools.hidden=true;
+ dismissRuler();
+ clearZoom();
+ restorePanes();
+ const view=ts.getVisibleLogicalRange();
+ compactPanes.clear();
+ if(priceIndex)c.swapPanes(0,priceIndex);
+ for(const p of [...panels].reverse())for(const s of p.series||[])c.removeSeries(s);
+ let index=0;
+ for(const p of panels){
+  p.series=[];p.tag.hidden=!p.enabled;
+  if(!p.enabled)continue;
+  p.index=++index;
+  for(const [j,[,,,hist]] of p.lines.entries()){
+   const s=c.addSeries(hist?L.HistogramSeries:L.LineSeries,{color:p.style['color'+j],lineWidth:p.style.width,priceLineVisible:false,
+    visible:!p.style.hidden,lastValueVisible:p.style.axis,crosshairMarkerRadius:2,priceFormat:{type:'price',precision:p===panels[1]?3:2,minMove:p===panels[1]?.001:.01}},index);
+   p.series.push(s);
+  }
+  const main=p.series[0];
+  main.priceScale().applyOptions({scaleMargins:{top:.21,bottom:.07}});
+  if(p.levels.length===2)main.applyOptions({autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})});
+  for(const price of p.levels)main.createPriceLine({price,color:'#52637c',lineWidth:1,lineStyle:2,axisLabelVisible:false});
+  if(N)plotPanel(p);
+ }
+ arrangePanes();
+ c.panes().forEach((pane,i)=>pane.setStretchFactor(i===priceIndex?3.4:1));
+ if(view)ts.setVisibleLogicalRange(view);
+ requestAnimationFrame(positionTags);
+}
+for(const p of panels){
+ p.enabled=true;
+ p.tag=document.createElement('div');p.tag.className='readout';document.body.append(p.tag);
+}
+function resize(){
+ paneTools.hidden=true;
+ const container=$('container'),w=container.clientWidth,H=container.clientHeight;
+ h.wrapper.style.width=w+'px';h.wrapper.style.height=H+'px';
+ c.resize(w,H);requestAnimationFrame(positionTags);
+}
+configurePanels();
+window.addEventListener('pointerup',()=>requestAnimationFrame(positionTags));
+resize();window.addEventListener('resize',resize);
+const time=i=>data[i]*60,val=(k,i)=>data[k*N+i]/100;
+const [stampCell,...priceCells]=$('ohlc').tBodies[0].rows[0].cells;
+const verticalCells=$('verticalInfo').querySelectorAll('dd');
+const percentFormat=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'});
+function label(i){
+ if(i<0||i>=N)return;
+ const displayed=prefs.kind==='ha'?haBars:buckets;
+ const bar=displayed[i];if(!bar)return;
+ const previous=displayed[i-1]?.close??(bar.start>0?val(4,bar.start-1):null);
+ const t=bar.time;i=bar.end-1;
+ const stamp=day(t)+(intraday()?' '+clock(t):'');
+ $('stamp').textContent=day(t)+' '+clock(t,true);
+ if(stampCell.textContent!==stamp)stampCell.textContent=stamp;
+ const delta=previous==null?null:bar.close-previous;
+ const signed=v=>(v>0?'+':'')+num(v);
+ const direction=delta??bar.close-bar.open;
+ $('ohlc').style.setProperty('--change',direction>0?up:direction<0?down:'#d2deec');
+ const cells=[num(bar.open),num(bar.high),num(bar.low),num(bar.close),
+  delta==null?'—':signed(delta),previous?percentFormat.format(delta/Math.abs(previous)*100)+'%':'—'];
+ cells.forEach((text,j)=>{if(priceCells[j].textContent!==text)priceCells[j].textContent=text});
+ if($('infoView').value==='vertical'){
+  const amount=bar.turnover;
+  const equity=(instrumentInfo[sym]?.[0]??markets[sym])==='IMKBH';
+  const average=equity&&bar.volume&&amount?num(amount/bar.volume):'—';
+  const details=[day(t),intraday()?clock(t):'—',...cells.slice(0,4),
+   amount==null?'—':int(amount),int(bar.volume),average,cells[4]+' ('+cells[5]+')'];
+  $('verticalInfo').style.setProperty('--change',$('ohlc').style.getPropertyValue('--change'));
+  details.forEach((v,j)=>{verticalCells[j].textContent=v});
+ }
+ $('volumeValue').textContent=int(bar.volume)+' lot';
+ $('volumeValue').style.color=bar.close>=bar.open?styles.volume.color:styles.volume.down;
+ $('ema20Value').textContent=num(emaAt('ema20',i));
+ $('ema50Value').textContent=num(emaAt('ema50',i));
+ for(const p of panels)studyRows[p.id].output.innerHTML=p.lines.map(([name,,read,hist],j)=>{
+  const v=read(i),text=Number.isFinite(v)?(p===panels[1]?v.toFixed(3).replace('.',','):num(v)):'—';
+  return '<span style="color:'+(hist&&v<0?p.style.down:p.style['color'+j])+'">'+(p.lines.length>1?name+' ':'')+text+'</span>';
+ }).join('');
+ if(!$('treePanel').hidden&&!$('dataRows').hidden)drawData(bar,cells,i,direction);
+}
+c.subscribeCrosshairMove(p=>{
+ if(busy||!N)return;
+ const i=p.logical==null?lastVisible:Math.round(p.logical);
+ label(buckets[i]?i:lastVisible);
+});
+function seek(t){let a=0,b=N;while(a<b){const m=(a+b)>>1;if(time(m)<t)a=m+1;else b=m}return Math.min(N-1,a)}
+// Half-open intervals [a,b) are always in original bars, even for the grouped view.
+const rail=$('range'),thumb=$('thumb'),tip=$('tip');
+const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+const minimum=()=>Math.min(N,2),normalSpan=()=>Math.min(N,Math.max(40,Math.round(innerWidth/8.6)));
+const capacity=()=>Math.max(100,Math.min(1800,Math.floor(($('container').clientWidth-99)/1.65)));
+let lastVisible=0,drag=null,pending=0,requested=null,expected=null;
+function centered(i,size){
+ size=clamp(Math.round(size),minimum(),N);
+ const a=clamp(Math.round(i-size/2),0,N-size);
+ return [a,a+size];
+}
+// A logarithmic component keeps a minute-scale viewport usable in a multi-year history.
+function geometry(a,b,w){
+ const span=Math.max(minimum(),b-a);
+ if(span>=N)return [0,w];
+ const scale=(w-64)/N*(.4+.6*Math.log(N/span)/Math.log(N/minimum()));
+ return [scale*a,w-scale*(N-b)];
+}
+function moveEdge(part,x,a,b,w){
+ const left=part==='left';
+ let l=left?0:a+minimum(),r=left?b-minimum():N;
+ const pixel=v=>left?geometry(v,b,w)[0]:geometry(a,v,w)[1];
+ while(l<r){const mid=Math.floor((l+r)/2);if(pixel(mid)<x)l=mid+1;else r=mid}
+ return left?[l,b]:[a,l];
+}
+function textTime(i){const t=time(i);return day(t)+(intraday()?' '+clock(t):'')}
+function paint(a,b){
+ if(!N||b<=a)return;
+ if(referenceLine)setBasePrice(prefs.baseLevel??val(4,a));
+ const w=rail.clientWidth,[x,y]=geometry(a,b,w);
+ thumb.style.left=x+'px';thumb.style.width=(y-x)+'px';
+ tip.textContent=textTime(a)+'  –  '+textTime(b-1)+'  ·  '+int(b-a)+' mum';
+ tip.style.left=clamp((x+y)/2,170-rail.offsetLeft,rail.parentElement.clientWidth-rail.offsetLeft-170)+'px';
+ for(const [el,lo,hi,v] of [[$('leftGrip'),0,b-minimum(),a],[$('rightGrip'),a+minimum()-1,N-1,b-1],[$('moveGrip'),0,N-(b-a),a]]){
+  el.setAttribute('aria-valuemin',lo+1);el.setAttribute('aria-valuemax',hi+1);
+  el.setAttribute('aria-valuenow',v+1);el.setAttribute('aria-valuetext',el.id==='moveGrip'?tip.textContent:textTime(v));
+ }
+ $('status').textContent=int(b-a)+' / '+int(N)+(prefs.kind==='renko'?' tuğla':' mum')+(step>1?' · ×'+step:'');
+ $('status').title=step>1?'Gruplanmış mumlar. Göstergeler her grubun son değerini gösterir.':'Görünen mum / toplam mum';
+ const centerTime=time(Math.floor((a+b-1)/2));
+ $('date').value=iso(centerTime);
+ $('dateText').value=day(centerTime);
+}
+function render(a,b,rebase=null){
+ if(!N||busy||b<=a)return;
+ clearTimeout(job);busy=true;
+ const span=b-a,granularity=rebase?.granularity??Math.ceil(span/capacity());
+ let first;
+ if(!rebase&&step===1&&granularity===1&&buckets.length&&(lo===0||a>=lo+100)&&(hi===N||b<=hi-100)){
+  first=a-lo;lastVisible=b-lo-1;
+ }else{
+  step=granularity;
+  const pad=step===1?Math.floor((6000-span)/2):Math.ceil(span/step);
+  lo=Math.max(0,a-step*pad);hi=Math.min(N,b+step*pad);
+  if(step===1){lo=Math.max(0,Math.min(lo,N-6000));hi=Math.min(N,lo+6000)}
+  buckets=[];
+  const vol=[],fast=[],slow=[];
+  function append(start,end){
+   for(let i=start;i<end;i+=step){
+    const stop=Math.min(i+step,end),t=time(i),open=val(1,i),close=val(4,stop-1);
+    let high=-Infinity,low=Infinity,volume=0;
+    for(let j=i;j<stop;j++){high=Math.max(high,data[2*N+j]);low=Math.min(low,data[3*N+j]);volume+=data[5*N+j]}
+    const candle={time:t,open,high:high/100,low:low/100,close};
+    let turnover=null;
+    if(turnoverData&&data===sourceData){
+     turnover=0;
+     for(let j=i;j<stop;j++)turnover+=turnoverData[j];
+    }
+    buckets.push({...candle,start:i,end:stop,volume,turnover});
+    vol.push(volumePoint(buckets.at(-1)));
+    fast.push({time:t,value:emaAt('ema20',stop-1)});slow.push({time:t,value:emaAt('ema50',stop-1)});
+   }
+  }
+  append(lo,a);first=buckets.length;append(a,b);lastVisible=buckets.length-1;append(b,hi);
+  updatePriceData();h.volumeSeries.setData(vol);e20.setData(fast);e50.setData(slow);
+  panels.filter(p=>p.enabled).forEach(plotPanel);
+  requestAnimationFrame(positionTags);
+  if(loaded)manager.redraw();
+ }
+ viewStart=a;viewEnd=b;
+ // Preserve fractional bar offsets (and trailing blank space) when moving the data buffer.
+ expected=rebase?.offsets
+  ?{from:first+rebase.offsets[0],to:lastVisible+rebase.offsets[1]}
+  :{from:first,to:lastVisible};
+ ts.setVisibleLogicalRange(expected);
+ paint(a,b);label(lastVisible);busy=false;
+}
+function flush(){
+ cancelAnimationFrame(pending);pending=0;
+ if(requested){const pair=requested;requested=null;render(...pair)}
+}
+function queue(a,b){
+ clearTimeout(job);requested=[a,b];paint(a,b);
+ if(!pending)pending=requestAnimationFrame(flush);
+}
+function go(i,size=viewEnd-viewStart||normalSpan()){
+ if(!busy&&N)render(...centered(i,size));
+}
+$('paging').onclick=e=>{
+ const pages=e.target.dataset.pages;
+ if(!pages||!loaded||busy||drag||!buckets.length)return;
+ flush();
+ if(pages==='first'||pages==='last'){
+  go(pages==='first'?0:N-1);
+  return;
+ }
+ const r=ts.getVisibleLogicalRange();
+ if(!r)return;
+ const i=clamp(Math.round(r.from),0,buckets.length-1);
+ const j=clamp(Math.round(r.to),i,buckets.length-1);
+ const span=viewEnd-viewStart;
+ const start=clamp(viewStart+pages*span,0,N-span);
+ if(start===viewStart)return;
+ // Keep the same zoom and any blank margins when paging through the data.
+ render(start,start+span,{granularity:step,offsets:[r.from-i,r.to-j]});
+};
+function dragTo(e){
+ if(!drag||drag.id!==e.pointerId)return;
+ const {part,x,a,b,w,left,right}=drag,dx=e.clientX-x;
+ if(part==='move'){
+  const span=b-a,travel=w-(right-left);
+  const start=clamp(a+Math.round(dx*(N-span)/Math.max(travel,.001)),0,N-span);
+  queue(start,start+span);
+ }else queue(...moveEdge(part,(part==='left'?left:right)+dx,a,b,w));
+}
+rail.onpointerdown=e=>{
+ if(!loaded||busy||drag||e.button!==0)return;
+ e.preventDefault();flush();clearTimeout(job);
+ const r=rail.getBoundingClientRect(),w=rail.clientWidth;
+ const [left,right]=geometry(viewStart,viewEnd,w);
+ let part=e.target.dataset.part;
+ if(!part){
+  const span=viewEnd-viewStart;
+  const start=Math.round(clamp((e.clientX-r.left-(right-left)/2)/Math.max(.001,w-right+left),0,1)*(N-span));
+  render(start,start+span);part='move';
+ }
+ const [x1,x2]=geometry(viewStart,viewEnd,w);
+ drag={part,id:e.pointerId,x:e.clientX,a:viewStart,b:viewEnd,w,left:x1,right:x2};
+ rail.setPointerCapture(e.pointerId);tip.hidden=false;
+};
+rail.onpointermove=dragTo;
+function finish(e){
+ if(!drag||drag.id!==e.pointerId)return;
+ if(e.type==='pointerup')dragTo(e);
+ flush();drag=null;tip.hidden=true;
+}
+rail.onpointerup=rail.onpointercancel=rail.onlostpointercapture=finish;
+rail.onkeydown=e=>{
+ if(!N||busy||drag)return;
+ const part=e.target.dataset.part;if(!part)return;
+ const sign={ArrowLeft:-1,ArrowRight:1,Home:-N,End:N}[e.key];
+ if(!sign)return;
+ e.preventDefault();const a=viewStart,b=viewEnd,s=b-a;
+ const delta=sign*(e.shiftKey?1:Math.max(1,Math.round(s/10)));
+ if(part==='left')render(clamp(a+delta,0,b-minimum()),b);
+ else if(part==='right')render(a,clamp(b+delta,a+minimum(),N));
+ else {const x=clamp(a+delta,0,N-s);render(x,x+s)}
+};
+rail.addEventListener('wheel',e=>{
+ if(!loaded||drag||busy)return;
+ e.preventDefault();const [a,b]=requested||[viewStart,viewEnd];
+ queue(...centered((a+b)/2,(b-a)*(e.deltaY<0?.8:1.25)));
+},{passive:false});
+window.addEventListener('resize',()=>{if(N)paint(viewStart,viewEnd)});
+// Native chart gestures own the viewport. Never feed a rounded scrollbar
+// range back to the chart during a drag, including pauses between moves.
+const chartPointers=new Set();
+function settleChart(){
+ clearTimeout(job);
+ if(chartPointers.size||busy||drag||pending||!loaded)return;
+ job=setTimeout(()=>{
+  if(chartPointers.size||busy||drag||pending||!loaded||!buckets.length)return;
+  const r=ts.getVisibleLogicalRange();
+  if(!r)return;
+  const i=clamp(Math.round(r.from),0,buckets.length-1),j=clamp(Math.round(r.to),i,buckets.length-1);
+  const a=buckets[i].start,b=buckets[j].end;
+  const edge=(i<100&&lo>0)||(j>=buckets.length-100&&hi<N);
+  const width=r.to-r.from+1,limit=capacity();
+  // Hysteresis prevents oscillation at a grouping threshold while panning.
+  const regroup=width>limit*1.12||(step>1&&width<limit*.45);
+  const granularity=regroup?Math.max(1,Math.ceil(width*step/limit)):step;
+  if(!edge&&granularity===step)return;
+  // Expand internal buffer edges, but preserve real whitespace at either end.
+  const start=lo>0&&r.from<0?Math.max(0,lo+Math.round(r.from)*step):a;
+  const end=hi<N&&r.to>buckets.length-1?Math.min(N,hi+(Math.round(r.to)-j)*step):b;
+  const left=r.from-i+(a-start)/step,right=r.to-j-(end-b)/step;
+  const ratio=granularity===step?1:Math.ceil((end-start)/granularity)/(width+left-right);
+  render(start,end,{granularity,offsets:[left*ratio,right*ratio]});
+ },140);
+}
+h.div.addEventListener('pointerdown',e=>{
+ clearTimeout(job);chartPointers.add(e.pointerId);
+},true);
+function releaseChart(e){
+ if(chartPointers.delete(e.pointerId)&&!chartPointers.size)settleChart();
+}
+window.addEventListener('pointerup',releaseChart,true);
+window.addEventListener('pointercancel',releaseChart,true);
+window.addEventListener('blur',()=>{
+ chartPointers.clear();clearTimeout(job);
+ if(drag){drag=null;tip.hidden=true;flush()}
+});
+ts.subscribeVisibleLogicalRangeChange(r=>{
+ if(!r||busy||drag||pending||!buckets.length)return;
+ if(expected&&Math.abs(r.from-expected.from)<.01&&Math.abs(r.to-expected.to)<.01)return;
+ expected=null;clearTimeout(job);
+ const i=clamp(Math.round(r.from),0,buckets.length-1),j=clamp(Math.round(r.to),i,buckets.length-1);
+ const a=buckets[i].start,b=buckets[j].end;
+ viewStart=a;viewEnd=b;lastVisible=j;paint(a,b);
+ settleChart();
+});
+const D=LightweightChartsDrawing,list=$('drawList');
+const manager=new D.DrawingManager(c,h.series,{bars:()=>buckets,magnet:'weak',dragToPlace:true});
+const drawingTitles={'font-icon':'Simge'};
+const drawingRail=$('drawingRail');
+function resetTool(){
+ manager.setTool(null);
+ manager.select([]);
+}
+
+function measureDuration(seconds){
+ const minutes=Math.round(Math.abs(seconds)/60);
+ const days=Math.floor(minutes/1440),hours=Math.floor(minutes/60)%24,mins=minutes%60;
+ return [days&&days+'g',hours&&hours+'s',mins&&mins+'dk'].filter(Boolean).join(' ')||'0dk';
+}
+function measureVolume(total){
+ const rank=total>=1e9?3:total>=1e6?2:total>=1e3?1:0;
+ return (total/1000**rank).toLocaleString('tr-TR',{maximumFractionDigits:2})+['','B','Mn','Mr'][rank];
+}
+function paintMeasure({context:ctx,mediaSize},view,drawing){
+ const temporary=drawing===ruler&&drawing.done;
+ const {x:x1,y:y1}=view._p1,{x:x2,y:y2}=view._p2;
+ if(![x1,x2,y1,y2].every(Number.isFinite)||!buckets.length){
+  if(temporary)rulerGrip.hidden=true;
+  return;
+ }
+ const {width:w,height:hgt}=mediaSize;
+ const left=Math.min(x1,x2),right=Math.max(x1,x2),top=Math.min(y1,y2),bottom=Math.max(y1,y2);
+ if(right<0||left>w||bottom<0||top>hgt){
+  if(temporary&&!rulerDrag)rulerGrip.hidden=true;
+  return;
+ }
+ const a=drawing.p1,b=drawing.p2,stepSize=h.series.options().priceFormat.minMove||.01;
+ const ticks=Math.round(b.price/stepSize)-Math.round(a.price/stepSize);
+ const change=ticks*stepSize,positive=change>=0,sign=ticks>0?'+':'';
+ const pct=a.price?(change*100/a.price).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero'})+'%':'—';
+ const i=Math.round(Math.min(a.logical,b.logical)),j=Math.round(Math.max(a.logical,b.logical));
+ const start=Math.max(0,i),end=Math.min(j,buckets.length-1);
+ let volume=0;
+ for(let k=start;k<=end;k++)volume+=buckets[k].volume;
+ const elapsed=buckets[i]&&buckets[j]?measureDuration(buckets[j].time-buckets[i].time):'';
+ const lines=[sign+num(change)+' ('+pct+') '+sign+int(ticks),
+  int(j-i)+' çubukta'+(elapsed?', '+elapsed:''),'Hacim '+(start<=end?measureVolume(volume):'—')];
+ const cx=(x1+x2)/2,cy=(y1+y2)/2,color=positive?'#2962ff':'#f7525f';
+ ctx.save();
+ ctx.fillStyle=color+'30';ctx.fillRect(left,top,right-left,bottom-top);
+ ctx.strokeStyle=color;ctx.lineWidth=1;ctx.setLineDash([]);
+ function arrow(x,y,dx,dy){
+  const size=Math.min(5,Math.hypot(dx,dy)/3);
+  ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(dy,dx));
+  ctx.beginPath();ctx.moveTo(-Math.hypot(dx,dy),0);ctx.lineTo(0,0);
+  ctx.moveTo(-size,-size);ctx.lineTo(0,0);ctx.lineTo(-size,size);ctx.stroke();ctx.restore();
+ }
+ arrow(x2,cy,x2-x1,0);arrow(cx,y2,0,y2-y1);
+ if(drawing.hovered)for(const [x,y] of [[x1,y1],[x2,y2]]){
+  ctx.fillStyle='#101b2b';ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();ctx.stroke();
+ }
+ ctx.font='600 12px "Segoe UI",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+ const width=Math.max(...lines.map(line=>ctx.measureText(line).width))+18,height=70;
+ const x=clamp(cx-width/2,2,Math.max(2,w-width-2));
+ const above=top-height-10,below=bottom+10;
+ const y=clamp((positive?above>=2:below+height>hgt-2)?above:below,2,Math.max(2,hgt-height-2));
+ ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,width,height,5);ctx.fill();
+ ctx.fillStyle='#fff';lines.forEach((line,n)=>ctx.fillText(line,x+width/2,y+15+n*20));
+ ctx.restore();
+ if(temporary){
+  const pane=c.panes()[drawing.index]?.getHTMLElement()?.getBoundingClientRect();
+  if(!pane?.height){rulerGrip.hidden=true;return}
+  const place=(el,x,y,w,h)=>Object.assign(el.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+  place(rulerGrip,$('container').getBoundingClientRect().left,pane.top,w,hgt);
+  place(rulerGrip.children[0],cx-Math.max(4,(right-left)/2),cy-Math.max(4,(bottom-top)/2),Math.max(8,right-left),Math.max(8,bottom-top));
+  place(rulerGrip.children[1],x,y,width,height);
+  rulerGrip.hidden=false;
+ }
+}
+
+// The ruler lives for one measurement only. Never add it to the saved drawings.
+const rulerGrip=$('rulerGrip');
+let rulerDrag=null;
+function releaseRuler(e){
+ if(!rulerDrag||e&&e.pointerId!==rulerDrag.id)return;
+ const id=rulerDrag.id;
+ rulerDrag=null;rulerGrip.classList.remove('moving');
+ if(rulerGrip.hasPointerCapture(id))rulerGrip.releasePointerCapture(id);
+}
+rulerGrip.onpointerdown=e=>{
+ if(e.button!==0||!ruler?.done||rulerDrag)return;
+ const rect=rulerGrip.getBoundingClientRect(),series=ruler.series;
+ const spacing=ts.logicalToCoordinate(1)-ts.logicalToCoordinate(0);
+ const price=series.coordinateToPrice(e.clientY-rect.top);
+ if(!Number.isFinite(price)||!(spacing>0))return;
+ e.preventDefault();e.stopPropagation();
+ rulerDrag={id:e.pointerId,x:e.clientX,rect,spacing,price,a:ruler.p1,b:ruler.p2};
+ rulerGrip.classList.add('moving');rulerGrip.setPointerCapture(e.pointerId);
+};
+rulerGrip.onpointermove=e=>{
+ if(!ruler||rulerDrag?.id!==e.pointerId)return;
+ const {x,rect,spacing,price,a,b}=rulerDrag;
+ const next=ruler.series.coordinateToPrice(clamp(e.clientY-rect.top,0,rect.height));
+ if(!Number.isFinite(next))return;
+ const shift=Math.round((clamp(e.clientX,rect.left,rect.right)-x)/spacing);
+ const tick=ruler.series.options().priceFormat.minMove||.01;
+ const delta=Math.round((next-price)/tick)*tick;
+ const move=p=>({logical:p.logical+shift,price:p.price+delta});
+ ruler.p1=move(a);ruler.p2=move(b);ruler.redraw?.();
+};
+rulerGrip.onpointerup=rulerGrip.onpointercancel=rulerGrip.onlostpointercapture=releaseRuler;
+window.addEventListener('blur',()=>releaseRuler());
+function dismissRuler(){
+ if(!ruler)return;
+ releaseRuler();rulerGrip.hidden=true;
+ const old=ruler;ruler=null;
+ if(old.primitive)old.series.detachPrimitive(old.primitive);
+ syncRuler();
+}
+function toggleRuler(){
+ if(ruler){const done=ruler.done;dismissRuler();if(!done)return}
+ if(!loaded||busy||pickingCsv)return;
+ cancelZoom();
+ resetTool();
+ ruler={};
+ syncRuler();
+}
+function rulerPoint(e,series){
+ if(!e.point||e.logical==null)return null;
+ const price=series.coordinateToPrice(e.point.y);
+ return Number.isFinite(price)?{price,logical:Math.round(e.logical)}:null;
+}
+c.subscribeClick(e=>{
+ if(!ruler||ruler.done||busy||!loaded)return;
+ const index=e.paneIndex??0;
+ const series=index===priceIndex?(alternate||h.series):panels.find(p=>p.enabled&&p.index===index)?.series[0];
+ if(!series||ruler.series&&ruler.series!==series)return;
+ const point=rulerPoint(e,series);
+ if(!point)return;
+ lastRulerClick=performance.now();
+ const current=ruler;
+ if(current.p1){
+  current.p2=point;current.done=true;current.redraw?.();syncRuler();return;
+ }
+ Object.assign(current,{series,index,p1:point});
+ const coords=p=>({x:ts.logicalToCoordinate(p.logical),y:series.priceToCoordinate(p.price)});
+ const renderer={draw(target){
+  if(current!==ruler||!current.p2)return;
+  const view={_p1:coords(current.p1),_p2:coords(current.p2)};
+  target.useMediaCoordinateSpace(scope=>paintMeasure(scope,view,current));
+ }};
+ const view={zOrder:()=>'top',renderer:()=>renderer};
+ current.primitive={attached({requestUpdate}){current.redraw=requestUpdate},paneViews:()=>[view]};
+ series.attachPrimitive(current.primitive);
+});
+c.subscribeCrosshairMove(e=>{
+ if(!ruler?.p1||ruler.done||busy||(e.paneIndex??0)!==ruler.index)return;
+ const point=rulerPoint(e,ruler.series);
+ if(point){ruler.p2=point;ruler.redraw?.()}
+});
+document.addEventListener('pointerdown',e=>{
+ if(!ruler||rulerButton.contains(e.target))return;
+ if(ruler.done&&e.button===0&&rulerGrip.contains(e.target))return;
+ if(ruler.done||e.button!==0||!h.div.contains(e.target)||drawingRail.contains(e.target))dismissRuler();
+},true);
+window.addEventListener('keydown',e=>{
+ if(ruler&&e.key==='Escape'){dismissRuler();e.stopPropagation()}
+},true);
+function initLeftTools(){
+ const rail=drawingRail,menu=$('drawMenu');
+ rail.classList.add('leftTools');
+ rail.setAttribute('aria-label','Çizim araçları');
+ const paths={
+  cross:'M12 0v9m0 6v9M0 12h9m6 0h9',
+  horizontal:'M1 12h5m3 0h6m3 0h5',vertical:'M12 1v5m0 3v6m0 3v5',
+  dot:'M12 12h.1',pointer:'M5 3l15 10-7 1 4 6-3 2-4-7-5 5Z',
+  present:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM8 6l10 8-6-1-3 5Z',
+  erase:'M3 15l12-12 6 6L9 21H8ZM8 10l6 6M9 21h13',
+  line:'M5 19L19 5',fib:'M2 3h20M2 9h20M2 15h20M2 21h20',
+  pattern:'M3 21L6 4l14 14L18 5Z',position:'M3 4h19M3 12h19M3 20h19M10 6v4h4',
+  projection:'M1 13h3m3 0h3m3 0h3m3 0h3M2 20h9L21 5',
+  brush:'M11 12Q16 1 21 2T13 15M2 21q3-2 4-6c3-6 11 1 5 5Q9 22 2 21Z',
+  text:'M5 6V3h14v3M12 3v18M8 21h8',
+  smile:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM8 9v1m8-1v1M8 15q4 5 8 0',
+  range:'M2 3v18M22 3v18M6 12l4-2 2-4 2 4 4 2-4 2-2 4-2-4Z',
+  ruler:'M2 17L17 2l5 5L7 22ZM6 13l3 3m0-6 2 2m1-5 3 3m0-6 2 2',
+  zoom:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l7 7M6 10h8m-4-4v8',
+  zoomOut:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM15 15l7 7M6 10h8',
+  magnet:'M4 19V10a8 8 0 0 1 16 0v9h-5v-9a3 3 0 0 0-6 0v9ZM4 15h5m6 0h5',
+  pencil:'M2 17L16 3l5 5L7 22H2ZM13 6l5 5M14 18h8v5h-8Zm2 0v-2a2 2 0 0 1 4 0v2',
+  lock:'M5 10h14v11H5ZM8 10V6a4 4 0 0 1 8 0',
+  eye:'M1 12Q12-2 23 12 12 26 1 12ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
+  link:'M10 8l4-4a5 5 0 0 1 7 7l-4 4M14 16l-4 4a5 5 0 0 1-7-7l4-4M8 16l8-8',
+  trash:'M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3'
+ };
+ const nodes={line:[[4,20],[20,4]],fib:[[20,9],[4,21]],pattern:[[3,21],[6,4],[20,18],[18,5]],position:[[3,4],[20,12],[3,20]]};
+ function icon(key){
+  return '<svg width="24" height="24" viewBox="-1 -1 26 26" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+paths[key]+'" stroke-width="'+(key==='dot'?6:1.1)+'"/>'+
+   (nodes[key]||[]).map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="1.8" fill="#101115"/>').join('')+'</svg>';
+ }
+
+ const lineSections=[
+  ['ÇİZGİLER',[
+   ['trend-line','Trend çizgisi','M3 21L21 3',[3,21,21,3]],
+   ['ray','Işın','M3 21L23 1',[3,21,12,12]],
+   ['info-line','Bilgi çizgisi','M3 21L21 3M14 16h9v6h-9Z',[3,21,21,3]],
+   ['extended-line','Uzatılmış çizgi','M1 23L23 1',[7,17,17,7]],
+   ['trend-angle','Trend açısı','M3 21L21 3M3 21h20M13 21a10 10 0 0 0-3-7',[3,21,21,3]],
+   ['horizontal-line','Yatay çizgi','M1 12h22',[12,12]],
+   ['horizontal-ray','Yatay ışın','M3 12h20',[3,12]],
+   ['vertical-line','Dikey çizgi','M12 1v22',[12,12]],
+   ['cross-line','Kesişim çizgisi','M1 12h22M12 1v22',[12,12]]
+  ]],
+  ['KANALLAR',[
+   ['parallel-channel','Paralel kanal','M2 16L16 2M8 22L22 8',[2,16,16,2,8,22,22,8]],
+   ['regression-trend','Regresyon trendi','M2 12L22 2v10L2 22ZM2 17L22 7',[2,17,22,7]],
+   ['flat-top-bottom','Düz tepe/dip','M2 11L21 3M2 20h19',[2,11,21,3,2,20,21,20]],
+   ['disjoint-channel','Ayrık kanal','M2 12L21 3M2 15L21 22',[2,12,21,3,2,15,21,22]]
+  ]],
+  ['DİRGENLER',[
+   ['pitchfork','Dirgen','M3 21L10 14 22 2M5 9l10 10 8-8M5 9l8-8',[3,21,5,9,15,19]],
+   ['schiff-pitchfork','Schiff dirgeni','M3 21L13 11 23 1M3 21h14l6-6M3 14L15 2M3 14l14 7',[3,21,3,14,17,21]],
+   ['modified-schiff-pitchfork','Modifiye Schiff dirgeni','M1 21h16l6-6M4 15L17 2M4 15l13 6M5 22L23 4',[1,21,4,15,17,21]],
+   ['inside-pitchfork','İç dirgen','M2 21L12 17 17 2M5 14l14 6 4-12M5 14L9 2',[2,21,5,14,19,20]]
+  ]]
+ ];
+ const sections={line:lineSections,fib:[
+  ['FİBONACCİ',[
+   ['fib-retracement','Fib düzeltmesi',paths.fib,nodes.fib.flat()],
+   ['trend-based-fib-extension','Trend temelli fib uzatması','M2 13V8L17 3M2 14h21M2 18h21M2 22h21',[2,13,2,8,17,3]],
+   ['fib-channel','Fib kanalı','M2 13L21 2M2 20L21 9M9 23L21 16',[2,13,21,2,2,20]],
+   ['fib-time-zone','Fib zaman bölgesi','M2 2v20M12 2v20M18 2v20M23 2v20M2 8l10 9',[2,8,12,17]],
+   ['fib-speed-resistance-fan','Fib hız direnç fanı','M2 2v20h21M2 22L8 2M2 22L22 2M2 22L22 14M2 9h20M15 8v14',[2,22]],
+   ['trend-based-fib-time','Trend temelli fib zamanı','M2 7l6 14h6V1M18 1v21M23 1v21',[2,7,8,21,14,21]],
+   ['fib-circles','Fib çemberleri','M1 12a11 11 0 1 0 22 0a11 11 0 1 0-22 0M4 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0M7 12a5 5 0 1 0 10 0a5 5 0 1 0-10 0',[20,4]],
+   ['fib-spiral','Fib sarmalı','M12 12L22 2M12 12c0-5 7-4 7 1C19 24 2 23 3 11Q5-2 21 7',[12,12,19,6]],
+   ['fib-speed-resistance-arcs','Fib hız direnç yayları','M0 7a12 12 0 0 0 24 0M4 7a8 8 0 0 0 16 0M8 7a4 4 0 0 0 8 0',[12,7,12,15]],
+   ['fib-wedge','Fib takozu','M2 2V22H22M2 5a17 17 0 0 1 17 17M2 10a12 12 0 0 1 12 12M2 15a7 7 0 0 1 7 7',[2,2,2,22,22,22]],
+   ['pitchfan','Andrews çatalı','M2 22L7 2M2 22L22 2M2 22L23 17M5 9l12 12M9 13l7-11',[2,22,5,9,17,21]]
+  ]],
+  ['GANN',[
+   ['gann-box','Gann kutusu','M1 1h22v22H1ZM8 1v22M16 1v22M1 8h22M1 16h22',[1,23,23,1]],
+   ['gann-square-fixed','Sabit Gann karesi','M1 1h22v22H1ZM1 23L23 1M1 1l22 22M1 12h22M12 1v22M1 23L12 1M1 23L23 12',[1,23]],
+   ['gann-square','Gann karesi','M1 1h22v22H1ZM1 23L23 1M1 1l22 22M1 12h22M12 1v22M1 23L12 1M1 23L23 12',[1,23,23,1]],
+   ['gann-fan','Gann fanı','M2 22L6 2M2 22L13 2M2 22L22 2M2 22L23 12M2 22L23 20',[2,22,13,11]]
+  ]]
+ ],pattern:[
+  ['GRAFİK DESENLERİ',[
+   ['xabcd-pattern','XABCD deseni',paths.pattern,nodes.pattern.flat()],
+   ['cypher-pattern','Cypher formasyonu','M2 21L6 4L20 18L18 5ZM9 15l3 4',[2,21,6,4,20,18,18,5]],
+   ['head-and-shoulders','Omuz baş omuz','M1 18L5 8L9 15L13 2L17 15L20 8L23 18M1 15h22',[1,18,5,8,9,15,13,2,17,15,20,8,23,18]],
+   ['abcd-pattern','ABCD deseni','M2 20L6 4L19 18L22 2L6 4M2 20L19 18',[2,20,6,4,19,18,22,2]],
+   ['triangle-pattern','Üçgen deseni','M1 22V2L23 11ZM1 22L8 4L12 16L17 9',[1,22,8,4,12,16,17,9]],
+   ['three-drives-pattern','Üç basamak deseni','M1 5L5 18L9 7L13 21L17 10L21 22L23 2',[1,5,5,18,9,7,13,21,17,10,21,22,23,2]]
+  ]],
+  ['ELLIOTT DALGALARI',[
+   ['elliott-impulse','Elliott dürtü dalgası (1·2·3·4·5)','1 5'],
+   ['elliott-correction','Elliott düzeltme dalgası (A·B·C)','A C'],
+   ['elliott-triangle','Elliott üçgen dalgası (A·B·C·D·E)','A E'],
+   ['elliott-double-combo','Elliott çift kombo dalga (W·X·Y)','W Y'],
+   ['elliott-triple-combo','Elliott üçlü kombine dalgası (W·X·Y·X·Z)','W Z']
+  ].map(([id,name,letters])=>[id,name,'M1 20L8 13L15 20L22 13',[1,20,8,13,15,20,22,13],letters])],
+  ['DÖNGÜLER',[
+   ['cyclic-lines','Döngüsel çizgiler','M2 1v22M8 1v22M14 1v22M20 1v22',[2,12,8,12]],
+   ['time-cycles','Zaman döngüleri','M0 6Q6 6 6 17Q12-4 18 17Q18 6 24 6',[6,17,18,17]],
+   ['sine-line','Sinüs çizgisi','M1 12Q6-5 12 12T23 12',[6,4,18,20]]
+  ]]
+ ],position:[
+  ['TAHMİN',[
+   ['long-position','Uzun pozisyon',paths.position,nodes.position.flat()],
+   ['short-position','Kısa pozisyon','M3 4h19M3 12h19M3 20h19M14 14q-6 0-2 2t-2 2',nodes.position.flat()],
+   ['position-forecast','Pozisyon tahmini','M4 2v20M2 9h4v9H2ZM12 1v20M10 6h4v9h-4ZM20 1v13m-2-3h4m-2-8h2',[20,14]],
+   ['bar-pattern','Çubuk deseni','M3 8v12M1 12h4v5H1ZM10 2v20M8 7h4v9H8ZM17 5v14M15 10h4v6h-4ZM23 6v8'],
+   ['ghost-feed','Hayalet çizgiler','M2 18L22 6M5 13v9M10 8v10M16 4v10M20 2v9',[2,18,22,6]],
+   ['sector','Sektör','M2 2V22H22A20 20 0 0 0 2 2Z',[2,2,2,22,22,22]]
+  ]],
+  ['HACİM TABANLI',[
+   ['anchored-vwap','Sabitlenmiş VWAP','M5 5v16M2 10h6v7H2ZM15 2v20M12 7h6v10h-6ZM1 17L23 6'],
+   ['fixed-range-volume-profile','Sabit aralıklı hacim profili','M2 2v20M2 5h6v3H2M2 9h10v3H2M2 13h7v3H2M22 4v18',[2,22,22,4]],
+   ['anchored-volume-profile','Sabitlenmiş hacim profili','M22 2v20M22 5h-8v3h8M22 9H7v3h15M22 13H11v3h11M2 11h5',[2,11]]
+  ]],
+  ['ÖLÇÜMLER',[
+   ['price-range','Fiyat aralığı','M2 2h20M2 22h20M12 5v14M9 8l3-3 3 3M9 16l3 3 3-3',[22,2,2,22]],
+   ['date-range','Tarih aralığı','M2 2v20M22 2v20M5 12h14M8 9l-3 3 3 3M16 9l3 3-3 3',[2,22,22,2]],
+   ['date-and-price-range','Tarih ve fiyat aralığı','M2 2h20v20H2ZM12 5v14M5 12h14M9 8l3-3 3 3M16 9l3 3-3 3',[2,22,22,2]]
+  ]]
+ ],brush:[
+  ['FIRÇALAR',[
+   ['brush','Fırça',paths.brush],['highlighter','Vurgulayıcı','M15 1L5 12l7 7 11-11M5 12l-4 8 6 2 5-3M7 10l7 7']
+  ]],
+  ['OKLAR',[
+   ['arrow-marker','Ok işaretçisi','M2 22L13 7 9 6 22 2 18 15 17 11Z'],
+   ['arrow','Ok','M3 21L21 3M12 6l9-3-3 9Z',[3,21,21,3]],
+   ['arrow-mark-up','Yukarı ok işareti','M2 14L12 3 22 14H16V21H8V14Z'],
+   ['arrow-mark-down','Aşağı ok işareti','M2 10L12 21 22 10H16V3H8V10Z']
+  ]],
+  ['ŞEKİLLER',[
+   ['rectangle','Dikdörtgen','M3 3h18v18H3Z',[3,3,21,3,21,21,3,21]],
+   ['rotated-rectangle','Döndürülmüş dikdörtgen','M1 15L15 1 23 9 9 23Z',[1,15,15,1,23,9,9,23]],
+   ['path','Yol','M1 17L8 9 15 15 23 5M17 5h6v6',[8,9,15,15]],
+   ['circle','Daire','M1 12a11 11 0 1 0 22 0a11 11 0 1 0-22 0',[12,12,23,12]],
+   ['ellipse','Elips','M1 12a11 8 0 1 0 22 0a11 8 0 1 0-22 0',[1,12,12,4,23,12,12,20]],
+   ['polyline','Çoklu çizgi','M2 21L4 9L12 3 21 5 18 13 22 20 11 16Z',[2,21,4,9,12,3,21,5,18,13,22,20,11,16]],
+   ['triangle','Üçgen','M4 3v18h16Z',[4,3,4,21,20,21]],
+   ['arc','Yay','M3 20L20 3Q25 26 3 20',[3,20,20,3,18,18]],
+   ['curve','Eğri','M3 21Q3 4 21 3',[3,21,8,8,21,3]],
+   ['double-curve','Çift eğri','M2 22C30 23-8 0 20 2',[2,22,14,20,9,5,20,2]]
+  ]]
+ ],text:[
+  ['METİN VE NOTLAR',[
+   ['text','Metin',paths.text],
+   ['note','Not','M2 2h20v14H2ZM12 16v6M8 6h8M12 6v7M10 13h4',[12,22]],
+   ['price-note','Fiyat notu','M2 2h20v14H2ZM12 16v6M12 4v10M15 6C6 4 7 9 12 9S18 14 9 12',[12,22]],
+   ['pin','İğne','M12 23Q-4 2 12 1Q28 2 12 23ZM8 9a4 4 0 1 0 8 0a4 4 0 1 0-8 0'],
+   ['table','Tablo','M1 3h22v18H1ZM7 3v18M1 9h22M1 15h22'],
+   ['callout','Açıklama balonu','M2 3h20v14H8l-6 5Z'],
+   ['comment','Yorum','M2 19V12A7 7 0 0 1 9 5h6a7 7 0 0 1 0 14Z'],
+   ['price-label','Fiyat etiketi','M3 21V3h19v13H8Z',[3,21]],
+   ['signpost','Tabela','M12 23v-5M3 10a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 5l2 4h3l-3 2 1 4-3-2-3 2 1-4-3-2h3Z'],
+   ['flag-mark','Bayrak işareti','M3 22V3H22L17 9 22 15H3']
+  ]],
+  ['İÇERİK',[
+   ['image','Görsel','M1 2h22v20H1ZM1 20l7-8 8 10M12 16l5-8 6 9',[7,7]],
+
+   ['font-icon','Simge',paths.smile]
+  ]]
+ ]};
+ for(const rows of Object.values(sections)){
+  for(const [,entries] of rows){
+   for(const [kind,name] of entries) drawingTitles[kind]=name;
+  }
+ }
+
+ const widths={line:252,fib:280,pattern:364,position:278,brush:266,text:216};
+ const defaultStars={
+  line:['trend-line','trend-angle','horizontal-line','horizontal-ray','vertical-line','parallel-channel'],
+  fib:['fib-retracement','trend-based-fib-extension','fib-channel','gann-box'],
+  pattern:['elliott-impulse'],position:['position-forecast'],
+  brush:['arrow-marker','arrow','arrow-mark-up','arrow-mark-down','rectangle','triangle','arc'],text:['text','price-label']
+ };
+ function buildSections(key){
+  menu.style.setProperty('--menu-width',widths[key]+'px');
+  const favoriteKey='pylightcharts.'+key+'Favorites';
+  let favorites=new Set(defaultStars[key]);
+  try{
+   const saved=JSON.parse(localStorage.getItem(favoriteKey));
+   if(Array.isArray(saved))favorites=new Set(saved);
+  }catch{}
+  for(const [title,entries] of sections[key]){
+   if(menu.childElementCount)menu.append(document.createElement('hr'));
+   const heading=document.createElement('h3');
+   heading.textContent=title;menu.append(heading);
+   for(const [id,name,path,points=[],letters] of entries){
+    const item=document.createElement('div'),row=document.createElement('button'),star=document.createElement('button');
+
+    item.className='lineItem';
+    paths[id]=path;nodes[id]=[];
+    for(let i=0;i<points.length;i+=2)nodes[id].push([points[i],points[i+1]]);
+    row.innerHTML=icon(id);
+    if(letters)row.firstElementChild.insertAdjacentHTML('beforeend','<text x="4" y="8" font-size="8" fill="currentColor" stroke="none">'+letters+'</text>');
+    row.append(name);
+    row.dataset.kind=id;
+    row.disabled=!Object.hasOwn(D.OVERLAY_SPECS,id);
+    row.classList.toggle('current',manager.tool()===id);
+    row.onclick=()=>{menu.hidePopover();activateTool(key,id)};
+
+    star.className='favorite';
+    function refreshStar(){
+     const on=favorites.has(id);
+     star.textContent=on?'★':'☆';
+     star.setAttribute('aria-pressed',String(on));
+     star.title=name+(on?' · Favorilerden çıkar':' · Favorilere ekle');
+     star.setAttribute('aria-label',star.title);
+    }
+    refreshStar();
+    star.onclick=()=>{
+     if(favorites.has(id))favorites.delete(id);else favorites.add(id);
+     refreshStar();
+     try{localStorage.setItem(favoriteKey,JSON.stringify([...favorites]))}catch{}
+    };
+    item.append(row,star);menu.append(item);
+   }
+  }
+ }
+ const cursors={cross:'Artı',horizontal:'Yatay imleç',vertical:'Dikey imleç',dot:'Nokta',pointer:'Ok işareti',present:'Sunum',erase:'Silici'};
+ const groups=[
+  ['cross','İmleçler',Object.keys(cursors)],
+  ...Object.entries(sections).map(([key,rows])=>[key,({line:'Çizgiler',fib:'Fibonacci ve Gann',pattern:'Grafik desenleri',position:'Tahmin ve ölçümler',brush:'Geometrik şekiller',text:'Metin ve notlar'})[key],rows.flatMap(([,entries])=>entries.map(([id])=>id))]),
+  ['smile','Simgeler'],
+  null,['range','Aralık'],['ruler','Ölç',['measure']],['zoom','Yakınlaştır'],['zoomOut','Uzaklaştır'],
+  null,['magnet','Mıknatıs'],['pencil','Çizim modunda kal'],['lock','Çizimleri kilitle'],['eye','Çizimleri gizle'],['link','Çizimleri eşitle'],
+  null,['trash','Çizimleri kaldır',['Seçileni sil','Tümünü sil']]
+ ];
+ let owner=null,cursor='cross',tips=true;
+ const controls=[];
+ let activeGroup=null,activeItem=null;
+ function activateTool(key,id){
+  if(!loaded||busy)return;
+  dismissRuler();cancelZoom();resetTool();
+  if(maximized&&maximized.index!==priceIndex)restorePanes();
+  if(id==='image'){$('imageFile').click();return}
+  manager.setTool(id,id==='font-icon'?{glyph:'★'}:{});
+ }
+ function sync(){
+  activeItem=manager.tool();
+  activeGroup=controls.find(([,key,items])=>key!=='ruler'&&items.includes(activeItem))?.[1]||'cross';
+  if(ruler&&!ruler.done)activeGroup='ruler';
+
+  for(const [button,key] of controls)button.classList.toggle('chosen',key===activeGroup);
+ }
+ function popup(button,key,items){
+  const close=owner===button&&menu.matches(':popover-open');
+  if(menu.matches(':popover-open'))menu.hidePopover();
+  if(close)return;
+  owner=button;menu.replaceChildren();
+  menu.classList.toggle('lines',!!sections[key]);
+  if(sections[key])buildSections(key);
+  else for(const id of items){
+   const row=document.createElement('button');
+   const action=key==='trash'?$(id==='Seçileni sil'?'erase':'clear'):null;
+   if(id==='erase')menu.append(document.createElement('hr'));
+   row.innerHTML=icon(cursors[id]?id:key);
+   row.append(cursors[id]||id);
+   row.disabled=action?action.disabled:!cursors[id];
+   row.classList.toggle('current',id===cursor);
+   row.onclick=()=>{
+    menu.hidePopover();
+    if(action)action.click();
+
+    else{
+     resetTool();
+     cursor=id;button.innerHTML=icon(id);button.title=cursors[id];
+    }
+   };
+   menu.append(row);
+  }
+  if(key==='cross'){
+   const label=document.createElement('label'),toggle=document.createElement('input');
+   toggle.type='checkbox';toggle.checked=tips;toggle.onchange=()=>{tips=toggle.checked};
+   label.append('Uzun basışta değerler araç ipucu',toggle);
+   menu.append(document.createElement('hr'),label);
+  }
+  menu.showPopover({source:button});
+  button.setAttribute('aria-expanded','true');
+  const r=button.getBoundingClientRect();
+  menu.style.left=rail.getBoundingClientRect().right+2+'px';
+  menu.style.top=Math.max(4,Math.min(r.top-5,innerHeight-menu.offsetHeight-6))+'px';
+ }
+ menu.addEventListener('beforetoggle',e=>{
+  if(e.newState==='closed')owner?.setAttribute('aria-expanded','false');
+ });
+ for(const group of groups){
+  if(!group){rail.append(document.createElement('hr'));continue}
+  const [key,name,items]=group,button=document.createElement('button');
+  button.innerHTML=icon(key);button.title=name;button.setAttribute('aria-label',name);
+  if(key==='ruler'){rulerButton=button;syncRuler=sync;button.onclick=toggleRuler}
+  else if(key==='zoom'){zoomButton=button;button.setAttribute('aria-pressed','false');button.onclick=armZoom}
+  else if(key==='zoomOut'){zoomOutButton=button;button.hidden=true;button.onclick=undoZoom}
+  else if(key==='smile')button.onclick=()=>activateTool(key,'font-icon');
+  else if(['magnet','pencil','eye','lock'].includes(key)){
+   let on=key==='magnet';
+   button.setAttribute('aria-pressed',String(on));
+   button.onclick=()=>{
+    on=!on;button.setAttribute('aria-pressed',String(on));
+    if(key==='magnet')manager.setMagnet(on?'weak':'off');
+    if(key==='pencil')manager.setStayInDrawingMode(on);
+    if(key==='eye')manager.setDrawingsVisible(!on);
+    if(key==='lock'){
+     resetTool();manager.setInteractive(!on);
+    }
+   };
+  }
+  else if(!items){button.disabled=true;button.title+=' · Yakında'}
+  else if(items.length===1)button.onclick=()=>activateTool(key,items[0]);
+  else{
+   button.setAttribute('aria-expanded','false');
+   button.setAttribute('aria-controls','drawMenu');
+   button.popoverTargetElement=menu;
+   button.onclick=e=>{e.preventDefault();popup(button,key,items)};
+  }
+  rail.append(button);controls.push([button,key,items||[]]);
+ }
+ manager.on('tool',sync);
+
+ rail.addEventListener('scroll',()=>menu.hidePopover());
+ window.addEventListener('resize',()=>menu.hidePopover());
+ sync();
+}
+initLeftTools();
+const title=kind=>drawingTitles[kind]||kind;
+function syncList(){
+ const items=manager.drawings(),ids=manager.selection();
+ list.replaceChildren(new Option('Çizimler ('+items.length+')',''));
+ items.forEach((d,i)=>list.add(new Option((i+1)+'. '+title(d.kind),d.id)));
+ list.value=ids[0]||'';
+ $('erase').disabled=!ids.length;$('clear').disabled=!items.length;
+ if(!$('treePanel').hidden)drawTree();
+}
+manager.on('selection',syncList);
+$('imageFile').onchange=async e=>{
+ const file=e.target.files[0],originalKey=key;e.target.value='';
+ if(!file)return;
+ try{
+  const bitmap=await createImageBitmap(file),canvas=document.createElement('canvas');
+  const scale=Math.min(1,800/Math.max(bitmap.width,bitmap.height));
+  canvas.width=Math.max(1,bitmap.width*scale);canvas.height=Math.max(1,bitmap.height*scale);
+  canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+  const img=new Image();img.src=canvas.toDataURL('image/webp',.85);await img.decode();
+  if(originalKey!==key)return;
+  const name=key+'-image-'+Date.now();
+  localStorage.setItem(name,img.src);D.cacheImage(name,img);
+  manager.addImage({name,width:img.width,height:img.height});
+ }catch{$('busy').textContent='Görsel açılamadı veya depolama alanı dolu.'}
+};
+manager.on('textEdit',d=>{
+ const text=prompt('Metin',d.text||'');
+ if(text!==null)manager.update({...d,text});
+});
+manager.on('tableEdit',(d,cell)=>{
+ const text=prompt('Hücre metni');
+ if(text!==null)manager.setTableCellText(d.id,cell,text);
+ manager.endTableEdit();
+});
+
+list.onchange=()=>{manager.select(list.value?[list.value]:[]);list.blur()};
+$('erase').onclick=()=>{for(const id of [...manager.selection()])manager.remove(id)};
+$('clear').onclick=()=>{
+ if(loaded&&confirm(sym+' · '+document.querySelector('#period .on').textContent+' için tüm çizimler silinsin mi?'))manager.clear();
+};
+c.subscribeDblClick(({paneIndex})=>{
+ if(loaded&&!busy&&!drag&&!ruler&&!pickingCsv&&performance.now()-lastRulerClick>450&&!manager.tool()&&!manager.hoveredId()&&Number.isInteger(paneIndex))togglePane(paneIndex);
+});
+document.addEventListener('keydown',e=>{
+ if(!e.defaultPrevented&&e.key==='Escape'&&!manager.tool()&&!manager.selection().length)restorePanes();
+});
+
+const prefs={kind:'candle',baseLevel:null,brickSize:0,volume:true,ema20:true,ema50:true,grid:true,crosshair:true,price:true};
+const priceStyles={
+ bar:[L.BarSeries,{upColor:up,downColor:down}],
+ line:[L.LineSeries,{color:blue,lineWidth:2}],
+ marked:[L.LineSeries,{color:blue,lineWidth:2,pointMarkersVisible:true,pointMarkersRadius:3}],
+ hlc:[L.LineSeries,{color:'#97caff',lineWidth:2}],
+ baseline:[L.BaselineSeries,{topLineColor:up,bottomLineColor:down,lineWidth:2,
+  topFillColor1:'#23c6a455',topFillColor2:'#23c6a405',bottomFillColor1:'#fa657805',bottomFillColor2:'#fa657855'}],
+ area:[L.AreaSeries,{lineColor:blue,lineWidth:2,topColor:'#389fff66',bottomColor:'#389fff04'}]
+};
+let alternate=null,referenceLine=null,basePrice=null,sourceData=null;
+const baseGrip=$('baseGrip');
+let baseDrag=null,gripFrame=0;
+function setBasePrice(price){
+ if(!referenceLine||price===basePrice||!Number.isFinite(price))return;
+ basePrice=price;
+ alternate.applyOptions({baseValue:{type:'price',price}});
+ referenceLine.applyOptions({price});
+}
+function positionBaseGrip(){
+ if(!referenceLine)return;
+ gripFrame=requestAnimationFrame(positionBaseGrip);
+ const pane=c.panes()[priceIndex].getHTMLElement();
+ const y=alternate.priceToCoordinate(basePrice);
+ if(!loaded||!pane||y==null||manager.tool()||maximized&&maximized.index!==priceIndex){
+  baseGrip.hidden=true;return;
+ }
+ const rect=pane.getBoundingClientRect();
+ const top=rect.top+clamp(y,7,rect.height-7);
+ baseGrip.hidden=false;
+ baseGrip.style.left=rect.left+'px';
+ baseGrip.style.width=ts.width()+'px';
+ baseGrip.style.top=top+'px';
+}
+baseGrip.onpointerdown=e=>{
+ if(!loaded||busy||baseDrag||e.button!==0||!referenceLine)return;
+ e.preventDefault();
+ const rect=baseGrip.getBoundingClientRect();
+ baseDrag={id:e.pointerId,before:prefs.baseLevel,offset:e.clientY-rect.top-rect.height/2};
+ baseGrip.setPointerCapture(e.pointerId);
+};
+baseGrip.onpointermove=e=>{
+ if(!baseDrag||e.pointerId!==baseDrag.id||!referenceLine)return;
+ const rect=c.panes()[priceIndex].getHTMLElement().getBoundingClientRect();
+ const y=clamp(e.clientY-rect.top-baseDrag.offset,0,rect.height-1);
+ const price=alternate.coordinateToPrice(y);
+ if(!Number.isFinite(price))return;
+ prefs.baseLevel=Number(price.toFixed(alternate.options().priceFormat.precision));
+ setBasePrice(prefs.baseLevel);
+};
+function finishBaseDrag(e){
+ if(!baseDrag||e.pointerId!==baseDrag.id)return;
+ record('baseLevel',baseDrag.before,prefs.baseLevel);
+ baseDrag=null;
+}
+baseGrip.onpointerup=baseGrip.onpointercancel=baseGrip.onlostpointercapture=finishBaseDrag;
+baseGrip.ondblclick=()=>change('baseLevel',null);
+// Fill the two bands behind the close line without covering volume or grid lines.
+function hlcBands(series){
+ const renderer={draw(target){
+  const range=ts.getVisibleLogicalRange();
+  if(!range)return;
+  const first=Math.max(0,Math.floor(range.from)),last=Math.min(buckets.length-1,Math.ceil(range.to));
+  if(last<first)return;
+  target.useMediaCoordinateSpace(({context:ctx})=>{
+   ctx.save();
+   const point=(i,field)=>[ts.logicalToCoordinate(i),series.priceToCoordinate(buckets[i][field])];
+   for(const [field,color] of [['high',up],['low',down]]){
+    ctx.beginPath();
+    ctx.moveTo(...point(first,field));
+    for(let i=first+1;i<=last;i++)ctx.lineTo(...point(i,field));
+    ctx.strokeStyle=color;ctx.lineWidth=1;ctx.stroke();
+    for(let i=last;i>=first;i--)ctx.lineTo(...point(i,'close'));
+    ctx.closePath();ctx.fillStyle=color+'40';ctx.fill();
+   }
+   ctx.restore();
+  });
+ }};
+ const view={zOrder:()=>'bottom',renderer:()=>renderer};
+ return {paneViews:()=>[view],autoscaleInfo(start,end){
+  let minValue=Infinity,maxValue=-Infinity;
+  for(let i=Math.max(0,Math.floor(start));i<=Math.min(buckets.length-1,Math.ceil(end));i++){
+   minValue=Math.min(minValue,buckets[i].low);maxValue=Math.max(maxValue,buckets[i].high);
+  }
+  return minValue<=maxValue?{priceRange:{minValue,maxValue}}:null;
+ }};
+}
+let haOpen=null,haBars=[];
+function renko(src,requested,precision){
+ const n=src.length/9,scale=10**precision;
+ const tick=(k,i)=>Math.round(src[k*n+i]*scale/100);
+ const first=Math.max(0,n-14);
+ let total=0;
+ for(let i=first;i<n;i++){
+  const prev=i?tick(4,i-1):tick(1,i);
+  total+=Math.max(prev,tick(2,i))-Math.min(prev,tick(3,i));
+ }
+ const size=Math.max(1,Math.round(requested?requested*scale:total/(n-first)));
+ if(!Number.isSafeInteger(size)||requested&&requested*scale<.999999)
+  throw Error('Kutu boyutu fiyat hassasiyetine uygun değil.');
+ // One box continues a trend, two boxes reverse it. Count before allocating.
+ function walk(emit){
+  let last=tick(4,0),direction=0,count=0,volume=0;
+  for(let i=0;i<n;i++){
+   volume+=src[5*n+i];
+   const delta=tick(4,i)-last,sign=Math.sign(delta);
+   const reverse=direction&&sign!==direction?1:0;
+   const length=Math.floor(Math.abs(delta)/size)-reverse;
+   if(length<=0)continue;
+   if(count+length>3000000)throw Error('Çok fazla Renko tuğlası oluşuyor. Kutu boyutunu büyütün.');
+   const start=last+reverse*sign*size;
+   if(emit)for(let j=0;j<length;j++){
+    const open=start+j*sign*size;
+    emit(count+j,src[i]+j/length,open,open+sign*size,volume/length);
+   }
+   count+=length;direction=sign;last=start+length*sign*size;volume=0;
+  }
+  return count;
+ }
+ const m=walk(null);
+ if(!m)throw Error('Renko tuğlası oluşmadı. Daha küçük bir kutu boyutu seçin.');
+ const out=new Float64Array(m*9);
+ let fast,slow,gain=0,loss=0;
+ walk((j,t,a,b,volume)=>{
+  const open=a/scale*100,close=b/scale*100;
+  out[j]=t;out[m+j]=open;out[2*m+j]=Math.max(open,close);out[3*m+j]=Math.min(open,close);
+  out[4*m+j]=close;out[5*m+j]=volume;
+  fast=j?fast+(close-fast)*2/21:close;slow=j?slow+(close-slow)*2/51:close;
+  out[6*m+j]=fast*100;out[7*m+j]=slow*100;
+  const delta=j?close-out[4*m+j-1]:0;
+  gain=(13*gain+Math.max(0,delta))/14;loss=(13*loss+Math.max(0,-delta))/14;
+  out[8*m+j]=j<14?-100:10000*gain/(gain+loss);
+ });
+ $('brickSize').placeholder=String(size/scale);
+ return out;
+}
+function refreshBars(anchor){
+ dismissRuler();
+ clearZoom();
+ N=data.length/9;ind=indicators(data,N);haOpen=null;buckets=[];viewStart=viewEnd=0;
+ for(const id of ['ema20','ema50'])calculateEma(id);
+ $('start').textContent=day(time(0));$('end').textContent=day(time(N-1));
+ $('date').min=iso(time(0));$('date').max=iso(time(N-1));
+ go(anchor!=null?seek(anchor):N-1);
+ document.title=sym+' · '+int(N)+(prefs.kind==='renko'?' tuğla':' mum');
+}
+function heikinAshi(){
+ // Seed once from the full loaded history, before grouping bars for display.
+ const closeAt=i=>(data[N+i]+data[2*N+i]+data[3*N+i]+data[4*N+i])/400;
+ if(!haOpen&&N){
+  haOpen=new Float64Array(N);
+  haOpen[0]=(val(1,0)+val(4,0))/2;
+  for(let i=1;i<N;i++)haOpen[i]=(haOpen[i-1]+closeAt(i-1))/2;
+ }
+ return buckets.map(bar=>{
+  const open=haOpen[bar.start],close=closeAt(bar.end-1);
+  // Subsequent synthetic opens lie between the first open and the bucket extrema.
+  return {...bar,open,close,high:Math.max(open,bar.high),low:Math.min(open,bar.low)};
+ });
+}
+function updatePriceData(){
+ haBars=prefs.kind==='ha'?heikinAshi():[];
+ h.series.setData((prefs.kind==='ha'?haBars:buckets).map(({time,open,high,low,close})=>({time,open,high,low,close})));
+ if(!alternate)return;
+ alternate.setData(prefs.kind==='bar'?buckets.map(({time,open,high,low,close})=>({time,open,high,low,close})):
+  buckets.map(({time,close})=>({time,value:close})));
+}
+function applyPreference(id,value){
+ if(pickingCsv&&(id==='kind'||id==='brickSize'))stopCsvPick();
+ const kind=id==='kind'?value:prefs.kind;
+ const rebuild=id==='brickSize'||id==='kind'&&(kind==='renko'||prefs.kind==='renko');
+ let next=sourceData;
+ if(rebuild&&kind==='renko'&&sourceData){
+  try{
+   next=renko(sourceData,id==='brickSize'?value:prefs.brickSize,h.series.options().priceFormat.precision);
+  }catch(err){
+   $('brickSize').value=prefs.brickSize||'';
+   alert(err.message);return false;
+  }
+ }
+ prefs[id]=value;
+ if(id==='baseLevel'){
+  setBasePrice(value??val(4,viewStart));
+  return;
+ }
+ if(id==='kind'||id==='brickSize'){
+  showKind(kind);
+  $('renkoControls').hidden=kind!=='renko';
+  $('brickSize').value=prefs.brickSize||'';
+  const range=ts.getVisibleLogicalRange();
+  cancelAnimationFrame(gripFrame);baseGrip.hidden=true;baseDrag=null;
+  dismissRuler();
+  if(alternate)c.removeSeries(alternate);
+  alternate=null;referenceLine=null;basePrice=null;
+  // Keep the original series attached for drawing coordinates and OHLC lookups.
+  const candles=['candle','ha','renko'].includes(kind);
+  h.series.applyOptions({visible:candles,wickVisible:kind!=='renko'});
+  if(!candles){
+   const [type,style]=priceStyles[kind];
+   alternate=c.addSeries(type,{...style,priceFormat:h.series.options().priceFormat,priceLineVisible:prefs.price,lastValueVisible:prefs.price},priceIndex);
+   if(kind==='hlc')alternate.attachPrimitive(hlcBands(alternate));
+   if(kind==='baseline'){
+    referenceLine=alternate.createPriceLine({price:0,color:'#9cadc3',lineStyle:2,lineWidth:1,axisLabelVisible:true});
+    gripFrame=requestAnimationFrame(positionBaseGrip);
+   }
+  }
+  if(rebuild&&loaded){
+   const anchor=viewEnd<N?time(Math.floor((viewStart+viewEnd-1)/2)):null;
+   cancelAnimationFrame(pending);pending=0;requested=null;
+   data=next;refreshBars(anchor);
+  }else{
+   updatePriceData();
+   if(range)ts.setVisibleLogicalRange(range);
+   if(N)paint(viewStart,viewEnd);
+  }
+ }else{
+  $(id).checked=value;
+  const series={volume:h.volumeSeries,ema20:e20,ema50:e50}[id];
+  if(series){
+   if(value)styles[id].removed=false;
+   series.applyOptions({visible:value});syncStudyRow(id);
+  }
+  else if(id==='grid'){
+   c.applyOptions({grid:{vertLines:{visible:value},horzLines:{visible:value}}});
+  }
+  else if(id==='crosshair')c.applyOptions({crosshair:{mode:value?0:2}});
+  else if(id==='price'){
+   for(const s of [h.series,alternate])s?.applyOptions({priceLineVisible:value,lastValueVisible:value});
+  }else{
+   const panel=panelById[id];
+   panel.enabled=value;
+   if(value)panel.style.hidden=false;
+   configurePanels();syncStudyRow(id);
+  }
+ }
+ if(loaded)label(lastVisible);
+}
+const historyEnabled=true;
+const past=[],future=[];
+let drawingState='[]',replaying=false;
+function syncHistory(){
+ for(const id of ['shotButton','exportButton','layoutExport'])$(id).disabled=!loaded;
+ $('kind').disabled=!loaded;
+ $('brickSize').disabled=!loaded;
+ $('undo').disabled=!historyEnabled||!loaded||!past.length;
+ $('redo').disabled=!historyEnabled||!loaded||!future.length;
+}
+function record(id,before,after){
+ if(id!=='drawings')updateLayoutStatus();
+ if(!historyEnabled||replaying||before===after)return;
+ past.push({id,before,after});
+ if(past.length>80)past.shift();
+ future.length=0;syncHistory();
+}
+function change(id,value){
+ const before=prefs[id];
+ if(before!==value&&applyPreference(id,value)!==false)record(id,before,value);
+}
+function replay(forward){
+ if(!historyEnabled)return;
+ const source=forward?future:past;
+ if(!loaded||busy||!source.length||manager.tool())return;
+ const entry=source.at(-1),value=forward?entry.after:entry.before;
+ replaying=true;
+ try{
+  if(entry.id==='drawings'){
+   resetTool();manager.importJSON(value);
+
+  }else if(applyPreference(entry.id,value)===false)return;
+  (forward?past:future).push(source.pop());
+ }finally{replaying=false;syncHistory()}
+}
+$('undo').onclick=()=>replay(false);
+$('redo').onclick=()=>replay(true);
+window.addEventListener('keydown',e=>{
+ if($('library').open||!(e.ctrlKey||e.metaKey)||!['KeyZ','KeyY'].includes(e.code)||e.target.closest('input:not([type=checkbox]),textarea,[contenteditable]'))return;
+ e.preventDefault();e.stopImmediatePropagation();replay(e.shiftKey||e.code==='KeyY');
+},true);
+const kindMenu=$('kindMenu');
+const chartKinds=[
+ ['bar','Çubuklar','M8 5v16M4 17h4M8 9h4M16 3v17M12 13h4M16 16h4'],
+ ['candle','Mumlar','M6 2v4m0 13v3M4 6h4v13H4zM15 5v3m0 8v3M13 8h4v8h-4z'],
+ null,
+ ['line','Çizgi','M1 19l7-9 6 5 9-11'],
+ ['marked','İşaretli çizgi','M1 19l6-8m3 0 3 3m3 0 7-10M10 10a2 2 0 1 1-4 0 2 2 0 1 1 4 0M16.5 15a2 2 0 1 1-4 0 2 2 0 1 1 4 0'],
+ null,
+ ['area','Alan','M1 17l8-9 5 5 9-9M1 21l8-9 5 5 9-9M4 21l5-5 5 5 9-9M8 21l1-1 1 1M18 21l5-5m-1 5 1-1'],
+ ['hlc','HLC alanı','M2 12l6-6 5 5 8-8M2 16l6-6 5 5 8-8M2 20l6-6 5 5 8-8'],
+ ['baseline','Temel çizgi','M1 12h22M1 19l3-5m2-4 3-5 3 5m2 4 2 4 2-4m2-4 3-6'],
+ null,
+ ['ha','Heikin Ashi','M7 5v3m0 11v3M5 8h4v11H5zM15 2v3m0 8v3M13 5h4v8h-4z'],
+ ['renko','Renko','M5 16h4v6H5zM10 9h4v6h-4zM15 2h4v6h-4z']
+];
+for(const kind of chartKinds){
+ if(!kind){kindMenu.append(document.createElement('hr'));continue}
+ const [id,name,path]=kind,button=document.createElement('button');
+ button.dataset.kind=id;button.setAttribute('role','menuitemradio');
+ button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';
+ button.append(name);
+ button.onclick=()=>{
+  kindMenu.hidePopover();$('kind').focus();
+  if(loaded&&!busy)change('kind',id);
+ };
+ kindMenu.append(button);
+}
+function showKind(id){
+ for(const button of kindMenu.querySelectorAll('button')){
+  const active=button.dataset.kind===id;
+  button.setAttribute('aria-checked',String(active));
+  if(!active)continue;
+  $('kind').replaceChildren(button.firstElementChild.cloneNode(true));
+  $('kind').title=button.textContent;
+  $('kind').setAttribute('aria-label','Grafik tipi · '+button.textContent);
+ }
+}
+showKind(prefs.kind);
+kindMenu.addEventListener('toggle',e=>{
+ if(e.newState==='open')kindMenu.querySelector('[aria-checked=true]').focus();
+});
+kindMenu.onkeydown=e=>{
+ if(!['ArrowDown','ArrowUp','Home','End'].includes(e.key))return;
+ e.preventDefault();e.stopPropagation();
+ const items=[...kindMenu.querySelectorAll('button')],i=items.indexOf(document.activeElement);
+ const index=e.key==='Home'?0:e.key==='End'?items.length-1:(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length;
+ items[index].focus();
+};
+$('brickSize').onchange=e=>{
+ if(!e.target.checkValidity()){e.target.reportValidity();return}
+ change('brickSize',Number(e.target.value));
+};
+function toggle(menu,id,name,color){
+ const label=document.createElement('label'),input=document.createElement('input');
+ input.type='checkbox';input.id=id;input.checked=prefs[id];
+ input.onchange=()=>change(id,input.checked);
+ if(color)label.style.color=color;
+ label.append(input,name);$(menu).append(label);
+}
+toggle('studies','volume','Hacim');
+toggle('studies','ema20','EMA 20',gold);
+toggle('studies','ema50','EMA 50',blue);
+const studySeries={volume:h.volumeSeries,ema20:e20,ema50:e50};
+const studyDefaults={
+ volume:{color:up,down,height:21,axis:true,values:true,removed:false},
+ ema20:{color:gold,period:20,width:2,axis:false,values:true,removed:false},
+ ema50:{color:blue,period:50,width:2,axis:false,values:true,removed:false}
+};
+const styles=structuredClone(studyDefaults),emaCache={},studyRows={};
+for(const p of panels){
+ studyDefaults[p.id]={...p.style};
+ styles[p.id]=p.style;
+ prefs[p.id]=p.enabled;
+ toggle('studies',p.id,p.name,p===panels[1]?blue:p.lines[0][1]);
+}
+const optionsMenu=$('studyOptions');
+function volumePoint(bar){
+ const style=styles.volume;
+ return {time:bar.time,value:bar.volume,color:(bar.close>=bar.open?style.color:style.down)+'85'};
+}
+function customEma(id,src,n){
+ const period=styles[id].period;
+ if(!n||period===studyDefaults[id].period)return null;
+ const values=new Float64Array(n),alpha=2/(period+1);
+ values[0]=src[4*n]/100;
+ for(let i=1;i<n;i++)values[i]=values[i-1]+alpha*(src[4*n+i]/100-values[i-1]);
+ return values;
+}
+function calculateEma(id){emaCache[id]=customEma(id,data,N)}
+function emaAt(id,i){
+ return emaCache[id]?.[i]??val(id==='ema20'?6:7,i)/100;
+}
+const studyName=id=>panelById[id]?.name??(id==='volume'?'Hacim':'EMA '+styles[id].period);
+const studyIcons={
+ eye:'M2 12Q12 -3 22 12Q12 27 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ settings:'M4 6h7m4 0h5M4 12h2m4 0h10M4 18h10m4 0h2M15 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M10 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M18 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+ remove:'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+ more:'M4 12h1m6 0h1m6 0h1'
+};
+function syncStudyRow(id){
+ if(!$('treePanel').hidden)queueMicrotask(()=>{
+  drawTree();
+  if(loaded&&!$('dataRows').hidden){lastDataBar=null;label(lastVisible)}
+ });
+ const {row,title,output,eye}=studyRows[id],style=styles[id],name=studyName(id);
+ const panel=panelById[id],visible=prefs[id]&&!style.hidden;
+ if(!panel)row.hidden=style.removed;
+ row.classList.toggle('muted',!visible);
+ title.textContent=name;output.hidden=!visible||!style.values;
+ if(!panel)output.style.color=style.color;
+ eye.title=visible?'Gizle':'Göster';
+ eye.setAttribute('aria-label',name+' · '+eye.title);
+ eye.querySelector('path').setAttribute('d',studyIcons.eye+(visible?'':'M3 3l18 18'));
+ $(id).parentElement.lastChild.textContent=name;
+ if(id!=='volume')$(id).parentElement.style.color=panel?(panel===panels[1]?style.color1:style.color0):style.color;
+}
+function applyStudyStyle(id,recalculate=false){
+ const style=styles[id],series=studySeries[id],panel=panelById[id];
+ if(series)series.applyOptions({lastValueVisible:style.axis});
+ if(panel){
+  panel.series.forEach((s,j)=>s.applyOptions({visible:!style.hidden,lastValueVisible:style.axis,
+   color:style['color'+j],lineWidth:style.width}));
+  if(N&&panel.lines.some(line=>line[3]))plotPanel(panel);
+ }else if(id==='volume'){
+  series.priceScale().applyOptions({scaleMargins:{top:1-style.height/100,bottom:0}});
+  if(N)series.setData(buckets.map(volumePoint));
+ }else{
+  series.applyOptions({color:style.color,lineWidth:style.width});
+  if(recalculate&&N){
+   calculateEma(id);
+   series.setData(buckets.map(bar=>({time:bar.time,value:emaAt(id,bar.end-1)})));
+  }
+ }
+ syncStudyRow(id);
+ if(loaded){label(lastVisible);updateLayoutStatus()}
+}
+function studyMenu(id,button,more){
+ if(optionsMenu.matches(':popover-open'))optionsMenu.hidePopover();
+ const style=styles[id],heading=document.createElement('strong');
+ heading.textContent=studyName(id)+(more?' · Daha Fazla':' · Ayarlar');
+ optionsMenu.replaceChildren(heading);
+ function field(key,text,type,min,max){
+  const label=document.createElement('label'),input=document.createElement('input');
+  input.type=type;
+  if(type==='checkbox')input.checked=style[key];
+  else input.value=style[key];
+  if(type==='number'){input.min=min;input.max=max;input.required=true}
+  input.onchange=()=>{
+   if(!input.checkValidity()){input.value=style[key];return}
+   style[key]=type==='number'?input.valueAsNumber:type==='checkbox'?input.checked:input.value;
+   applyStudyStyle(id,key==='period');
+   if(key==='period')heading.textContent=studyName(id)+' · Ayarlar';
+  };
+  if(type==='checkbox')label.append(input,text);else label.append(text,input);
+  optionsMenu.append(label);
+ }
+ if(more){
+  field('values','Başlıkta değeri göster','checkbox');
+  field('axis','Eksende son değeri göster','checkbox');
+  if(panelById[id]){
+   const expand=document.createElement('button');
+   expand.textContent=maximized?'Panelleri geri yükle':'Paneli büyüt';
+   expand.onclick=()=>{optionsMenu.hidePopover();togglePane(panelById[id].index)};
+   optionsMenu.append(expand);
+  }
+ }else if(panelById[id]){
+  panelById[id].lines.forEach(([name,,,hist],j)=>{
+   field('color'+j,hist?'Pozitif histogram':name+' rengi','color');
+   if(hist)field('down','Negatif histogram','color');
+  });
+  field('width','Çizgi kalınlığı','number',1,4);
+ }else if(id==='volume'){
+  field('color','Yükselen hacim','color');field('down','Düşen hacim','color');
+  field('height','Yükseklik (%)','number',5,80);
+ }else{
+  field('period','Periyot','number',1,10000);
+  field('color','Çizgi rengi','color');field('width','Kalınlık','number',1,4);
+ }
+ const reset=document.createElement('button');reset.textContent='Varsayılana dön';
+ reset.onclick=()=>{
+  Object.assign(style,studyDefaults[id]);applyStudyStyle(id,true);optionsMenu.hidePopover();
+ };
+ optionsMenu.append(reset);
+ const rect=button.getBoundingClientRect();
+ optionsMenu.style.left=Math.max(4,Math.min(rect.left,innerWidth-255))+'px';
+ optionsMenu.style.top=Math.max(4,Math.min(rect.bottom+5,innerHeight-240))+'px';
+ optionsMenu.showPopover();
+ optionsMenu.style.top=Math.max(4,Math.min(rect.bottom+5,innerHeight-optionsMenu.offsetHeight-6))+'px';
+ studyRows[id].row.classList.add('editing');
+}
+optionsMenu.addEventListener('beforetoggle',e=>{
+ if(e.newState==='closed')for(const {row} of Object.values(studyRows))row.classList.remove('editing');
+});
+for(const id of Object.keys(styles)){
+ const panel=panelById[id],row=panel?.tag??document.createElement('div'),title=document.createElement('span');
+ const output=document.createElement('output'),actions=document.createElement('div');
+ row.classList.add('studyRow');row.tabIndex=0;actions.className='studyActions';
+ output.id=id+'Value';output.setAttribute('aria-live','off');
+ function action(icon,name,run){
+  const b=document.createElement('button');b.title=name;b.setAttribute('aria-label',name);
+  b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+studyIcons[icon]+'"/></svg>';
+  b.onclick=()=>run(b);actions.append(b);return b;
+ }
+ const eye=action('eye','Gizle',()=>{
+  if(panel){panel.style.hidden=!panel.style.hidden;applyStudyStyle(id)}
+  else change(id,!prefs[id]);
+ });
+ action('settings','Ayarlar',b=>studyMenu(id,b,false));
+ const remove=action('remove','Kaldır',()=>{
+  if(!panel)styles[id].removed=true;
+  change(id,false);syncStudyRow(id);updateLayoutStatus();
+ });
+ action('more','Daha Fazla',b=>studyMenu(id,b,true));
+ row.append(title,actions,output);
+ if(!panel)$('chartStudies').append(row);
+ studyRows[id]={row,title,output,eye,remove};syncStudyRow(id);
+}
+toggle('settings','grid','Izgara çizgileri');
+toggle('settings','crosshair','Artı imleç');
+toggle('settings','price','Son fiyat çizgisi ve etiketi');
+const library=$('library'),libraryNav=$('libraryNav'),libraryQuery=$('libraryQuery');
+const categories=[
+ ['KİŞİSEL'],
+ ['Favoriler','M12 2l3 6.5 7 1-5 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5-5 7-1z'],
+ ['Komut dosyalarım','M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 6 0 0 1 16 0'],
+ ['Yalnızca davetli','M11 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M20 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0M1 20a6.5 5 0 0 1 13 0M15 16q7-1 8 4'],
+ ['Satın alınanlar','M21 7H3v14h18zM3 7l15-5v5M21 12h-6v5h6M17 14.5h.5'],
+ ['YERLEŞİK'],
+ ['Teknikler','M2 13l6-7 5 5 9-9M3 21v-4m4 4v-8m4 8v-5m4 5v-7m4 7V9'],
+ ['Temel Veriler','M3 21v-7h4v7zm7 0V9h4v12zm7 0V3h4v18z'],
+ ['TOPLULUK'],
+ ['Editörün Seçtikleri','M5 3h14v18l-7-6-7 6z'],
+ ['En iyi','M2 12l10-9m-5 0h5v5M3 21v-4h4v4m3 0v-8h4v8m3 0V9h4v12M2 21h20'],
+ ['Popüler','M12 22C2 22 2 12 7 8q0 4 3 5Q8 5 14 2q0 7 4 9l1-4c5 8 0 15-7 15z'],
+ ['Marketplace','M4 7h16l2 15H2zM8 10V6a4 4 0 0 1 8 0v4']
+];
+for(const [name,path] of categories){
+ const item=document.createElement(path?'button':'h3');
+ if(path){
+  item.setAttribute('aria-pressed',String(name==='Favoriler'));
+  item.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';
+ }
+ item.append(name);libraryNav.append(item);
+}
+function updateLibrary(){
+ const category=libraryNav.querySelector('[aria-pressed=true]').textContent;
+ const type=$('studyFilters').querySelector('[aria-pressed=true]').textContent;
+ const query=libraryQuery.value.trim();
+ $('libraryEmpty').textContent=query?'“'+query+'” için sonuç bulunamadı.':
+  category==='Favoriler'&&type==='Tümü'?'Henüz favori eklenmedi.':'Bu bölümde henüz içerik yok.';
+}
+for(const group of [libraryNav,$('studyFilters')]){
+ group.onclick=e=>{
+  const button=e.target.closest('button');
+  if(!button)return;
+  for(const item of group.querySelectorAll('button'))item.setAttribute('aria-pressed',String(item===button));
+  updateLibrary();
+ };
+}
+libraryQuery.oninput=updateLibrary;
+$('openLibrary').onclick=()=>{
+ libraryQuery.value='';updateLibrary();library.showModal();libraryQuery.focus();
+};
+$('closeLibrary').onclick=()=>library.close();
+library.onclick=e=>{
+ if(e.target!==library)return;
+ const r=library.getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)library.close();
+};
+$('replayStart').onchange=e=>{
+ $('replayDate').hidden=e.target.value!=='date';
+};
+// Each number is the number of cells in one row or column of the preview.
+function layoutChoice(vertical,counts){
+ const n=counts.length;
+ let path='';
+ for(let i=0;i<n;i++){
+  const x=1+20*i/n,y=1+18*i/n;
+  if(i)path+=vertical?'M'+x+' 1V19':'M1 '+y+'H21';
+  for(let j=1;j<counts[i];j++){
+   path+=vertical?'M'+x+' '+(1+18*j/counts[i])+'h'+20/n:
+    'M'+(1+20*j/counts[i])+' '+y+'v'+18/n;
+  }
+ }
+ const button=document.createElement('button');
+ const title=counts.reduce((a,b)=>a+b,0)===1?'Tek grafik':
+  (vertical?'Sütunlar':'Satırlar')+' · '+counts.join(' + ');
+ button.title=title;button.setAttribute('aria-label',title);
+ button.setAttribute('aria-pressed','false');
+ button.innerHTML='<svg viewBox="0 0 22 20" aria-hidden="true"><rect x="1" y="1" width="20" height="18" rx="2"/><path d="'+path+'"/></svg>';
+ button.onclick=()=>{
+  $('layoutRows').querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false');
+  button.setAttribute('aria-pressed','true');
+  $('openLayout').replaceChildren(button.firstElementChild.cloneNode(true));
+  $('openLayout').title='Yerleşim · '+title;
+  if(loaded)updateLayoutStatus();
+  if($('layoutMenu').matches(':popover-open'))$('layoutMenu').hidePopover();
+ };
+ return button;
+}
+const cols=(...sizes)=>layoutChoice(true,sizes),rows=(...sizes)=>layoutChoice(false,sizes);
+const grid=(width,height)=>rows(...Array(height).fill(width));
+for(const [count,choices] of [
+ [1,[grid(1,1)]],
+ [2,[grid(2,1),grid(1,2)]],
+ [3,[grid(3,1),grid(1,3),cols(1,2),cols(2,1),rows(2,1),rows(1,2)]],
+ [4,[grid(2,2),grid(1,4),grid(4,1),cols(1,3),cols(3,1),rows(1,3),rows(3,1),cols(1,1,2),cols(2,1,1),rows(2,1,1)]],
+ [5,[rows(1,4),grid(5,1),grid(1,5),cols(1,4),cols(4,1),rows(2,3),rows(3,2),rows(4,1),cols(1,2,2),cols(2,2,1)]],
+ [6,[grid(3,2),grid(6,1),grid(1,6),grid(2,3),rows(2,4),rows(4,2)]],
+ [7,[rows(4,3),grid(7,1),cols(3,4)]],
+ [8,[grid(4,2),grid(2,4),grid(8,1),grid(1,8)]],
+ [9,[grid(3,3),rows(5,4),grid(9,1),grid(1,9)]],
+ [10,[grid(5,2),grid(10,1),grid(1,10)]],
+ [12,[grid(6,2),grid(3,4),grid(12,1)]],
+ [14,[grid(7,2)]],
+ [16,[grid(8,2),grid(4,4)]]
+]){
+ const row=document.createElement('div'),group=document.createElement('div');
+ row.className='layoutRow';group.className='layoutChoices';
+ group.setAttribute('role','group');group.setAttribute('aria-label',count+' grafik');
+ group.append(...choices);row.append(String(count),group);$('layoutRows').append(row);
+}
+$('layoutRows').querySelector('button').click();
+function setLayoutName(name){
+ $('activeLayoutName').textContent=name;
+ $('currentLayoutName').textContent=name;
+ $('openLayouts').setAttribute('aria-label',name+' · Yerleşimleri yönet');
+}
+setLayoutName($('activeLayoutName').textContent);
+const layoutKey='pylight-layout-v1',layoutName=$('activeLayoutName');
+const splits=[...$('layoutRows').querySelectorAll('button')];
+const syncOptions=[...$('layoutMenu').querySelectorAll('input')];
+let savedState='',layoutReady=false;
+const drawingChanges=new Map();
+function layoutState(){
+ const weights=maximized?.weights??c.panes().map(p=>p.getStretchFactor());
+ const sum=weights.reduce((a,b)=>a+b,0);
+ return JSON.stringify({sym,tf,prefs,styles,folded:document.body.classList.contains('studiesFolded'),
+  ohlc:$('showOhlc').checked,infoView:$('infoView').value,paneOrder,weights:weights.map(w=>Math.round(w/sum*10000)),
+  split:splits.findIndex(b=>b.getAttribute('aria-pressed')==='true'),
+  sync:syncOptions.map(b=>b.checked),auto:$('autoLayout').checked});
+}
+function updateLayoutStatus(){
+ if(!layoutReady||!loaded)return;
+ const dirty=drawingChanges.size>0||layoutState()!==savedState;
+ layoutName.classList.toggle('dirty',dirty);
+ layoutName.title=layoutName.textContent+(dirty?' · Kaydedilmemiş değişiklikler · Kaydet (Ctrl+S)':' · Yerleşimi kaydet');
+ $('saveLayout').disabled=!dirty;
+ if(dirty&&$('autoLayout').checked)saveLayout();
+}
+function saveLayout(){
+ if(!loaded||!layoutReady)return;
+ const state=layoutState();
+ try{localStorage.setItem(layoutKey,state)}
+ catch{
+  $('autoLayout').checked=false;
+  alert('Yerleşim kaydedilemedi. Tarayıcı depolama iznini kontrol edin.');return;
+ }
+ drawingChanges.clear();savedState=state;updateLayoutStatus();
+ if($('savedLayouts').matches(':popover-open'))$('savedLayouts').hidePopover();
+}
+layoutName.onclick=$('saveLayout').onclick=saveLayout;
+$('autoLayout').onchange=saveLayout;
+$('layoutMenu').addEventListener('change',updateLayoutStatus);
+window.addEventListener('pointerup',()=>requestAnimationFrame(updateLayoutStatus));
+window.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&e.code==='KeyS'&&!library.open&&!search.open){
+  e.preventDefault();e.stopImmediatePropagation();saveLayout();
+ }
+},true);
+function restoreLayout(){
+ let stored;
+ try{stored=JSON.parse(localStorage.getItem(layoutKey))}catch{}
+ if(!stored?.prefs||!available.get(stored.sym)?.includes(stored.tf))return;
+
+ if(!catalog[0].defaultPeriod){sym=stored.sym;tf=stored.tf}
+ setStudyFold(stored.folded===true);
+ if(['inline','below','vertical','beside'].includes(stored.infoView))$('infoView').value=stored.infoView;
+ showPriceTable(stored.infoView?stored.ohlc!==false:true);
+ for(const id of Object.keys(styles)){
+  const saved=stored.styles?.[id];
+  if(!saved)continue;
+  for(const [key,value] of Object.entries(studyDefaults[id])){
+   if(typeof value==='boolean'&&typeof saved[key]==='boolean')styles[id][key]=saved[key];
+   if(typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(saved[key]))styles[id][key]=saved[key];
+   if(typeof value==='number'&&Number.isInteger(saved[key])){
+    const [min,max]={width:[1,4],height:[5,80],period:[1,10000]}[key];
+    styles[id][key]=clamp(saved[key],min,max);
+   }
+  }
+  applyStudyStyle(id);
+ }
+ if(Array.isArray(stored.paneOrder)&&stored.paneOrder.length===paneOrder.length&&paneOrder.every(id=>stored.paneOrder.includes(id))){
+  paneOrder=stored.paneOrder.slice();arrangePanes();
+ }
+ for(const [id,value] of Object.entries(prefs)){
+  const saved=stored.prefs[id];
+  if(typeof value==='boolean'&&typeof saved==='boolean'&&value!==saved)applyPreference(id,saved);
+ }
+ if(Number.isFinite(stored.prefs.baseLevel))prefs.baseLevel=stored.prefs.baseLevel;
+ if(chartKinds.some(k=>k?.[0]===stored.prefs.kind)&&stored.prefs.kind!=='candle')
+  applyPreference('kind',stored.prefs.kind);
+ if(Number.isFinite(stored.prefs.brickSize)&&stored.prefs.brickSize>0)prefs.brickSize=stored.prefs.brickSize;
+ if(Array.isArray(stored.weights)&&stored.weights.length===c.panes().length&&stored.weights.every(w=>Number.isFinite(w)&&w>0))
+  c.panes().forEach((p,i)=>p.setStretchFactor(stored.weights[i]));
+ splits[stored.split]?.click();
+ syncOptions.forEach((b,i)=>{if(typeof stored.sync?.[i]==='boolean')b.checked=stored.sync[i]});
+ $('autoLayout').checked=stored.auto===true;
+}
+$('savedLayouts').addEventListener('beforetoggle',()=>{
+ $('layoutCaption').textContent=sym+', '+$('period').querySelector('.on')?.textContent;
+});
+for(const button of $('profileMenu').querySelectorAll('[data-icon]')){
+ button.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+button.dataset.icon+'"/></svg>');
+}
+$('profileSearch').onclick=()=>{$('profileMenu').hidePopover();openSearch()};
+$('profileSettings').onclick=()=>{$('profileMenu').hidePopover();$('settings').showPopover()};
+$('profileFull').onclick=()=>{$('profileMenu').hidePopover();$('full').click()};
+$('profileDraw').onclick=()=>{
+ const hidden=document.body.classList.toggle('hideDrawTools');
+ $('profileDraw').setAttribute('aria-pressed',String(!hidden));
+};
+function placeMenus(){
+ for(const b of document.querySelectorAll('[popovertarget]:not([popovertarget="replay"]):not(.leftTools button)')){
+  const menu=$(b.getAttribute('popovertarget')),rect=b.getBoundingClientRect();
+  if(!menu||menu===$('profileMenu')||menu===$('watchMenu'))continue;
+  const width=menu.id==='layoutMenu'?430:menu.id==='savedLayouts'?292:menu.id==='shotMenu'?276:250;
+  menu.style.left=Math.max(4,Math.min(rect.left-(menu===kindMenu?3:0),innerWidth-width-6))+'px';
+  menu.style.top=rect.bottom+6+'px';
+ }
+}
+placeMenus();window.addEventListener('resize',placeMenus);
+document.querySelector('header').addEventListener('scroll',placeMenus);
+let noticeTimer;
+function downloadNotice(text,delay=4000){
+ const note=$('downloadNote');
+ clearTimeout(noticeTimer);note.textContent=text;note.hidden=false;
+ if(delay)noticeTimer=setTimeout(()=>note.hidden=true,delay);
+}
+function downloadBlob(blob,name){
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(blob);link.download=name;
+ document.body.append(link);link.click();link.remove();
+ setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+}
+function chartPng(){
+ const plot=c.takeScreenshot(false,false);
+ const canvas=document.createElement('canvas'),scale=plot.width/h.wrapper.clientWidth||1;
+ const head=Math.round(34*scale);
+ canvas.width=plot.width;canvas.height=plot.height+head;
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#0c1420';ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.drawImage(plot,0,head);
+ ctx.scale(scale,scale);ctx.fillStyle='#d8e6f7';ctx.font='600 14px Segoe UI';
+ ctx.fillText([sym,$('period').querySelector('.on').title,$('kind').title,textTime(viewStart)+' – '+textTime(viewEnd-1)].join('   ·   '),12,22,canvas.width/scale-24);
+ return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('PNG oluşturulamadı.')),'image/png'));
+}
+async function screenshot(action){
+ if(!loaded||busy)return;
+ if($('shotMenu').matches(':popover-open'))$('shotMenu').hidePopover();
+ const name=sym+'-'+tf+'.png';
+ try{
+  const png=chartPng();
+  if(action==='save'){downloadBlob(await png,name);return}
+  if(action==='open'){
+   const tab=window.open('about:blank','_blank');
+   if(!tab)throw Error('Tarayıcı yeni sekmeyi engelledi.');
+   tab.opener=null;
+   const url=URL.createObjectURL(await png);
+   tab.location.replace(url);setTimeout(()=>URL.revokeObjectURL(url),60000);
+   return;
+  }
+  if(action==='link'){
+   const url=URL.createObjectURL(await png);
+   try{await navigator.clipboard.writeText(url)}
+   catch(err){URL.revokeObjectURL(url);throw err}
+   downloadNotice('Yerel bağlantı kopyalandı. Aynı tarayıcıda, bu sayfa kapanana veya yenilenene kadar geçerli.',6500);
+   return;
+  }
+  await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+  if(action==='share'){
+   downloadNotice('Görsel kopyalandı. X ekranında Ctrl+V ile yapıştırabilirsin.',7000);
+   const tab=window.open('https://x.com/intent/post','_blank');
+   if(tab)tab.opener=null;
+   else downloadNotice('Görsel kopyalandı. Tarayıcı X sekmesini engelledi.');
+  }else downloadNotice('Görüntü kopyalandı.');
+ }catch(err){downloadNotice('Görüntü işlemi tamamlanamadı. '+err.message)}
+}
+$('shotMenu').onclick=e=>{
+ const button=e.target.closest('[data-shot]');
+ if(button)screenshot(button.dataset.shot);
+};
+window.addEventListener('keydown',e=>{
+ if(e.code!=='KeyS'||e.repeat||document.querySelector('dialog[open]')||e.target.closest('input,textarea,[contenteditable]'))return;
+ const action=e.altKey?(e.ctrlKey?'save':'link'):e.ctrlKey&&e.shiftKey?'copy':null;
+ if(action){e.preventDefault();e.stopImmediatePropagation();screenshot(action)}
+},true);
+let pickingCsv=false,csvInterval=null,exporting=false;
+const pickMarks=[
+ {line:$('pickLineStart'),button:$('pickStart'),name:'Başlangıç',index:null},
+ {line:$('pickLineEnd'),button:$('pickEnd'),name:'Bitiş',index:null}
+];
+let pickFrame=0,pickDrag=null;
+// Convert displayed buckets (including Renko bricks) to original, half-open bar indices.
+function sourceInterval(a,b){
+ if(data===sourceData)return [a,b];
+ const n=sourceData.length/9;
+ function lowerBound(minute){
+  let left=0,right=n;
+  while(left<right){
+   const mid=Math.floor((left+right)/2);
+   if(sourceData[mid]<minute)left=mid+1;else right=mid;
+  }
+  return left;
+ }
+ return [lowerBound(Math.floor(data[a])),lowerBound(Math.floor(data[b-1])+1)];
+}
+function sourceStamp(i){
+ const t=sourceData[i]*60;
+ return day(t)+(intraday()?' '+clock(t):'');
+}
+function stopCsvPick(){
+ pickingCsv=false;pickDrag=null;cancelAnimationFrame(pickFrame);
+ $('pickLayer').hidden=true;
+ document.body.classList.remove('pickingCsv');$('pickNotice').hidden=true;
+}
+function presentCsv(){
+ $('csvSelection').hidden=$('csvRange').value!=='pick'||!csvInterval;
+ if(csvInterval){
+  const [from,end]=csvInterval;
+  $('csvBounds').textContent=sourceStamp(from)+' – '+sourceStamp(end-1)+' · '+int(end-from)+' mum';
+ }
+ if(!$('csvDialog').open)$('csvDialog').showModal();
+}
+function startCsvPick(){
+ cancelZoom();
+ resetTool();
+ if($('replay').matches(':popover-open'))$('replay').hidePopover();
+ $('csvDialog').close();
+ pickingCsv=true;pickDrag=null;
+ for(const mark of pickMarks)mark.index=null;
+ document.body.classList.add('pickingCsv');$('pickNotice').hidden=false;
+ $('pickLayer').hidden=false;updatePickControls();drawPickLines();
+}
+$('pickCancel').onclick=()=>{
+ stopCsvPick();
+ if(!csvInterval)$('csvRange').value='all';
+ presentCsv();
+};
+window.addEventListener('keydown',e=>{
+ if(!pickingCsv)return;
+ if(e.key==='Escape'){e.preventDefault();$('pickCancel').click()}
+ const mark=pickMarks.find(m=>m.line===e.target);
+ if(mark&&['ArrowLeft','ArrowRight'].includes(e.key)){
+  e.preventDefault();
+  mark.index=clamp(mark.index+(e.key==='ArrowRight'?1:-1),0,N-1);
+  if(mark.index<viewStart||mark.index>=viewEnd)go(mark.index);
+  updatePickControls();
+ }
+ e.stopImmediatePropagation();
+},true);
+$('csvRange').onchange=()=>{
+ if($('csvRange').value==='pick')startCsvPick();
+ else $('csvSelection').hidden=true;
+};
+$('pickAgain').onclick=startCsvPick;
+function updatePickControls(){
+ const [a,b]=pickMarks.map(m=>m.index);
+ const complete=a!=null&&b!=null;
+ $('pickCapture').disabled=!complete||a>b;
+ let prompt='Çizgileri ekle ve sürükle. Grafiği kaydırmak için boş alandan tut.';
+ if(complete&&a>b)prompt='Başlangıç, bitişten sonra olamaz.';
+ else if(complete){
+  const [from,end]=sourceInterval(a,b+1);
+  prompt=int(end-from)+' mum · Çizgileri sürükleyerek ayarla';
+ }
+ $('pickPrompt').textContent=prompt;
+ for(const mark of pickMarks){
+  const {line,button,index,name}=mark;
+  button.textContent=index==null?'＋ '+name:name;
+  button.title=index==null?name+' çizgisi ekle':'Seçilen muma git';
+  line.hidden=index==null;
+  if(index==null)continue;
+  const stamp=textTime(index),caption=document.createElement('small');
+  caption.textContent=stamp;button.append(caption);
+  line.querySelector('b').textContent=stamp;
+  line.setAttribute('aria-valuetext',stamp);line.setAttribute('aria-valuemin','1');
+  line.setAttribute('aria-valuemax',N);line.setAttribute('aria-valuenow',index+1);
+ }
+}
+// Store original bar indices, not pixels or indices in the moving display buffer.
+function pickX(index,width){
+ if(index==null||!buckets.length)return null;
+ if(index<buckets[0].start)return -1;
+ if(index>=buckets.at(-1).end)return width+1;
+ let a=0,b=buckets.length-1;
+ while(a<b){
+  const mid=(a+b)>>1;
+  if(buckets[mid].end<=index)a=mid+1;else b=mid;
+ }
+ return ts.logicalToCoordinate(a);
+}
+function drawPickLines(){
+ if(!pickingCsv)return;
+ pickFrame=requestAnimationFrame(drawPickLines);
+ const layer=$('pickLayer'),rect=h.wrapper.getBoundingClientRect(),width=ts.width();
+ const height=rect.height-ts.height();
+ Object.assign(layer.style,{left:rect.left+'px',top:rect.top+'px',width:width+'px',height:height+'px'});
+ const [left,right]=pickMarks.map(m=>pickX(m.index,width));
+ const band=$('pickBand');
+ band.hidden=left==null||right==null||left>=right;
+ if(!band.hidden){
+  band.style.left=clamp(left,0,width)+'px';
+  band.style.width=(clamp(right,0,width)-clamp(left,0,width))+'px';
+ }
+ for(const [i,mark] of pickMarks.entries()){
+  const x=i?right:left,line=mark.line;
+  line.hidden=x==null||x<0||x>width;
+  if(line.hidden)continue;
+  line.style.left=x+'px';
+  // Keep both lines reachable when zooming out puts them on the same pixel.
+  const overlap=left!=null&&right!=null&&Math.abs(left-right)<16;
+  line.classList.toggle('overlap',overlap);
+  const label=line.firstElementChild,w=label.offsetWidth;
+  label.style.left=(8+clamp(x-w/2,0,Math.max(0,width-w))-x)+'px';
+  label.style.marginTop=i&&left!=null&&Math.abs(right-left)<w+6?'-24px':'0';
+ }
+}
+pickMarks.forEach((mark,i)=>{
+ mark.button.onclick=()=>{
+  if(mark.index!=null){go(mark.index);return}
+  flush();
+  mark.index=viewStart+Math.round((viewEnd-viewStart-1)*(i?0.75:0.25));
+  updatePickControls();
+ };
+ const line=mark.line;
+ line.onpointerdown=e=>{
+  if(e.button!==0||pickDrag)return;
+  e.preventDefault();line.focus({preventScroll:true});
+  pickDrag={id:e.pointerId,mark};line.setPointerCapture(e.pointerId);
+ };
+ line.onpointermove=e=>{
+  if(pickDrag?.id!==e.pointerId||pickDrag.mark!==mark||busy)return;
+  const x=clamp(e.clientX-$('pickLayer').getBoundingClientRect().left,0,ts.width()-1);
+  const logical=ts.coordinateToLogical(x);
+  if(logical==null)return;
+  const bar=buckets[clamp(Math.round(logical),0,buckets.length-1)];
+  if(!bar)return;
+  const index=i?bar.end-1:bar.start;
+  if(index!==mark.index){mark.index=index;updatePickControls()}
+ };
+ line.onpointerup=line.onpointercancel=line.onlostpointercapture=e=>{
+  if(pickDrag?.id===e.pointerId)pickDrag=null;
+ };
+});
+$('pickCapture').onclick=()=>{
+ const [a,b]=pickMarks.map(m=>m.index);
+ if(a==null||b==null||a>b)return;
+ csvInterval=sourceInterval(a,b+1);
+ stopCsvPick();presentCsv();
+};
+$('layoutExport').onclick=$('exportButton').onclick=()=>{
+ if(!loaded||busy)return;
+ stopCsvPick();csvInterval=null;$('csvRange').value='all';
+ if($('savedLayouts').matches(':popover-open'))$('savedLayouts').hidePopover();
+ $('csvSymbol').textContent=sym+' · '+$('period').querySelector('.on').title+' · '+int(sourceData.length/9)+' mum';
+ presentCsv();
+};
+$('csvSave').onclick=async()=>{
+ if(exporting||!loaded||busy)return;
+ const range=$('csvRange').value;
+ if(range==='pick'&&!csvInterval){startCsvPick();return}
+ $('csvDialog').close();
+ const src=sourceData,amount=turnoverData,n=src.length/9;
+ const isoFormat=$('csvTime').value==='iso';
+ const name=sym+'-'+tf+({all:'',view:'-gorunen',pick:'-secilen'})[range]+'.csv';
+ const precision=h.series.options().priceFormat.precision;
+ const [from,end]=range==='pick'?csvInterval:range==='view'?sourceInterval(viewStart,viewEnd):[0,n];
+ const columns=['Zaman','Açılış','Yüksek','Düşük','Kapanış','Hacim','Lot',
+  'EMA '+styles.ema20.period,'EMA '+styles.ema50.period,'RSI 14','MACD 12-26',
+  'Sinyal 9','MACD Histogram','Stokastik %K 14-3','Stokastik %D 3','Momentum 10'];
+ if(columns[7]===columns[8])columns[8]+=' (2)';
+ const parts=['\uFEFF'+columns.join(';')+'\r\n'];
+ const price=v=>(v/100).toFixed(precision);
+ const digits=Math.max(6,precision);
+ const indicator=v=>Number.isFinite(v)?v.toFixed(digits):'';
+ exporting=true;$('csvSave').disabled=true;
+ try{
+  // Capture the entire calculation before chunking, independent of later chart changes.
+  const values=src===data?ind:indicators(src,n);
+  const fast=src===data?emaCache.ema20:customEma('ema20',src,n);
+  const slow=src===data?emaCache.ema50:customEma('ema50',src,n);
+  for(let start=from;start<end;start+=20000){
+   const stop=Math.min(end,start+20000),lines=[];
+   for(let i=start;i<stop;i++){
+    const wall=new Date(src[i]*60000).toISOString().slice(0,19);
+    const stamp=isoFormat?wall:wall.replace('T',' ');
+    lines.push([stamp,price(src[n+i]),price(src[2*n+i]),price(src[3*n+i]),price(src[4*n+i]),
+     amount?String(amount[i]):'',String(src[5*n+i]),
+     indicator(fast?.[i]??src[6*n+i]/10000),indicator(slow?.[i]??src[7*n+i]/10000),
+     src[8*n+i]<0?'':indicator(src[8*n+i]/100),indicator(values.macd[i]),indicator(values.signal[i]),
+     indicator(values.macd[i]-values.signal[i]),indicator(values.k[i]),indicator(values.d[i]),indicator(values.mom[i])
+    ].join(';')+'\r\n');
+   }
+   parts.push(new Blob([lines.join('')]));
+   downloadNotice('CSV hazırlanıyor · %'+Math.round((stop-from)*100/(end-from)),0);
+   await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  downloadBlob(new Blob(parts,{type:'text/csv;charset=utf-8'}),name);
+  downloadNotice(int(end-from)+' mum için CSV hazırlandı.');
+ }catch(err){downloadNotice('CSV hazırlanamadı. '+err.message)}
+ finally{exporting=false;$('csvSave').disabled=false}
+};
+$('full').onclick=async()=>{
+ try{
+  if(document.fullscreenElement)await document.exitFullscreen();
+  else await document.documentElement.requestFullscreen();
+ }catch{alert('Tarayıcı tam ekrana geçişe izin vermedi.')}
+};
+document.addEventListener('fullscreenchange',()=>{
+ const full=!!document.fullscreenElement;
+ $('full').title=full?'Tam ekrandan çık':'Tam ekran';
+ $('full').setAttribute('aria-label',$('full').title);
+ $('full').classList.toggle('on',full);resize();
+});
+manager.on('change',()=>{
+ if(!loaded)return;
+ syncList();
+ const next=manager.exportJSON();
+ const original=drawingChanges.get(key)??drawingState;
+ record('drawings',drawingState,next);drawingState=next;
+ try{
+  if(!manager.drawings().length)localStorage.removeItem(key);
+  else localStorage.setItem(key,next);
+  if(next===original)drawingChanges.delete(key);
+  else drawingChanges.set(key,original);
+  updateLayoutStatus();
+ }catch{$('busy').textContent='Çizimler tarayıcıya kaydedilemedi.'}
+});
+function restoreDrawings(){
+ try{
+  const saved=localStorage.getItem(key);
+  if(saved)manager.importJSON(saved);
+  for(const d of manager.drawings())if(d.image?.name){
+   const src=localStorage.getItem(d.image.name);
+   if(src){const img=new Image();img.onload=()=>{D.cacheImage(d.image.name,img);manager.redraw()};img.src=src}
+  }
+ }catch{$('busy').textContent='Kayıtlı çizimler açılamadı.'}
+ syncList();
+}
+
+let controller,turnoverData=null;
+async function readBars(symbol,period,signal){
+
+  const response=await fetch('/bars?'+new URLSearchParams({symbol,tf:period}),{signal});
+  if(!response.ok)throw Error(await response.text());
+  const raw=new Float64Array(await response.arrayBuffer());
+  const end=response.headers.get('X-Columns')==='10'?raw.length/10*9:raw.length;
+  return {values:raw.subarray(0,end),turnover:end<raw.length?raw.subarray(end):null,precision:Number(response.headers.get('X-Precision'))};
+
+}
+async function load(symbol,period){
+ const choices=available.get(symbol);
+ if(!choices)return;
+ if(!choices.includes(period))period=choices[0];
+ dismissRuler();
+ clearZoom();
+ stopCsvPick();csvInterval=null;
+ const seq=++token;clearTimeout(job);
+ const anchor=N&&symbol===sym&&viewEnd<N?time(Math.floor((viewStart+viewEnd-1)/2)):null;cancelAnimationFrame(pending);drag=requested=null;pending=0;tip.hidden=true;
+ busy=true;loaded=false;syncHistory();$('busy').textContent=symbol+' yükleniyor…';
+ controller?.abort();controller=new AbortController();
+ let result;
+ try{
+  result=await readBars(symbol,period,controller.signal);
+ }catch(err){
+  if(seq!==token)return;
+  busy=false;loaded=!!N;syncHistory();
+  $('busy').textContent=symbol+' · '+(err instanceof TypeError?'AlgoTrade.Console bağlantısını kontrol edin.':err.message);
+  if(N)setTimeout(()=>{if(seq===token)$('busy').textContent=''},5000);
+  return;
+ }
+ if(seq!==token)return;
+ if(symbol!==sym)prefs.baseLevel=null;
+ sym=symbol;tf=period;key='algo-draw-v1-'+sym+'-'+tf;
+ $('symbolName').textContent=sym;
+ showPeriods();
+ updateInstrument();
+ resetTool();
+ manager.clear();sourceData=data=result.values;turnoverData=result.turnover;
+ const precision=result.precision;
+ fmt=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:precision});
+ for(const s of [h.series,alternate,e20,e50])s?.applyOptions({priceFormat:{type:'price',precision,minMove:10**-precision}});
+ if(layoutReady)prefs.brickSize=0;
+ $('brickSize').value=prefs.brickSize||'';
+ if(prefs.kind==='renko'){
+  try{data=renko(sourceData,prefs.brickSize,precision)}
+  catch(err){
+   prefs.kind='candle';showKind('candle');$('renkoControls').hidden=true;
+   h.series.applyOptions({wickVisible:true});alert(err.message+' Mum grafiğine dönüldü.');
+  }
+ }
+ ts.applyOptions({timeVisible:intraday()});busy=false;refreshBars(anchor);
+ past.length=future.length=0;
+ $('busy').textContent='';restoreDrawings();
+ drawingState=manager.exportJSON();
+ loaded=true;syncHistory();
+
+ if(!$('watchPanel').hidden){drawWatch();if(!watchQuotes.has(sym))refreshWatch()}
+ if(!layoutReady){savedState=layoutState();layoutReady=true}
+ updateLayoutStatus();
+}
+const search=$('symbolSearch'),query=$('symbolQuery'),matches=$('matches');
+const marketTypes=new Map([
+ ['IMKBH',['Hisse','#b9384a']],['VIP',['VİOP','#6154b2']],['FX',['Fx','#217b97']],
+ ['CRP',['Kripto','#ac6616']],['IMKBX',['Endeks','#24795f']],['DFN',['Yurt Dışı','#4167ae']],
+ ['KIYM',['Kıymetli Madenler','#917236']]
+]);
+
+const flags=new Set();
+try{for(const name of JSON.parse(localStorage.getItem('pylight-flags')||'[]'))flags.add(name)}catch{}
+function updateFlag(){
+ const marked=flags.has(sym);
+ $('plotFlag').setAttribute('aria-pressed',String(marked));
+ $('plotFlag').title=marked?'İşareti kaldır':'Sembolü işaretle';
+ $('plotFlag').setAttribute('aria-label',$('plotFlag').title);
+}
+const watermark=L.createTextWatermark(h.series.getPane(),{visible:false,lines:[]});
+const watermarkButton=$('toggleWatermark');
+const chartSettings=JSON.parse($('chartSettings').textContent);
+watermarkButton.setAttribute('aria-pressed',String(chartSettings.ShowWatermark===1));
+function updateWatermark(){
+ const visible=watermarkButton.getAttribute('aria-pressed')==='true';
+ const period=intraday()?(+tf%60===0?+tf/60+' saat':+tf+' dk'):$('period').querySelector('.on').title;
+ watermark.applyOptions({visible,lines:[
+  {text:sym,color:'rgba(170,198,232,0.16)',fontSize:68,fontFamily:'Segoe UI',fontStyle:'bold'},
+  {text:period,color:'rgba(170,198,232,0.25)',fontSize:32,fontFamily:'Segoe UI'}
+ ]});
+ watermarkButton.title=visible?'Filigranı gizle':'Filigranı göster';
+ watermarkButton.setAttribute('aria-label',watermarkButton.title);
+}
+watermarkButton.onclick=()=>{
+ const visible=watermarkButton.getAttribute('aria-pressed')!=='true';
+ watermarkButton.setAttribute('aria-pressed',String(visible));
+ updateWatermark();
+};
+function updateInstrument(){
+ updateWatermark();
+ const [market,name]=instrumentInfo[sym]??[markets[sym],sym==='THYAO'?'TÜRK HAVA YOLLARI A.O.':sym];
+ const exchange=({IMKBH:'BIST',IMKBX:'BIST',VIP:'VİOP',FX:'Fx'})[market]||market;
+ const period=intraday()?tf:$('period').querySelector('.on')?.textContent;
+ $('instrumentName').textContent=name;
+ $('instrumentMarket').textContent=['',period,exchange].filter(v=>v!=null).join(' · ');
+ $('instrumentBadge').textContent=sym[0];
+ $('instrumentBadge').style.background=marketTypes.get(market)?.[1]||'#425b81';
+ $('plotSymbol').title=sym+' · '+name+' — Sembolü değiştir';
+ $('symbolActionTitle').textContent=sym;
+ updateFlag();
+}
+function setStudyFold(folded){
+ document.body.classList.toggle('studiesFolded',folded);
+ const button=$('foldStudies');
+ button.setAttribute('aria-expanded',String(!folded));
+ button.title=folded?'Gösterge başlıklarını göster':'Gösterge başlıklarını gizle';
+ button.setAttribute('aria-label',button.title);
+}
+$('foldStudies').onclick=()=>{
+ setStudyFold(!document.body.classList.contains('studiesFolded'));
+ updateLayoutStatus();
+};
+$('plotFlag').onclick=()=>{
+ if(flags.has(sym))flags.delete(sym);else flags.add(sym);
+ updateFlag();
+ try{localStorage.setItem('pylight-flags',JSON.stringify([...flags]))}catch{}
+ blueList.names.splice(0,blueList.names.length,...cleanNames([...flags]));
+ if(currentList===blueList){drawWatch();refreshWatch()}
+};
+$('plotSymbol').onclick=()=>openSearch();
+$('symbolActions').addEventListener('beforetoggle',e=>{
+ if(e.newState!=='open')return;
+ $('expandPrice').textContent=maximized?'Panelleri geri yükle':'Paneli büyüt';
+ $('expandPrice').disabled=c.panes().length<2;
+ $('copySymbol').textContent='Sembol kodunu kopyala';
+ placeMenus();
+});
+$('replaceSymbol').onclick=()=>{$('symbolActions').hidePopover();openSearch()};
+$('copySymbol').onclick=async()=>{
+ try{await navigator.clipboard.writeText(sym);$('copySymbol').textContent='Kopyalandı'}
+ catch{$('copySymbol').textContent='Kopyalanamadı · '+sym}
+};
+$('expandPrice').onclick=()=>{$('symbolActions').hidePopover();togglePane(priceIndex)};
+// Leave room below the table only when it wraps underneath the symbol.
+let legendFrame=null;
+function alignLegend(){
+ legendFrame=null;
+ const display=$('priceDisplay');
+ if(!display.classList.contains('beside'))return;
+ const symbol=$('plotSymbol').getBoundingClientRect();
+ const table=$('ohlc').getBoundingClientRect();
+ display.classList.toggle('sameLine',table.top<symbol.bottom&&table.left-symbol.left>=200);
+}
+const legendObserver=new ResizeObserver(()=>{
+ // Apply height changes after the browser finishes delivering resize notifications.
+ if(legendFrame===null)legendFrame=requestAnimationFrame(alignLegend);
+});
+for(const id of ['legend','plotSymbol','priceDisplay','ohlc'])legendObserver.observe($(id));
+function showPriceTable(visible){
+ $('showOhlc').checked=visible;
+ const mode=$('infoView').value,table=$('ohlc'),display=$('priceDisplay');
+ display.className=mode;
+ if(mode==='below')$('legend').after(table);
+ else display.append(table);
+ table.hidden=!visible||mode==='vertical';
+ $('verticalInfo').hidden=!visible||mode!=='vertical';
+ const button=$('foldOhlc');
+ button.setAttribute('aria-controls',mode==='vertical'?'verticalInfo':'ohlc');
+ button.setAttribute('aria-expanded',String(visible));
+ button.title=visible?'Fiyat tablosunu gizle':'Fiyat tablosunu göster';
+ button.setAttribute('aria-label',button.title);
+}
+$('infoView').onchange=()=>{showPriceTable(true);if(loaded)label(lastVisible);updateLayoutStatus()};
+$('foldOhlc').onclick=()=>{showPriceTable(!$('showOhlc').checked);updateLayoutStatus()};
+$('showOhlc').onchange=e=>{showPriceTable(e.target.checked);updateLayoutStatus()};
+const symbols=Object.keys(markets);
+let activeIndex=-1,addingSymbol=false,market='',prefilled=false;
+function drawMarkets(){
+ const codes=new Set(Object.values(markets));
+ const ordered=[...marketTypes.keys()].filter(code=>codes.has(code));
+ ordered.push(...[...codes].filter(code=>!marketTypes.has(code)).sort());
+ if(!codes.has(market))market='';
+ $('marketFilters').replaceChildren(...['',...ordered].map(code=>{
+  const button=document.createElement('button');
+  button.textContent=code?(marketTypes.get(code)?.[0]||code):'Tümü';
+  button.setAttribute('aria-pressed',String(code===market));
+  button.onclick=()=>{
+   market=code;
+   if(prefilled){query.value='';prefilled=false}
+   for(const item of $('marketFilters').children)item.setAttribute('aria-pressed',String(item===button));
+   filterSymbols();query.focus();
+  };
+  return button;
+ }));
+}
+function highlight(index){
+ const rows=matches.children;
+ if(!rows.length){query.removeAttribute('aria-activedescendant');activeIndex=-1;return}
+ rows[activeIndex]?.setAttribute('aria-selected','false');
+ activeIndex=(index+rows.length)%rows.length;
+ const row=rows[activeIndex];
+ row.setAttribute('aria-selected','true');
+ query.setAttribute('aria-activedescendant',row.id);
+ row.scrollIntoView({block:'nearest'});
+}
+function filterSymbols(){
+ const term=query.value.trim().toUpperCase().replaceAll('İ','I');
+ const found=symbols.filter(name=>(!market||markets[name]===market)&&name.toUpperCase().includes(term));
+ found.sort((a,b)=>Number(b.toUpperCase().startsWith(term))-Number(a.toUpperCase().startsWith(term))||a.localeCompare(b));
+ $('clearQuery').disabled=!query.value;
+ matches.replaceChildren(...found.map((name,i)=>{
+  const row=document.createElement('div'),title=document.createElement('b'),info=document.createElement('small');
+  row.id='match-'+i;row.setAttribute('role','option');row.dataset.symbol=name;
+  const code=markets[name],[type,color]=marketTypes.get(code)||[code,'#546273'];
+  const badge=document.createElement('span'),details=document.createElement('div'),venue=document.createElement('span');
+  row.style.setProperty('--accent',color);
+  badge.className='badge';badge.textContent=name[0];badge.setAttribute('aria-hidden','true');
+  title.textContent=name;info.textContent=type;venue.className='venue';venue.textContent=code;
+  if(name===sym&&loaded){row.className='current';row.title='Grafikte açık'}
+  details.append(title,info);row.append(badge,details,venue);return row;
+ }));
+ $('noMatch').hidden=!!found.length;
+ highlight(term?0:Math.max(0,found.indexOf(sym)));
+}
+async function openSearch(text='',adding=false){
+
+ addingSymbol=adding;market='';prefilled=!adding&&!text;
+ query.placeholder=adding?'Sembol ekle':'Sembol ara';
+ search.setAttribute('aria-label',query.placeholder);
+ query.value=prefilled?sym:text;
+ search.showModal();query.focus();if(prefilled)query.select();
+ drawMarkets();filterSymbols();
+
+}
+function chooseSymbol(row){
+ if(!row)return;
+ search.close();
+ if(addingSymbol==='watch'){
+  const name=row.dataset.symbol;
+  addWatchSymbol(name);return;
+ }
+ if(addingSymbol){
+  // The comparison renderer will consume this selection in a later step.
+  search.dispatchEvent(new CustomEvent('symbol-add',{detail:row.dataset.symbol,bubbles:true}));
+  return;
+ }
+ if(row.dataset.symbol!==sym||!loaded)load(row.dataset.symbol,tf);
+}
+$('symbolButton').onclick=()=>openSearch();
+$('addSymbol').onclick=()=>openSearch('',true);
+$('closeSearch').onclick=()=>search.close();
+$('clearQuery').onclick=()=>{prefilled=false;query.value='';filterSymbols();query.focus()};
+search.onclick=e=>{
+ if(e.target!==search)return;
+ const r=search.getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)search.close();
+};
+matches.onclick=e=>chooseSymbol(e.target.closest('[role=option]'));
+query.oninput=()=>{prefilled=false;filterSymbols()};
+window.addEventListener('keydown',e=>{
+ if(library.open||$('csvDialog').open||$('listBrowser').open||$('watchForm').open){e.stopImmediatePropagation();return}
+ if(e.shiftKey&&e.code==='KeyW'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.repeat&&!document.querySelector('dialog[open]')&&!e.target.closest('input,textarea,[contenteditable]')){
+  e.preventDefault();e.stopImmediatePropagation();browseWatch();return;
+ }
+ if(search.open){
+  e.stopImmediatePropagation();
+  if(e.isComposing||e.target!==query)return;
+  if(e.key==='Enter'){e.preventDefault();chooseSymbol(matches.children[activeIndex])}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   e.preventDefault();highlight(activeIndex+(e.key==='ArrowDown'?1:-1));
+  }
+  return;
+ }
+ if(!loaded||busy||e.ctrlKey||e.altKey||e.metaKey||e.isComposing||manager.tool()||
+    e.target.closest('input,select,textarea,[contenteditable]')||!/^\p{L}$/u.test(e.key))return;
+ e.preventDefault();e.stopImmediatePropagation();openSearch(e.key);
+},true);
+$('period').onclick=e=>{if(!e.target.disabled&&e.target.dataset.k&&e.target.dataset.k!==tf)load(sym,e.target.dataset.k)};
+const datePicker=$('date'),dateText=$('dateText');
+datePicker.onchange=()=>{
+ if(!busy&&datePicker.value)go(seek(Date.parse(datePicker.value)/1000));
+};
+dateText.onkeydown=e=>{
+ if(e.key==='Escape')dateText.value=datePicker.value.split('-').reverse().join('.');
+ if(e.key==='Enter'||e.key==='Escape')dateText.blur();
+};
+dateText.onchange=()=>{
+ const value=dateText.value.trim().split('.').reverse().join('-');
+ const t=Date.parse(value)/1000;
+ if(!busy&&Number.isFinite(t)&&iso(t)===value&&value>=datePicker.min&&value<=datePicker.max){
+  go(seek(t));
+ }else dateText.value=datePicker.value.split('-').reverse().join('.');
+};
+$('reset').onclick=()=>{clearZoom();h.series.priceScale().applyOptions({autoScale:true});go((viewStart+viewEnd)/2,normalSpan())};
+const plotNav=$('plotNav');
+function hidePlotNav(){plotNav.classList.remove('near')}
+// Detect proximity without placing an invisible hit area over the chart.
+window.addEventListener('pointermove',e=>{
+ if(e.buttons&&plotNav.contains(e.target))return;
+ const bottom=innerHeight-e.clientY;
+ const chartRect=$('container').getBoundingClientRect();
+ const near=Math.abs(e.clientX-chartRect.left-chartRect.width/2)<155&&bottom>42&&bottom<154;
+ plotNav.classList.toggle('near',near&&loaded&&!drag&&!manager.tool()&&!e.buttons&&
+  !search.open&&!library.open&&!$('replay').matches(':popover-open'));
+},{passive:true});
+document.documentElement.addEventListener('pointerleave',hidePlotNav);
+window.addEventListener('blur',hidePlotNav);
+$('replay').addEventListener('beforetoggle',hidePlotNav);
+plotNav.onclick=e=>navigatePlot(e.target.closest('button')?.dataset.nav);
+function navigatePlot(action){
+ if(!action||!loaded||busy||drag||!N)return;
+ flush();
+ if(action==='latest'){go(N-1);return}
+ if(action==='first'){go(0);return}
+ if(action==='reset'){$('reset').click();return}
+ const span=viewEnd-viewStart,center=(viewStart+viewEnd)/2;
+ if(action==='in'||action==='out'){
+  const size=action==='in'?Math.floor(span*.8):Math.ceil(span*1.25);
+  go(center,size);
+ }else{
+  const shift=Math.max(1,Math.round(span/5));
+  go(center+(action==='left'?-shift:shift),span);
+ }
+};
+function sideEl(tag,text='',cls=''){
+ const el=document.createElement(tag);el.className=cls;el.textContent=text;return el;
+}
+function sideBadge(name){
+ const badge=sideEl('i',name.slice(0,1),'sideBadge');
+ badge.style.background=marketTypes.get(instrumentInfo[name]?.[0]||markets[name])?.[1]||'#40526e';
+ return badge;
+}
+const watchKey='algotrade-watch';
+let watchNames=symbols.slice();
+
+try{
+ const saved=JSON.parse(localStorage.getItem(watchKey));
+ if(Array.isArray(saved))watchNames=[...new Set(saved.filter(name=>Object.hasOwn(instrumentInfo,name)))];
+}catch{}
+let watchEdit=false,watchSeq=0,watchQuotes=new Map();
+const watchFold=new Set();
+const watchStore=watchKey+'-lists';
+const cleanNames=items=>[...new Set(items.filter(name=>typeof name==='string'&&Object.hasOwn(instrumentInfo,name)))];
+const makeList=(type,name,names=[],sections=[])=>({type,name,names,sections});
+const listCatalog=new Map();
+function addListEntry(item){listCatalog.set(item.name,item);return item}
+const defaultList=addListEntry(makeList('user','Watchlist',watchNames));
+const redList=addListEntry(makeList('flag','Kırmızı liste'));
+const blueList=addListEntry(makeList('flag','Açık mavi liste',cleanNames([...flags])));
+const marketListLabels={IMKBH:'BIST Hisseleri',IMKBX:'BIST - Endeksler (Tüm)',VIP:'BIST Vadeliler',FX:'Döviz',CRP:'Kripto',DFN:'Yabancı Endeksler',KIYM:'Kıymetli Madenler'};
+for(const [name,[market]] of Object.entries(instrumentInfo)){
+ const title=marketListLabels[market];
+ if(!title)continue;
+ const entry=listCatalog.get(title)||addListEntry(makeList('market',title));
+ entry.names.push(name);
+}
+let recentLists=[defaultList.name],watchTarget=null;
+try{
+ const saved=JSON.parse(localStorage.getItem(watchStore));
+ if(saved&&Array.isArray(saved.lists)&&Array.isArray(saved.recent)){
+  listCatalog.delete(defaultList.name);
+  for(const item of saved.lists){
+   if(!item?.name||!Array.isArray(item.names))continue;
+   if(item.name===redList.name)redList.names=cleanNames(item.names);
+   else if(!listCatalog.has(item.name)){
+    const sections=(item.sections||[]).map(s=>({title:s.title,names:cleanNames(s.names)}));
+    addListEntry(makeList('user',item.name,cleanNames(item.names),sections));
+   }
+  }
+  recentLists=saved.recent.filter(name=>listCatalog.has(name));
+ }
+}catch{}
+let currentList=listCatalog.get(recentLists[0])||listCatalog.values().next().value;
+const watchMenu=$('watchMenu'),listBrowser=$('listBrowser'),watchForm=$('watchForm');
+function saveWatch(){
+ try{
+  const lists=[...listCatalog.values()].filter(item=>item.type==='user'||item===redList);
+  localStorage.setItem(watchStore,JSON.stringify({lists,recent:recentLists}));
+ }catch{alert('İzleme listeleri tarayıcıya kaydedilemedi.')}
+}
+function setWatch(item,refresh=true){
+ currentList=item;watchNames=item.names;watchTarget=null;watchFold.clear();
+ recentLists=[item.name,...recentLists.filter(n=>n!==item.name)].slice(0,5);
+ $('watchName').textContent=item.name;
+ $('watchEdit').disabled=$('watchAdd').disabled=item.type==='market';
+ watchEdit=false;$('watchEdit').textContent='•••';$('watchEdit').title='Listeyi düzenle';
+ if(!refresh)return;
+ saveWatch();$('watchRows').scrollTop=0;
+ if($('watchPanel').hidden)openDock('watchPanel');
+ else{drawWatch();refreshWatch()}
+}
+setWatch(currentList,false);
+function updateWatchFlags(){
+ if(currentList!==blueList)return;
+ for(const name of [...flags])if(Object.hasOwn(instrumentInfo,name))flags.delete(name);
+ for(const name of watchNames)flags.add(name);
+ updateFlag();
+ try{localStorage.setItem('pylight-flags',JSON.stringify([...flags]))}catch{}
+}
+function addWatchSymbol(name){
+ if(!watchNames.includes(name))watchNames.push(name);
+ for(const s of currentList.sections)s.names=s.names.filter(n=>n!==name);
+ if(watchTarget)watchTarget.names.push(name);
+ watchFold.delete(watchTarget||markets[name]);watchTarget=null;
+ updateWatchFlags();saveWatch();drawWatch();refreshWatch();
+}
+function removeWatchSymbol(name){
+ watchNames.splice(watchNames.indexOf(name),1);
+ for(const s of currentList.sections)s.names=s.names.filter(n=>n!==name);
+ updateWatchFlags();saveWatch();drawWatch();
+}
+const listTabs=[...document.querySelectorAll('#listMain nav button')];
+function renderListBrowser(active=listTabs[1].getAttribute('aria-pressed')==='true'){
+ listTabs.forEach((t,i)=>t.setAttribute('aria-pressed',String(i===Number(active))));
+ const term=$('listQuery').value.trim().toLocaleLowerCase('tr-TR'),result=$('listResults');
+ result.replaceChildren();
+ const groups=active?[['market','Etkin listeler']]:[['flag','İşaretli listeler'],['user','Oluşturulan listeler']];
+ for(const [type,label] of groups){
+  const entries=[...listCatalog.values()].filter(l=>l.type===type&&l.name.toLocaleLowerCase('tr-TR').includes(term));
+  if(!entries.length)continue;
+  if(type!=='flag')entries.sort((a,b)=>a.name.localeCompare(b.name,'tr'));
+  const title=sideEl('h4',label.toLocaleUpperCase('tr-TR'));
+  if(!result.childElementCount)title.append(sideEl('small','SEMBOLLER'));
+  result.append(title);
+  for(const item of entries){
+   const button=sideEl('button','','listChoice');
+   if(type==='flag'){
+    const flag=sideEl('i');flag.style.background=item===redList?'#ff5057':'#00cce7';button.append(flag);
+   }
+   button.append(sideEl('span',item.name),sideEl('small',String(item.names.length)));
+   button.classList.toggle('current',item===currentList);
+   button.onclick=()=>{listBrowser.close();setWatch(item)};
+   result.append(button);
+  }
+ }
+ if(!result.childElementCount)result.append(sideEl('p','Eşleşen liste bulunamadı.','sideNote'));
+}
+function browseWatch(){
+ watchMenu.hidePopover();$('listQuery').value='';renderListBrowser(currentList.type==='market');
+ listBrowser.showModal();$('listQuery').focus();
+}
+listTabs.forEach((tab,i)=>tab.onclick=()=>renderListBrowser(i===1));
+$('listClose').onclick=()=>listBrowser.close();
+$('listQuery').oninput=()=>renderListBrowser();
+$('listQuery').onkeydown=e=>{if(e.key==='Enter')$('listResults').querySelector('button')?.click()};
+listBrowser.onclick=e=>{
+ const r=listBrowser.getBoundingClientRect();
+ if(e.target===listBrowser&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))listBrowser.close();
+};
+function watchPrompt(action,imported=[],fileName=''){
+ const input=watchForm.querySelector('input'),msg=watchForm.querySelector('p');
+ watchForm.querySelector('h2').textContent=({copy:'Kopya oluştur',rename:'Yeniden adlandır',section:'Bölüm ekle',new:'Yeni liste oluştur',upload:'Listeyi yükle'})[action];
+ input.value=action==='copy'?currentList.name+' kopyası':action==='rename'?currentList.name:fileName;
+ input.placeholder=action==='section'?'Bölüm adı':'Liste adı';
+ msg.textContent=action==='upload'?imported.length+' sembol bulundu.':'';
+ watchForm.querySelector('form').onsubmit=e=>{
+  e.preventDefault();const name=input.value.trim();
+  if(!name){msg.textContent='Ad girin.';return}
+  if(action==='section'){
+   if(currentList.sections.some(s=>s.title===name)){msg.textContent='Bölüm zaten var.';return}
+   currentList.sections.push({title:name,names:[]});saveWatch();drawWatch();
+   $('watchRows').scrollTop=$('watchRows').scrollHeight;
+  }else{
+   if([...listCatalog.values()].some(l=>!(action==='rename'&&l===currentList)&&l.name.localeCompare(name,'tr',{sensitivity:'accent'})===0)){
+    msg.textContent='Bu ad zaten kullanılıyor.';return;
+   }
+   if(action==='rename'){
+    listCatalog.delete(currentList.name);currentList.name=name;
+    recentLists=recentLists.filter(n=>listCatalog.has(n));setWatch(addListEntry(currentList));
+   }else{
+    const copy=action==='copy';
+    setWatch(addListEntry(makeList('user',name,copy?[...watchNames]:imported,copy?structuredClone(currentList.sections):[])));
+   }
+  }
+  watchForm.close();
+ };
+ watchForm.showModal();input.select();
+}
+watchForm.querySelector('button').onclick=()=>watchForm.close();
+$('watchFile').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';if(!file)return;
+ if(file.size>2000000){alert('Liste dosyası 2 MB sınırını aşıyor.');return}
+ const tokens=(await file.text()).split(/[;,\s]+/).map(t=>t.replaceAll('"','').split(':').at(-1).toUpperCase());
+ const names=cleanNames(tokens);
+ if(!names.length){alert('Dosyada mevcut sembollerle eşleşen kayıt bulunamadı.');return}
+ watchPrompt('upload',names,file.name.replace(/\.[^.]+$/,''));
+};
+for(const row of watchMenu.querySelectorAll('[data-path]')){
+ row.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24"><path d="'+row.dataset.path+'"/></svg>');
+}
+watchMenu.onclick=e=>{
+ const action=e.target.closest('button')?.dataset.act;if(!action)return;
+ watchMenu.hidePopover();
+ if(action==='open')browseWatch();
+ else if(action==='upload')$('watchFile').click();
+ else if(action==='clear'){
+  if(confirm(currentList.name+' listesindeki bütün semboller ve bölümler kaldırılsın mı?')){
+   watchNames.length=currentList.sections.length=0;updateWatchFlags();saveWatch();drawWatch();
+  }
+ }else watchPrompt(action);
+};
+$('watchTitle').popoverTargetElement=watchMenu;
+$('watchTitle').onclick=e=>{
+ e.preventDefault();
+ if(watchMenu.matches(':popover-open')){watchMenu.hidePopover();return}
+ const recent=$('watchRecent');recent.replaceChildren();
+ for(const name of recentLists){
+  const button=sideEl('button');button.append(sideEl('span',name));button.classList.toggle('current',name===currentList.name);
+  button.onclick=()=>{watchMenu.hidePopover();setWatch(listCatalog.get(name))};recent.append(button);
+ }
+ for(const key of ['rename','section','clear'])watchMenu.querySelector('[data-act="'+key+'"]').disabled=currentList.type!=='user';
+ const rect=$('watchTitle').getBoundingClientRect();
+ watchMenu.style.left=Math.max(4,Math.min(rect.left,innerWidth-220))+'px';
+ watchMenu.style.top=rect.bottom+4+'px';watchMenu.style.maxHeight=Math.max(60,innerHeight-rect.bottom-10)+'px';
+ watchMenu.showPopover({source:$('watchTitle')});
+};
+watchMenu.ontoggle=()=>{ $('watchTitle').setAttribute('aria-expanded',String(watchMenu.matches(':popover-open'))) };
+window.addEventListener('resize',()=>watchMenu.hidePopover());
+function watchNum(value,signed=false){
+ return value==null||!Number.isFinite(value)?'—':value.toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:Math.abs(value)<100?5:2,signDisplay:signed?'exceptZero':'auto'});
+}
+function quoteFields(name){
+ const [last,prev]=watchQuotes.get(name)||[];
+ const diff=last!=null&&prev!=null?last-prev:null;
+ return [watchNum(last),watchNum(diff),prev?watchNum(diff*100/prev)+'%':'—',diff>0?'up':diff<0?'down':''];
+}
+function drawWatch(){
+ const rows=$('watchRows'),detail=$('watchDetail'),groups=new Map();
+ const scroll=rows.scrollTop;
+ const grouped=new Set(currentList.sections.flatMap(s=>s.names));
+ for(const name of watchNames){
+  if(grouped.has(name))continue;
+  const market=instrumentInfo[name]?.[0]||markets[name];
+  if(!groups.has(market))groups.set(market,[]);
+  groups.get(market).push(name);
+ }
+ for(const group of currentList.sections)groups.set(group,group.names);
+ rows.replaceChildren();
+ for(const [market,names] of groups){
+  const section=sideEl('details');section.open=!watchFold.has(market);
+  const heading=sideEl('summary',market?.title||marketTypes.get(market)?.[0]||market);
+  if(market?.title){
+   const add=sideEl('button','＋','sectionAdd');add.title='Bölüme sembol ekle';
+   add.onclick=e=>{e.preventDefault();watchTarget=market;openSearch('','watch')};
+   heading.append(add);
+  }
+  section.append(heading);
+  section.ontoggle=()=>{if(section.isConnected)section.open?watchFold.delete(market):watchFold.add(market)};
+  for(const name of names){
+   const [last,diff,pct,dir]=quoteFields(name),row=sideEl('button','','quote '+dir+(name===sym?' active':''));
+   const symbol=sideEl('span');symbol.append(sideBadge(name),sideEl('b',name));
+   row.append(symbol,sideEl('span',last),sideEl('span',diff),sideEl('span',watchEdit?'×':pct));
+   row.title=watchEdit?name+' · Listeden kaldır':(instrumentInfo[name]?.[1]||name);
+   row.onclick=()=>{
+    if(watchEdit)removeWatchSymbol(name);
+    else if(name!==sym||!loaded)load(name,tf);
+   };
+   section.append(row);
+  }
+  rows.append(section);
+ }
+ if(!watchNames.length)rows.append(sideEl('p','＋ ile sembol ekleyin.','sideNote'));
+ rows.scrollTop=scroll;
+ const [price,diff,pct,dir]=quoteFields(sym);
+ const [,,volume,average,date]=watchQuotes.get(sym)||[];
+ const head=sideEl('div','','sideHead');head.append(sideBadge(sym),sideEl('b',sym));
+ const headline=sideEl('h2',price+'  ');
+ headline.append(sideEl('small',(dir==='up'?'+':'')+diff+'  '+pct,dir==='up'?'positive':dir==='down'?'negative':''));
+ const vol=sideEl('div','','sideLine');
+ vol.append(sideEl('span','Hacim '+(volume==null?'—':measureVolume(volume))),sideEl('span','Ort. hacim (30G) '+(average==null?'—':measureVolume(average))));
+ const track=sideEl('div','','volumeTrack'),fill=sideEl('div');
+ fill.style.width=(volume+average?volume/(volume+average)*100:0)+'%';track.append(fill);
+ detail.replaceChildren(head,sideEl('p',instrumentInfo[sym]?.[1]||sym),headline,sideEl('p',date?'Günlük kapanış · '+date:'Günlük veri yok'),vol);
+ if(volume+average)detail.append(track);
+}
+async function refreshWatch(){
+ const seq=++watchSeq,names=[...new Set([sym,...watchNames])];
+ const quotes=new Map();
+ $('watchRefresh').disabled=true;
+ try{
+
+   for(let i=0;i<names.length;i+=50){
+    if(seq!==watchSeq||$('watchPanel').hidden)return;
+    const args=new URLSearchParams();
+    for(const name of names.slice(i,i+50))args.append('symbol',name);
+    const response=await fetch('/watch?'+args);
+    if(!response.ok)throw Error();
+    for(const [name,quote] of Object.entries(await response.json()))quotes.set(name,quote);
+   }
+
+  if(seq===watchSeq){watchQuotes=quotes;drawWatch()}
+ }catch{
+  if(seq===watchSeq)$('watchDetail').textContent='Günlük veriler alınamadı. AlgoTrade.Console bağlantısını kontrol edin.';
+ }finally{if(seq===watchSeq)$('watchRefresh').disabled=false}
+}
+$('watchEdit').onclick=()=>{
+ watchEdit=!watchEdit;$('watchEdit').textContent=watchEdit?'✓':'•••';
+ $('watchEdit').title=watchEdit?'Düzenlemeyi bitir':'Listeyi düzenle';drawWatch();
+};
+$('watchAdd').onclick=()=>{watchTarget=null;openSearch('','watch')};
+$('watchRefresh').onclick=refreshWatch;
+function treeRow(name,value='',path='M2 16l6-7 6 5 8-8'){
+ const row=sideEl('div','','sideLine');
+ row.innerHTML='<svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
+ row.append(sideEl('span',name),sideEl('strong',value));return row;
+}
+const eyeOff=studyIcons.eye+'M3 3l18 18';
+const lockBody='M5 10h14v11H5ZM12 14v3';
+function treeAction(row,title,path,run,pinned=false){
+ const button=sideEl('button','','treeAction'+(pinned?' pinned':''));
+ button.title=title;button.setAttribute('aria-label',title);
+ button.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+path+'"/></svg>';
+ button.onclick=e=>{e.stopPropagation();run()};
+ row.lastChild.append(button);
+}
+function studyTreeRow(id){
+ const item=treeRow(studyName(id)),hidden=!prefs[id]||!!styles[id].hidden;
+ item.classList.toggle('dim',hidden);
+ treeAction(item,hidden?'Göster':'Gizle',hidden?eyeOff:studyIcons.eye,()=>studyRows[id].eye.click(),hidden);
+ treeAction(item,'Kaldır',studyIcons.remove,()=>studyRows[id].remove.click());
+ return item;
+}
+
+function instrumentTreeRow(){
+ const market=instrumentInfo[sym]?.[0]||markets[sym];
+ const exchange=({IMKBH:'BIST',IMKBX:'BIST',VIP:'VİOP',FX:'Fx'})[market]||market;
+ const period=intraday()?tf:$('period').querySelector('.on')?.textContent;
+ return treeRow([sym,period,exchange].filter(Boolean).join(' · '),'','M6 2v20M3 8h6v7H3ZM17 2v20M14 5h6v7h-6Z');
+}
+function drawTree(){
+ if($('treePanel').hidden)return;
+ const el=$('treeRows'),scroll=el.scrollTop;
+ el.replaceChildren(instrumentTreeRow());
+ function addStudy(id){
+  if(styles[id].removed||panelById[id]&&!panelById[id].enabled)return;
+  el.append(studyTreeRow(id));
+ }
+ for(const id of ['volume','ema20','ema50'])addStudy(id);
+ for(const d of manager.drawings()){
+  const item=treeRow(title(d.kind),'','M4 20L20 4M2 20a2 2 0 1 0 4 0a2 2 0 1 0-4 0M18 4a2 2 0 1 0 4 0a2 2 0 1 0-4 0');
+  const locked=!!d.locked,hidden=!!d.hidden;
+  item.classList.toggle('dim',hidden);item.classList.toggle('treeSelected',manager.selection().includes(d.id));
+  treeAction(item,locked?'Kilidi aç':'Kilitle',lockBody+(locked?'M8 10V6a4 4 0 0 1 8 0v4':'M8 10V6a4 4 0 0 1 8 0'),()=>manager.update({...d,locked:!locked}),locked);
+  treeAction(item,hidden?'Göster':'Gizle',hidden?eyeOff:studyIcons.eye,()=>manager.setHidden(d.id,!hidden),hidden);
+  treeAction(item,'Kaldır',studyIcons.remove,()=>manager.remove(d.id));
+  item.style.cursor='pointer';item.onclick=()=>manager.select([d.id]);el.append(item);
+ }
+
+ for(const p of panels)if(p.enabled){el.append(document.createElement('hr'));addStudy(p.id)}
+ el.scrollTop=scroll;
+}
+const dateLabel=new Intl.DateTimeFormat('tr-TR',{timeZone:'UTC',weekday:'short',month:'short',day:'numeric',year:'2-digit'});
+let lastDataBar=null;
+function lastDayDelta(){
+ if(!sourceData||(!intraday()&&tf!=='G'))return null;
+ const n=sourceData.length/9,latest=Math.floor(sourceData[n-1]/1440);
+ let j=n-2;
+ while(j>=0&&Math.floor(sourceData[j]/1440)===latest)j--;
+ if(j<0)return null;
+ const previous=sourceData[4*n+j]/100,delta=sourceData[5*n-1]/100-previous;
+ if(!previous)return null;
+ return {delta,text:(delta>0?'+':'')+num(delta)+' ('+percentFormat.format(delta/Math.abs(previous)*100)+'%)'};
+}
+function drawData(bar,cells,i,direction){
+ if(bar===lastDataBar)return;
+ lastDataBar=bar;
+ const el=$('dataRows'),scroll=el.scrollTop,fragment=document.createDocumentFragment();
+ function block(){
+  const section=sideEl('div','','dataBlock');fragment.append(section);return section;
+ }
+ function pair(section,name,text,color){
+  const row=sideEl('div','','dataPair'),value=sideEl('span',text);
+  if(color)value.style.color=color;
+  row.append(sideEl('span',name),value);section.append(row);
+ }
+ const date=block(),parts=Object.fromEntries(dateLabel.formatToParts(new Date(bar.time*1000)).map(p=>[p.type,p.value]));
+ pair(date,'Tarih',parts.weekday+' '+parts.day+' '+parts.month+" '"+parts.year);
+ pair(date,'Zaman',intraday()?clock(bar.time):'—');
+ const price=block(),colorOf=v=>v>0?up:v<0?down:'#d1d3da',color=colorOf(direction);
+ price.append(instrumentTreeRow());
+ ['Açılış','Yüksek','Düşük','Kapat'].forEach((name,j)=>pair(price,name,cells[j],color));
+ pair(price,'Değişim',cells[4]==='—'?'—':cells[4]+' ('+cells[5]+')',color);
+ pair(price,'Hacim',measureVolume(bar.volume),color);
+ const daily=lastDayDelta();
+ pair(price,'Son gün değişimi',daily?.text??'—',colorOf(daily?.delta));
+ for(const id of ['volume','ema20','ema50',...panels.filter(p=>p.enabled).map(p=>p.id)]){
+  const style=styles[id],panel=panelById[id];
+  if(style.removed)continue;
+  const section=block();section.append(studyTreeRow(id));
+  if(!prefs[id]||style.hidden)continue;
+  if(id==='volume')pair(section,'Hacim',measureVolume(bar.volume),bar.close>=bar.open?style.color:style.down);
+  else if(panel)panel.lines.forEach(([name,,read,hist],j)=>{
+   const value=read(i);
+   pair(section,name,Number.isFinite(value)?(panel===panels[1]?value.toFixed(3).replace('.',','):num(value)):'—',hist&&value<0?style.down:style['color'+j]);
+  });
+  else pair(section,'EMA',num(emaAt(id,i)),style.color);
+ }
+ el.replaceChildren(fragment);el.scrollTop=scroll;
+}
+let showLog=false,alarmReverse=false;
+const alarmExamples=[
+ ['THYAO','THYAO, 1s 340 seviyesini kesti'],
+ ['THYAO',"THYAO, 1s'de 355 seviyesini yukarı kesti"],
+ ['XU030D1!','Ema9 Ema55’i kesti XU030D1!, 60, Heikin Ashi’de'],
+ ['XU030D1!','Moving Average Exponential (9, close) Yukarı kesme Moving Average Exponential (55, close)']
+];
+const logExamples=[
+ ['17 ARALIK','15:30:00',3],['17 ARALIK','15:30:00',2],['16 ARALIK','12:30:00',2],
+ ['15 ARALIK','14:30:00',2],['15 ARALIK','13:59:03',3],['15 ARALIK','11:30:00',2],
+ ['11 ARALIK','20:30:02',2],['11 ARALIK','20:30:00',3],['10 ARALIK','19:30:01',2],
+ ['10 ARALIK','17:30:00',3],['10 ARALIK','16:30:00',2],['10 ARALIK','09:31:25',2]
+];
+function drawAlarms(){
+ const rows=$('alarmRows'),filter=$('alarmQuery').value.toLocaleLowerCase('tr-TR');
+ rows.replaceChildren();
+ const items=showLog?[...logExamples]:alarmExamples.map((_,i)=>['','',i]);
+ if(alarmReverse)items.reverse();
+ let lastDay='';
+ for(const [date,at,i] of items){
+  const [name,caption]=alarmExamples[i];
+  if(!(caption+' '+date+' '+name).toLocaleLowerCase('tr-TR').includes(filter))continue;
+  if(date!==lastDay)rows.append(sideEl('div',date,'sideHead'));
+  lastDay=date;
+  const row=sideEl('div','','alarmRow'),meta=sideEl('small');
+  meta.append(sideBadge(name),name+', 1s · ',sideEl('span',showLog?at:'Aktif',showLog?'':'positive'));
+  if(!showLog&&i>1)meta.append(' · Per 17 Ara ’26   15:30:00');
+  row.title=caption;row.append(sideEl('div',caption),meta);rows.append(row);
+ }
+ if(!rows.childElementCount)rows.append(sideEl('p','Eşleşen kayıt yok.','sideNote'));
+}
+$('alarmQuery').oninput=drawAlarms;
+$('alarmFind').onclick=()=>{
+ const input=$('alarmQuery');input.hidden=!input.hidden;
+ if(input.hidden){input.value='';drawAlarms()}else input.focus();
+};
+$('alarmSort').onclick=()=>{alarmReverse=!alarmReverse;drawAlarms()};
+for(const tab of document.querySelectorAll('#sideDock .sideTabs button')){
+ tab.onclick=()=>{
+  for(const b of tab.parentElement.children)b.setAttribute('aria-pressed',String(b===tab));
+  const second=tab===tab.parentElement.lastElementChild;
+  if(tab.closest('#alarmPanel')){
+   showLog=second;$('alarmAdd').textContent=second?'⌫':'＋';
+   $('alarmAdd').title=second?'Kayıtları temizle':'Alarm oluştur';drawAlarms();
+  }else{
+   $('treeRows').hidden=second;$('dataRows').hidden=!second;
+   if(second&&loaded){lastDataBar=null;label(lastVisible)}else drawTree();
+  }
+ };
+}
+const pineCode=$('pineCode'),pineMap=$('pinePreview'),pineMenu=$('pineOptions');
+const pineKey='pylightcharts.pine.draft.v1';
+pineCode.value=[
+ '//@version=6',
+ 'indicator("SuperTrend - Örnek", overlay = true)',
+ '',
+ '// Trend ayarları',
+ 'atrPeriod = input.int(10, "ATR periyodu", minval = 1)',
+ 'factor = input.float(3.0, "Çarpan", minval = 0.1, step = 0.1)',
+ 'signals = input.bool(true, "Sinyalleri göster")',
+ '',
+ '// Trend yönü ve takip çizgisi',
+ '[trend, direction] = ta.supertrend(factor, atrPeriod)',
+ 'rising = direction < 0',
+ 'falling = direction > 0',
+ '',
+ '// Fiyat grafiği',
+ 'upLine = plot(rising ? trend : na, "Yükseliş",',
+ '    color = color.teal, style = plot.style_linebr)',
+ 'downLine = plot(falling ? trend : na, "Düşüş",',
+ '    color = color.red, style = plot.style_linebr)',
+ 'middle = plot((open + close) / 2, display = display.none)',
+ '',
+ '// Trend alanını renklendir',
+ 'fill(middle, upLine, color.new(color.teal, 90), fillgaps = false)',
+ 'fill(middle, downLine, color.new(color.red, 90), fillgaps = false)',
+ '',
+ '// Yön değişimleri',
+ 'buy = ta.crossunder(direction, 0)',
+ 'sell = ta.crossover(direction, 0)',
+ '',
+ 'plotshape(signals and buy, "Al", shape.triangleup,',
+ '    location.belowbar, color.teal, size = size.small)',
+ 'plotshape(signals and sell, "Sat", shape.triangledown,',
+ '    location.abovebar, color.red, size = size.small)',
+ '',
+ '// Alarm koşulları',
+ 'alertcondition(buy, "Al", "Trend yukarı döndü")',
+ 'alertcondition(sell, "Sat", "Trend aşağı döndü")'
+].join('\n');
+try{
+ const draft=JSON.parse(localStorage.getItem(pineKey));
+ if(typeof draft?.code==='string'&&typeof draft.name==='string'){
+  pineCode.value=draft.code;$('pineName').textContent=draft.name;$('pineSaved').textContent='Yerel taslak';
+ }
+}catch{}
+function savePine(){
+ try{
+  localStorage.setItem(pineKey,JSON.stringify({name:$('pineName').textContent,code:pineCode.value}));
+  $('pineSaved').textContent='Yerel olarak kaydedildi';
+ }catch{$('pineSaved').textContent='Kaydedilemedi'}
+ pineMenu.hidden=true;
+}
+function pineCursor(){
+ const at=pineCode.selectionDirection==='backward'?pineCode.selectionStart:pineCode.selectionEnd;
+ const before=pineCode.value.slice(0,at);
+ $('pinePosition').textContent='Satır '+before.split('\n').length+', Sütun '+(at-before.lastIndexOf('\n'));
+}
+let pineTokens=[],pineStep=3;
+function pineScroll(){
+ $('pineLines').scrollTop=$('pineInk').scrollTop=pineCode.scrollTop;
+ $('pineInk').scrollLeft=pineCode.scrollLeft;
+ if(!pineMap.clientHeight||!pineMap.clientWidth)return;
+ const ctx=pineMap.getContext('2d');
+ pineMap.width=92;pineMap.height=pineMap.clientHeight;
+ pineStep=Math.min(3,pineMap.height/Math.max(1,pineTokens.length));
+ pineTokens.forEach((tokens,i)=>{
+  for(const [x,n,color] of tokens){
+   ctx.fillStyle=color;ctx.fillRect(3+x,i*pineStep,n,Math.min(2,pineStep));
+  }
+ });
+ ctx.fillStyle='#ffffff13';ctx.fillRect(0,pineCode.scrollTop/19*pineStep,92,pineCode.clientHeight/19*pineStep);
+}
+function renderPine(){
+ const lines=pineCode.value.split('\n'),ink=document.createDocumentFragment();
+ $('pineLines').textContent=lines.map((_,i)=>i+1).join('\n');
+ pineTokens=lines.map(line=>{
+  const runs=[];
+  for(const m of line.matchAll(/\/\/.*|"(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|\d+(?:\.\d+)?|[a-zA-Z_]\w*|\s+|./gu)){
+   const t=m[0],span=document.createElement('span');
+   const color=t.startsWith('//')?'#858890':/^["']/.test(t)?'#70c59a':/^\d/.test(t)?'#ffb76a':
+    /^(true|false|open|close|high|low|na)$/.test(t)?'#ff777c':
+    /^(if|else|and|or|var|for|float|int|bool|string|color|ta|input)$/.test(t)?'#55cbcb':
+    line[m.index+t.length]==='('?'#66aaff':'#dbdbdf';
+   span.textContent=t;span.style.color=color;
+   if(!m.index&&!t.trim())span.className='indent';
+   if(t.trim())runs.push([m.index,t.length,color]);
+   ink.append(span);
+  }
+  ink.append('\n');return runs;
+ });
+ $('pineInk').replaceChildren(ink);pineScroll();pineCursor();
+}
+pineCode.oninput=()=>{$('pineSaved').textContent='Kaydedilmedi';renderPine()};
+pineCode.onscroll=pineScroll;
+pineCode.onclick=pineCode.onkeyup=pineCode.onselect=pineCursor;
+pineMap.onpointerdown=e=>{pineMap.setPointerCapture(e.pointerId);pineMap.onpointermove(e)};
+pineMap.onpointermove=e=>{
+ if(pineMap.hasPointerCapture(e.pointerId))pineCode.scrollTop=e.offsetY/pineStep*19-pineCode.clientHeight/2;
+};
+new ResizeObserver(()=>requestAnimationFrame(pineScroll)).observe(pineCode);
+$('pineTitle').onclick=$('pineMore').onclick=()=>pineMenu.hidden=!pineMenu.hidden;
+document.addEventListener('pointerdown',e=>{
+ if(!e.target.closest('#pineOptions,#pineMore,#pineTitle'))pineMenu.hidden=true;
+});
+$('pineSave').onclick=savePine;
+$('pineRename').onclick=()=>{
+ pineMenu.hidden=true;
+ const name=prompt('Komut dosyasının adı',$('pineName').textContent)?.trim();
+ if(name){$('pineName').textContent=name;$('pineSaved').textContent='Kaydedilmedi'}
+};
+$('pineDownload').onclick=()=>{
+ const a=document.createElement('a');
+ a.download=$('pineName').textContent+'.pine';
+ a.href=URL.createObjectURL(new Blob([pineCode.value],{type:'text/plain;charset=utf-8'}));
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);pineMenu.hidden=true;
+};
+function pineSize(mode){
+ document.body.classList.toggle('pineFull',mode==='full');
+ document.body.classList.toggle('pineMini',mode==='mini');
+ paneLabel($('pineMin'),mode==='mini'?'Geri yükle':'Küçült');
+ paneLabel($('pineMax'),mode==='full'?'Geri yükle':'Büyüt');
+ pineMenu.hidden=true;
+}
+$('pineMin').onclick=()=>{pineSize(document.body.classList.contains('pineMini')?'':'mini');resize()};
+$('pineMax').onclick=()=>{pineSize(document.body.classList.contains('pineFull')?'':'full');resize()};
+$('pineClose').onclick=()=>openDock('pinePanel');
+const dockButtons=document.querySelectorAll('#rightTools button');
+function openDock(id){
+ const open=!!id&&$(id).hidden;
+ pineSize('');
+ document.body.classList.toggle('pineOpen',open&&id==='pinePanel');
+ if(open&&id==='pinePanel')requestAnimationFrame(renderPine);
+ for(const b of dockButtons){
+  const chosen=open&&b.dataset.side===id;
+  b.setAttribute('aria-expanded',String(chosen));$(b.dataset.side).hidden=!chosen;
+ }
+ $('sideDock').hidden=!open;document.body.classList.toggle('sideOpen',open);
+ cancelZoom();resize();
+ if(N)paint(viewStart,viewEnd);
+ if(!open)return;
+ if(id==='watchPanel'){drawWatch();refreshWatch()}
+ if(id==='alarmPanel')drawAlarms();
+ if(id==='treePanel'){lastDataBar=null;drawTree();if(loaded)label(lastVisible)}
+}
+for(const button of dockButtons){
+ button.setAttribute('aria-expanded','false');button.setAttribute('aria-controls',button.dataset.side);
+ button.onclick=()=>openDock(button.dataset.side);
+}
+showPriceTable(true);
+restoreLayout();
+$('symbolName').textContent=sym;
+load(sym,tf);
+})();

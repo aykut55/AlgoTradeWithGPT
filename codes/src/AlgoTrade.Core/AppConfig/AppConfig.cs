@@ -6,7 +6,31 @@ public sealed record AppConfig(AppSettings AppSettings);
 
 public sealed record AppSettings(
     IReadOnlyDictionary<string, string> DataDirectories,
-    ReadDataConfig ReadData);
+    ReadDataConfig ReadData,
+    ChartSettings ChartSettings);
+
+public sealed record ChartSettings
+{
+    public int Enabled { get; init; }
+    public string Provider { get; init; } = "LightweightCharts";
+    public ChartProviders Charts { get; init; } = new();
+}
+
+public sealed record ChartProviders
+{
+    public LightweightChartsSettings LightweightCharts { get; init; } = new();
+    public DearImGuiBundleDataPlotterSettings DearImGuiBundleDataPlotter { get; init; } = new();
+    public DearPyGuiDataPlotterSettings DearPyGuiDataPlotter { get; init; } = new();
+}
+
+public sealed record LightweightChartsSettings
+{
+    public int ShowWatermark { get; init; }
+}
+
+public sealed record DearImGuiBundleDataPlotterSettings;
+
+public sealed record DearPyGuiDataPlotterSettings;
 
 public enum ReadMode
 {

@@ -5,6 +5,7 @@ using AlgoTrade.Core.Logging;
 using AlgoTrade.Core.Logging.Sinks;
 using AlgoTrade.Core.StockDataReader;
 using AlgoTrade.Core.Trading;
+using AlgoTrade.LightweightCharts;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
@@ -17,7 +18,7 @@ internal static class Program
     private static AlgoTrader algoTrader = null;
 #nullable restore
 
-    private static void Main()
+    private static void Main(string[] args)
     {
         try
         {
@@ -25,19 +26,32 @@ internal static class Program
 
             AppConfig appConfig = LoadConfig();
 
+            var readMode = appConfig.AppSettings.ReadData.ReadMode;
+            if (readMode == ReadMode.SingleSymbolMultiPeriod)
+            {
+                var settings = appConfig.AppSettings.ReadData.ReadMultipleData;
+                var symbol = settings.Symbols[0];
+                var defaultPeriod = settings.DefaultPeriod;
+
+                logger.WriteLine($"Symbol : {symbol}");
+                logger.WriteLine($"Period : {defaultPeriod}");
+                logger.WriteLine();
+            }
+
             algoTrader = new AlgoTrader(appConfig);
 
-            var readMode = algoTrader.Settings.ReadData.ReadMode;
+            bool showChart = algoTrader.Settings.ChartSettings.Enabled == 1 && !args.Contains("--no-chart");
+            bool openBrowser = !args.Contains("--no-browser");
             switch (readMode)
             {
                 case ReadMode.SingleData:
                 case ReadMode.SingleSymbolSinglePeriod:
-                    RunSingleData();
+                    RunSingleData(showChart, openBrowser);
                     break;
                 case ReadMode.SingleSymbolMultiPeriod:
                 case ReadMode.MultiSymbolSinglePeriod:
                 case ReadMode.MultiSymbolMultiPeriod:
-                    RunMultipleData();
+                    RunMultipleData(showChart, openBrowser);
                     break;
             }
         }
@@ -84,14 +98,32 @@ internal static class Program
 
     #endregion
 
-    private static void RunSingleData()
+    private static LightweightChartsPlotter CreateChart()
+    {
+        var settings = algoTrader.Settings.ChartSettings;
+        return settings.Provider switch
+        {
+            "LightweightCharts" => new LightweightChartsPlotter(settings.Charts.LightweightCharts),
+            _ => throw new NotSupportedException($"Unsupported chart provider: {settings.Provider}")
+        };
+    }
+
+    private static void RunSingleData(bool showChart, bool openBrowser)
     {
         try
         {
             var settings = algoTrader.GetSingleDataSettings();
 
             if (ReadSingleData(settings))
+            {
                 UseSingleSample();
+                if (showChart)
+                {
+                    var chart = CreateChart();
+                    chart.Add(algoTrader.GetData());
+                    chart.ShowAsync(openBrowser).GetAwaiter().GetResult();
+                }
+            }
             else
                 Environment.ExitCode = 1;
         }
@@ -101,14 +133,24 @@ internal static class Program
         }
     }
 
-    private static void RunMultipleData()
+    private static void RunMultipleData(bool showChart, bool openBrowser)
     {
         try
         {
             var settings = algoTrader.Settings.ReadData.ReadMultipleData;
 
             if (ReadMultipleData(settings))
+            {
+                algoTrader.SelectDefaultPeriod(settings);
+
+                if (showChart)
+                {
+                    var chart = CreateChart();
+                    chart.AddMultiple(algoTrader);
+                    chart.ShowAsync(openBrowser).GetAwaiter().GetResult();
+                }
                 UseMultipleSample();
+            }
             else
                 Environment.ExitCode = 1;
         }

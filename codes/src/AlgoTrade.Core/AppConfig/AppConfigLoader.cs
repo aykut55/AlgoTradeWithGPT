@@ -19,7 +19,7 @@ public static class AppConfigLoader
         var settings = config.RootElement.GetProperty("AppSettings");
         var directories = ReadDirectories(settings.GetProperty("DataDirectories"), configPath);
         var readData = settings.GetProperty("ReadData");
-        var mode = ReadMode.SingleSymbolSinglePeriod;
+        var mode = ReadMode.SingleSymbolMultiPeriod;
         if (readData.TryGetProperty("ReadMode", out var value))
         {
             if (value.ValueKind != JsonValueKind.String ||
@@ -40,7 +40,27 @@ public static class AppConfigLoader
 
         ValidateSelection(multipleMode, multiple);
 
-        return new AppConfig(new AppSettings(directories, new ReadDataConfig(mode, single, multiple)));
+        var chartSettings = ReadChartSettings(settings);
+        return new AppConfig(new AppSettings(directories, new ReadDataConfig(mode, single, multiple), chartSettings));
+    }
+
+    private static ChartSettings ReadChartSettings(JsonElement settings)
+    {
+        if (!settings.TryGetProperty("ChartSettings", out var chart))
+            return new ChartSettings();
+
+        var options = chart.Deserialize<ChartSettings>();
+        if (options == null || options.Enabled is not (0 or 1))
+            throw new InvalidDataException("AppSettings.ChartSettings.Enabled must be 0 or 1.");
+
+        if (options.Enabled == 1 && options.Provider != "LightweightCharts")
+            throw new InvalidDataException($"Unsupported chart provider: {options.Provider}");
+
+        if (options.Charts == null || options.Charts.LightweightCharts == null ||
+            options.Charts.LightweightCharts.ShowWatermark is not (0 or 1))
+            throw new InvalidDataException("ChartSettings.Charts.LightweightCharts.ShowWatermark must be 0 or 1.");
+
+        return options;
     }
 
     private static void ValidateSelection(ReadMode mode, ReadMultipleDataSettings settings)
@@ -48,7 +68,7 @@ public static class AppConfigLoader
         int symbols = settings.Symbols.Count;
         int periods = settings.Periods.Count;
         if (mode == ReadMode.SingleSymbolMultiPeriod && symbols != 1)
-            throw new InvalidDataException($"{mode} requires exactly one symbol in ReadMultipleData.{mode}.Symbols.");
+            throw new InvalidDataException($"{mode} requires exactly one symbol in ReadMultipleData.{mode}.Symbol.");
         if (mode != ReadMode.SingleSymbolMultiPeriod && symbols < 2)
             throw new InvalidDataException($"{mode} requires at least two distinct symbols in ReadMultipleData.{mode}.Symbols.");
 
@@ -103,10 +123,27 @@ public static class AppConfigLoader
     private static ReadMultipleDataSettings ReadMultipleSettings(JsonElement data, ReadMode readMode)
     {
         var section = $"ReadData.ReadMultipleData.{readMode}";
-        var symbols = ReadList(data, section, "Symbols").Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var symbols = readMode == ReadMode.SingleSymbolMultiPeriod
+            ? ReadList(data, section, "Symbol")
+            : ReadList(data, section, "Symbols").Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var periods = ReadList(data, section, "Periods").Select(StockPeriod.Normalize).Distinct().ToArray();
         var (mode, n1, n2, dt1, dt2) = ReadFilters(data, section);
-        return new ReadMultipleDataSettings(symbols, periods, mode, n1, n2, dt1, dt2);
+        var settings = new ReadMultipleDataSettings(symbols, periods, mode, n1, n2, dt1, dt2);
+        if (readMode != ReadMode.SingleSymbolMultiPeriod)
+            return settings;
+
+        string defaultPeriod = periods[0];
+        if (data.TryGetProperty("DefaultPeriod", out var value))
+        {
+            if (value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(value.GetString()))
+                throw new InvalidDataException($"{section}.DefaultPeriod must be a non-empty string.");
+
+            defaultPeriod = StockPeriod.Normalize(value.GetString()!.Trim());
+            if (!periods.Contains(defaultPeriod))
+                throw new InvalidDataException($"{section}.DefaultPeriod must be listed in Periods.");
+        }
+
+        return settings with { DefaultPeriod = defaultPeriod };
     }
 
     private static string[] ReadList(JsonElement data, string section, string key)

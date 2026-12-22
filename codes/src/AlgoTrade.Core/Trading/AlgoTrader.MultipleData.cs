@@ -4,6 +4,15 @@ namespace AlgoTrade.Core.Trading;
 
 public partial class AlgoTrader
 {
+    public void SelectDefaultPeriod(ReadMultipleDataSettings settings)
+    {
+        if (settings.Symbols.Count != 1 || settings.DefaultPeriod == "")
+            return;
+
+        var data = GetData(settings.Symbols[0], settings.DefaultPeriod);
+        SetData(data);
+    }
+
     public (int Loaded, int Skipped, int Failed) LoadMultipleData(IReadOnlyList<FileInfo> files)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -43,6 +52,9 @@ public partial class AlgoTrader
                 failed++;
             }
         }
+
+        if (settings.DefaultPeriod != "" && HasData(settings.Symbols[0], settings.DefaultPeriod))
+            SelectDefaultPeriod(settings);
 
         _logger.WriteLine($"CSV files: {loaded} loaded, {skipped} skipped, {failed} failed.");
         return (loaded, skipped, failed);

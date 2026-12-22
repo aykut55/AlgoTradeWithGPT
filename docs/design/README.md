@@ -2,26 +2,41 @@
 
 [Yapılacaklar](TODO.md)
 
-[Çözüm](../../codes/AlgoTrade.sln) iki uygulamadan ve ortak bir .NET 10 kütüphanesinden oluşur. Aşağıdaki oklar proje bağımlılıklarını gösterir.
+[Çözüm](../../codes/AlgoTrade.sln) iki uygulamadan ve iki .NET 10 kütüphanesinden oluşur. Aşağıdaki oklar proje bağımlılıklarını gösterir.
 
 ```mermaid
 flowchart LR
     Console[AlgoTrade.Console] --> Core[AlgoTrade.Core]
+    Console --> Charts[AlgoTrade.LightweightCharts]
+    Charts --> Core
     WinForms[AlgoTrade.WinForms] --> Core
 ```
 
 | Bileşen | Bugünkü sorumluluğu |
 | --- | --- |
 | [Console / Program.cs](../../codes/AlgoTrade.Console/Program.cs) | Log hedeflerini kaydeder, bir AlgoTrader oluşturur ve kapanışı yönetir. |
+| [LightweightCharts](../../codes/src/AlgoTrade.LightweightCharts/LightweightChartsPlotter.cs) | Bellekteki serileri tarayıcıya sunar. Mum grafiği, gösterge panelleri ve çizimler burada yönetilir. |
 | [WinForms / Program.Main](../../codes/AlgoTrade.WinForms/Program.cs) | Form1 penceresini açar. Henüz AlgoTrader veya loglama kullanmıyor. |
 | [Core / Trading / AlgoTrader](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs) | Tek dosya okur, dizin tarama API’sini sağlar ve yüklenen verileri `Bars` ve `Metadata` üzerinden sunar. Henüz işlem stratejisi çalıştırmıyor. |
 | [Core / Data / DataDirectoryScanner](../../codes/src/AlgoTrade.Core/Data/DataDirectoryScanner.cs) | Verilen dizinleri tarar. Dosya listelerini ayar adına göre saklar. |
 | [Core / Logging / LogManager](../../codes/src/AlgoTrade.Core/Logging/LogManager.cs) | Log kayıtlarını etkin hedeflere dağıtır ve kapanışta hedefleri kapatır. |
 | [Core / Timer / TimeManager](../../codes/src/AlgoTrade.Core/Timer/TimeManager.cs) | Adlandırılmış kronometreleri yönetir. Süreleri milisaniye cinsinden verir. |
 
+## Verileri grafikte gösterme
+
+`codes` dizininde `dotnet run --project AlgoTrade.Console` çalıştırılır. `AppSettings.ChartSettings.Enabled` değeri `0` ise veriler okunur ve grafik açılmaz. `1` ise başarılı okumanın ardından `Provider` ile seçilen grafik açılır. `SingleData` ve `SingleSymbolSinglePeriod` için CSV başlığındaki tek periyot seçilir. `SingleSymbolMultiPeriod` için `DefaultPeriod` hem `AlgoTrader.GetData()` tarafından döndürülen aktif seriyi hem de grafiğin başlangıç periyodunu belirler. Değer `Periods` içinde bulunmalıdır. Alan verilmezse ilk periyot kullanılır. Grafikte daha sonra yapılan seçim henüz analizi tetiklemez. Grafik her sembol için bellekteki periyot listesini alır. 12 standart periyot her zaman görünür. Yalnızca seçili sembolde verisi bulunanlar etkinleşir. Standart liste dışındaki yüklü periyotlar da eklenir.
+
+- `ChartSettings.Charts` altında her grafik motoru için ayrı bir ayar bölümü bulunur. Yalnızca `LightweightCharts` uygulanmıştır. `DearImGuiBundleDataPlotter` ve `DearPyGuiDataPlotter` gelecekteki ayarlar için ayrılmıştır. Grafik etkinse desteklenmeyen bir motor seçildiğinde hata bildirilir.
+- OHLC yanındaki **Filigran** düğmesi fiyat panelinin ortasındaki yarı saydam sembol ve periyot bilgisini açıp kapatır. Başlangıç görünürlüğünü `ChartSettings.Charts.LightweightCharts.ShowWatermark` belirler. `0` gizli, `1` görünür anlamına gelir. Düğme her zaman görünür. Periyot değiştiğinde filigran güncellenir.
+- `dotnet run --project AlgoTrade.Console -- --no-chart` yalnızca veriyi okur. Tarayıcı ve sunucu açılmaz.
+- `--no-browser` ile sunucu başlatılır ve adres konsola yazılır. Enter ile sunucu durdurulur. Ardından örnek temizleme adımları ve `ClearAllData()` çalışır.
+- Sunucu yalnızca 127.0.0.1 üzerinde çalışır. Önce 18765 portu denenir. Doluysa işletim sistemi başka bir port seçer. Çizimler tarayıcının yerel deposunda sembol ve periyoda göre ayrılır. Port veya tarayıcı profili değişirse kayıtlı çizimlere aynı depodan erişilemez.
+- [ChartFrame](../../codes/src/AlgoTrade.LightweightCharts/ChartFrame.cs) bellekteki barları kopya liste oluşturmadan okur. `/bars` üzerinden yalnızca istenen serinin zamanı, OHLC, lot, EMA20, EMA50, RSI ve hacmi sütunlar halinde aktarılır. Periyot değiştirilirken CSV tekrar okunmaz. İzleme listesinde günlük fiyat bilgisi için G serisi yüklenmiş olmalıdır.
+- [Web arayüzü](../../codes/src/AlgoTrade.LightweightCharts/Web/Chart.html) 15-pylightcharts menülerini ve panellerini, 26-tradingview-advanced-drawing projesindeki Lightweight Charts 5.4.0 ve lightweight-charts-drawing 0.11.2 ile kullanır. Dosyalar derlemeye gömülür. Çalışma sırasında Python veya Node.js gerekmez. Pine betiği çalıştırma ve gerçek zamanlı alarm hizmeti yoktur.
+
 ## Merkezi ayarlar ve verinin tekrar kullanımı
 
-[AppConfigLoader.Load](../../codes/src/AlgoTrade.Core/AppConfig/AppConfigLoader.cs) normal başlangıçta ve çoklu sembol modunda JSON dosyasını bir kez okuyup bir [AppConfig](../../codes/src/AlgoTrade.Core/AppConfig/AppConfig.cs) nesnesi oluşturur. Tarayıcıya `appConfig.AppSettings.DataDirectories`, tekli okumaya `ReadData.ReadSingleData`, çoklu okumaya `ReadData.ReadMultipleData` verilir. Komut satırı yönlendirmesi devre dışıdır.
+[AppConfigLoader.Load](../../codes/src/AlgoTrade.Core/AppConfig/AppConfigLoader.cs) normal başlangıçta ve çoklu sembol modunda JSON dosyasını bir kez okuyup bir [AppConfig](../../codes/src/AlgoTrade.Core/AppConfig/AppConfig.cs) nesnesi oluşturur. Tarayıcıya `appConfig.AppSettings.DataDirectories`, tekli okumaya `ReadData.ReadSingleData`, çoklu okumaya `ReadData.ReadMultipleData` verilir. Komut satırındaki grafik seçenekleri veri okuma modunu değiştirmez.
 
 Bir çalıştırmaya özel değişiklik için `var settings = appConfig.AppSettings.ReadData.ReadSingleData with { N1 = 50 };` kullanılabilir. Bu işlem ilk ayarları ve JSON dosyasını korur. `AppConfigLoader.Load(configPath)` tekrar çağrıldığında yeni ayarlar döner. Mevcut barlar değişmez. Farklı dosyanın veya filtrenin uygulanması için açıkça yeni bir okuma başlatılır.
 
@@ -59,7 +74,7 @@ Uygulama açılırken `AppSettings.ReadData.ReadMode` okunur. JSON değiştirild
 | MultiSymbolSinglePeriod | ReadMultipleData.MultiSymbolSinglePeriod | En az 2 | 1 |
 | MultiSymbolMultiPeriod | ReadMultipleData.MultiSymbolMultiPeriod | En az 2 | En az 2 |
 
-Alan eksikse `SingleSymbolSinglePeriod` kullanılır. Bu modda `GetSingleDataSettings()` sembol ve periyot için `CsvFilesDir` altında tek bir CSV bulur. `SingleData` modunda doğrudan `StockDataFile` kullanılır. Her iki bölüm de kendi filtrelerini kullanır. Diğer üç modda `RunMultipleData()` verilen listelerdeki tüm kombinasyonları okur. Tekrarlar çıkarıldıktan sonra sembol veya periyot sayısı moda uymuyorsa CSV okunmadan hata bildirilir.
+`ReadMode` eksikse `SingleSymbolMultiPeriod` kullanılır. `SingleSymbolSinglePeriod` modunda `GetSingleDataSettings()` sembol ve periyot için `CsvFilesDir` altında tek bir CSV bulur. `SingleData` modunda doğrudan `StockDataFile` kullanılır. Her iki bölüm de kendi filtrelerini kullanır. Diğer üç modda `RunMultipleData()` verilen listelerdeki tüm kombinasyonları okur. Tekrarlar çıkarıldıktan sonra sembol veya periyot sayısı moda uymuyorsa CSV okunmadan hata bildirilir.
 
 Kod içinden ayar değiştirme örnekleri gerektiğinde kullanılabilir. Aşağıdaki örnekler otomatik çalışmaz.
 
@@ -131,9 +146,9 @@ Tarayıcı her kök dizini ve alt klasörlerini tarar. Dosyaların adını ve ta
 
 ### Sembol verilerinin konumu
 
-[AppConfig.json](../../codes/inputs/configs/appConfig/AppConfig.json) dosyasının tek kök bölümü `AppSettings` olur. Bu bölümde önce `DataDirectories`, ardından `ReadData` bulunur. `ReadData` içinde `ReadMode` seçimi ile `ReadSingleData` ve `ReadMultipleData` bölümleri yer alır. `AppSettings.DataDirectories` altında adı `Dir` ile biten her ayar bir tarama köküdür. `CsvFilesDir` ve `ConfigDir` zorunludur.
+[AppConfig.json](../../codes/inputs/configs/appConfig/AppConfig.json) dosyasının tek kök bölümü `AppSettings` olur. Bu bölümde önce `DataDirectories`, ardından `ReadData` ve `ChartSettings` bulunur. `ReadData` içinde `ReadMode` seçimi ile `ReadSingleData` ve `ReadMultipleData` bölümleri yer alır. `AppSettings.DataDirectories` altında adı `Dir` ile biten her ayar bir tarama köküdür. `CsvFilesDir` ve `ConfigDir` zorunludur.
 
-Çoklu okuma için `AppSettings.ReadData.ReadMultipleData` altında her çoklu modun kendi bölümü bulunur. Her bölümde `Symbols` ve `Periods` listeleri ile `FilterMode`, `N1`, `N2`, `Dt1` ve `Dt2` yer alır. JSON yüklenirken iki liste de dolu olmalıdır. Sembol ve periyot tekrarları kaldırılır. Örneğin `5` ve `05` tek periyot sayılır. `settings.ForFile(file.FullName)` seçilen dosya yolunu bu filtrelerle birleştirir. Tekli okuma ayarları korunur.
+Çoklu okuma için `AppSettings.ReadData.ReadMultipleData` altında her çoklu modun kendi bölümü bulunur. `SingleSymbolMultiPeriod` bölümünde `Symbol` tek elemanlı bir dizidir. Çok sembollü iki bölümde `Symbols` kullanılır. Her bölümde `Periods` listesi ile `FilterMode`, `N1`, `N2`, `Dt1` ve `Dt2` yer alır. JSON yüklenirken iki liste de dolu olmalıdır. Sembol ve periyot tekrarları kaldırılır. Örneğin `5` ve `05` tek periyot sayılır. `settings.ForFile(file.FullName)` seçilen dosya yolunu bu filtrelerle birleştirir. Tekli okuma ayarları korunur.
 
 `AppSettings.ReadData.ReadSingleData.SingleData.StockDataFile` tek dosya modunda okunacak veri dosyasını belirtir. Başlangıç değeri `C:\data\csvFiles\VIP\05\VIP-X030-T.csv`. Aynı bölümde `FilterMode` varsayılan olarak `All` değerini alır. `N1` ve `N2` bar sayısı veya indeks aralığı, `Dt1` ve `Dt2` tarih sınırları için kullanılır. Filtre açıklamaları geçerli JSON metin alanları olarak `Comment1` ile `Comment6` arasında tutulur. `GetSingleDataSettings()` seçilen tekli mod için [ReadDataSettings](../../codes/src/AlgoTrade.Core/Data/ReadDataSettings.cs) döndürür. `AlgoTrader.ReadStockData()` tek bir CSV okur. Bu metot başlık ve veri okuma sürelerini ayrı ölçer, ilerlemeyi gösterir. `addHeadTailInfo` açıldığında ilk ve son kayıtları da gösterir. Veri hazırsa `SetData()` ile barlar ve başlık bilgileri birlikte aktarılır.
 

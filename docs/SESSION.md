@@ -2,9 +2,11 @@
 
 ## Kaldığımız yer
 
-CSV okuma için beş mod çalışıyor. Son görüşmede iki tekli modun aynı okuma metodunu nasıl kullandığı açıklandı. Bekleyen bir kod değişikliği talebi yok. Yeni oturumda önce [çalışma kurallarını](../AGENTS.md), [mimariyi](design/README.md) ve güncel Git durumunu kontrol et.
+CSV okuma sonrasında grafik gösterimi eklendi. `AppSettings.ChartSettings.Enabled` değeri `0` ise yalnızca veri okunur, `1` ise grafik de açılır. Güncel seçim için JSON dosyasına bak. `Provider` seçimi `LightweightCharts`. `Charts` altında diğer iki motorun ayar bölümleri ayrıldı. OHLC yanına Filigran düğmesi eklendi. Filigran varsayılan olarak gizlidir. Açıldığında fiyat panelinin ortasında sembol ve periyot gösterilir. Yeni oturumda önce [çalışma kurallarını](../AGENTS.md), [mimariyi](design/README.md) ve güncel Git durumunu kontrol et.
 
-Dosyadaki son seçim `SingleData`, filtre `All`. Önceki denemelerde farklı seçimler kullanıldı. Güncel değer için [AppConfig.json](../codes/inputs/configs/appConfig/AppConfig.json) içindeki `AppSettings.ReadData.ReadMode` alanına bak.
+Grafikte 12 standart periyot görünür. Seçili sembol için yalnızca bellekte bulunan periyotlar etkinleşir. İleride arayüz İngilizce olacak. Filigran için İngilizce terim `Watermark`.
+
+Varsayılan seçim `SingleSymbolMultiPeriod`, filtre `All`. `Symbol` tek elemanlı dizi. `DefaultPeriod` başlangıçta hem aktif seriyi hem grafik periyodunu belirler. İleride grafikte periyot değiştirilince ilgili seri etkinleştirilecek ve analiz yeniden çalıştırılacak. Önceki denemelerde farklı seçimler kullanıldı. Güncel değer için [AppConfig.json](../codes/inputs/configs/appConfig/AppConfig.json) içindeki `AppSettings.ReadData.ReadMode` alanına bak.
 
 ## Okuma akışı
 
@@ -14,7 +16,7 @@ Dosyadaki son seçim `SingleData`, filtre `All`. Önceki denemelerde farklı se�
 | --- | --- | --- | --- |
 | SingleData | ReadSingleData | StockDataFile tam yolu, tarama yok | 1 |
 | SingleSymbolSinglePeriod | ReadSingleData | VIP-X030-T ve 05, CsvFilesDir altında arama | 1 |
-| SingleSymbolMultiPeriod | ReadMultipleData | THYAO, 12 periyot | 12 |
+| SingleSymbolMultiPeriod | ReadMultipleData | VIP-X030-T, 12 periyot | 12 |
 | MultiSymbolSinglePeriod | ReadMultipleData | 3 sembol, 05 | 3 |
 | MultiSymbolMultiPeriod | ReadMultipleData | 3 sembol, 12 periyot | 36 |
 
@@ -24,5 +26,7 @@ Dosyadaki son seçim `SingleData`, filtre `All`. Önceki denemelerde farklı se�
 ## Doğrulama ve açık işler
 
 - Son derlemede hata veya uyarı yoktu. Geçici kopyada beş mod da çıkış kodu 0 ile tamamlandı. Ayrı filtre denemesinde VIP-X030-T için FirstN ile 17, THYAO için LastN ile 23 bar okundu. Bunlar test değerleridir.
-- Son kontrolde HEAD `2f664a5` idi. Console, Core, WinForms, JSON ve tasarım belgesinde commit edilmemiş değişiklikler vardı. Yeni oturumda `git status --short` ve `git diff` ile güncel durumu incele. Kullanıcının değişikliklerini koru. Commit kullanıcıya ait.
+- [Grafik projesi](../codes/src/AlgoTrade.LightweightCharts) 26'nın grafik ve çizim kütüphanelerini 15'in arayüzüyle birleştirir. Console grafik açıkken Enter bekler. Otomatik veri okuma testlerinde `--no-chart` kullan.
+- Tarayıcı testinde tek dosya 05, sembolle arama 60 ve çoklu modda 12 periyot doğrulandı. 86 araç menüde bulundu. Trend çizgisinin çizilmesi, periyotlar arasında korunması ve silinmesi denendi.
+- Yeni oturumda `git status --short` ve `git diff` ile güncel durumu incele. AppConfig.json üzerindeki kullanıcı değişikliklerini koru. Commit kullanıcıya ait.
 - `SingleTrader` henüz oluşturulmadı. Arayüzü kararlaştırılmadı. Hizalı log sütunları [yapılacaklar listesinde](design/TODO.md). Kullanıcı istemeden bu işlere başlama.

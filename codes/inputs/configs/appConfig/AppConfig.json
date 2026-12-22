@@ -10,7 +10,7 @@
 
     "ReadData": 
     {
-      "ReadMode": "SingleData",
+      "ReadMode": "SingleSymbolMultiPeriod",
       "Comment1": "ReadMode: SingleData | SingleSymbolSinglePeriod | SingleSymbolMultiPeriod | MultiSymbolSinglePeriod | MultiSymbolMultiPeriod",
 
       "ReadSingleData":
@@ -55,8 +55,9 @@
       {
         "SingleSymbolMultiPeriod":
         {
-          "Symbols": ["THYAO"],
+          "Symbol": ["VIP-X030-T"],
           "Periods": ["01", "05", "10", "15", "20", "30", "60", "120", "240", "G", "H", "A"],
+          "DefaultPeriod": "05",
           "FilterMode": "All",
           "N1": 100000,
           "N2": 100000,
@@ -106,6 +107,24 @@
           "Comment5": "Dt1: AfterDateTime ve DateTimeRange için başlangıç tarihi.",
           "Comment6": "Dt2: BeforeDateTime ve DateTimeRange için bitiş tarihi."
         }
+      }
+    },
+
+    "ChartSettings":
+    {
+      "Enabled": 1,
+      "Provider": "LightweightCharts",
+
+      "Charts":
+      {
+        "LightweightCharts":
+        {
+          "ShowWatermark": 0
+        },
+
+        "DearImGuiBundleDataPlotter": {},
+
+        "DearPyGuiDataPlotter": {}
       }
     }
   }

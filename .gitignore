@@ -76,3 +76,7 @@ Testing/
 [Rr]elease/
 TestResults/
 artifacts/
+
+# Runtime outputs
+/codes/outputs/*
+!/codes/outputs/.gitkeep
