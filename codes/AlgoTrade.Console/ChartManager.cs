@@ -1,4 +1,6 @@
 using AlgoTrade.Core.Configuration;
+using AlgoTrade.Core.Data;
+using AlgoTrade.Core.Trading.Traders;
 using AlgoTrade.Core.Trading;
 using AlgoTrade.LightweightCharts;
 
@@ -7,6 +9,17 @@ internal sealed class ChartManager
     private readonly AlgoTrader trader;
 
     public bool Enabled { get; }
+
+#nullable disable
+    private WeakReference<LoadedStockData> analysisData;
+    private TraderLists analysisLists;
+#nullable restore
+
+    public void SetAnalysis(LoadedStockData data, TraderLists lists)
+    {
+        analysisData = new WeakReference<LoadedStockData>(data);
+        analysisLists = lists;
+    }
 
     //Aykut Boorkmark 018 - Grafik etkinliğini JSON ayarından al.
     public ChartManager(AlgoTrader trader)
@@ -52,6 +65,9 @@ internal sealed class ChartManager
             chart.Add(trader.GetData());
         else
             chart.AddMultiple(trader);
+
+        if (analysisData != null && analysisData.TryGetTarget(out var data))
+            chart.SetAnalysis(data, analysisLists);
 
         //Aykut Boorkmark 122 - Yerel sunucuyu başlat ve kapanmasını bekle.
         chart.ShowAsync(settings.OpenBrowser == 1).GetAwaiter().GetResult();

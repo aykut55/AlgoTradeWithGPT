@@ -89,7 +89,8 @@ public partial class AlgoTrader : IDisposable
             //Aykut Boorkmark 080 - Seçili script için strateji üretim fonksiyonunu al.
             var createStrategy = StrategyManager.Load(scriptPath);
             //Aykut Boorkmark 085 - Veriyi ve strateji üretim fonksiyonunu aktar.
-            TraderManager.Configure(data, createStrategy, configureTraders);
+            var defaults = _appConfig == null ? new TradeParams() : Settings.CreateTradeParams(SymbolName);
+            TraderManager.Configure(data, defaults, createStrategy, configureTraders);
             lock (_lifecycleLock)
             {
                 _barCount = data.Bars.Count;
@@ -157,30 +158,44 @@ public partial class AlgoTrader : IDisposable
     //Aykut Boorkmark 096 - AlgoTrader.Run içinde koşum durumunu kontrol et.
     public void Run(CancellationToken cancellationToken = default)
     {
+        Run(0, _barCount - 1, cancellationToken);
+    }
+
+    public void Run(int startBarIndex, int endBarIndex, CancellationToken cancellationToken = default)
+    {
         lock (_lifecycleLock)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (_state != RunState.Ready)
                 throw new InvalidOperationException("Call Init() before each run.");
 
+            ArgumentOutOfRangeException.ThrowIfNegative(startBarIndex);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(startBarIndex, _barCount);
+            ArgumentOutOfRangeException.ThrowIfLessThan(endBarIndex, startBarIndex);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(endBarIndex, _barCount);
+
             _state = RunState.Running;
         }
 
         string timerId = $"AlgoTrader.Run.{Guid.NewGuid():N}";
         string result = "Failed";
+        int totalBars = endBarIndex - startBarIndex + 1;
         int processed = 0;
         try
         {
             _logger.WriteLine($"[AlgoTrader] Run started | {DateTime.Now:yyyy.MM.dd HH:mm:ss.fff}");
             _timer.StartTimer(timerId);
 
-            _logger.WriteLine($"[AlgoTrader] Bar scanning started | Bars={_barCount}");
+            _logger.WriteLine($"[AlgoTrader] Bar scanning started | Bars={totalBars} | First={startBarIndex} | Last={endBarIndex}");
             //Aykut Boorkmark 097 - Her bar için aynı akışı tekrarla.
-            for (int i = 0; i < _barCount; i++)
+            for (int i = startBarIndex; i <= endBarIndex; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                //Aykut Boorkmark 098 - Bar indeksini yöneticiye ilet.
-                TraderManager.Run(i);
+
+                //Aykut Boorkmark 098 - İlk ve son barı belirleyip yöneticiye ilet.
+                bool isFirstBar = i == startBarIndex;
+                bool isLastBar = i == endBarIndex;
+                TraderManager.Run(i, isFirstBar, isLastBar);
                 processed++;
             }
 
@@ -200,7 +215,7 @@ public partial class AlgoTrader : IDisposable
             _timer.StopTimer(timerId);
             long elapsedMs = _timer.GetElapsedTime(timerId);
             _timer.RemoveTimer(timerId);
-            _logger.WriteLine($"[AlgoTrader] Run {result} | Bars={processed}/{_barCount} | Elapsed={elapsedMs} ms");
+            _logger.WriteLine($"[AlgoTrader] Run {result} | Bars={processed}/{totalBars} | Elapsed={elapsedMs} ms");
         }
     }
 

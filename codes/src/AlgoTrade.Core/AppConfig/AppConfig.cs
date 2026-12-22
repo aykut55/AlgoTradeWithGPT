@@ -1,4 +1,5 @@
-﻿using AlgoTrade.Core.Data;
+﻿using AlgoTrade.Core.Trading.Traders;
+using AlgoTrade.Core.Data;
 
 namespace AlgoTrade.Core.Configuration;
 
@@ -11,7 +12,20 @@ public sealed record AppSettings(
     int MenuTimeoutSeconds = 5,
     RunMode RunMode = RunMode.Interactive,
     int SingleTraderCount = 1,
-    string StrategyFile = "");
+    string StrategyFile = "")
+{
+    public TradeParams TradeParams { get; init; } = new();
+    public IReadOnlyDictionary<string, double> ContractMultipliers { get; init; } = new Dictionary<string, double>();
+
+    public TradeParams CreateTradeParams(string symbol)
+    {
+        var parameters = TradeParams.Copy();
+        if (ContractMultipliers.TryGetValue(symbol, out double multiplier))
+            parameters.ContractMultiplier = multiplier;
+
+        return parameters;
+    }
+}
 
 public enum RunMode
 {

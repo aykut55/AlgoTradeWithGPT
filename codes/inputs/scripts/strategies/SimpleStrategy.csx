@@ -28,7 +28,7 @@ public sealed class SimpleStrategy : IStrategy
     }
 
     //Aykut Boorkmark 103 - Önceki ve güncel barda EMA kesişimini kontrol et.
-    public TradeSignals Run(int barIndex)
+    public TradeSignals Run(int barIndex, bool isFirstBar, bool isLastBar)
     {
         TradeSignals signal = TradeSignals.None;
 
@@ -45,7 +45,7 @@ public sealed class SimpleStrategy : IStrategy
                 signal = TradeSignals.Sell;
         }
 
-        if (barIndex == 0 || barIndex == _slowEma.Length - 1 || signal != TradeSignals.None)
+        if (isFirstBar || isLastBar || signal != TradeSignals.None)
         {
             //_logger.WriteLine($"SimpleStrategy | Run({barIndex}) | EMA(9)={_fastEma[barIndex]:F4} | EMA(21)={_slowEma[barIndex]:F4} | Signal={signal}");
         }

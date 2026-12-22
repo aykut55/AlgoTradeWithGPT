@@ -1,4 +1,6 @@
-﻿using System.Globalization;
+﻿using AlgoTrade.Core.Trading.Traders;
+using System.Text.Json.Serialization;
+using System.Globalization;
 using System.Text.Json;
 using AlgoTrade.Core.Data;
 using FilterMode = AlgoTrade.Core.StockDataReader.StockDataReader.FilterMode;
@@ -67,7 +69,47 @@ public static class AppConfigLoader
 
         var selection = new ReadDataConfig(mode, single, multiple);
         //Aykut Boorkmark 012 - AppConfig nesnesini Program.LoadConfig metoduna döndür.
-        return new AppConfig(new AppSettings(directories, selection, chartSettings, timeout, ReadRunMode(settings), singleTraderCount, strategyFile));
+        return new AppConfig(new AppSettings(directories, selection, chartSettings, timeout, ReadRunMode(settings), singleTraderCount, strategyFile)
+        {
+            TradeParams = ReadTradeParams(settings),
+            ContractMultipliers = ReadContractMultipliers(settings)
+        });
+    }
+
+    private static IReadOnlyDictionary<string, double> ReadContractMultipliers(JsonElement settings)
+    {
+        var multipliers = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (settings.TryGetProperty("ContractMultipliers", out var section))
+        {
+            foreach (var item in section.EnumerateObject())
+            {
+                if (!item.Value.TryGetDouble(out double value) || !double.IsFinite(value) || value <= 0)
+                    throw new InvalidDataException($"Invalid contract multiplier for {item.Name}.");
+
+                multipliers.Add(item.Name, value);
+            }
+        }
+
+        return multipliers;
+    }
+
+    private static TradeParams ReadTradeParams(JsonElement settings)
+    {
+        var parameters = new TradeParams();
+        if (settings.TryGetProperty("TradeParams", out var section))
+        {
+            var options = new JsonSerializerOptions();
+            options.Converters.Add(new JsonStringEnumConverter<ExecutionMode>(allowIntegerValues: false));
+            options.Converters.Add(new JsonStringEnumConverter<SlippageMode>(allowIntegerValues: false));
+            parameters = section.Deserialize<TradeParams>(options)
+                ?? throw new InvalidDataException("AppSettings.TradeParams must be an object.");
+
+            if (!section.TryGetProperty("ContractCount", out _) && section.TryGetProperty("Quantity", out var quantity))
+                parameters.ContractCount = quantity.GetDouble();
+        }
+
+        parameters.Validate();
+        return parameters;
     }
 
     private static RunMode ReadRunMode(JsonElement settings)

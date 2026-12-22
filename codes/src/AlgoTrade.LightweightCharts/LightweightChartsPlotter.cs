@@ -1,6 +1,7 @@
 using AlgoTrade.Core.Configuration;
 using AlgoTrade.Core.Data;
 using AlgoTrade.Core.Trading;
+using AlgoTrade.Core.Trading.Traders;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Connections;
@@ -41,6 +42,14 @@ public sealed class LightweightChartsPlotter
 
         markets[symbol] = market;
         series.Add((symbol, period), data);
+    }
+
+    private readonly Dictionary<LoadedStockData, TraderLists> analyses = new(ReferenceEqualityComparer.Instance);
+
+    public void SetAnalysis(LoadedStockData data, TraderLists lists)
+    {
+        if (lists.BarCount > 0 && lists.DataCount == data.Bars.Count && series.Values.Any(item => ReferenceEquals(item, data)))
+            analyses[data] = lists;
     }
 
     public void AddMultiple(AlgoTrader trader)
@@ -90,6 +99,7 @@ public sealed class LightweightChartsPlotter
             symbol = pair.Key,
             market = pair.Value,
             defaultPeriod,
+            hasAnalysis = analyses.Count > 0,
             periods = series.Keys.Where(k => k.Symbol == pair.Key).Select(k => k.Period)
         });
         string html = Resource("Chart.html")
@@ -162,7 +172,8 @@ public sealed class LightweightChartsPlotter
         }
 
         //Aykut Boorkmark 129 - Seriyi grafik yanıtına dönüştür.
-        await ChartFrame.WriteAsync(context, data.Bars, markets[key.Item1] == "CRP" ? 8 : 2);
+        analyses.TryGetValue(data, out var lists);
+        await ChartFrame.WriteAsync(context, data.Bars, markets[key.Item1] == "CRP" ? 8 : 2, lists);
     }
 
     private IResult Watch(HttpRequest request)

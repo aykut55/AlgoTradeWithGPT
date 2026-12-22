@@ -10,8 +10,12 @@
 
     "ReadData": 
     {
-      "ReadMode": "SingleData",
+      "ReadMode": "SingleSymbolSinglePeriod",
       "Comment1": "ReadMode: SingleData | SingleSymbolSinglePeriod | SingleSymbolMultiPeriod | MultiSymbolSinglePeriod | MultiSymbolMultiPeriod",
+      "Comment2": "Periyot kodları (dakika): 01, 05, 10, 15, 20, 30, 60 (1 saat), 120 (2 saat), 240 (4 saat). G = günlük, H = haftalık, A = aylık.",
+      "Comment3": "SingleSymbolSinglePeriod için tek değer girin. Örnek: \"Period\": \"05\"",
+      "Comment4": "ReadMultipleData için liste girin. Örnek: \"Periods\": [\"01\", \"05\", \"10\", \"15\", \"20\", \"30\", \"60\", \"120\", \"240\", \"G\", \"H\", \"A\"]. MultiSymbolSinglePeriod için listede tek değer olmalı.",
+      "Comment5": "SingleSymbolMultiPeriod için DefaultPeriod, Periods listesinden seçilir. Örnek: \"DefaultPeriod\": \"05\". Belirtilmezse ilk periyot kullanılır.",
 
       "ReadSingleData":
       {
@@ -35,7 +39,7 @@
         "SingleSymbolSinglePeriod":
         {
           "Symbol": "VIP-X030-T",
-          "Period": "01",
+          "Period": "30",
           "FilterMode": "All",
           "N1": 100000,
           "N2": 100000,
@@ -113,8 +117,41 @@
     "RunMode": "Interactive",
     "RunModeComment1": "RunMode: Interactive | Automatic. Interactive menüyü gösterir. Automatic menüyü atlayıp bir kez çalışır. Her iki modda da grafiği ChartSettings.Enabled belirler.",
     "MenuTimeoutSeconds": 5,
-    "SingleTraderCount": 5,
+    "SingleTraderCount": 1,
     "StrategyFile": "../../scripts/strategies/SimpleStrategy.csx",
+
+    "TradeParams":
+    {
+      "MarketType": "ViopEndex",
+      "InitialCapital": 100000.0,
+      "ContractCount": 1,
+      "LotCount": 0.01,
+      "ShareCount": 1000.0,
+      "CommissionMultiplier": 20.0,
+      "SlippageEnabled": false,
+      "SlippageMode": "HighLow",
+      "Slippage": 0.5,
+      "PyramidingEnabled": false,
+      "EnableLong": true,
+      "EnableShort": true,
+      "EnableStopLoss": true,
+      "StopLossPercent": 2.0,
+      "EnableTakeProfit": true,
+      "TakeProfitPercent": 5.0,
+      "ExecutionMode": "CurrentBarClose",
+
+      "Comment1": "ExecutionMode: CurrentBarClose sinyali aynı barın kapanış fiyatından, NextBarOpen bir sonraki barın açılış fiyatından uygular.",
+      "Comment2": "StopLossPercent ve TakeProfitPercent yüzde olarak girilir. 2 değeri %2 anlamına gelir.",
+      "Comment3": "CommissionMultiplier komisyon katsayısıdır. Sözleşme çarpanı ContractMultipliers altında sembole göre tanımlanır.",
+      "Comment4": "SlippageMode: None | Fixed | Percentage | HighLow. SlippageEnabled false ise kayma uygulanmaz.",
+      "Comment5": "HighLow alışta High, satışta Low kullanır. NextBarOpen ile sonraki barın tamamlanmış verisine dayalı bir simülasyondur.",
+      "Comment6": "Slippage, Fixed için fiyat farkı, Percentage için yüzde değeridir. HighLow bu sayıyı kullanmaz."
+    },
+
+    "ContractMultipliers":
+    {
+      "VIP'VIP-X030-T": 10.0
+    },
 
     "ChartSettings":
     {

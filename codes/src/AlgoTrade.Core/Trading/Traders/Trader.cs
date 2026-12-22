@@ -23,6 +23,7 @@ public class Trader
     public void SetTradeParams(TradeParams tradeParams)
     {
         ArgumentNullException.ThrowIfNull(tradeParams);
+        tradeParams.Validate();
         TradeParams = tradeParams;
     }
 
@@ -67,7 +68,7 @@ public class Trader
     {
     }
 
-    public virtual void Run(int barIndex)
+    public virtual void Run(int barIndex, bool isFirstBar, bool isLastBar)
     {
     }
 

@@ -85,7 +85,7 @@ internal static partial class Program
                         ReadData();
                         break;
                     case "2":
-                        RunSingleTrader();
+                        RunSingleTrader(chartManager);
                         break;
                     case "3":
                         RunMultipleTrader();
@@ -96,7 +96,7 @@ internal static partial class Program
                         if (ReadData())
                         {
                             //Aykut Boorkmark 066 - [5] Okuma başarılı. SingleTrader akışını başlat.
-                            RunSingleTrader();
+                            RunSingleTrader(chartManager);
                             //Aykut Boorkmark 115 - [5] Grafik etkinse göster, kapalıysa menüye dön.
                             if (chartManager.Enabled)
                                 //Aykut Boorkmark 116 - Grafik yöneticisine geç.
@@ -138,7 +138,7 @@ internal static partial class Program
     }
 
     //Aykut Boorkmark 067 - Program.RunSingleTrader içinde veriyi kontrol et.
-    private static void RunSingleTrader()
+    private static void RunSingleTrader(ChartManager chartManager)
     {
         if (HasData())
         {
@@ -163,7 +163,7 @@ internal static partial class Program
                 {
                     //Aykut Boorkmark 087 - Sıradaki trader için parametre ve strateji oluştur.
                     var trader = manager.GetSingleTrader(idx);
-                    var tradeParams = new TradeParams();
+                    var tradeParams = algoTrader.Settings.CreateTradeParams(algoTrader.SymbolName);
                     var strategy = createStrategy();
 
                     //Aykut Boorkmark 089 - Veri, işlem parametreleri ve stratejiyi ata.
@@ -174,6 +174,31 @@ internal static partial class Program
             });
 
             RunTraders();
+
+            // İlk trader'ın son işlenen barını incele.
+            var firstTrader = manager.GetSingleTrader(0);
+            var lists = firstTrader.GetLists();
+            chartManager.SetAnalysis(algoTrader.GetData(), lists);
+
+            if (lists.BarCount > 0)
+            {
+                int i = lists.LastBarIndex;
+                var signal = lists.SignalsList[i];
+                var position = lists.PositionsList[i];
+                var points = lists.GrossUnrealizedProfitPointsList[i];
+                var percent = lists.GrossUnrealizedProfitPercentList[i];
+                var contractPoints = lists.GrossUnrealizedProfitContractPointsList[i];
+                var profit = lists.GrossUnrealizedProfitAmountList[i];
+                var grossBalance = lists.GrossBalanceAmountList[i];
+                var netBalance = lists.NetBalanceAmountList[i];
+                var grossEquity = lists.GrossEquityAmountList[i];
+                var netEquity = lists.NetEquityAmountList[i];
+
+                logger.WriteLine($"SingleTrader #{firstTrader.Id} | Bar={lists.BarIndexList[i]} | Signal={signal} | Position={position} | OpenPoints={points} | OpenPercent={percent:F2}% | OpenContractPoints={contractPoints} | GrossOpenProfit={profit}");
+                logger.WriteLine($"Commission={lists.CommissionAmountList[i]:F2} | TotalCommission={lists.TotalCommissionAmountList[i]:F2} ({lists.TotalCommissionPercentList[i]:F4}%)");
+                logger.WriteLine($"GrossBalance={grossBalance:F2} ({lists.GrossBalancePercentList[i]:F2}%) | NetBalance={netBalance:F2} ({lists.NetBalancePercentList[i]:F2}%)");
+                logger.WriteLine($"GrossEquity={grossEquity:F2} ({lists.GrossEquityPercentList[i]:F2}%) | NetEquity={netEquity:F2} ({lists.NetEquityPercentList[i]:F2}%)");
+            }
         }
     }
 

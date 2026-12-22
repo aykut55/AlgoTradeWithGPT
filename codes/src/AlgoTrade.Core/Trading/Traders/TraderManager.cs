@@ -55,7 +55,7 @@ public sealed class TraderManager : IDisposable
     }
 
     //Aykut Boorkmark 086 - Bu koşuma katılacak trader grubunu belirle.
-    internal void Configure(LoadedStockData data, Func<IStrategy> createStrategy,
+    internal void Configure(LoadedStockData data, TradeParams defaults, Func<IStrategy> createStrategy,
         Action<LoadedStockData, Func<IStrategy>> configureTraders)
     {
         lock (_lock)
@@ -74,14 +74,14 @@ public sealed class TraderManager : IDisposable
             configureTraders(data, createStrategy);
             foreach (var trader in _activeTraders)
             {
-                if (trader.Strategy == EmptyStrategy.Instance)
+                if (trader.Strategy == EmptyStrategy.Instance && trader.Data == LoadedStockData.Empty)
                 {
                     trader.SetData(data);
-                    trader.SetTradeParams(new TradeParams());
+                    trader.SetTradeParams(defaults.Copy());
                     trader.SetStrategy(createStrategy());
                 }
 
-                _logger.WriteLine($"[TraderManager] Configure | Trader=#{trader.Id} | Strategy={trader.Strategy.GetType().Name} | Bars={trader.Data.Bars.Count}");
+                _logger.WriteLine($"[TraderManager] Configure | Trader=#{trader.Id} | Strategy={trader.Strategy.GetType().Name} | Bars={trader.Data.Bars.Count} | Market={trader.TradeParams.MarketType} | Contracts={trader.TradeParams.ContractCount} | Multiplier={trader.TradeParams.ContractMultiplier} | Quantity={trader.TradeParams.Quantity} | ExecutionMode={trader.TradeParams.ExecutionMode}");
             }
         }
         catch
@@ -110,14 +110,14 @@ public sealed class TraderManager : IDisposable
     }
 
     //Aykut Boorkmark 099 - Aynı indeks için kayıtlı trader grubunu dolaş.
-    internal void Run(int barIndex)
+    internal void Run(int barIndex, bool isFirstBar, bool isLastBar)
     {
         foreach (var trader in _activeTraders)
         {
             try
             {
-                //Aykut Boorkmark 100 - Sıradaki trader'a bar indeksini ver.
-                trader.Run(barIndex);
+                //Aykut Boorkmark 100 - Sıradaki trader'a bar indeksini ve ilk/son bar bilgisini ver.
+                trader.Run(barIndex, isFirstBar, isLastBar);
             }
             catch (Exception ex)
             {

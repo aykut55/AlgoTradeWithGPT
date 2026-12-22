@@ -1,4 +1,5 @@
 using AlgoTrade.Core;
+using AlgoTrade.Core.Trading.Traders;
 using Microsoft.AspNetCore.Http;
 using System.Runtime.InteropServices;
 
@@ -8,19 +9,22 @@ internal static class ChartFrame
 {
     // 15'in sütun sırası ve ölçekleri korunur. Her istekte tek bir sabit boyutlu tampon kullanılır.
     //Aykut Boorkmark 130 - Bar sütunlarını HTTP yanıtına yaz.
-    public static async Task WriteAsync(HttpContext context, IReadOnlyList<StockData> bars, int precision)
+#nullable disable
+    public static async Task WriteAsync(HttpContext context, IReadOnlyList<StockData> bars, int precision, TraderLists lists)
+#nullable restore
     {
         if (!BitConverter.IsLittleEndian)
             throw new PlatformNotSupportedException();
 
         var response = context.Response;
         response.ContentType = "application/octet-stream";
-        response.Headers["X-Columns"] = "10";
+        int columns = lists == null ? 10 : 21;
+        response.Headers["X-Columns"] = columns.ToString();
         response.Headers["X-Precision"] = precision.ToString();
-        response.ContentLength = 10L * bars.Count * sizeof(double);
+        response.ContentLength = (long)columns * bars.Count * sizeof(double);
 
         var buffer = new byte[65536];
-        for (int column = 0; column < 10; column++)
+        for (int column = 0; column < columns; column++)
         {
             double ema = bars[0].Close, gain = 0, loss = 0;
             int offset = 0;
@@ -51,7 +55,27 @@ internal static class ChartFrame
                         loss += alpha * (Math.Max(-delta, 0) - loss);
                         value = i < 14 ? -100 : gain + loss == 0 ? 5000 : 10000 * gain / (gain + loss);
                         break;
-                    default: value = bar.Volume; break;
+                    case 9: value = bar.Volume; break;
+                    default:
+                        if (lists == null)
+                            throw new InvalidOperationException("Missing trader results.");
+
+                        value = column switch
+                        {
+                            10 => lists.PositionsList[i],
+                            11 => lists.SignalsList[i],
+                            12 => lists.GrossUnrealizedProfitAmountList[i],
+                            13 => lists.GrossUnrealizedProfitPercentList[i],
+                            14 => lists.NetReturnAmountList[i],
+                            15 => lists.NetReturnAmountPercentList[i],
+                            16 => lists.GrossReturnAmountList[i],
+                            17 => lists.GrossReturnAmountPercentList[i],
+                            18 => lists.TotalCommissionAmountList[i],
+                            19 => lists.GrossRealizedProfitAmountList[i],
+                            20 => lists.GrossRealizedProfitPercentList[i],
+                            _ => throw new ArgumentOutOfRangeException(nameof(column))
+                        };
+                        break;
                 }
 
                 MemoryMarshal.Write(buffer.AsSpan(offset), in value);
