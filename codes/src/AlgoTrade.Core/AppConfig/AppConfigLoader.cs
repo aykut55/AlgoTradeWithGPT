@@ -100,7 +100,18 @@ public static class AppConfigLoader
         {
             var options = new JsonSerializerOptions();
             options.Converters.Add(new JsonStringEnumConverter<ExecutionMode>(allowIntegerValues: false));
+            options.Converters.Add(new JsonStringEnumConverter<DayOfWeek>(allowIntegerValues: false));
             options.Converters.Add(new JsonStringEnumConverter<SlippageMode>(allowIntegerValues: false));
+            options.Converters.Add(new JsonStringEnumConverter<ExitMode>(allowIntegerValues: false));
+            options.Converters.Add(new JsonStringEnumConverter<ProfitBasis>(allowIntegerValues: false));
+            options.Converters.Add(new JsonStringEnumConverter<ExitTriggerMode>(allowIntegerValues: false));
+            foreach (string name in new[] { "StopLoss", "TakeProfit" })
+            {
+                if (section.TryGetProperty(name, out var rule) &&
+                    (rule.ValueKind != JsonValueKind.Object || section.TryGetProperty("Enable" + name, out _) ||
+                     section.TryGetProperty(name + "Percent", out _)))
+                    throw new InvalidDataException($"Use either {name} object or legacy percentage settings.");
+            }
             parameters = section.Deserialize<TradeParams>(options)
                 ?? throw new InvalidDataException("AppSettings.TradeParams must be an object.");
 

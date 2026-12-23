@@ -46,9 +46,14 @@ public sealed class TraderValidator
         {
             double commission = 0;
             double commissionPoints = 0;
-            if (closed < history.Count && history[closed].ExitBarIndex == i)
+            while (closed < history.Count && history[closed].ExitBarIndex == i)
             {
                 var trade = history[closed++];
+                if (trade.EntryBarIndex == i)
+                {
+                    commission += trade.EntryCommission;
+                    commissionPoints += trade.EntryCommission / trade.Quantity;
+                }
                 double points = (trade.ExitPrice - trade.EntryPrice) * (int)trade.Direction;
                 realized += points * trade.Quantity;
                 realizedPoints += points;
@@ -90,6 +95,8 @@ public sealed class TraderValidator
             double gross = realized + pnl;
             double net = gross - totalCommission;
             Check(i, "Position", (int)direction, lists.PositionsList[i]);
+            if (lists.SessionEndedList[i])
+                Check(i, "SessionFlat", 0, lists.PositionsList[i]);
 
             Check(i, "CommissionPoints", commissionPoints, lists.CommissionPointsList[i]);
             Check(i, "TotalCommissionPoints", totalCommissionPoints, lists.TotalCommissionPointsList[i]);
@@ -172,15 +179,45 @@ public sealed class TraderValidator
         Check(entry, "ContractCount", _trader.TradeParams.ContractCount, trade.ContractCount);
         Check(entry, "ContractMultiplier", _trader.TradeParams.ContractMultiplier, trade.ContractMultiplier);
         Check(entry, "EntryPrice", ExpectedPrice(entry, trade.Direction == PositionType.Long), trade.EntryPrice);
-        Check(entry, "EntryExecution", trade.EntryPrice, lists.ExecutionPriceList[entry]);
+        if (trade.ExitBarIndex != entry)
+            Check(entry, "EntryExecution", trade.EntryPrice, lists.ExecutionPriceList[entry]);
         Check(entry, "EntryCommission", fee, trade.EntryCommission);
+        Check(entry, "EntryAllowed", 1, lists.IsTradeEnabledList[entry] && lists.EntryBlockReasonList[entry] == EntryBlockReason.None ? 1 : 0);
         Check(end, "BarsInPosition", end - entry, trade.BarsInPosition);
 
         if (!trade.IsOpen)
         {
             double profit = (trade.ExitPrice - trade.EntryPrice) * (int)trade.Direction * trade.Quantity;
-            Check(end, "ExitPrice", ExpectedPrice(end, trade.Direction == PositionType.Short), trade.ExitPrice);
-            Check(end, "ExitExecution", trade.ExitPrice, lists.ExecutionPriceList[end]);
+            double? reference = trade.AtSessionClose ? _trader.Data.Bars[end].Close : null;
+            if (trade.AtSessionClose)
+                Check(end, "SessionClose", 1, lists.SessionEndedList[end] ? 1 : 0);
+            if (trade.AutomaticExit is { } exit)
+            {
+                int i = exit.SignalBar;
+                bool stop = exit.Kind != ExitKind.TakeProfit;
+                var bar = _trader.Data.Bars[i];
+                double? level = exit.Kind switch
+                {
+                    ExitKind.TrailingStop => lists.TrailingStopLevelList[i],
+                    ExitKind.SteppedExit => lists.SteppedExitLevelList[i],
+                    ExitKind.TakeProfit => lists.TakeProfitLevelList[i],
+                    _ => lists.StopLossLevelList[i]
+                };
+                Check(i, "ExitLevel", exit.Level, level ?? double.PositiveInfinity);
+                Check(i, "ExitSignal", (int)exit.Signal, (int)lists.EffectiveCommandList[i]);
+                bool upward = (trade.Direction == PositionType.Long) != stop;
+                if (exit.Trigger == ExitTriggerMode.HighLow)
+                {
+                    reference = upward ? Math.Max(bar.Open, exit.Level) : Math.Min(bar.Open, exit.Level);
+                    Check(i, "ExitReference", reference.Value, exit.ReferencePrice);
+                    Check(i, "ExitTouched", 1, (upward ? bar.High >= exit.Level : bar.Low <= exit.Level) ? 1 : 0);
+                }
+                else
+                    Check(i, "ExitClose", 1, (upward ? bar.Close >= exit.Level : bar.Close <= exit.Level) ? 1 : 0);
+            }
+            Check(end, "ExitPrice", ExpectedPrice(end, trade.Direction == PositionType.Short, reference), trade.ExitPrice);
+            if (trade.TradeId >= _trader.TradeHistory.Count || _trader.TradeHistory[trade.TradeId].ExitBarIndex != end)
+                Check(end, "ExitExecution", trade.ExitPrice, lists.ExecutionPriceList[end]);
             Check(end, "ExitCommission", fee, trade.ExitCommission);
             Check(end, "GrossProfit", profit, trade.GrossProfit);
             Check(end, "NetProfit", profit - 2 * fee, trade.NetProfit);
@@ -196,11 +233,11 @@ public sealed class TraderValidator
     }
 
     // İşlem kaydını kaynak bar ve kayma ayarlarıyla bağımsız olarak karşılaştır.
-    private double ExpectedPrice(int index, bool isBuy)
+    private double ExpectedPrice(int index, bool isBuy, double? triggerPrice = null)
     {
         var bar = _trader.Data.Bars[index];
         var settings = _trader.TradeParams;
-        double reference = settings.ExecutionMode == ExecutionMode.NextBarOpen ? bar.Open : bar.Close;
+        double reference = triggerPrice ?? (settings.ExecutionMode == ExecutionMode.NextBarOpen ? bar.Open : bar.Close);
         double sign = isBuy ? 1 : -1;
         var mode = settings.SlippageEnabled ? settings.SlippageMode : SlippageMode.None;
         return mode switch
@@ -228,7 +265,13 @@ public sealed class TraderValidator
         }
 
         int firstFull = atClose ? entry + 1 : entry;
-        int lastFull = !atClose && !trade.IsOpen ? end - 1 : end;
+        int lastFull = !atClose && !trade.IsOpen && !trade.AtSessionClose ? end - 1 : end;
+        if (trade.AutomaticExit is { Trigger: ExitTriggerMode.HighLow } exit)
+        {
+            lastFull = end - 1;
+            high = Math.Max(high, Math.Max(bars[end].Open, exit.ReferencePrice));
+            low = Math.Min(low, Math.Min(bars[end].Open, exit.ReferencePrice));
+        }
         for (int i = firstFull; i <= lastFull; i++)
         {
             high = Math.Max(high, bars[i].High);

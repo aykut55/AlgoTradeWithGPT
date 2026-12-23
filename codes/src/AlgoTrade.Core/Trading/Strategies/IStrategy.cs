@@ -1,3 +1,5 @@
+using AlgoTrade.Core.Trading.Traders;
+
 namespace AlgoTrade.Core.Trading.Strategies;
 
 public interface IStrategy
@@ -6,6 +8,37 @@ public interface IStrategy
     void Init(IReadOnlyList<StockData> bars);
     TradeSignals Run(int barIndex, bool isFirstBar, bool isLastBar);
     void Terminate();
+}
+
+// CSX stratejileri sahiplik ve bağlantı temizliğini tekrar yazmadan Trader'a erişir.
+public abstract class StrategyBase : IStrategy
+{
+    private Trader _owner = null!;
+
+    public SingleTrader Trader => _owner as SingleTrader
+        ?? throw new InvalidOperationException("This strategy is not attached to a SingleTrader.");
+
+    internal void Attach(Trader owner)
+    {
+        if (_owner != null && !ReferenceEquals(_owner, owner))
+            throw new InvalidOperationException($"Strategy already belongs to trader #{_owner.Id}.");
+
+        _owner = owner;
+    }
+
+    internal void Detach()
+    {
+        _owner = null!;
+    }
+
+    // Yalnızca yeni girişte çağrılır. Ters işlemde mevcut pozisyonun kapanmasını engellemez.
+    public virtual bool AllowEntry(PositionType direction, DateTime executionTime) => true;
+    public virtual bool ShouldCloseSession(DateTime barOpen, DateTime barClose) => false;
+
+    public abstract void Reset();
+    public abstract void Init(IReadOnlyList<StockData> bars);
+    public abstract TradeSignals Run(int barIndex, bool isFirstBar, bool isLastBar);
+    public abstract void Terminate();
 }
 
 internal sealed class EmptyStrategy : IStrategy

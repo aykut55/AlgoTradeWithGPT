@@ -20,6 +20,9 @@ flowchart LR
 | [Core / Trading / AlgoTrader](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs) | Tek dosya okur, dizin tarama API’sini sağlar ve yüklenen verileri `Bars` ve `Metadata` üzerinden sunar. Seçili stratejinin yüklenmesini ve trader yaşam döngüsünü yönetir. |
 | [Core / Trading / Traders / Trader](../../codes/src/AlgoTrade.Core/Trading/Traders/Trader.cs) | Ortak Data, Init(), Run(int barIndex, bool isFirstBar, bool isLastBar) ve Terminate() üyelerini tanımlar. |
 | [Core / Trading / Traders / SingleTrader](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs) | Kendi [pozisyonunu](../../codes/src/AlgoTrade.Core/Trading/Traders/Position.cs) tutar. Bar geçmişini [TraderLists](TraderLists.md) içinde saklar ve seçili işlem zamanında pozisyonu simüle eder. Açık işlemi ve kapanan işlemleri [TradeHistory](../../codes/src/AlgoTrade.Core/Trading/Traders/TradeHistory.cs) içinde tutar. Son barda [TraderValidator](Trader.md#koşum-doğrulaması) ile hesapları doğrular. |
+| [TradeFilter](Trader.md#işlem-filtreleri) | SingleTrader yeni girişleri gerçekleşme saatinde denetler. Strateji ek kısıt koyabilir. Seans sonunda kapatma bağımsızdır. |
+| [TakeProfitStopLoss](Trader.md#otomatik-kâr-al-ve-zarar-kes) | Sabit kâr al ve zarar kes, izleyen stop ve seviyeli çıkış kurallarını değerlendirir. Emirleri SingleTrader gerçekleştirir. |
+| [SingleTrader sonuçları](Trader.md#koşum-sonu-analizi) | Strateji sonlandıktan sonra Statistics kapanan işlemleri All/Long/Short için brüt ve net olarak, Performances işlem ve dönem sonuçlarını, Metrics portföy getirisini ve riski hesaplar. |
 | [Core / Data / DataDirectoryScanner](../../codes/src/AlgoTrade.Core/Data/DataDirectoryScanner.cs) | Verilen dizinleri tarar. Dosya listelerini ayar adına göre saklar. |
 | [Core / Logging / LogManager](../../codes/src/AlgoTrade.Core/Logging/LogManager.cs) | Log kayıtlarını etkin hedeflere dağıtır ve kapanışta hedefleri kapatır. |
 | [Core / Timer / TimeManager](../../codes/src/AlgoTrade.Core/Timer/TimeManager.cs) | Adlandırılmış kronometreleri yönetir. Süreleri milisaniye cinsinden verir. |
@@ -209,7 +212,7 @@ Bu örnekte iki liste de doludur. Bu örnek yalnızca veri erişimini gösterir.
 
 ### Trader yönetimi ve göstergeler
 
-[StrategyManager](../../codes/src/AlgoTrade.Core/Trading/Strategies/StrategyManager.cs) seçili CSX kodunu derler. [SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx) ilk örnektir. Her trader kendi [IStrategy](../../codes/src/AlgoTrade.Core/Trading/Strategies/IStrategy.cs) örneğini alır. [Stratejilerin yaşam döngüsü](Trader.md) bölümünde davranış ve sınırlar açıklanır.
+[StrategyManager](../../codes/src/AlgoTrade.Core/Trading/Strategies/StrategyManager.cs) seçili CSX kodunu derler. [SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx) ilk örnektir. Her trader kendi [IStrategy](../../codes/src/AlgoTrade.Core/Trading/Strategies/IStrategy.cs) örneğini alır. SetStrategy, StrategyBase türevlerini sahibine bağlar. SimpleStrategy, Trader özelliğinden kendi SingleTrader nesnesine erişir. [Stratejilerin yaşam döngüsü](Trader.md) bölümünde davranış ve sınırlar açıklanır.
 
 [TraderManager](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs) her AlgoTrader için bir kez oluşturulur. [SingleTrader](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs) ve [MultipleTrader](../../codes/src/AlgoTrade.Core/Trading/Traders/MultipleTrader.cs) aynı Trader tabanından türetilir. [Tasarım kararları](Trader.md) mevcut API ile gelecek planlarını ayırır.
 

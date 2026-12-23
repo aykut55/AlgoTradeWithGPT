@@ -17,11 +17,14 @@ if (lists.BarCount > 0)
 
 - Reset ve Init sonrasında bütün listelerin Count değeri DataCount, yani Data.Bars.Count olur. BarCount tamamlanan bar sayısıdır. İşlenmemiş sayısal alanlar 0, yön metni boş, bayraklar false, emirler None değerindedir. BarIndexList[i] her zaman i değerini verir. Brüt ve net bakiye ile özsermaye başlangıç sermayesiyle, normalize özsermaye 100 ile başlar. Henüz hesaplanmayan sütunların değeri 0 olarak kalır.
 - Reset ve Init geçmişi temizler. Ayrılan kapasite sonraki koşumda yeniden kullanılır. Terminate sonrasında kayıtlar okunabilir. Aynı trader yazarken eş zamanlı okuma desteklenmez.
-- SignalsList strateji yönünü taşır. PositionsList emir işlendikten sonraki gerçek yönü taşır. İkisinde de Short -1, Flat 0, Long +1 değerindedir. DirectionList yalnızca değişim barında Long, Short veya Flat yazar. ExecutionPriceList aynı bardaki gerçekleşme fiyatıdır.
+- SignalsList nihai sinyal yönünü taşır. PositionsList emir işlendikten sonraki gerçek yönü taşır. İkisinde de Short -1, Flat 0, Long +1 değerindedir. DirectionList yalnızca değişim barında Long, Short veya Flat yazar. ExecutionPriceList bardaki son gerçekleşme fiyatıdır. Aynı barda açılış ve bar içi çıkış varsa komisyonlar toplanır. Her bacağın fiyatı TradeHistory üzerinden okunur.
 - OrderCommandList stratejinin ürettiği TradeSignals değeridir. Sayısal kodlar refProje ile birebir aynı değildir. OrderStatusList gerçekleşme barında geçişi gösterir. Aynı barda Skip gelirse gerçekleşen geçiş önceliklidir.
 - TradeCountList pozisyon değişimlerini sayar. Ters işlem bir değişim, iki emir bacağı sayılır. CommissionTradeCountList ve CommissionQuantityList toplam emir bacağı sayısını ve işlem miktarını gösterir. Kapanan işlem sayısı için TradeHistory.Count kullanılır.
 - Açık pozisyonun brüt sonucu bar kapanışında hesaplanır. Kârlı ve zararlı barlar bu sonuca göre birikimli sayılır.
-- TakeProfitList ve StopLossList ilgili sinyalle gerçekleşen kapanışı gösterir. Otomatik risk kuralları uygulanmaz. Mikro lot, zaman filtresi, izleyen stop ve puan bazlı başlangıç bakiyesi henüz üretilmez.
+- TakeProfitList ve StopLossList ilgili sinyalle gerçekleşen kapanışı gösterir. StopLossLevelList ve TakeProfitLevelList değerlendirme sırasında geçerli fiyatları taşır. Pasif seviyeler null olur. EffectiveCommandList koruyucu çıkış dahil nihai komuttur. OrderCommandList ham strateji komutudur. Mikro lot ve puan bazlı başlangıç bakiyesi henüz üretilmez.
+- EffectiveCommandList sinyal barında alınan karardır. NextBarOpen için yeni giriş izni sonraki bar açılışında kesinleşir. AppliedCommandList gerçekleşme barındaki son işlenen komutu gösterir. Aynı barda birden fazla işlem için TradeHistory kullanılır.
+- EntryBlockReasonList giriş engelleme nedenini tutar. None, Day, Time, LongDisabled, ShortDisabled, Strategy ve EndOfSession değerlerini alır. SessionEndedList kapanış kuralının etkin olduğu barları işaretler. IsTradeEnabledList genel gün, saat, seans ve en az bir yön iznini gösterir. Stratejinin yön bazlı veto kararı aday oluştuğunda kaydedilir.
+- TrailingStopLevelList ve SteppedExitLevelList o barda kontrol edilen fiyatları gösterir. Etkinleşmeyen seviyeler null olur. İki kural da kapalıysa bu seviyeler için bar kaydı ayrılmaz. StopLossList izleyen stopu, TakeProfitList seviyeli çıkışı da kapsar. Kesin neden TradeHistory içindeki ExitReason alanındadır.
 
 ## Açık pozisyonun brüt sonucu
 
@@ -88,7 +91,7 @@ AlgoTrader.Run(15, 30) iki sınır dahil 16 barı işler. İlk çağrı Run(15, 
 | BeforeStrategyNetBalanceAmountList | Ödenen komisyonlar düşüldükten sonraki bakiye |
 | BeforeStrategyTotalCommissionAmountList | Strateji öncesi birikimli komisyon |
 | BeforeStrategyGrossEquityAmountList ve BeforeStrategyNetEquityAmountList | İlgili bakiye + açık pozisyon sonucu |
-| IsTradeEnabledList | Long veya Short yönlerinden en az biri etkin |
+| IsTradeEnabledList | Genel giriş izni ve en az bir etkin yön |
 | IsCloseEnabledList | Kapatılabilir açık pozisyon var |
 
 Bu değerler SingleTrader üzerinden okunur. IStrategy arayüzüne liste parametresi eklenmedi.

@@ -29,9 +29,12 @@ public sealed class TradeRecord
     public DateTime ExitTime { get; private set; }
     public double ExitPrice { get; private set; }
     public TradeSignals ExitSignal { get; private set; }
+    public ExitDecision? AutomaticExit { get; internal set; }
     public string Transition { get; private set; } = string.Empty;
-    public string ExitReason => ExitSignal switch
+    public bool AtSessionClose { get; internal set; }
+    public string ExitReason => AutomaticExit is { } exit ? exit.Kind.ToString() : ExitSignal switch
     {
+        TradeSignals.Flat when AtSessionClose => "EndOfSession",
         TradeSignals.Buy or TradeSignals.Sell => "ReverseSignal",
         _ => ExitSignal.ToString()
     };

@@ -16,10 +16,25 @@ public class SingleTrader : Trader
     public TradeHistory GetTradeHistory() => TradeHistory;
 
     public TraderLists Lists { get; } = new();
+    public Statistics Statistics { get; private set; } = new();
+    public Performances Performances { get; private set; } = new();
+    public Metrics Metrics { get; private set; } = new();
+    public bool AnalysisCompleted { get; private set; }
     public TraderLists GetLists() => Lists;
     public IReadOnlyList<sbyte> SignalsList => Lists.SignalsList;
 
+    public TakeProfitStopLoss TakeProfitStopLoss { get; } = new();
+    public TradeSignals StrategySignal { get; private set; }
+    private int _periodMinutes;
+    private EntryBlockReason _timeBlock;
+    public DateTime BarCloseTime { get; private set; }
+    public DateTime ExecutionTime { get; private set; }
+    public bool SessionEnded { get; private set; }
+    public EntryBlockReason EntryBlock { get; private set; }
+    public TradeSignals AppliedCommand { get; private set; }
+    public bool CanOpen => _timeBlock == EntryBlockReason.None && (TradeParams.EnableLong || TradeParams.EnableShort);
     private TradeSignals _pendingSignal;
+    private ExitDecision? _pendingExit;
     public TradeSignals LastSignal { get; private set; }
     public int GetSignalCount(TradeSignals signal) => _signalCounts[(int)signal];
 
@@ -40,6 +55,18 @@ public class SingleTrader : Trader
     {
         Position.Reset();
         TradeHistory.Reset();
+        TakeProfitStopLoss.Reset();
+        StrategySignal = TradeSignals.None;
+        _periodMinutes = 0;
+        BarCloseTime = ExecutionTime = default;
+        SessionEnded = false;
+        EntryBlock = _timeBlock = EntryBlockReason.None;
+        AppliedCommand = TradeSignals.None;
+        _pendingExit = null;
+        Statistics = new();
+        Performances = new();
+        Metrics = new();
+        AnalysisCompleted = false;
         Array.Clear(_signalCounts);
         _pendingSignal = TradeSignals.None;
         LastSignal = TradeSignals.None;
@@ -62,6 +89,8 @@ public class SingleTrader : Trader
         ResetRunState();
 
         Lists.Init(Data.Bars.Count, TradeParams.InitialCapital);
+        if (int.TryParse(Data.Metadata.GetValueOrDefault("GrafikPeriyot"), out int minutes) && minutes is > 0 and < 1440)
+            _periodMinutes = minutes;
 
         //Aykut Boorkmark 092 - Barları stratejiye bir kez bağla.
         Strategy.Init(Data.Bars);
@@ -81,32 +110,62 @@ public class SingleTrader : Trader
         if (isFirstBar)
             Lists.OnFirstBar(this);
 
+        PrepareTradeFilter();
+
         // Bekleyen sinyal bu barı kullanır. HighLow için barın tamamlanmış olması gerekir.
         if (_pendingSignal != TradeSignals.None)
         {
-            ProcessSignal(_pendingSignal, CurrentBar.Open);
+            ProcessSignal(FilterEntry(_pendingSignal, atOpen: true), CurrentBar.Open, _pendingExit);
+            _pendingExit = null;
             _pendingSignal = TradeSignals.None;
         }
 
+        ExitDecision? exit = null;
         if (Position.IsOpen)
         {
             Position.UpdatePrice(CurrentBar.Close);
-            TradeHistory.OpenTrade.Update(barIndex, CurrentBar.High, CurrentBar.Low);
+            exit = TakeProfitStopLoss.Evaluate(Position.Type, CurrentBar, barIndex, TradeParams);
+            // Bar içi çıkıştan sonra oluşmuş olabilecek uçları işleme ekleme.
+            if (exit is { Trigger: ExitTriggerMode.HighLow } hit)
+                TradeHistory.OpenTrade.Update(barIndex, Math.Max(CurrentBar.Open, hit.ReferencePrice),
+                    Math.Min(CurrentBar.Open, hit.ReferencePrice));
+            else
+                TradeHistory.OpenTrade.Update(barIndex, CurrentBar.High, CurrentBar.Low);
         }
 
         Lists.UpdateBeforeStrategy(this);
+        if (Position.IsOpen && !exit.HasValue && (TradeParams.TrailingStop.Enabled || TradeParams.SteppedExit.Enabled))
+        {
+            double best = TradeParams.ExitTrigger == ExitTriggerMode.Close ? CurrentBar.Close
+                : Position.Type == PositionType.Long ? CurrentBar.High : CurrentBar.Low;
+            TakeProfitStopLoss.Advance(Position, best, TradeParams);
+        }
 
         //Aykut Boorkmark 102 - Aynı indeksle stratejiyi bir kez çalıştır.
-        LastSignal = Strategy.Run(barIndex, isFirstBar, isLastBar);
+        StrategySignal = Strategy.Run(barIndex, isFirstBar, isLastBar);
+        LastSignal = exit.HasValue ? exit.Value.Signal : StrategySignal;
+        if (SessionEnded && !exit.HasValue)
+        {
+            if (LastSignal is TradeSignals.Buy or TradeSignals.Sell)
+                LastSignal = FilterEntry(LastSignal);
+            if (Position.IsOpen && LastSignal is not (TradeSignals.TakeProfit or TradeSignals.StopLoss))
+                LastSignal = TradeSignals.Flat;
+        }
+        else if (TradeParams.ExecutionMode == ExecutionMode.CurrentBarClose)
+            LastSignal = FilterEntry(LastSignal);
 
         //Aykut Boorkmark 105 - Sinyali say ve seçilen işlem zamanına göre değerlendir.
         _signalCounts[(int)LastSignal]++;
 
-        if (LastSignal != TradeSignals.None && LastSignal != TradeSignals.Skip)
+        if (LastSignal == TradeSignals.Skip && TradeParams.ExecutionMode == ExecutionMode.CurrentBarClose)
+            AppliedCommand = TradeSignals.Skip;
+        else if (LastSignal != TradeSignals.None && LastSignal != TradeSignals.Skip)
         {
-            if (TradeParams.ExecutionMode == ExecutionMode.CurrentBarClose)
+            if (exit is { Trigger: ExitTriggerMode.HighLow } intrabar)
+                ProcessSignal(LastSignal, intrabar.ReferencePrice, intrabar);
+            else if (SessionEnded || TradeParams.ExecutionMode == ExecutionMode.CurrentBarClose)
             {
-                ProcessSignal(LastSignal, CurrentBar.Close);
+                ProcessSignal(LastSignal, CurrentBar.Close, exit, SessionEnded);
 
                 if (Position.IsOpen && Position.EntryBarIndex == barIndex)
                 {
@@ -116,14 +175,20 @@ public class SingleTrader : Trader
                 }
             }
             else if (!isLastBar)
+            {
                 _pendingSignal = LastSignal;
+                _pendingExit = exit;
+            }
         }
 
         Lists.UpdateAfterStrategy(this);
 
         ProcessedBarCount++;
 
-        if (previousPosition != Position.Type)
+        if (exit is { } decision)
+            _logger.WriteLine($"SingleTrader #{Id} | Bar={barIndex} | Strategy={StrategySignal} | {decision.Kind} | {decision.Trigger} | {decision.Basis} {decision.Mode}={decision.Value} | Level={decision.Level} | Reference={decision.ReferencePrice}");
+
+        if (previousPosition != Position.Type || Lists.StopLossList[barIndex] || Lists.TakeProfitList[barIndex])
             LogPositionChange(previousPosition);
 
         // Pozisyon değişimlerinden bağımsız olarak koşum sınırlarını da logla.
@@ -144,7 +209,18 @@ public class SingleTrader : Trader
     {
         int i = CurrentBarIndex;
         int signalBar = TradeParams.ExecutionMode == ExecutionMode.NextBarOpen ? i - 1 : i;
-        var signal = Lists.OrderCommandList[signalBar];
+        if (!Position.IsOpen && TradeHistory[^1].AtSessionClose)
+            signalBar = i;
+        else if (!Position.IsOpen && TradeHistory[^1].AutomaticExit is { } exit)
+            signalBar = exit.SignalBar;
+        if (TradeParams.ExecutionMode == ExecutionMode.NextBarOpen &&
+            !Position.IsOpen && TradeHistory[^1].EntryBarIndex == i)
+        {
+            var opened = TradeHistory[^1];
+            _logger.WriteLine($"SingleTrader #{Id} | Bar={i} | Open #{opened.TradeId} | {previous} -> {opened.Direction} | Entry={opened.EntryPrice}");
+            previous = opened.Direction;
+        }
+        var signal = AppliedCommand;
         var trade = Position.IsOpen ? TradeHistory.OpenTrade : TradeHistory[^1];
 
         _logger.WriteLine($"SingleTrader #{Id} | BarIndex={i} | {CurrentBar.DateTime:yyyy.MM.dd HH:mm:ss} | SignalBar={signalBar} | Signal={signal} | {previous} -> {Position.Type}");
@@ -152,9 +228,9 @@ public class SingleTrader : Trader
         _logger.WriteLine($"  RealizedPnL={Lists.GrossRealizedProfitAmountList[i]} | PnL={Lists.GrossUnrealizedProfitAmountList[i]} | GrossReturn={Lists.GrossReturnAmountList[i]} | NetReturn={Lists.NetReturnAmountList[i]}");
         _logger.WriteLine($"  GrossBalance={Lists.GrossBalanceAmountList[i]} | NetBalance={Lists.NetBalanceAmountList[i]} | GrossEquity={Lists.GrossEquityAmountList[i]} | NetEquity={Lists.NetEquityAmountList[i]}");
 
-        if (previous != PositionType.Flat)
+        for (int j = TradeHistory.Count - 1; j >= 0 && TradeHistory[j].ExitBarIndex == i; j--)
         {
-            var closed = TradeHistory[^1];
+            var closed = TradeHistory[j];
             _logger.WriteLine($"  Closed #{closed.TradeId} | {closed.Transition} | Reason={closed.ExitReason} | Entry={closed.EntryPrice} (bar {closed.EntryBarIndex}) | Exit={closed.ExitPrice} (bar {closed.ExitBarIndex}) | Bars={closed.BarsInPosition}");
             _logger.WriteLine($"  High={closed.HighestPrice} (bar {closed.HighestPriceBarIndex}) | Low={closed.LowestPrice} (bar {closed.LowestPriceBarIndex}) | MFE={closed.MfePercent:F4}% | MAE={closed.MaePercent:F4}%");
             _logger.WriteLine($"  GrossProfit={closed.GrossProfit} | EntryCommission={closed.EntryCommission} | ExitCommission={closed.ExitCommission} | NetProfit={closed.NetProfit}");
@@ -197,8 +273,55 @@ public class SingleTrader : Trader
         return price;
     }
 
-    private void ProcessSignal(TradeSignals signal, double referencePrice)
+    private void PrepareTradeFilter()
     {
+        EntryBlock = EntryBlockReason.None;
+        AppliedCommand = TradeSignals.None;
+        var open = CurrentBar.DateTime;
+        BarCloseTime = open.AddMinutes(_periodMinutes);
+        ExecutionTime = TradeParams.ExecutionMode == ExecutionMode.NextBarOpen ? open : BarCloseTime;
+        var filter = TradeParams.TradeFilter;
+        SessionEnded = filter.IsSessionEnd(open, BarCloseTime) ||
+            (Strategy is StrategyBase strategy && strategy.ShouldCloseSession(open, BarCloseTime));
+        _timeBlock = SessionEnded ? EntryBlockReason.EndOfSession : filter.CheckTime(ExecutionTime);
+    }
+
+    // Filtre sadece giriş bacağını etkiler. Ters sinyal mevcut pozisyonu kapatabilir.
+    private TradeSignals FilterEntry(TradeSignals signal, bool atOpen = false)
+    {
+        var result = signal;
+        if (signal is TradeSignals.Buy or TradeSignals.Sell)
+        {
+            bool buy = signal == TradeSignals.Buy;
+            var direction = buy ? PositionType.Long : PositionType.Short;
+            if (SessionEnded || direction != Position.Type)
+            {
+                var reason = _timeBlock;
+                if (reason == EntryBlockReason.None)
+                {
+                    if (buy && !TradeParams.EnableLong)
+                        reason = EntryBlockReason.LongDisabled;
+                    else if (!buy && !TradeParams.EnableShort)
+                        reason = EntryBlockReason.ShortDisabled;
+                    else if (Strategy is StrategyBase strategy && !strategy.AllowEntry(direction, ExecutionTime))
+                        reason = EntryBlockReason.Strategy;
+                }
+
+                if (reason != EntryBlockReason.None)
+                {
+                    EntryBlock = reason;
+                    result = Position.IsOpen && ((!atOpen && SessionEnded) || direction != Position.Type)
+                        ? TradeSignals.Flat : TradeSignals.Skip;
+                    _logger.WriteLine($"SingleTrader #{Id} | Entry blocked | Bar={CurrentBarIndex} | Time={ExecutionTime:yyyy.MM.dd HH:mm:ss} | Signal={signal} | Reason={reason} | Result={result}");
+                }
+            }
+        }
+        return result;
+    }
+
+    private void ProcessSignal(TradeSignals signal, double referencePrice, ExitDecision? exit, bool sessionClose = false)
+    {
+        AppliedCommand = signal;
         PositionType previous = Position.Type;
         double price = GetExecutionPrice(signal, referencePrice);
 
@@ -234,10 +357,18 @@ public class SingleTrader : Trader
         if (previous != Position.Type)
         {
             if (previous != PositionType.Flat)
+            {
                 TradeHistory[^1].SetTransition(Position.Type);
+                TradeHistory[^1].AutomaticExit = exit;
+                TradeHistory[^1].AtSessionClose = sessionClose;
+                TakeProfitStopLoss.Reset();
+            }
 
             if (Position.IsOpen)
+            {
                 TradeHistory.Open(Position, CurrentBar.DateTime);
+                TakeProfitStopLoss.Open(Position, TradeParams);
+            }
         }
     }
 
@@ -246,7 +377,7 @@ public class SingleTrader : Trader
         if (Position.Type == PositionType.Short)
             Flat(price, TradeSignals.Buy);
 
-        if (!Position.IsOpen && TradeParams.EnableLong)
+        if (!Position.IsOpen)
             Position.Open(PositionType.Long, TradeParams, price, CurrentBarIndex);
     }
 
@@ -255,7 +386,7 @@ public class SingleTrader : Trader
         if (Position.Type == PositionType.Long)
             Flat(price, TradeSignals.Sell);
 
-        if (!Position.IsOpen && TradeParams.EnableShort)
+        if (!Position.IsOpen)
             Position.Open(PositionType.Short, TradeParams, price, CurrentBarIndex);
     }
 
@@ -278,11 +409,68 @@ public class SingleTrader : Trader
         }
     }
 
+    private void CalculateStatistics()
+    {
+        Statistics = new Statistics(TradeHistory);
+        LogSummary("All", Statistics.All);
+        LogSummary("Long", Statistics.Long);
+        LogSummary("Short", Statistics.Short);
+
+        void LogSummary(string side, TradeSummary summary)
+        {
+            LogResults(side, "Gross", summary.Gross);
+            LogResults(side, "Net", summary.Net);
+        }
+
+        void LogResults(string side, string basis, ProfitSummary results)
+        {
+            _logger.WriteLine($"SingleTrader #{Id} | {side} {basis} | Closed={results.TotalTrades} | Wins={results.Winners} | Losses={results.Losers} | Breakeven={results.Breakeven} | Profit={results.WinningProfit:F2} | Loss={results.LosingLoss:F2} | Total={results.Total:F2} | WinRatePct={Value(results.WinRate)} | ProfitFactor={Value(results.ProfitFactor)}");
+        }
+    }
+
+    private static string Value(double? value) => value.HasValue ? value.Value.ToString("F2") : "N/A";
+
+    private void CalculatePerformances()
+    {
+        Performances = new Performances(this);
+        _logger.WriteLine($"SingleTrader #{Id} | Performances | Rows={Performances.Rows.Count} | Open={Position.IsOpen} | Days={Performances.Daily.Count} | Months={Performances.Monthly.Count}");
+    }
+
+    private void CalculateMetrics()
+    {
+        Metrics = new Metrics(this);
+        var trades = Metrics.Trades;
+        LogMetrics("Gross", trades.Gross);
+        LogMetrics("Net", trades.Net);
+
+        void LogMetrics(string basis, ProfitSummary results)
+        {
+            _logger.WriteLine($"SingleTrader #{Id} | Metrics {basis} | Expectancy={Value(results.Expectancy)} | SQN={Value(results.Sqn)} | AvgWin={Value(results.AverageWin)} | AvgLoss={Value(results.AverageLoss)} | Payoff={Value(results.PayoffRatio)} | MaxWins={results.MaximumWinningStreak} | MaxLosses={results.MaximumLosingStreak}");
+        }
+
+        _logger.WriteLine($"SingleTrader #{Id} | AvgDuration={trades.AverageTradeDuration:c} | MaxDuration={trades.MaximumTradeDuration:c} | MAE={trades.MaePercent:F2}% | MFE={trades.MfePercent:F2}%");
+        _logger.WriteLine($"SingleTrader #{Id} | Initial={Metrics.InitialCapital:F2} | NetEquity={Metrics.FinalCapital:F2} | NetProfit={Metrics.NetProfit:F2} | Commission={Metrics.TotalCommission:F2} | Slippage={Metrics.TotalSlippage:F2}");
+        _logger.WriteLine($"SingleTrader #{Id} | Return={Metrics.TotalReturnPercent:F2}% | BuyHoldPct={Value(Metrics.BuyAndHoldReturnPercent)} | Exposure={Metrics.MarketExposurePercent:F2}% | CAGR_Pct={Value(Metrics.CagrPercent)}");
+        string recovery = Metrics.RecoveryTime is TimeSpan time ? time.ToString("c") : "N/A";
+        _logger.WriteLine($"SingleTrader #{Id} | NetMaxDD={Metrics.MaximumDrawdown:F2} ({Metrics.MaximumDrawdownPercent:F2}%) | RecoveryTime={recovery} | RecoveryFactor={Value(Metrics.RecoveryFactor)} | Ulcer={Metrics.UlcerIndex:F2}");
+        _logger.WriteLine($"SingleTrader #{Id} | Sharpe={Value(Metrics.SharpeRatio)} | Sortino={Value(Metrics.SortinoRatio)} | Calmar={Value(Metrics.CalmarRatio)}");
+    }
+
     //Aykut Boorkmark 111 - Önce stratejiyi sonlandır.
     public override void Terminate()
     {
         _pendingSignal = TradeSignals.None;
+        _pendingExit = null;
         Strategy.Terminate();
+
+        // Terminate iptal veya hata sonrasında da çağrılabilir.
+        if (Lists.IsFinalized && !AnalysisCompleted)
+        {
+            CalculateStatistics();
+            CalculatePerformances();
+            CalculateMetrics();
+            AnalysisCompleted = true;
+        }
 
         //Aykut Boorkmark 113 - Trader sinyal sayılarını ve işlenen bar sayısını yaz.
         var counts = Enum.GetValues<TradeSignals>().Select(signal => $"{signal}={GetSignalCount(signal)}");

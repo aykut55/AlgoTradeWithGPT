@@ -16,6 +16,10 @@ public sealed partial class TraderLists
         public int Losses;
         public int Skips;
         public sbyte Signal;
+        public byte StrategyCommand;
+        public byte AppliedCommand;
+        public EntryBlockReason EntryBlock;
+        public bool SessionEnded;
         private byte _command;
         private byte _exit;
 
@@ -28,6 +32,8 @@ public sealed partial class TraderLists
         public int BarIndex;
         public PositionType Direction;
         public double Price;
+        public double? StopLossLevel;
+        public double? TakeProfitLevel;
         public double ContractCount;
         public double Quantity;
         public int Buys;
@@ -50,6 +56,7 @@ public sealed partial class TraderLists
     }
 
     private readonly List<Bar> _bars = new();
+    private readonly List<(double? Trail, double? Step)> _dynamicLevels = new();
     private readonly List<Execution> _executions = new();
     private double _capital;
 
@@ -57,6 +64,7 @@ public sealed partial class TraderLists
     {
         DataCount = dataCount;
         _bars.Clear();
+        _dynamicLevels.Clear();
         FirstBarIndex = -1;
         BarCount = 0;
         _executions.Clear();
@@ -87,13 +95,19 @@ public sealed partial class TraderLists
 
         var bar = i == 0 ? new Bar() : _bars[i - 1];
         bar.Exit = TradeSignals.None;
-        bar.CanOpen = trader.TradeParams.EnableLong || trader.TradeParams.EnableShort;
+        bar.CanOpen = trader.CanOpen;
+        bar.SessionEnded = trader.SessionEnded;
 
         // Açılışta gerçekleşen işlem bu barın strateji öncesi durumuna dahildir.
         UpdateExecution(trader, ref bar);
         bar.BeforeStateIndex = bar.StateIndex;
         bar.BeforeProfitPoints = trader.Position.UnrealizedProfitPoints;
 
+        if (trader.TradeParams.TrailingStop.Enabled || trader.TradeParams.SteppedExit.Enabled)
+        {
+            var levels = trader.TakeProfitStopLoss;
+            _dynamicLevels.Add((levels.TrailingStopLevel, levels.SteppedExitLevel));
+        }
         _bars.Add(bar);
     }
 
@@ -105,6 +119,9 @@ public sealed partial class TraderLists
 
         var bar = _bars[i];
         var command = trader.LastSignal;
+        bar.StrategyCommand = (byte)trader.StrategySignal;
+        bar.AppliedCommand = (byte)trader.AppliedCommand;
+        bar.EntryBlock = trader.EntryBlock;
         bar.Command = command;
         bar.Signal = command switch
         {
@@ -143,7 +160,7 @@ public sealed partial class TraderLists
                 exitCommission = closedTrade.ExitCommission;
             }
 
-            RecordExecution(trader.CurrentBarIndex, trader.Position, exitCommission);
+            RecordExecution(trader, exitCommission);
             bar.StateIndex = _executions.Count - 1;
         }
     }
@@ -152,9 +169,16 @@ public sealed partial class TraderLists
     private Bar BarAt(int barIndex) => _bars[barIndex - FirstBarIndex];
     private Execution BeforeState(int i) => _executions[BarAt(i).BeforeStateIndex];
 
-    private void RecordExecution(int index, Position position, double exitCommission)
+    private void RecordExecution(SingleTrader trader, double exitCommission)
     {
+        int index = trader.CurrentBarIndex;
+        var position = trader.Position;
         var state = _executions[^1];
+        bool sameBar = state.BarIndex == index;
+        double priorFee = sameBar ? state.Commission : 0;
+        double priorPoints = sameBar ? state.CommissionPoints : 0;
+        state.StopLossLevel = trader.TakeProfitStopLoss.StopLossLevel;
+        state.TakeProfitLevel = trader.TakeProfitStopLoss.TakeProfitLevel;
         var previous = state.Direction;
         double price = position.IsOpen ? position.EntryPrice : position.ExitPrice;
 
@@ -191,6 +215,9 @@ public sealed partial class TraderLists
         state.CommissionPoints = exitPoints + state.EntryCommissionPoints;
         state.TotalCommission += state.Commission;
         state.TotalCommissionPoints += state.CommissionPoints;
+        // Açılış emri ve bar içi çıkış aynı barda gerçekleşebilir.
+        state.Commission += priorFee;
+        state.CommissionPoints += priorPoints;
 
         state.Direction = position.Type;
         state.ContractCount = position.ContractCount;

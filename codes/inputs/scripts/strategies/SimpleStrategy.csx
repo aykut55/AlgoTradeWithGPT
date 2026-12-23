@@ -1,13 +1,13 @@
 using AlgoTrade.Core.Logging;
 using AlgoTrade.Core.Trading.Indicators;
 
-public sealed class SimpleStrategy : IStrategy
+public sealed class SimpleStrategy : StrategyBase
 {
     private readonly LogManager _logger = LogManager.GetInstance();
     private double[] _fastEma = Array.Empty<double>();
     private double[] _slowEma = Array.Empty<double>();
 
-    public void Reset()
+    public override void Reset()
     {
         _fastEma = Array.Empty<double>();
         _slowEma = Array.Empty<double>();
@@ -15,7 +15,7 @@ public sealed class SimpleStrategy : IStrategy
     }
 
     //Aykut Boorkmark 093 - Kapanışlardan EMA(20) ve EMA(50) serilerini bir kez hesapla.
-    public void Init(IReadOnlyList<StockData> bars)
+    public override void Init(IReadOnlyList<StockData> bars)
     {
         var closes = new double[bars.Count];
         for (int i = 0; i < bars.Count; i++)
@@ -24,11 +24,11 @@ public sealed class SimpleStrategy : IStrategy
         using var manager = new IndicatorManager();
         _fastEma = manager.MA.EMA(closes, 20);
         _slowEma = manager.MA.EMA(closes, 50);
-        _logger.WriteLine($"SimpleStrategy | Init | Bars={bars.Count} | Fast=EMA(20) | Slow=EMA(50)");
+        _logger.WriteLine($"SimpleStrategy | Init | Trader=#{Trader.Id} | Bars={bars.Count} | Fast=EMA(20) | Slow=EMA(50)");
     }
 
     //Aykut Boorkmark 103 - Önceki ve güncel barda EMA kesişimini kontrol et.
-    public TradeSignals Run(int barIndex, bool isFirstBar, bool isLastBar)
+    public override TradeSignals Run(int barIndex, bool isFirstBar, bool isLastBar)
     {
         // Bu indeksten önceki kesişimler sinyal üretmez.
         const int firstSignalBarIndex = 565800;
@@ -57,7 +57,7 @@ public sealed class SimpleStrategy : IStrategy
     }
 
     //Aykut Boorkmark 112 - EMA dizilerinin referanslarını bırak.
-    public void Terminate()
+    public override void Terminate()
     {
         _fastEma = Array.Empty<double>();
         _slowEma = Array.Empty<double>();

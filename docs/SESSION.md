@@ -1,14 +1,31 @@
-# Oturum notu — 22 Aralık 2026
+# Oturum notu — 23 Aralık 2026
 
-## Mola öncesi durum
+## Sonraki oturum
 
-22 Aralık 2026, 14.45. Son commit `d590eb8`. Bu not güncellenmeden önce çalışma ağacı temizdi. Bekleyen kod talebi yok. Commitleri her zaman kullanıcı atar.
+1. Statistics ile devam edilecek. Önce [refProje haritasını](design/refProje/README.md) ve ilgili bölümleri incele.
+2. Performances ele alınacak.
+3. Ardından StopLoss ve TakeProfit üzerinde çalışılacak.
 
-- Güncel ayarlarda `VIP-X030-T` için 12 periyot yükleniyor. `DefaultPeriod` değeri `05`, grafik açık, filigran kapalı.
-- Son Release derlemesi başarılıydı. Tarayıcıda 12 periyot etkin ve başlangıçta `05` seçiliydi. `60` ile yükleme başarılı oldu, listede bulunmayan `99` reddedildi. Mola öncesinde testler tekrarlanmadı.
-- Grafikte periyot değişikliğinin analizi yeniden tetiklemesi ileride ele alınacak. Navigasyon değişiklikleri beklemede.
+## Sonraki oturumda görüşülecek işlem filtresi
 
-## Kaldığımız yer
+Kullanıcı Al ve Sat sinyallerinin işleme dönüşmesine izin veren veya bunu engelleyen bir filtre istiyor. Statistics, Performances ve ardından StopLoss ile TakeProfit sırası korunacak. Filtre de aynı oturumda ele alınacak.
+
+- Yeni pozisyon yalnızca izin verilen günlerde ve belirlenen saat aralığında açılabilsin. Günler, saatler ve sınırların dahil olup olmadığı henüz seçilmedi.
+- Analiz amacıyla seans sonunda açık pozisyonu kapatma ayrı bir seçenek olsun.
+- Tasarım önerisi olarak stratejinin ham sinyalini, izin kararını ve engelleme gerekçesini ayrı izle. Ters sinyalde mevcut pozisyonu kapatma ve tersine yeni pozisyon açma izinlerini ayrı değerlendir. Koruyucu çıkışların giriş filtresinden etkilenmemesini görüş.
+- NextBarOpen için gerçekleşme saatini ve CSV bar zamanının anlamını kontrol et. Seans sonunu veri kesitinin son barından ayır. Gün sonu kapanışında aynı barda tekrar girişin engellenmesi ve TradeHistory için EndOfSession gerekçesi önerildi.
+
+Bu başlıklarda henüz uygulama kodu değiştirilmedi.
+
+## Güncel durum
+
+Son commit `ab5d52d`. SingleTrader, TradeHistory, TraderLists ve TraderValidator uygulandı. [İşlem motoru](design/Trader.md) ve [liste hesapları](design/TraderLists.md) güncellendi. Net ve brüt Equity aynı Return panellerinde ayrı gösterge satırlarıyla sunuluyor. Tutarlar varsayılan olarak açık, yüzdeler gizli. Son grafik düzeni görsel olarak doğrulanmadı.
+
+- VIP-X030-T, SingleSymbolSinglePeriod, 05, bir trader, CurrentBarClose, kayma kapalı, grafik açık. SimpleStrategy EMA 20/50 ve firstSignalBarIndex 565800 kullanıyor.
+- Release derlemesi başarılı. Kullanıcının 567.983 barlık koşumunda 35 kapanan işlem ve bir açık Long kaydedildi. TraderValidator hata bildirmedi. Bağımsız CSV hesabında 36 pozisyon değişiminde fark bulunmadı. Net getiri 2.300 TL, net özsermaye 102.300 TL. Diğer kontrat sayıları, kayma ve NextBarOpen ayrıca doğrulanacak.
+- Bu oturum notu ve `codes/inputs/configs/appConfig/refProje-AppConfigs.zip` commit dışında. ZIP içinde kaynakla birebir karşılaştırılan 14 piyasa profili saklanıyor. Kullanıcı isteyene kadar açma. Commitleri kullanıcı atar.
+
+## Önceki grafik çalışmaları — 22 Aralık 2026
 
 CSV okuma sonrasında grafik gösterimi eklendi. `AppSettings.ChartSettings.Enabled` değeri `0` ise yalnızca veri okunur, `1` ise grafik de açılır. Güncel seçim için JSON dosyasına bak. `Provider` seçimi `LightweightCharts`. `Charts` altında diğer iki motorun ayar bölümleri ayrıldı. OHLC yanına Filigran düğmesi eklendi. Filigran varsayılan olarak gizlidir. Açıldığında fiyat panelinin ortasında sembol ve periyot gösterilir. Yeni oturumda önce [çalışma kurallarını](../AGENTS.md), [mimariyi](design/README.md) ve güncel Git durumunu kontrol et.
 

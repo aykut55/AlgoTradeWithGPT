@@ -6,6 +6,7 @@ namespace AlgoTrade.Core.Trading.Traders;
 public class Trader
 {
     private static readonly Lock IdLock = new();
+    private static readonly Lock StrategyLock = new();
     private static long _lastId;
 
     public long Id { get; }
@@ -30,13 +31,26 @@ public class Trader
     public void SetStrategy(IStrategy strategy)
     {
         ArgumentNullException.ThrowIfNull(strategy);
-        Strategy = strategy;
+        lock (StrategyLock)
+        {
+            if (!ReferenceEquals(Strategy, strategy))
+            {
+                // Yeni strateji başka bir trader'a bağlıysa mevcut bağlantı korunur.
+                if (strategy is StrategyBase next)
+                    next.Attach(this);
+
+                if (Strategy is StrategyBase previous)
+                    previous.Detach();
+
+                Strategy = strategy;
+            }
+        }
     }
 
     internal void ReleaseRunData()
     {
         Data = LoadedStockData.Empty;
-        Strategy = EmptyStrategy.Instance;
+        SetStrategy(EmptyStrategy.Instance);
     }
 
     //Aykut Boorkmark 070 - Ortak sayacı artır ve kimliği döndür.

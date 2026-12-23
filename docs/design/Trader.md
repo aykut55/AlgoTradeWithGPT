@@ -42,6 +42,45 @@ Her SingleTrader son barı tamamlayınca Lists.FinalizeLists() ardından [Trader
 - CheckHistory kapanan işlemlerin brüt kazancını ve komisyonlarını toplar. Açık pozisyonun giriş ücreti toplam komisyona dahildir. İşlem fiyatları kaynak bar, emir zamanı ve kayma ayarlarıyla karşılaştırılır. Ekstremumlar ve MFE/MAE, pozisyonun açık olduğu aralıktan tekrar hesaplanır.
 - Başarılı kontroller [OK], kapanan işlem yoksa kapanış kontrolleri [SKIP] ile loglanır. Her başarısız kontrolün ilk barı, beklenen ve bulunan değerleri [FAIL] ile yazılır. Validate hata durumunda false döndürür. Uyuşmazlık grafik gösterimini engellemez. Kontrol aynı geçmişteki gerçekleşmeleri temel alır. Stratejinin tüm sinyalleri doğru ürettiğini kanıtlamaz.
 
+## Koşum sonu analizi
+
+Son bar işlendiğinde FinalizeLists ve TraderValidator çalışır. SingleTrader.Terminate içinde Strategy.Terminate tamamlandığında, TraderManager veri bağlantısını bırakmadan önce aşağıdaki üç metot sırayla ve koşum başına bir kez çalışır. Son bara ulaşılmadıysa analiz üretilmez. Üçü de tamamlanınca AnalysisCompleted true olur. Reset ve Init sonuçları ve bayrağı temizler. Sonuçlar trader nesnesinden okunabilir.
+
+1. CalculateStatistics() kapanan TradeHistory kayıtlarını [Statistics](../../codes/src/AlgoTrade.Core/Trading/Traders/Statistics.cs) altında All, Long ve Short olarak özetler. Her yönün serileri kendi işlemleri üzerinden hesaplanır. All, Long ve Short içinde Gross komisyon öncesi, Net giriş ve çıkış komisyonları sonrası sonuçları bağımsız sınıflandırır. Kayma her iki gerçekleşme fiyatına dahildir. Örneğin 30 TL kazanç ve 40 TL komisyon, Gross içinde kazanç ve Net içinde 10 TL kayıptır.
+2. CalculatePerformances() [Performances](../../codes/src/AlgoTrade.Core/Trading/Traders/Performances.cs) içinde işlem başına bir satır üretir. Rows sonundaki açık kayıt son kapanış fiyatından değerlenir. Varsayımsal çıkış komisyonu kesilmez. Satırdaki Trade giriş ve çıkış bilgilerini taşır. CumulativePoints birikimli net puan, Equity komisyon sonrası sermayedir. Daily, Weekly, Monthly ve Yearly sonuçları, işlenen aralıktaki net gün sonu özsermayesini önceki dönemin sonuyla karşılaştırır. İlk dönem başlangıç sermayesinden başlar. Haftalar pazartesi başlar.
+3. CalculateMetrics() [Metrics](../../codes/src/AlgoTrade.Core/Trading/Traders/Metrics.cs) ile net özsermaye riskini ve getiriyi hesaplar. Metrics.Trades aynı Statistics.All özetini sunar. Tanımsız oranlar null, logda N/A olur.
+
+### İşlem metrikleri
+
+Statistics.All.Gross ve Statistics.All.Net aynı ProfitSummary alanlarını sunar. Long ve Short için aynı yapı geçerlidir. Winners, Losers, Breakeven, BestTrade, WorstTrade, ortalamalar, oranlar, beklenen sonuç, seriler ve Sqn ayrı hesaplanır. İşlem süresi, MAE ve MFE ortaktır. Mevcut WinRate, ProfitFactor ve diğer öneksiz işlem istatistikleri net sonucu verir. GrossWinRate, NetWinRate, GrossProfitFactor ve NetProfitFactor doğrudan TradeSummary üzerinden de okunabilir.
+
+| Alan | Hesap |
+|---|---|
+| TotalTrades, WinRate | Kapanan işlem sayısı ve bunların içindeki seçilen hesaba göre kazançlı işlem yüzdesi. Başa baş işlemler paydaya girer. |
+| GrossProfit, GrossLoss | Komisyon öncesi pozitif ve negatif sonuçların ayrı toplamları. NetWinningProfit ve NetLosingLoss komisyon sonrası karşılıklarıdır. Kayıplar negatiftir. ClosedGrossProfit ve ClosedNetProfit ilgili kazançlarla kayıpların toplamıdır. |
+| ProfitFactor, AverageWin, AverageLoss, PayoffRatio | Kazanç toplamı / mutlak kayıp toplamı, iki grubun ortalamaları ve ortalama kazanç / mutlak ortalama kayıp. |
+| Expectancy | Kapanan işlemlerin seçilen hesaptaki toplam sonucu / işlem sayısı. |
+| MaximumWinningStreak, MaximumLosingStreak | En uzun kesintisiz kazanç ve kayıp serileri. Başa baş işlem ikisini de keser. |
+| AverageTradeDuration, MaximumTradeDuration | Giriş ve çıkış zamanları arasındaki takvim süresinin ortalaması ve en büyük değeri. |
+| MaePercent, MfePercent | Kapanan işlemlerde girişe göre en olumsuz ve en olumlu yönlü brüt hareket. Her işlemin kendi değerleri Rows içindeki Trade üzerinde bulunur. |
+
+### Portföy metrikleri
+
+| Alan | Hesap |
+|---|---|
+| InitialCapital, FinalCapital, NetProfit, TotalReturnPercent | Başlangıç sermayesi, açık pozisyon dahil son net özsermaye, fark ve farkın başlangıca oranı. |
+| TotalCommission, TotalSlippage | Gerçekleşen komisyonlar ve her bacağın referans açılış veya kapanış fiyatına göre yönlü kayma maliyeti. Ters işlem iki bacaktır. Kayma fiyata dahil olduğundan tekrar düşülmez. |
+| MaximumDrawdown, MaximumDrawdownPercent | Başlangıç sermayesi dahil, bar sonu net özsermaye zirvesinden en büyük tutar ve yüzde düşüşleri ayrı aranır. TraderLists brüt düşüşleri korur. |
+| RecoveryTime, UnderwaterDuration | En derin yüzdesel düşüşün dibinden eski zirveye dönüşe ve zirveden dönüşe kadar geçen süreler. Dönüş yoksa null. PeakTime, TroughTime, RecoveredAt tarihleri saklanır. |
+| CagrPercent, CalmarRatio, RecoveryFactor | Geçen takvim süresiyle 365,2425 günlük bileşik yıllık getiri, bu yüzdenin azami düşüş yüzdesine oranı ve net kârın azami parasal düşüşe oranı. |
+| SharpeRatio, SortinoRatio | En az iki günlük net getiri ile sıfır hedef ve 252 işlem günü varsayılır. Ortalama getiri, örnek standart sapmaya veya tüm günler üzerinden negatif getirilerin kareli ortalama köküne bölünüp √252 ile çarpılır. |
+| MarketExposurePercent | Pozisyonla geçirilen barların yüzdesi. Açılış işlemi o barı, kapanış işlemi sonraki barı etkiler. |
+| BuyAndHoldReturnPercent | İlk işlenen açılıştan son kapanışa masrafsız fiyat değişimi. |
+| UlcerIndex | Bar bazındaki net düşüş yüzdelerinin kareli ortalama kökü. |
+| Sqn | Kapanan işlem sayısının karekökü × ortalama işlem sonucu / örnek standart sapma. Metrics.Sqn genel net değeri verir. Başlangıç riski tanımlanmadığından para tutarı kullanılır. |
+
+refProje Statistics.CalculatePerformances yön listesinden satır üretir. Bu projede gerçekleşmeler TradeHistory üzerinden alınır. refProje CalculateProfitFactors barlar arasındaki özsermaye farklarını gruplar. Burada Gross.ProfitFactor ve Net.ProfitFactor kapanan işlemlerin ilgili sonuçlarına dayanır.
+
 ## Açık ve kapanan işlemler
 
 SingleTrader.GetTradeHistory().OpenTrade açık işlemi gösterir. Pozisyon yoksa null olur. Her gerçek girişte koşum içinde 1'den başlayan TradeId verilir. Aynı yönlü tekrarlar yeni kayıt açmaz. Kapanışta aynı nesne geçmişe eklenir. Count yalnızca kapanan işlemleri sayar. Yön değişiminde yeni kayıt aynı barda başlar. Son barda açık kalan işlem Terminate sırasında korunur.
@@ -104,15 +143,45 @@ trader.SetTradeParams(tradeParams);
 Ayarlar yüklenirken ve SetTradeParams çağrılırken doğrulanır. SingleTrader.Reset() parametreleri korur. Sonraki koşumda ayarlardan yeni bir kopya alınır. Configure kaydında miktar ve gerçekleşme zamanı seçimi görünür.
 
 - InitialCapital başlangıç sermayesidir. ContractCount kontrat sayısıdır. Quantity, ContractCount × ContractMultiplier olarak hesaplanır. Üçü de pozitif olmalıdır.
-- EnableLong ve EnableShort yön izinleridir. EnableStopLoss ve EnableTakeProfit ilgili çıkışları etkinleştirmek için ayrılmıştır.
-- StopLossPercent ve TakeProfitPercent yüzde cinsindendir. CommissionMultiplier komisyon katsayısıdır. Slippage değeri Fixed modunda fiyat birimidir, Percentage modunda yüzde olarak okunur.
+- EnableLong ve EnableShort yön izinleridir. StopLoss.Enabled ve TakeProfit.Enabled otomatik çıkışları bağımsız yönetir.
+- CommissionMultiplier komisyon katsayısıdır. Slippage değeri Fixed modunda fiyat birimidir, Percentage modunda yüzde olarak okunur.
 - ExecutionMode için NextBarOpen sonraki barın açılışını, CurrentBarClose mevcut barın kapanışını ifade eder. Varsayılan NextBarOpen değeridir.
+
+### Otomatik kâr al ve zarar kes
+
+[TakeProfitStopLoss](../../codes/src/AlgoTrade.Core/Trading/Traders/TakeProfitStopLoss.cs) her SingleTrader için ayrıdır. Seviyeler gerçekleşen girişte hesaplanır. Kapanış, Reset ve Init sırasında temizlenir. Ters işlemde yeni giriş için yeniden hesaplanır. Strateji her barda bir kez çalışır. StrategySignal ham karardır. Otomatik çıkış varsa LastSignal ve sinyal sayaçlarında bu çıkış önceliklidir. Aynı barda yeni pozisyon sinyali üretilmez. Stratejinin açıkça gönderdiği StopLoss ve TakeProfit komutları otomatik kurallar kapalıyken de çalışır.
+
+AppSettings.TradeParams içinde StopLoss ve TakeProfit ayrı ExitRule nesneleridir. Enabled, Mode, Basis ve pozitif Value kullanılır. Eski EnableStopLoss, StopLossPercent, EnableTakeProfit, TakeProfitPercent alanları da okunur. Aynı kural için iki biçim birlikte kullanılamaz.
+
+| Mode | Value anlamı |
+|---|---|
+| Percent | Gerçekleşen giriş fiyatına göre yüzde. 2 değeri %2 demektir. |
+| Points | Kontrat sayısından bağımsız fiyat farkı. |
+| Amount | Pozisyonun tamamı için tutar. Puan karşılığı tutar / Quantity. |
+| Price | Mutlak piyasa fiyatı. Yalnız Gross geçerli. Girişin yanlış tarafındaki veya girişe eşit seviye o pozisyonda devre dışı kalır. |
+
+Gross komisyon öncesidir. Net için giriş ve beklenen çıkış komisyonu toplamı Quantity değerine bölünür. Bu maliyet yönlü hedef puanına eklenir. Long girişte 100, miktar 20, toplam komisyon 80 ise 120 net kazanç için hedef 110, 100 net kayıp için stop 99 olur. Giriş kayması giriş fiyatında bulunur. Çıkış kayması gerçekleşmede uygulanır. Fiyat boşluğu, kayma ve sonraki açılış nedeniyle sonuç eşikten farklı olabilir.
+
+- ExitTrigger=Close kapanışı kontrol eder. CurrentBarClose aynı kapanışı, NextBarOpen sonraki açılışı kullanır. Son barda sonraki açılış yoksa emir gerçekleşmez.
+- ExitTrigger=HighLow açılışta aşılmış seviyeyi açılış fiyatından, diğer temasları ilgili seviyeden işler. Sabit kâr al ve koruyucu çıkış birlikte görülürse, açılıştaki temaslardan sonra sıra bilinmediğinde koruyucu çıkış önceliklidir. Bu emirler NextBarOpen modunda da bar içinde gerçekleşir. Kapanışta açılan işlem ilk kez sonraki barda kontrol edilir.
+- Bar içi çıkışta MAE/MFE için o barın açılışı, tetikleme referansı ve gerçekleşme fiyatı kullanılır. Gün içi fiyat sırası bilinemediğinden bu yaklaşım uç hareketleri eksik ölçebilir. SlippageMode.HighLow ayrıca tüm barın uç fiyatını kullanan mevcut simülasyondur.
+- TradeRecord.AutomaticExit tetikleme barı, seviye, referans ve kuralı saklar. ExitPrice gerçekleşme fiyatıdır. Açık kâr/zarar listelerinde yalnız kesilmiş giriş komisyonu bulunur.
+#### İzleyen stop ve seviyeli çıkış
+
+refProje KarAlZararKes kapanışa göre izleyen stopu ve basamak kesişimlerini hesaplar. Burada SingleTrader aynı pozisyonda dört kuralı bağımsız değerlendirir. Hareketli kurallar başlangıçta kapalıdır. İkisi de Points, Amount ve Percent ile Gross veya Net destekler. Net hesapta iki komisyonun puan karşılığı düşülür.
+
+- TrailingStop.Activation izlemeyi başlatan kârdır. Sıfır, girişte izlemeyi başlatır. Distance en iyi değerden izin verilen geri çekilmedir. Örneğin Amount ve Net seçilip Activation=2000, Distance=500 girildiğinde 2.320 net kâr görüldükten sonra korunan tutar 1.820 olur. Yalnız bu kural ile sabit zarar kes isteniyorsa TakeProfit ve SteppedExit kapalı tutulur.
+- Percent modunda aktivasyon girişe göre hesaplanır. İzleme mesafesi Long için görülen en yüksek, Short için en düşük fiyatın yüzdesidir. Net seçiminde mesafe için bu fiyat komisyon puanı kadar düzeltilir. Brüt %2 izleyen stop Long pozisyonda 11.000 zirvesinde 10.780 seviyesini korur.
+- SteppedExit.Start ilk kâr basamağı, Step artış ve End üst sınırdır. Örneğin 2, 1, 10 ayarlarıyla %5,6 kazanç görüldüğünde %5 korunur. Arada atlanan basamaklar tek hesapta geçilir. End aşılırsa sınırı aşmayan son basamak korunur. Basamağa ulaşmak pozisyonu kapatmaz. Sonraki barda korunan seviyeye temas veya ters yönde aşım çıkış üretir.
+- Close modunda kapanış, HighLow modunda Long için High ve Short için Low izlenir. Önce barın başındaki seviyeler değerlendirilir. Çıkış yoksa iyileşen seviyeler sonraki barda geçerli olur. Bu sayede aynı barın fiyat sırası hakkında varsayım yapılmaz. Aynı bar içindeki yükseliş ve geri çekilme yeni seviyeden çıkış üretmez.
+- StopLoss, TrailingStop ve SteppedExit arasında Long için en yüksek, Short için en düşük fiyat seçilir. Eşitlikte bu sıradaki ilk kural kazanır. TakeProfit sabit hedef olarak bağımsızdır. Açılış boşluğu, kayma veya NextBarOpen gerçekleşen sonucu değiştirebilir.
+- TradeRecord.ExitReason ve AutomaticExit.Kind kapanış nedenini ayırır. TrailingStop mevcut StopLoss, SteppedExit mevcut TakeProfit komutunu kullanır. AutomaticExit.Value izleyen stopta mesafe, seviyeli çıkışta korunan basamaktır. Pozisyon kapanınca, tersine dönünce, Reset veya Init çağrılınca önceki koruma temizlenir. Grafik çizgileri henüz yoktur.
 
 ### Bar bazında sinyal yönü
 
-SingleTrader.SignalsList[i] veri dizisindeki i numaralı barın strateji yönünü gösterir. Tüm TraderLists listelerinin uzunluğu Data.Bars.Count kadardır. İlk yön 0 olur. Buy +1, Sell -1, Flat, TakeProfit ve StopLoss 0 yazar. None ve Skip önceki yönü korur. Örneğin None, Buy, None, Sell, Skip, Flat dizisi 0, 1, 1, -1, -1, 0 üretir.
+SingleTrader.SignalsList[i] veri dizisindeki i numaralı barın koruyucu çıkışlar dahil nihai sinyal yönünü gösterir. Tüm TraderLists listelerinin uzunluğu Data.Bars.Count kadardır. İlk yön 0 olur. Buy +1, Sell -1, Flat, TakeProfit ve StopLoss 0 yazar. None ve Skip önceki yönü korur. Örneğin None, Buy, None, Sell, Skip, Flat dizisi 0, 1, 1, -1, -1, 0 üretir.
 
-NextBarOpen modunda sinyal kendi barına yazılır. Gerçekleşme bir sonraki açılışta olabilir. Yön izinleri listeyi değiştirmez. TradeHistory yalnızca kapanan işlemleri saklar. Sinyal yönü [TraderLists](TraderLists.md) bar kaydında bir bayt tutar. SingleTrader.SignalsList aynı görünümü döndürür. Reset ve Init listeyi temizler. Terminate sonrasında aynı salt okunur görünüm incelenebilir.
+NextBarOpen modunda sinyal kendi barına yazılır. Gerçekleşme bir sonraki açılışta olabilir. Ham sinyal OrderCommandList içinde, gerçekleşme barındaki son karar AppliedCommandList içinde izlenir. TradeHistory yalnızca kapanan işlemleri saklar. Sinyal yönü [TraderLists](TraderLists.md) bar kaydında bir bayt tutar. SingleTrader.SignalsList aynı görünümü döndürür. Reset ve Init listeyi temizler. Terminate sonrasında aynı salt okunur görünüm incelenebilir.
 
 İlk barda Lists.OnFirstBar(this) çalışır. Her barda Lists.UpdateBeforeStrategy(this) açılış işlemlerinden sonraki durumu saklar. Strateji sinyali değerlendirildiğinde Lists.UpdateAfterStrategy(this) aynı barın kaydını tamamlar. Son barın kaydı tamamlanınca Run içinde Lists.FinalizeLists() çağrısı brüt getiri ve zirveden düşüş sonuçlarını hazırlar.
 
@@ -156,19 +225,57 @@ Fixed referans fiyata sabit fark, Percentage mutlak referans fiyatının belirti
 
 SingleTrader.Run(i, isFirstBar, isLastBar) önce bekleyen sinyali açılış fiyatından işler. Stratejinin o bardaki sinyalini sayar. CurrentBarClose modunda sinyali kapanışta işler. NextBarOpen modunda bir sonraki açılışa saklar. Son barda yeni açılış olmadığı için sinyal yalnızca sayılır. Her bar sonunda açık pozisyonun brüt sonucu kapanışla güncellenir.
 
-- Buy açık Short pozisyonu kapatır. EnableLong açıksa ve pozisyon yoksa Long açar.
-- Sell açık Long pozisyonu kapatır. EnableShort açıksa ve pozisyon yoksa Short açar.
+- Buy açık Short pozisyonu kapatır. Long girişi bütün filtrelerden geçtiyse ve pozisyon yoksa Long açar.
+- Sell açık Long pozisyonu kapatır. Short girişi bütün filtrelerden geçtiyse ve pozisyon yoksa Short açar.
 - Aynı yön tekrarlandığında miktar değişmez. Flat açık pozisyonu kapatır. TakeProfit ve StopLoss kendi metotlarından Flat metoduna kapanış nedenini iletir. TradeRecord.ExitSignal bu nedeni saklar. None ve Skip işlem üretmez.
 - Reset, Init ve Terminate bekleyen sinyali temizler. Terminate açık pozisyonu zorla kapatmaz.
 
-Pozisyon değişimlerinde sinyal ve işlem barları, gerçekleşme fiyatı, miktar, çarpan, komisyon, brüt ve net sonuçlar loglanır. Yüzdeye bağlı otomatik çıkışlar, başlangıç sermayesi kontrolü henüz uygulanmaz.
+Pozisyon değişimlerinde sinyal ve işlem barları, gerçekleşme fiyatı, miktar, çarpan, komisyon, brüt ve net sonuçlar loglanır. Başlangıç sermayesi yeterlilik kontrolü henüz uygulanmaz.
+
+## Strateji ve SingleTrader bağlantısı
+
+SetStrategy(strategy) çağrısı StrategyBase türevini aynı anda sahibine bağlar. Program içinde ikinci bir setter çağrısı gerekmez. SimpleStrategy.csx bu sınıftan türetilir. Eski IStrategy uygulamaları çalışmaya devam eder. Sahip bağlantısı isteyen script StrategyBase kullanıp dört yaşam döngüsü metodunu override eder.
+
+- Trader özelliği gerçek SingleTrader referansını verir. Özelliğin dışarıdan ataması yoktur. Nesnenin kendisi değiştirilebilir. Script pozisyonu ve listeleri okur, emir kararını Run dönüş değeriyle iletir. Atama öncesinde veya bağlantı kaldırıldıktan sonra Trader erişimi hata verir.
+- Reset ve Init sahipliği korur. Aynı stratejinin aynı nesneye tekrar atanması etkisizdir. Başka bir trader'a bağlı örnek reddedilir. Strateji değiştirilirse eski örnek serbest kalır. TraderManager, Terminate tamamlandıktan sonra ReleaseRunData ile bağlantıyı kaldırır. EmptyStrategy ortak ve durumsuz kalır.
+- Run içinde Trader.Position, Trader.CurrentBar, Trader.TradeHistory ve Trader.TakeProfitStopLoss kullanılabilir. Güncel bar için Trader.Lists.BeforeStrategyNetUnrealizedProfitAmountList[barIndex] gerçekleşmiş giriş komisyonunu içerir. Bu tutarda henüz kesilmeyen çıkış komisyonu yoktur. Merkezi Net eşiklerinde iki yönün komisyonu dikkate alınır.
+
+### Merkezi ve stratejiye özel kararlar
+
+| Kural | Merkezi | Strateji içinde |
+|---|---|---|
+| Kâr al ve zarar kes (uygulandı) | TradeParams kuralları etkinse otomatik çıkış önceliklidir. | Run kendi koşuluna göre TakeProfit veya StopLoss döndürebilir. Otomatik kurallar kapalıyken de çalışır. |
+| İşlem filtresi (uygulandı) | TradeParams.TradeFilter gün, saat ve seans sonunu yönetir. EnableLong ve EnableShort yönü sınırlar. | StrategyBase.AllowEntry ek bir giriş koşulu, ShouldCloseSession bağımsız seans kapanışı sağlar. |
+
+### İşlem filtreleri
+
+[TradeFilter](../../codes/src/AlgoTrade.Core/Trading/Traders/TradeFilter.cs) ayarları AppSettings.TradeParams.TradeFilter altında tutulur. Her trader kendi gün dizisini alır. FilterDays, FilterTime ve CloseAtSessionEnd başlangıçta kapalıdır. JSON içindeki hafta içi ve 09:30–18:00 değerleri örnektir. Borsa takvimi veya tatil kontrolü yoktur.
+
+- FilterDays açıkken Days içindeki İngilizce gün adlarına izin verilir. FilterTime açıkken Start ve End sınırlarını IncludeStart ve IncludeEnd belirler. Gece yarısını aşan bir aralığın sabah bölümü başladığı güne aittir. Örneğin pazartesi 21:00–02:00 izni salı 01:30 için de geçerlidir.
+- CSV saati bar açılışı kabul edilir. GrafikPeriyot dakika sayısıysa kapanışa bu süre eklenir. Örneğin beş dakikalık 17:55 barı 18:00'de kapanır. Dakika bilgisi bulunmazsa iki kontrol de bar etiketini kullanır. Kayıtlardaki bar zamanları değişmez. CurrentBarClose kapanış saatini, NextBarOpen sinyalden sonraki gerçek barın açılış saatini denetler.
+- Yeni giriş için merkez ve strateji birlikte izin vermelidir. Engellenen giriş Skip olur. Ters sinyalde sadece yeni yön engellenirse mevcut pozisyon Flat ile kapatılır. Flat, TakeProfit ve StopLoss giriş iznine bağlı değildir. Giriş filtresi mevcut pozisyonu tek başına kapatmaz.
+- CloseAtSessionEnd ayrı çalışır. SessionEnd saatine ulaşan veya onu geçen ilk mevcut barın kapanışında pozisyon kapatılır. Seans sonuna denk gelen barda yeni giriş ve yeniden giriş engellenir. Günün kalanında giriş kapalıdır. Gece seansında sonraki Start yeni seansı açar. 00:00 gün sonudur. Verinin kesilmesi kapanış gerekçesi sayılmaz. Otomatik TP/SL önceliklidir. Zorunlu Flat gerekçesi EndOfSession olur. NextBarOpen modunda da zorunlu kapanış ertelenmez.
+- Script içinde aşağıdaki metotlar isteğe bağlıdır. ShouldCloseSession bekleyen emirden önce çalışır. AllowEntry yalnızca merkezi izinlerden geçen yeni giriş adaylarında çağrılır. Açılışta karar verirken henüz oluşmamış High, Low ve Close verilerini kullanma. Strateji seans koşulunu birden fazla barda sürdürmek istiyorsa o barların her birinde true döndürür.
+
+```csharp
+// CSX başında using AlgoTrade.Core.Trading.Traders;
+public override bool AllowEntry(PositionType direction, DateTime executionTime)
+{
+    return direction == PositionType.Long && executionTime.Hour >= 10;
+}
+
+public override bool ShouldCloseSession(DateTime barOpen, DateTime barClose)
+{
+    return barClose.Hour >= 18;
+}
+```
 
 ## Stratejilerin yaşam döngüsü
 
 1. AppSettings.StrategyFile alanı AppConfig.json konumuna göre çözülür. Mutlak yol da kullanılabilir. Alan yoksa eski veri denemeleri için EmptyStrategy her barda None döndürür. Geçersiz dosya veya derleme hatası koşumu durdurur.
 2. AlgoTrader.Configure içinde StrategyManager.Load kaynak dosyayı kontrol eder. Yol ve içerik değişmediğinde aynı derlenmiş kod kullanılır. CSX, Roslyn ile uygulama sürecinde çalışır. Yalnızca güvenilen scriptleri seç.
 3. RunSingleTrader içindeki döngü, gelen üretim fonksiyonunu her trader için ayrı çağırır ve dönen IStrategy nesnesini Init öncesi Strategy özelliğine atar. Trader sınıfları StrategyManager referansı taşımaz. Script her çağrıda yeni nesne döndürmeli ve değişebilir static alan kullanmamalıdır. Terminate sonrasında strateji referansı bırakılır.
-4. SingleTrader.Reset() sayaçları sıfırlar ve Strategy.Reset() çağırır. SimpleStrategy.Reset() ve Terminate() iki EMA dizisinin referanslarını bırakır. SingleTrader.Init() sırasında Strategy.Init(Data.Bars) kapanışları geçici bir diziye alır ve IndicatorManager.MA.EMA ile EMA(20) ve EMA(50) serilerini birer kez hesaplar. Her strateji kendi iki sonuç dizisini saklar. SingleTrader.Run(i, isFirstBar, isLastBar) aynı indeksle Strategy.Run(i, isFirstBar, isLastBar) çağırır. Yalnızca i-1 ve i indeksleri karşılaştırılır. Önceki ve güncel değerler hazır olduğunda hızlı EMA yavaş EMA değerini yukarı keserse Buy, aşağı keserse Sell, diğer durumlarda None döner. EMA değerleri 51. barda karşılaştırılabilir. SimpleStrategy.Run içindeki firstSignalBarIndex varsayılan olarak 100 seçildi. 0–99 indekslerinde None döner. 100 indeksinden itibaren yalnızca yeni kesişimler değerlendirilir. Reset her iki ortalamayı sıfırlar. SingleTrader LastSignal ve GetSignalCount ile sonucu sunar. TradeSignals değerleri None (0), Buy (1), Sell (2), Flat (3), TakeProfit (4), StopLoss (5) ve Skip (6) olarak tanımlıdır. SimpleStrategy ortak LogManager ile Reset, Init ve Terminate çağrılarını kaydeder. İlk ve son bar bayrakları seçilen koşum aralığına aittir. Kesişim için önceki barın varlığı ayrıca i > 0 ile kontrol edilir. Bar log satırı yorumdadır. Her koşumda sayaçlar sıfırlanır. Bar listesi ortak ve salt okunurdur. Gelecekteki barlara erişmemek stratejinin sorumluluğundadır.
+4. SingleTrader.Reset() sayaçları sıfırlar ve Strategy.Reset() çağırır. SimpleStrategy.Reset() ve Terminate() iki EMA dizisinin referanslarını bırakır. SingleTrader.Init() sırasında Strategy.Init(Data.Bars) kapanışları geçici bir diziye alır ve IndicatorManager.MA.EMA ile EMA(20) ve EMA(50) serilerini birer kez hesaplar. Her strateji kendi iki sonuç dizisini saklar. SingleTrader.Run(i, isFirstBar, isLastBar) aynı indeksle Strategy.Run(i, isFirstBar, isLastBar) çağırır. Yalnızca i-1 ve i indeksleri karşılaştırılır. Önceki ve güncel değerler hazır olduğunda hızlı EMA yavaş EMA değerini yukarı keserse Buy, aşağı keserse Sell, diğer durumlarda None döner. EMA değerleri 51. barda karşılaştırılabilir. SimpleStrategy.Run içindeki firstSignalBarIndex değeri 565800 olarak ayarlanmıştır. Bu indeksten önce None döner. Bu indeksten itibaren yalnızca yeni kesişimler değerlendirilir. Reset her iki ortalamayı sıfırlar. SingleTrader LastSignal ve GetSignalCount ile sonucu sunar. TradeSignals değerleri None (0), Buy (1), Sell (2), Flat (3), TakeProfit (4), StopLoss (5) ve Skip (6) olarak tanımlıdır. SimpleStrategy ortak LogManager ile Reset, Init ve Terminate çağrılarını kaydeder. İlk ve son bar bayrakları seçilen koşum aralığına aittir. Kesişim için önceki barın varlığı ayrıca i > 0 ile kontrol edilir. Bar log satırı yorumdadır. Her koşumda sayaçlar sıfırlanır. Bar listesi ortak ve salt okunurdur. Gelecekteki barlara erişmemek stratejinin sorumluluğundadır.
 5. Menüde 5 ile oku ve çalıştır. 2 ile mevcut veriyi kullanarak tekrarla. Automatic modu veri ve grafik akışını korur. MultipleTrader strateji örneğini alır, çocuk kararlarını henüz birleştirmez. Gerçek emir iletimi uygulanmadı.
 
 ## Koşumu logdan takip etme

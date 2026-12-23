@@ -28,11 +28,27 @@ public sealed class TradeParams
 
     public bool EnableLong { get; set; } = true;
     public bool EnableShort { get; set; } = true;
+    public TradeFilter TradeFilter { get; set; } = new();
 
-    public bool EnableStopLoss { get; set; } = true;
-    public double StopLossPercent { get; set; } = 2;
-    public bool EnableTakeProfit { get; set; } = true;
-    public double TakeProfitPercent { get; set; } = 5;
+    public ExitRule StopLoss { get; set; } = new() { Enabled = true, Value = 2 };
+    public ExitRule TakeProfit { get; set; } = new() { Enabled = true, Value = 5 };
+    public TrailingStopRule TrailingStop { get; set; } = new();
+    public SteppedExitRule SteppedExit { get; set; } = new();
+    public ExitTriggerMode ExitTrigger { get; set; } = ExitTriggerMode.Close;
+
+    // Eski JSON dosyaları ve C# çağrıları için yüzde ayarları.
+    public bool EnableStopLoss { get => StopLoss.Enabled; set => StopLoss.Enabled = value; }
+    public bool EnableTakeProfit { get => TakeProfit.Enabled; set => TakeProfit.Enabled = value; }
+    public double StopLossPercent
+    {
+        get => StopLoss.Value;
+        set { StopLoss.Mode = ExitMode.Percent; StopLoss.Value = value; }
+    }
+    public double TakeProfitPercent
+    {
+        get => TakeProfit.Value;
+        set { TakeProfit.Mode = ExitMode.Percent; TakeProfit.Value = value; }
+    }
 
     public double CommissionRate { get; set; } = 0.001;
     public bool SlippageEnabled { get; set; }
@@ -60,10 +76,12 @@ public sealed class TradeParams
 
         EnableLong = source.EnableLong;
         EnableShort = source.EnableShort;
-        EnableStopLoss = source.EnableStopLoss;
-        StopLossPercent = source.StopLossPercent;
-        EnableTakeProfit = source.EnableTakeProfit;
-        TakeProfitPercent = source.TakeProfitPercent;
+        TradeFilter = source.TradeFilter with { Days = [.. source.TradeFilter.Days] };
+        StopLoss = source.StopLoss with { };
+        TakeProfit = source.TakeProfit with { };
+        TrailingStop = source.TrailingStop with { };
+        SteppedExit = source.SteppedExit with { };
+        ExitTrigger = source.ExitTrigger;
 
         CommissionRate = source.CommissionRate;
         SlippageEnabled = source.SlippageEnabled;
@@ -103,7 +121,7 @@ public sealed class TradeParams
 
     public TradeParams Copy()
     {
-        return (TradeParams)MemberwiseClone();
+        return new TradeParams().ApplyFrom(this);
     }
 
     public void Validate()
@@ -119,10 +137,16 @@ public sealed class TradeParams
         if (!double.IsFinite(Quantity) || Quantity <= 0)
             throw new InvalidDataException("TradeParams.Quantity must be positive.");
 
-        if (!double.IsFinite(StopLossPercent) || StopLossPercent < 0 || (EnableStopLoss && StopLossPercent == 0))
-            throw new InvalidDataException("TradeParams.StopLossPercent cannot be negative and must be positive when enabled.");
-        if (!double.IsFinite(TakeProfitPercent) || TakeProfitPercent < 0 || (EnableTakeProfit && TakeProfitPercent == 0))
-            throw new InvalidDataException("TradeParams.TakeProfitPercent cannot be negative and must be positive when enabled.");
+        if (StopLoss == null || TakeProfit == null || TrailingStop == null || SteppedExit == null ||
+            !Enum.IsDefined(ExitTrigger))
+            throw new InvalidDataException("Invalid TradeParams exit settings.");
+        if (TradeFilter == null)
+            throw new InvalidDataException("TradeParams.TradeFilter must be an object.");
+        TradeFilter.Validate();
+        StopLoss.Validate(nameof(StopLoss));
+        TakeProfit.Validate(nameof(TakeProfit));
+        TrailingStop.Validate();
+        SteppedExit.Validate();
 
         if (!double.IsFinite(CommissionRate) || CommissionRate < 0 || CommissionRate > 1)
             throw new InvalidDataException("TradeParams.CommissionRate must be between 0 and 1.");

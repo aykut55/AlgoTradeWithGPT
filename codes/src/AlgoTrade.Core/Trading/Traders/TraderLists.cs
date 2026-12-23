@@ -69,6 +69,14 @@ public sealed partial class TraderLists
     public IReadOnlyList<bool> IsTradeEnabledList { get; }                             // Long veya Short açılmasına izin veriliyor mu?
     public IReadOnlyList<bool> IsCloseEnabledList { get; }                             // Strateji öncesinde kapatılabilecek açık pozisyon var mı?
     public IReadOnlyList<TradeSignals> OrderCommandList { get; }                       // Stratejinin bu barda ürettiği komut.
+    public IReadOnlyList<TradeSignals> EffectiveCommandList { get; }
+    public IReadOnlyList<TradeSignals> AppliedCommandList { get; }
+    public IReadOnlyList<EntryBlockReason> EntryBlockReasonList { get; }
+    public IReadOnlyList<bool> SessionEndedList { get; }
+    public IReadOnlyList<double?> StopLossLevelList { get; }
+    public IReadOnlyList<double?> TakeProfitLevelList { get; }
+    public IReadOnlyList<double?> TrailingStopLevelList { get; }
+    public IReadOnlyList<double?> SteppedExitLevelList { get; }
     public IReadOnlyList<OrderStatus> OrderStatusList { get; }                         // Bu bardaki pozisyon geçişi veya pas geçme durumu.
 
     // Açık kâr/zarar ve çıkışlar
@@ -197,7 +205,15 @@ public sealed partial class TraderLists
         PositionsList = new Series<sbyte>(this, i => (sbyte)State(i).Direction);
         SignalsList = new Series<sbyte>(this, i => BarAt(i).Signal);
 
-        OrderCommandList = new Series<TradeSignals>(this, i => BarAt(i).Command);
+        OrderCommandList = new Series<TradeSignals>(this, i => (TradeSignals)BarAt(i).StrategyCommand);
+        EffectiveCommandList = new Series<TradeSignals>(this, i => BarAt(i).Command);
+        AppliedCommandList = new Series<TradeSignals>(this, i => (TradeSignals)BarAt(i).AppliedCommand);
+        EntryBlockReasonList = new Series<EntryBlockReason>(this, i => BarAt(i).EntryBlock);
+        SessionEndedList = new Series<bool>(this, i => BarAt(i).SessionEnded, Phase.Before);
+        StopLossLevelList = new Series<double?>(this, i => BeforeState(i).StopLossLevel, Phase.Before);
+        TakeProfitLevelList = new Series<double?>(this, i => BeforeState(i).TakeProfitLevel, Phase.Before);
+        TrailingStopLevelList = new Series<double?>(this, i => _dynamicLevels.Count == 0 ? null : _dynamicLevels[i - FirstBarIndex].Trail, Phase.Before);
+        SteppedExitLevelList = new Series<double?>(this, i => _dynamicLevels.Count == 0 ? null : _dynamicLevels[i - FirstBarIndex].Step, Phase.Before);
         OrderStatusList = new Series<OrderStatus>(this, i => Status(i));
 
         GrossUnrealizedProfitPointsList = new Series<double>(this, i => BarAt(i).ProfitPoints);
