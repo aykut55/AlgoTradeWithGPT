@@ -16,6 +16,10 @@ public class SingleTrader : Trader
     public TradeHistory GetTradeHistory() => TradeHistory;
 
     public TraderLists Lists { get; } = new();
+    public Statistics Statistics { get; private set; } = new();
+    public Performances Performances { get; private set; } = new();
+    public Metrics Metrics { get; private set; } = new();
+    public bool AnalysisCompleted { get; private set; }
     public TraderLists GetLists() => Lists;
     public IReadOnlyList<sbyte> SignalsList => Lists.SignalsList;
 
@@ -40,6 +44,10 @@ public class SingleTrader : Trader
     {
         Position.Reset();
         TradeHistory.Reset();
+        Statistics = new();
+        Performances = new();
+        Metrics = new();
+        AnalysisCompleted = false;
         Array.Clear(_signalCounts);
         _pendingSignal = TradeSignals.None;
         LastSignal = TradeSignals.None;
@@ -278,11 +286,48 @@ public class SingleTrader : Trader
         }
     }
 
+    private void CalculateStatistics()
+    {
+        Statistics = new Statistics(TradeHistory);
+        var all = Statistics.All;
+        _logger.WriteLine($"SingleTrader #{Id} | Statistics | Closed={all.TotalTrades} | Wins={all.Winners} | Losses={all.Losers} | Breakeven={all.Breakeven} | ClosedNet={all.ClosedNetProfit:F2}");
+    }
+
+    private void CalculatePerformances()
+    {
+        Performances = new Performances(this);
+        _logger.WriteLine($"SingleTrader #{Id} | Performances | Rows={Performances.Rows.Count} | Open={Position.IsOpen} | Days={Performances.Daily.Count} | Months={Performances.Monthly.Count}");
+    }
+
+    private void CalculateMetrics()
+    {
+        Metrics = new Metrics(this);
+        static string Value(double? value) => value.HasValue ? value.Value.ToString("F2") : "N/A";
+        var trades = Metrics.Trades;
+        _logger.WriteLine($"SingleTrader #{Id} | Metrics | WinRatePct={Value(trades.WinRate)} | ProfitFactor={Value(trades.ProfitFactor)} | Expectancy={Value(trades.Expectancy)} | SQN={Value(Metrics.Sqn)}");
+        _logger.WriteLine($"SingleTrader #{Id} | GrossProfit={trades.GrossProfit:F2} | GrossLoss={trades.GrossLoss:F2} | AvgWin={Value(trades.AverageWin)} | AvgLoss={Value(trades.AverageLoss)} | Payoff={Value(trades.PayoffRatio)}");
+        _logger.WriteLine($"SingleTrader #{Id} | MaxWins={trades.MaximumWinningStreak} | MaxLosses={trades.MaximumLosingStreak} | AvgDuration={trades.AverageTradeDuration:c} | MaxDuration={trades.MaximumTradeDuration:c} | MAE={trades.MaePercent:F2}% | MFE={trades.MfePercent:F2}%");
+        _logger.WriteLine($"SingleTrader #{Id} | Initial={Metrics.InitialCapital:F2} | NetEquity={Metrics.FinalCapital:F2} | NetProfit={Metrics.NetProfit:F2} | Commission={Metrics.TotalCommission:F2} | Slippage={Metrics.TotalSlippage:F2}");
+        _logger.WriteLine($"SingleTrader #{Id} | Return={Metrics.TotalReturnPercent:F2}% | BuyHoldPct={Value(Metrics.BuyAndHoldReturnPercent)} | Exposure={Metrics.MarketExposurePercent:F2}% | CAGR_Pct={Value(Metrics.CagrPercent)}");
+        string recovery = Metrics.RecoveryTime is TimeSpan time ? time.ToString("c") : "N/A";
+        _logger.WriteLine($"SingleTrader #{Id} | NetMaxDD={Metrics.MaximumDrawdown:F2} ({Metrics.MaximumDrawdownPercent:F2}%) | RecoveryTime={recovery} | RecoveryFactor={Value(Metrics.RecoveryFactor)} | Ulcer={Metrics.UlcerIndex:F2}");
+        _logger.WriteLine($"SingleTrader #{Id} | Sharpe={Value(Metrics.SharpeRatio)} | Sortino={Value(Metrics.SortinoRatio)} | Calmar={Value(Metrics.CalmarRatio)}");
+    }
+
     //Aykut Boorkmark 111 - Önce stratejiyi sonlandır.
     public override void Terminate()
     {
         _pendingSignal = TradeSignals.None;
         Strategy.Terminate();
+
+        // Terminate iptal veya hata sonrasında da çağrılabilir.
+        if (Lists.IsFinalized && !AnalysisCompleted)
+        {
+            CalculateStatistics();
+            CalculatePerformances();
+            CalculateMetrics();
+            AnalysisCompleted = true;
+        }
 
         //Aykut Boorkmark 113 - Trader sinyal sayılarını ve işlenen bar sayısını yaz.
         var counts = Enum.GetValues<TradeSignals>().Select(signal => $"{signal}={GetSignalCount(signal)}");

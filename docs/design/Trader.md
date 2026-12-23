@@ -42,6 +42,43 @@ Her SingleTrader son barı tamamlayınca Lists.FinalizeLists() ardından [Trader
 - CheckHistory kapanan işlemlerin brüt kazancını ve komisyonlarını toplar. Açık pozisyonun giriş ücreti toplam komisyona dahildir. İşlem fiyatları kaynak bar, emir zamanı ve kayma ayarlarıyla karşılaştırılır. Ekstremumlar ve MFE/MAE, pozisyonun açık olduğu aralıktan tekrar hesaplanır.
 - Başarılı kontroller [OK], kapanan işlem yoksa kapanış kontrolleri [SKIP] ile loglanır. Her başarısız kontrolün ilk barı, beklenen ve bulunan değerleri [FAIL] ile yazılır. Validate hata durumunda false döndürür. Uyuşmazlık grafik gösterimini engellemez. Kontrol aynı geçmişteki gerçekleşmeleri temel alır. Stratejinin tüm sinyalleri doğru ürettiğini kanıtlamaz.
 
+## Koşum sonu analizi
+
+Son bar işlendiğinde FinalizeLists ve TraderValidator çalışır. SingleTrader.Terminate içinde Strategy.Terminate tamamlandığında, TraderManager veri bağlantısını bırakmadan önce aşağıdaki üç metot sırayla ve koşum başına bir kez çalışır. Son bara ulaşılmadıysa analiz üretilmez. Üçü de tamamlanınca AnalysisCompleted true olur. Reset ve Init sonuçları ve bayrağı temizler. Sonuçlar trader nesnesinden okunabilir.
+
+1. CalculateStatistics() kapanan TradeHistory kayıtlarını [Statistics](../../codes/src/AlgoTrade.Core/Trading/Traders/Statistics.cs) altında All, Long ve Short olarak özetler. Her yönün serileri kendi işlemleri üzerinden hesaplanır.
+2. CalculatePerformances() [Performances](../../codes/src/AlgoTrade.Core/Trading/Traders/Performances.cs) içinde işlem başına bir satır üretir. Rows sonundaki açık kayıt son kapanış fiyatından değerlenir. Varsayımsal çıkış komisyonu kesilmez. Satırdaki Trade giriş ve çıkış bilgilerini taşır. CumulativePoints birikimli net puan, Equity komisyon sonrası sermayedir. Daily, Weekly, Monthly ve Yearly sonuçları, işlenen aralıktaki net gün sonu özsermayesini önceki dönemin sonuyla karşılaştırır. İlk dönem başlangıç sermayesinden başlar. Haftalar pazartesi başlar.
+3. CalculateMetrics() [Metrics](../../codes/src/AlgoTrade.Core/Trading/Traders/Metrics.cs) ile net özsermaye riskini ve getiriyi hesaplar. Metrics.Trades aynı Statistics.All özetini sunar. Tanımsız oranlar null, logda N/A olur.
+
+### İşlem metrikleri
+
+| Alan | Hesap |
+|---|---|
+| TotalTrades, WinRate | Kapanan işlem sayısı ve bunların içindeki net kazançlı işlem yüzdesi. Başa baş işlemler paydaya girer. |
+| GrossProfit, GrossLoss | Kazançlı ve kayıplı işlemlerin ayrı ayrı net sonuç toplamları. Kayıplar negatiftir. Komisyon öncesi toplam ClosedGrossProfit alanındadır. |
+| ProfitFactor, AverageWin, AverageLoss, PayoffRatio | Kazanç toplamı / mutlak kayıp toplamı, iki grubun ortalamaları ve ortalama kazanç / mutlak ortalama kayıp. |
+| Expectancy | Kapanan işlemlerin toplam net sonucu / işlem sayısı. |
+| MaximumWinningStreak, MaximumLosingStreak | En uzun kesintisiz kazanç ve kayıp serileri. Başa baş işlem ikisini de keser. |
+| AverageTradeDuration, MaximumTradeDuration | Giriş ve çıkış zamanları arasındaki takvim süresinin ortalaması ve en büyük değeri. |
+| MaePercent, MfePercent | Kapanan işlemlerde girişe göre en olumsuz ve en olumlu yönlü brüt hareket. Her işlemin kendi değerleri Rows içindeki Trade üzerinde bulunur. |
+
+### Portföy metrikleri
+
+| Alan | Hesap |
+|---|---|
+| InitialCapital, FinalCapital, NetProfit, TotalReturnPercent | Başlangıç sermayesi, açık pozisyon dahil son net özsermaye, fark ve farkın başlangıca oranı. |
+| TotalCommission, TotalSlippage | Gerçekleşen komisyonlar ve her bacağın referans açılış veya kapanış fiyatına göre yönlü kayma maliyeti. Ters işlem iki bacaktır. Kayma fiyata dahil olduğundan tekrar düşülmez. |
+| MaximumDrawdown, MaximumDrawdownPercent | Başlangıç sermayesi dahil, bar sonu net özsermaye zirvesinden en büyük tutar ve yüzde düşüşleri ayrı aranır. TraderLists brüt düşüşleri korur. |
+| RecoveryTime, UnderwaterDuration | En derin yüzdesel düşüşün dibinden eski zirveye dönüşe ve zirveden dönüşe kadar geçen süreler. Dönüş yoksa null. PeakTime, TroughTime, RecoveredAt tarihleri saklanır. |
+| CagrPercent, CalmarRatio, RecoveryFactor | Geçen takvim süresiyle 365,2425 günlük bileşik yıllık getiri, bu yüzdenin azami düşüş yüzdesine oranı ve net kârın azami parasal düşüşe oranı. |
+| SharpeRatio, SortinoRatio | En az iki günlük net getiri ile sıfır hedef ve 252 işlem günü varsayılır. Ortalama getiri, örnek standart sapmaya veya tüm günler üzerinden negatif getirilerin kareli ortalama köküne bölünüp √252 ile çarpılır. |
+| MarketExposurePercent | Pozisyonla geçirilen barların yüzdesi. Açılış işlemi o barı, kapanış işlemi sonraki barı etkiler. |
+| BuyAndHoldReturnPercent | İlk işlenen açılıştan son kapanışa masrafsız fiyat değişimi. |
+| UlcerIndex | Bar bazındaki net düşüş yüzdelerinin kareli ortalama kökü. |
+| Sqn | Kapanan işlem sayısının karekökü × ortalama net işlem sonucu / örnek standart sapma. Başlangıç riski tanımlanmadığından para tutarı kullanılır. |
+
+refProje Statistics.CalculatePerformances yön listesinden satır üretir. Bu projede gerçekleşmeler TradeHistory üzerinden alınır. refProje CalculateProfitFactors barlar arasındaki özsermaye farklarını gruplar. Burada ProfitFactor kapanan işlemlerin net sonuçlarına dayanır.
+
 ## Açık ve kapanan işlemler
 
 SingleTrader.GetTradeHistory().OpenTrade açık işlemi gösterir. Pozisyon yoksa null olur. Her gerçek girişte koşum içinde 1'den başlayan TradeId verilir. Aynı yönlü tekrarlar yeni kayıt açmaz. Kapanışta aynı nesne geçmişe eklenir. Count yalnızca kapanan işlemleri sayar. Yön değişiminde yeni kayıt aynı barda başlar. Son barda açık kalan işlem Terminate sırasında korunur.
