@@ -1,0 +1,13 @@
+{
+  "Strategies": [
+    {
+      "Id": "SimpleStrategy",
+      "File": "../../scripts/strategies/SimpleStrategy.csx",
+      "Args": {
+        "FastEmaPeriod": 20,
+        "SlowEmaPeriod": 50,
+        "FirstSignalBarIndex": 0
+      }
+    }
+  ]
+}

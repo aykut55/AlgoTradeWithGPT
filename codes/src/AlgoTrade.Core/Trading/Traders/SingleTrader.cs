@@ -12,15 +12,13 @@ public class SingleTrader : Trader
 
     public string MarketGroup => TradeParams.MarketGroup;
     public string MarketType => TradeParams.MarketType;
-    public string QuantityProfile => TradeParams.QuantityProfile;
-    public int? QuantityId => TradeParams.QuantityId;
     public TradeUnit Unit => TradeParams.Unit;
-    public double UnitCount => TradeParams.UnitCount;
+    public double UnitCount => Position.IsOpen ? Position.UnitCount : TradeParams.UnitCount;
     public double ContractCount => Unit == TradeUnit.Contract ? UnitCount : 0;
     public double ShareCount => Unit == TradeUnit.Share ? UnitCount : 0;
     public double LotCount => Unit == TradeUnit.Lot ? UnitCount : 0;
     public double ContractMultiplier => TradeParams.ContractMultiplier;
-    public double Quantity => TradeParams.Quantity;
+    public double Quantity => UnitCount * ContractMultiplier;
 
     public Position Position { get; } = new();
     public Position GetPosition() => Position;
@@ -386,22 +384,26 @@ public class SingleTrader : Trader
         }
     }
 
-    private void Buy(double price)
+    private void Buy(double price) => Enter(PositionType.Long, TradeSignals.Buy, price);
+    private void Sell(double price) => Enter(PositionType.Short, TradeSignals.Sell, price);
+
+    private void Enter(PositionType direction, TradeSignals signal, double price)
     {
-        if (Position.Type == PositionType.Short)
-            Flat(price, TradeSignals.Buy);
+        bool reverse = Position.IsOpen && Position.Type != direction;
+        if (reverse)
+            Flat(price, signal);
 
         if (!Position.IsOpen)
-            Position.Open(PositionType.Long, TradeParams, price, CurrentBarIndex);
-    }
-
-    private void Sell(double price)
-    {
-        if (Position.Type == PositionType.Long)
-            Flat(price, TradeSignals.Sell);
-
-        if (!Position.IsOpen)
-            Position.Open(PositionType.Short, TradeParams, price, CurrentBarIndex);
+        {
+            double count = TradeParams.PositionSizing.Resolve(TradeParams, price, TradeHistory.ClosedNetProfit);
+            if (count > 0)
+                Position.Open(direction, TradeParams, price, CurrentBarIndex, count);
+            else
+            {
+                EntryBlock = EntryBlockReason.InsufficientBudget;
+                AppliedCommand = reverse ? TradeSignals.Flat : TradeSignals.Skip;
+            }
+        }
     }
 
     private void TakeProfit(double price)
@@ -418,7 +420,7 @@ public class SingleTrader : Trader
     {
         if (Position.IsOpen)
         {
-            double grossProfit = Position.Close(price, CurrentBarIndex, TradeParams.CalculateCommission(Position.UnitCount));
+            double grossProfit = Position.Close(price, CurrentBarIndex, TradeParams.CalculateCommission(Position.UnitCount, price));
             TradeHistory.Close(CurrentBarIndex, CurrentBar.DateTime, price, exitSignal, grossProfit, Position.ExitCommission);
         }
     }

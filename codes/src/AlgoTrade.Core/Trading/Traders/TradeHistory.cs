@@ -120,6 +120,8 @@ public sealed class TradeHistory : ReadOnlyCollection<TradeRecord>
 #nullable disable
     public TradeRecord OpenTrade { get; private set; }
 
+    public double ClosedNetProfit { get; private set; }
+
     internal TradeHistory() : base(new List<TradeRecord>())
     {
     }
@@ -132,6 +134,7 @@ public sealed class TradeHistory : ReadOnlyCollection<TradeRecord>
     internal void Close(int index, DateTime time, double price, TradeSignals signal, double profit, double commission)
     {
         OpenTrade.Close(index, time, price, signal, profit, commission);
+        ClosedNetProfit += OpenTrade.NetProfit;
         Items.Add(OpenTrade);
         OpenTrade = null;
     }
@@ -139,6 +142,7 @@ public sealed class TradeHistory : ReadOnlyCollection<TradeRecord>
     internal void Reset()
     {
         OpenTrade = null;
+        ClosedNetProfit = 0;
         Items.Clear();
     }
 #nullable restore

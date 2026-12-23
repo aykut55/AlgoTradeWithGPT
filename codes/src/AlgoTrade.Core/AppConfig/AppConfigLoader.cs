@@ -49,7 +49,16 @@ public static partial class AppConfigLoader
         ValidateSelection(multipleMode, multiple);
 
         //Aykut Boorkmark 011 - Grafik, menü, trader sayısı ve strateji ayarlarını oku.
-        var chartSettings = ReadChartSettings(settings);
+        foreach (string key in new[] { "TradeParamsConfig", "StrategyConfig", "ChartConfig", "MarketConfig" })
+        {
+            if (!settings.TryGetProperty(key, out var link) || link.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException($"Missing AppSettings.{key} profile link.");
+        }
+        foreach (string key in new[] { "TradeParams", "StrategyFile", "ChartSettings", "ContractMultipliers" })
+        {
+            if (settings.TryGetProperty(key, out _))
+                throw new InvalidDataException($"AppSettings.{key} has moved to the separate configuration files.");
+        }
         int timeout = 5;
         if (settings.TryGetProperty("MenuTimeoutSeconds", out var seconds) &&
             (seconds.ValueKind != JsonValueKind.Number || !seconds.TryGetInt32(out timeout) || timeout < 0))
@@ -60,92 +69,32 @@ public static partial class AppConfigLoader
             (count.ValueKind != JsonValueKind.Number || !count.TryGetInt32(out singleTraderCount) || singleTraderCount < 1))
             throw new InvalidDataException("AppSettings.SingleTraderCount must be a positive integer.");
 
-        string strategyFile = "";
-        if (settings.TryGetProperty("StrategyFile", out var script))
-        {
-            if (script.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(script.GetString()) ||
-                !string.Equals(Path.GetExtension(script.GetString()), ".csx", StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("AppSettings.StrategyFile must be a .csx file.");
-
-            string directory = new FileInfo(configPath).DirectoryName!;
-            strategyFile = Path.GetFullPath(script.GetString()!, directory);
-        }
-
         var selection = new ReadDataConfig(mode, single, multiple);
         //Aykut Boorkmark 012 - AppConfig nesnesini Program.LoadConfig metoduna döndür.
-        var app = new AppSettings(directories, selection, chartSettings, timeout, ReadRunMode(settings), singleTraderCount, strategyFile)
+        var app = new AppSettings(directories, selection, new ChartSettings(), timeout, ReadRunMode(settings), singleTraderCount)
         {
             ConfigLinks = settings.EnumerateObject()
                 .Where(p => p.Name is "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "ChartConfig")
                 .ToDictionary(p => p.Name, p => p.Value.Clone()).AsReadOnly(),
-            TradeParams = ReadTradeParams(settings, Path.GetFullPath(configPath)),
-            ContractMultipliers = ReadContractMultipliers(settings)
+            TradeParams = ReadTradeParams(settings, Path.GetFullPath(configPath))
         };
         return new AppConfig(LoadProfiles(app, settings, Path.GetFullPath(configPath)));
     }
 
-    private static IReadOnlyDictionary<string, double> ReadContractMultipliers(JsonElement settings)
-    {
-        var multipliers = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-        if (settings.TryGetProperty("ContractMultipliers", out var section))
-        {
-            foreach (var item in section.EnumerateObject())
-            {
-                if (!item.Value.TryGetDouble(out double value) || !double.IsFinite(value) || value <= 0)
-                    throw new InvalidDataException($"Invalid contract multiplier for {item.Name}.");
-
-                multipliers.Add(item.Name, value);
-            }
-        }
-
-        return multipliers;
-    }
-
     private static TradeParams ReadTradeParams(JsonElement settings, string configPath)
     {
-        var parameters = new TradeParams();
-        bool inline = settings.TryGetProperty("TradeParams", out var section);
-        if (settings.TryGetProperty("TradeParamsConfig", out var link))
-        {
-            if (inline || link.ValueKind != JsonValueKind.Object)
-                throw new InvalidDataException("Use a TradeParamsConfig object without inline TradeParams.");
-
-            var profiles = new ProfileFile(link, configPath, "TradeParams");
-            if (!profiles.Selected.TryGetProperty("Params", out var values) || values.ValueKind != JsonValueKind.Object)
-                throw new InvalidDataException($"Selected TradeParams profile requires a Params object in {profiles.FileName}.");
-            section = Overlay(values, profiles.Args, recursive: true);
-        }
-
-        if (section.ValueKind != JsonValueKind.Undefined)
-        {
-            var options = new JsonSerializerOptions();
-            options.Converters.Add(new JsonStringEnumConverter<ExecutionMode>(allowIntegerValues: false));
-            options.Converters.Add(new JsonStringEnumConverter<DayOfWeek>(allowIntegerValues: false));
-            options.Converters.Add(new JsonStringEnumConverter<SlippageMode>(allowIntegerValues: false));
-            options.Converters.Add(new JsonStringEnumConverter<ExitMode>(allowIntegerValues: false));
-            options.Converters.Add(new JsonStringEnumConverter<ProfitBasis>(allowIntegerValues: false));
-            options.Converters.Add(new JsonStringEnumConverter<ExitTriggerMode>(allowIntegerValues: false));
-            foreach (string name in new[] { "StopLoss", "TakeProfit" })
-            {
-                if (section.TryGetProperty(name, out var rule) &&
-                    (rule.ValueKind != JsonValueKind.Object || section.TryGetProperty("Enable" + name, out _) ||
-                     section.TryGetProperty(name + "Percent", out _)))
-                    throw new InvalidDataException($"Use either {name} object or legacy percentage settings.");
-            }
-            parameters = section.Deserialize<TradeParams>(options)
-                ?? throw new InvalidDataException("AppSettings.TradeParams must be an object.");
-
-            if (!section.TryGetProperty("ContractCount", out _) && section.TryGetProperty("Quantity", out var quantity))
-                parameters.ContractCount = quantity.GetDouble();
-        }
-
-        // Profil varsa miktar, sembolün piyasa türü belirlendikten sonra doğrulanır.
-        if (!settings.TryGetProperty("MarketConfig", out _))
-            parameters.Validate();
-        else if (parameters.TradeFilter == null || parameters.TradeFilter.Days == null ||
-                 parameters.StopLoss == null || parameters.TakeProfit == null ||
-                 parameters.TrailingStop == null || parameters.SteppedExit == null)
-            throw new InvalidDataException("TradeParams filter and exit rules cannot be null.");
+        var profiles = new ProfileFile(settings.GetProperty("TradeParamsConfig"), configPath, "TradeParams");
+        if (!profiles.Selected.TryGetProperty("Params", out var values) || values.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException($"Selected TradeParams profile requires a Params object in {profiles.FileName}.");
+        var section = Overlay(values, profiles.Args, recursive: true);
+        var options = new JsonSerializerOptions { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+        options.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+        var parameters = section.Deserialize<TradeParams>(options)
+            ?? throw new InvalidDataException("TradeParamsConfig.Params must be an object.");
+        if (parameters.PositionSizing == null || parameters.TradeFilter == null || parameters.TradeFilter.Days == null ||
+            parameters.StopLoss == null || parameters.TakeProfit == null ||
+            parameters.TrailingStop == null || parameters.SteppedExit == null)
+            throw new InvalidDataException("Position sizing, filters and exit rules cannot be null.");
         return parameters;
     }
 
@@ -164,15 +113,6 @@ public static partial class AppConfigLoader
         }
 
         throw new InvalidDataException("AppSettings.RunMode must be Interactive or Automatic.");
-    }
-
-    private static ChartSettings ReadChartSettings(JsonElement settings)
-    {
-        if (!settings.TryGetProperty("ChartSettings", out var chart))
-            return new ChartSettings();
-
-        var options = chart.Deserialize<ChartSettings>();
-        return ValidateChart(options ?? throw new InvalidDataException("ChartSettings cannot be null."));
     }
 
     private static ChartSettings ValidateChart(ChartSettings options)

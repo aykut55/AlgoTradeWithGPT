@@ -1,0 +1,253 @@
+{
+  "Viop": {
+    "ViopEndex": {
+      "Default": {
+        "ContractCount": 10,
+        "ContractMultiplier": 100,
+        "CommissionPerContract": 20.0
+      },
+      "Overrides": [
+        {
+          "Symbols": [ "VIP-X030-T" ],
+          "ContractCount": 1,
+          "ContractMultiplier": 10
+        },
+        {
+          "Symbols": [ "VIP-X10XB" ],
+          "ContractCount": 1,
+          "ContractMultiplier": 10
+        },
+        {
+          "Symbols": [ "VIP-XLBNK" ],
+          "ContractCount": 1,
+          "ContractMultiplier": 10
+        }
+      ]
+    },
+    "ViopHisse": {
+      "Default": {
+        "ContractCount": 1,
+        "ContractMultiplier": 100,
+        "CommissionPerContract": 20.0
+      },
+      "Overrides": [
+        {
+          "Symbols": [ "VIP-ASELS", "VIP-GARAN", "VIP-AKBNK" ],
+          "ContractCount": 5,
+          "CommissionPerContract": 30.0
+        },
+        {
+          "Symbols": [ "VIP-THYAO", "VIP-PGSUS" ],
+          "ContractCount": 10,
+          "CommissionPerContract": 40.0
+        }
+      ]
+    },
+    "ViopMetal": {
+      "Default": {
+        "ContractCount": 1,
+        "ContractMultiplier": 1,
+        "CommissionPerContract": 20.0
+      },
+      "Overrides": [
+        {
+          "Symbols": [ "ALTIN", "XAUUSD", "XAGUSD" ]
+        }
+      ]
+    },
+    "ViopParite": {
+      "Default": {
+        "ContractCount": 1,
+        "ContractMultiplier": 1,
+        "CommissionPerContract": 20.0
+      },
+      "Overrides": [
+        {
+          "Symbols": [ "USD", "EUR", "USDTRY", "EURTRY", "EURUSD" ]
+        }
+      ]
+    }
+  },
+
+  "Bist": {
+    "BistEndeks": {
+      "Default": {
+        "ShareCount": 1000,
+        "CommissionPerShare": 0.10
+      },
+      "Overrides": [
+        {
+          "Symbols": [ "XU030", "XU050", "XU100" ]
+        }
+      ]
+    },
+    "BistHisse": {
+      "Default": {
+        "ShareCount": 1000,
+        "CommissionPerShare": 0.01
+      },
+      "Overrides": [
+        {
+          "Symbols": [ "THYAO", "GARAN" ]
+        }
+      ]
+    },
+    "BistMetal": {
+      "Default": {
+        "ShareCount": 1000,
+        "CommissionPerShare": 0.10
+      },
+      "Overrides": []
+    },
+    "BistParite": {
+      "Default": {
+        "ShareCount": 1000,
+        "CommissionPerShare": 0.10
+      },
+      "Overrides": []
+    }
+  },
+
+  "Fx": {
+    "FxEndex": {
+      "Default": {
+        "Currency": "USD",
+        "LotCount": 0.01,
+        "LotStep": 0.01,
+        "ContractMultiplier": 1,
+        "CommissionPerLot": 0.0,
+        "CommissionRate": 0.0
+      },
+      "Overrides": []
+    },
+    "FxHisse": {
+      "Default": {
+        "Currency": "USD",
+        "LotCount": 0.01,
+        "LotStep": 0.01,
+        "ContractMultiplier": 1,
+        "CommissionPerLot": 0.0,
+        "CommissionRate": 0.0
+      },
+      "Overrides": []
+    },
+    "FxMetal": {
+      "Default": {
+        "Currency": "USD",
+        "LotCount": 0.01,
+        "LotStep": 0.01,
+        "ContractMultiplier": 1,
+        "CommissionPerLot": 0.0,
+        "CommissionRate": 0.0
+      },
+      "Overrides": [
+        { "Symbols": [ "XAUUSD" ] }
+      ]
+    },
+    "FxParite": {
+      "Default": {
+        "Currency": "USD",
+        "LotCount": 0.01,
+        "LotStep": 0.01,
+        "ContractMultiplier": 1,
+        "CommissionPerLot": 0.0,
+        "CommissionRate": 0.0
+      },
+      "Overrides": [
+        { "Symbols": [ "EURUSD", "GBPUSD" ] },
+        { "Symbols": [ "USDTRY" ], "Currency": "TRY" }
+      ]
+    },
+    "FxCrypto": {
+      "Default": {
+        "Currency": "USD",
+        "LotCount": 0.01,
+        "LotStep": 0.01,
+        "ContractMultiplier": 1,
+        "CommissionPerLot": 0.0,
+        "CommissionRate": 0.0
+      },
+      "Overrides": []
+    }
+  },
+
+  "Crypto": {
+    "Crypto": {
+      "Default": {
+        "Currency": "USDT",
+        "LotCount": 0.01,
+        "LotStep": 0.01,
+        "ContractMultiplier": 1,
+        "CommissionPerLot": 0.0,
+        "CommissionRate": 0.0
+      },
+      "Overrides": []
+    }
+  },
+
+  "Opsiyon": {
+    "OpsiyonEndex": {
+      "Default": {
+        "ContractCount": 1,
+        "ContractMultiplier": 1,
+        "CommissionPerContract": 20.0
+      },
+      "Overrides": []
+    },
+    "OpsiyonHisse": {
+      "Default": {
+        "ContractCount": 1,
+        "ContractMultiplier": 1,
+        "CommissionPerContract": 20.0
+      },
+      "Overrides": []
+    },
+    "OpsiyonMetal": {
+      "Default": {
+        "ContractCount": 1,
+        "ContractMultiplier": 1,
+        "CommissionPerContract": 20.0
+      },
+      "Overrides": []
+    },
+    "OpsiyonParite": {
+      "Default": {
+        "ContractCount": 1,
+        "ContractMultiplier": 1,
+        "CommissionPerContract": 20.0
+      },
+      "Overrides": []
+    }
+  },
+
+  "Varant": {
+    "VarantEndex": {
+      "Default": {
+        "ShareCount": 1000,
+        "CommissionPerShare": 0.08
+      },
+      "Overrides": []
+    },
+    "VarantHisse": {
+      "Default": {
+        "ShareCount": 1000,
+        "CommissionPerShare": 0.08
+      },
+      "Overrides": []
+    },
+    "VarantMetal": {
+      "Default": {
+        "ShareCount": 1000,
+        "CommissionPerShare": 0.08
+      },
+      "Overrides": []
+    },
+    "VarantParite": {
+      "Default": {
+        "ShareCount": 1000,
+        "CommissionPerShare": 0.08
+      },
+      "Overrides": []
+    }
+  }
+}

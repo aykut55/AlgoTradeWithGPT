@@ -1,4 +1,5 @@
 using AlgoTrade.Core.Trading.Strategies;
+using System.Runtime.InteropServices;
 
 namespace AlgoTrade.Core.Trading.Traders;
 
@@ -118,7 +119,7 @@ public sealed partial class TraderLists
         if (i != BarCount || _bars.Count != i + 1)
             throw new InvalidOperationException($"Start bar {trader.CurrentBarIndex} before completing it.");
 
-        var bar = _bars[i];
+        ref var bar = ref CollectionsMarshal.AsSpan(_bars)[i];
         var command = trader.LastSignal;
         bar.StrategyCommand = (byte)trader.StrategySignal;
         bar.AppliedCommand = (byte)trader.AppliedCommand;
@@ -143,7 +144,6 @@ public sealed partial class TraderLists
         else if (bar.ProfitPoints < 0)
             bar.Losses++;
 
-        _bars[i] = bar;
         BarCount++;
     }
 
@@ -167,8 +167,8 @@ public sealed partial class TraderLists
     }
 
     // Dışarıda veri indeksi, ortak kayıtlarda yalnızca işlenen aralığın sırası kullanılır.
-    private Bar BarAt(int barIndex) => _bars[barIndex - FirstBarIndex];
-    private Execution BeforeState(int i) => _executions[BarAt(i).BeforeStateIndex];
+    private ref readonly Bar BarAt(int barIndex) => ref CollectionsMarshal.AsSpan(_bars)[barIndex - FirstBarIndex];
+    private ref readonly Execution BeforeState(int i) => ref CollectionsMarshal.AsSpan(_executions)[BarAt(i).BeforeStateIndex];
 
     private void RecordExecution(SingleTrader trader, double exitCommission)
     {
@@ -231,7 +231,7 @@ public sealed partial class TraderLists
         _executions.Add(state);
     }
 
-    private Execution State(int i) => _executions[BarAt(i).StateIndex];
+    private ref readonly Execution State(int i) => ref CollectionsMarshal.AsSpan(_executions)[BarAt(i).StateIndex];
     private bool Changed(int i) => State(i).BarIndex == i;
     private static double Percent(double value, double basis) => basis == 0 ? 0 : 100 * value / basis;
 

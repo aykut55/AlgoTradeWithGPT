@@ -2,7 +2,7 @@ namespace AlgoTrade.Core.Trading.Traders;
 
 public enum EntryBlockReason : byte
 {
-    None, Day, Time, LongDisabled, ShortDisabled, Strategy, EndOfSession
+    None, Day, Time, LongDisabled, ShortDisabled, Strategy, EndOfSession, InsufficientBudget
 }
 
 public sealed record TradeFilter

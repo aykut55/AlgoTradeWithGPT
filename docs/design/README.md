@@ -71,7 +71,7 @@ flowchart LR
 
 Her bağlantıda `File` ana JSON'a göre çözülür. `TradeParamsConfig.Id`, `TradeParams` dizisinde aynı sayısal `Id` değerini taşıyan kaydın `Params` alanını seçer. Dizi sırası önemli değildir. Profil 0 tüm seçili semboller için ortaktır. Örneğin `Args` içine `{"StopLoss":{"Value":3}}` yazıldığında diğer StopLoss alanları korunur. Piyasa ayarları bu ortak parametrelerden sonra uygulanır.
 
-MarketConfig.json dosyasının başındaki Viop düğümü ViopEndex, ViopHisse, ViopMetal ve ViopParite bölümlerini içerir. Diğer ana gruplar Bist, Fx, Crypto, Opsiyon ve Varant olarak sıralanır. Opsiyon ve Varant, Viop ile aynı dört alt türü kullanır. Endex, Hisse, Metal ve Parite adlarının önüne grup adı gelir. Örneğin OpsiyonHisse ve VarantEndex için tam sembol kodları ilgili Overrides grubunda tanımlanır. Liste boşsa açık MarketId ile Default seçilebilir. Markets eski profil kimliklerini destekler. MarketType, [işlem birimini](Trader.md#işlem-parametreleri) belirler.
+MarketConfig.json dosyasının başındaki Viop düğümü ViopEndex, ViopHisse, ViopMetal ve ViopParite bölümlerini içerir. Diğer ana gruplar Bist, Fx, Crypto, Opsiyon ve Varant olarak sıralanır. Opsiyon ve Varant, Viop ile aynı dört alt türü kullanır. Endex, Hisse, Metal ve Parite adlarının önüne grup adı gelir. Örneğin OpsiyonHisse ve VarantEndex için tam sembol kodları ilgili Overrides grubunda tanımlanır. Liste boşsa açık MarketId ile Default seçilebilir. MarketType, [işlem birimini](Trader.md#işlem-parametreleri) belirler.
 
 MarketConfig.Id değeri Auto olduğunda beş okuma modu da sembolü kullanır. Örneğin tekli seçimde `{"Symbol":"VIP-X030-T","Period":"05"}` yeterlidir. Çoklu seçimde her sembol bağımsız çözümlenir.
 
@@ -87,19 +87,21 @@ VIP- ve F_ önekleri VİOP seçer. Program piyasayı Overrides gruplarındaki Sy
 
 Viop altında her piyasanın Default bölümünde ContractCount, ContractMultiplier ve CommissionPerContract bulunur. Overrides listesinde Symbols ile grup tanımlanır. Yalnızca değişen alanlar yazılır. Sadece Symbols içeren gruplar tüm ayarları Default bölümünden alır. ViopEndex altında Symbols tam seri adlarını kullanır. VIP-X030-T, VIP-X10XB ve VIP-XLBNK ayrı gruplarda 1 kontrat ve 10 çarpan kullanır. VIP-X030 aynı dayanak üzerinden ViopEndex olarak tanınır. Tam adı Symbols içinde yoksa ViopEndex.Default kullanılır. Komisyon Default üzerinden 20 TL gelir. ViopHisse de tam adla eşleşir. Aynı sembol bir piyasa ailesinde iki grupta olamaz. Konsolda Settings satırı eşleşen grubun sembollerini veya Default değerini gösterir.
 
-Markets altındaki diğer piyasalarda QuantityProfiles miktar seçeneklerini tanımlar. Her piyasa QuantityProfile ve QuantityId ile varsayılan miktarı seçer. Öncelik sırası sembolün QuantityId değeri, MarketConfig.Args.QuantityId ve piyasanın QuantityId değeridir. Miktar ve komisyon kimlikleri birbirinden bağımsızdır. Bist ve Viop ana bölümlerinde miktar ve komisyon doğrudan Default içine yazılır. Örneğin BistHisse.Overrides içinde iki payın miktarını birlikte değiştirmek için aşağıdaki kayıt kullanılabilir. Komisyon Default üzerinden gelir.
+Tüm piyasalarda miktar ve birim komisyon Default bölümüne yazılır. Örneğin BistHisse.Overrides içinde iki payın miktarını birlikte değiştirmek için aşağıdaki kayıt kullanılabilir. Komisyon Default üzerinden gelir.
 
 ```json
 { "Symbols": ["THYAO", "GARAN"], "ShareCount": 500 }
 ```
 
-Markets altındaki CommissionProfile ortak tarifenin adıdır. CommissionId o tarifedeki kaydı seçer. Seçim önceliği sembolün CommissionId değeri, MarketConfig.Args.CommissionId ve piyasanın varsayılan CommissionId değeri şeklindedir. MarketConfig.Args içinde doğrudan CommissionMultiplier veya CommissionPerOrder verilirse tüm sembollerde o ücret uygulanır. Konsolda Fee Profile, Commission Id ve birim başına ücret gösterilir.
+FX ve kripto için Currency, LotStep, CommissionPerLot ve CommissionRate aynı bölümden okunur. XAUUSD, FxMetal grubuna tanımlıdır. Fiyat verisi ve aracı kuruma özgü çarpan ile masraflar ayrıca sağlanmalıdır.
 
 Strateji ve grafik profillerini ilgili bağlantının Id alanı seçer. Ana dosyadaki `Args` aynı adlı profil alanlarını tüm seçili semboller için geçersiz kılar. Örneğin `StrategyConfig.Args` içine `{"FastEmaPeriod": 12}` yazmak yalnızca hızlı EMA periyodunu değiştirir. Boş nesne profil değerlerini korur.
 
 Konsol, CSV taraması tamamlandığında ve ilk dosyanın üst bilgisi okunmadan önce ayar özetini bir kez yazar. Doğrudan dosya yolu verilen SingleData modunda tarama yapılmaz. Özet doğrudan dosya okunmadan önce yazılır. Bağlantılardaki Id ve Args girdileri ile her sembol için uygulanan değerler ayrı gösterilir.
 
-Her seçili sembol için ayrı ayarlar hazırlanır. `AppSettings.ForSymbol(symbol)` etkin sembolün profilini verir. Eski tek dosyalı yapı da desteklenir.
+Her seçili sembol için ayrı ayarlar hazırlanır. `AppSettings.ForSymbol(symbol)` etkin sembolün profilini verir. AppConfig.json dört profil bağlantısını içerir. Eski gömülü ayarlar ve kimlikli miktar/komisyon tabloları kaldırılmıştır.
+
+CSV okuyucu paralel olarak en fazla 8.192 satırlık blokları işler. Alanları metin dilimleriyle ayrıştırır. Geçerli barları dosya sırasında biriktirir ve yalnızca kimlik sırası bozulmuşsa sıralar. Filtreler bu aşamadan sonra uygulanır.
 
 ## Merkezi ayarlar ve verinin tekrar kullanımı
 

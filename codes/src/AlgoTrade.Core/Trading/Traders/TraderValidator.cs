@@ -1,4 +1,5 @@
 using AlgoTrade.Core.Logging;
+using AlgoTrade.Core.Trading.Strategies;
 
 namespace AlgoTrade.Core.Trading.Traders;
 
@@ -149,18 +150,20 @@ public sealed class TraderValidator
         var lists = _trader.Lists;
         int last = lists.LastBarIndex;
         double gross = 0;
+        double realizedNet = 0;
         double commission = 0;
 
         foreach (var trade in history)
         {
-            CheckTrade(trade);
+            CheckTrade(trade, realizedNet);
+            realizedNet += trade.NetProfit;
             gross += trade.GrossProfit;
             commission += trade.Commission;
         }
 
         if (history.OpenTrade != null)
         {
-            CheckTrade(history.OpenTrade);
+            CheckTrade(history.OpenTrade, realizedNet);
             commission += history.OpenTrade.EntryCommission;
         }
 
@@ -170,14 +173,36 @@ public sealed class TraderValidator
         Check(last, "Position.UnrealizedProfit", _trader.Position.UnrealizedProfit, lists.GrossUnrealizedProfitAmountList[last]);
     }
 
-    private void CheckTrade(TradeRecord trade)
+    private void CheckTrade(TradeRecord trade, double realizedNet)
     {
         var lists = _trader.Lists;
         int entry = trade.EntryBarIndex;
         int end = trade.IsOpen ? lists.LastBarIndex : trade.ExitBarIndex;
-        double fee = _trader.TradeParams.CommissionPerOrder ?? trade.UnitCount * _trader.TradeParams.CommissionMultiplier;
+        var settings = _trader.TradeParams;
+        double Fee(double price) => (settings.CommissionPerOrder ?? trade.UnitCount * settings.CommissionMultiplier)
+            + Math.Abs(price) * trade.Quantity * settings.CommissionRate;
+        double fee = Fee(trade.EntryPrice);
+        if (settings.ExecutionMode == ExecutionMode.NextBarOpen)
+        {
+            var command = trade.Direction == PositionType.Long ? TradeSignals.Buy : TradeSignals.Sell;
+            Check(entry, "PriorEntrySignal", (int)command, entry > lists.FirstBarIndex
+                ? (int)lists.EffectiveCommandList[entry - 1] : -1);
+        }
         Check(entry, "Unit", (int)_trader.Unit, (int)trade.Unit);
-        Check(entry, "UnitCount", _trader.UnitCount, trade.UnitCount);
+        if (settings.PositionSizing.Mode == SizingMode.Fixed)
+            Check(entry, "UnitCount", settings.UnitCount, trade.UnitCount);
+        else
+        {
+            double capital = settings.InitialCapital +
+                (settings.PositionSizing.Mode == SizingMode.EquityPercent ? realizedNet : 0);
+            double budget = capital * settings.PositionSizing.Percent / 100;
+            double step = trade.Unit == TradeUnit.Lot ? settings.LotStep : 1;
+            double used = Math.Abs(trade.EntryPrice) * trade.Quantity + fee;
+            double extra = Math.Abs(trade.EntryPrice) * trade.ContractMultiplier * step * (1 + settings.CommissionRate)
+                + (settings.CommissionPerOrder.HasValue ? 0 : step * settings.CommissionMultiplier);
+            Check(entry, "SizingStep", Math.Round(trade.UnitCount / step), trade.UnitCount / step);
+            Check(entry, "SizingBudget", 1, used <= budget + 1e-8 && used + extra >= budget - 1e-8 ? 1 : 0);
+        }
         Check(entry, "ContractMultiplier", _trader.TradeParams.ContractMultiplier, trade.ContractMultiplier);
         Check(entry, "EntryPrice", ExpectedPrice(entry, trade.Direction == PositionType.Long), trade.EntryPrice);
         if (trade.ExitBarIndex != entry)
@@ -195,6 +220,9 @@ public sealed class TraderValidator
             if (trade.AutomaticExit is { } exit)
             {
                 int i = exit.SignalBar;
+                int delay = settings.ExecutionMode == ExecutionMode.NextBarOpen &&
+                    exit.Trigger == ExitTriggerMode.Close && !trade.AtSessionClose ? 1 : 0;
+                Check(end, "ExitSignalBar", i + delay, end);
                 bool stop = exit.Kind != ExitKind.TakeProfit;
                 var bar = _trader.Data.Bars[i];
                 double? level = exit.Kind switch
@@ -219,11 +247,12 @@ public sealed class TraderValidator
             Check(end, "ExitPrice", ExpectedPrice(end, trade.Direction == PositionType.Short, reference), trade.ExitPrice);
             if (trade.TradeId >= _trader.TradeHistory.Count || _trader.TradeHistory[trade.TradeId].ExitBarIndex != end)
                 Check(end, "ExitExecution", trade.ExitPrice, lists.ExecutionPriceList[end]);
-            Check(end, "ExitCommission", fee, trade.ExitCommission);
+            double exitFee = Fee(trade.ExitPrice);
+            Check(end, "ExitCommission", exitFee, trade.ExitCommission);
             Check(end, "GrossProfit", profit, trade.GrossProfit);
-            Check(end, "NetProfit", profit - 2 * fee, trade.NetProfit);
+            Check(end, "NetProfit", profit - (fee + exitFee), trade.NetProfit);
             double grossPoints = profit / trade.Quantity;
-            double netPoints = (profit - 2 * fee) / trade.Quantity;
+            double netPoints = (profit - (fee + exitFee)) / trade.Quantity;
             Check(end, "Trade.GrossPoints", grossPoints, trade.GrossProfitPoints);
             Check(end, "Trade.NetPoints", netPoints, trade.NetProfitPoints);
             Check(end, "Trade.Gross%", Percent(grossPoints, trade.EntryPrice), trade.GrossProfitPercent);

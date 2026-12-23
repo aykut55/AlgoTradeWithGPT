@@ -34,18 +34,7 @@ public sealed record AppSettings(
     }
 
     public TradeParams TradeParams { get; init; } = new();
-    public IReadOnlyDictionary<string, double> ContractMultipliers { get; init; } = new Dictionary<string, double>();
-
-    public TradeParams CreateTradeParams(string symbol)
-    {
-        var profile = ForSymbol(symbol);
-        var parameters = profile.TradeParams.Copy();
-        if (profile.ContractMultipliers.TryGetValue(symbol, out double multiplier) ||
-            profile.ContractMultipliers.TryGetValue(SymbolKey(symbol), out multiplier))
-            parameters.ContractMultiplier = multiplier;
-
-        return parameters;
-    }
+    public TradeParams CreateTradeParams(string symbol) => ForSymbol(symbol).TradeParams.Copy();
 }
 
 public enum RunMode

@@ -1,0 +1,15 @@
+{
+  "Charts": [
+    {
+      "Id": "LightweightCharts",
+      "OpenBrowser": 1,
+      "ShowWatermark": 0
+    },
+    {
+      "Id": "DearImGuiBundleDataPlotter"
+    },
+    {
+      "Id": "DearPyGuiDataPlotter"
+    }
+  ]
+}

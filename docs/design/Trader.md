@@ -130,7 +130,7 @@ Aynı yönetici üzerinde ikinci bir eş zamanlı koşum reddedilir. Kayıt değ
 
 ## İşlem parametreleri
 
-AppSettings.TradeParams her koşumun başlangıç ayarlarını tutar. AppConfig.json içindeki TradeParamsConfig.Id ile TradeParamsConfig.json dosyasındaki profil seçilir. Params alanına bağlantıdaki Args uygulanır. Aynı anda eski TradeParams bölümü ve yeni bağlantı verilemez. İkisi de yoksa sınıf varsayılanları kullanılır. RunSingleTrader içinde her trader için ayrı kopya oluşturulur. Örneğin yalnızca ilk trader için miktar şöyle değiştirilebilir.
+AppSettings.TradeParams her koşumun başlangıç ayarlarını tutar. AppConfig.json içindeki TradeParamsConfig.Id ile TradeParamsConfig.json dosyasındaki profil seçilir. Params alanına bağlantıdaki Args uygulanır. Dört profil bağlantısı zorunludur. RunSingleTrader içinde her trader için ayrı kopya oluşturulur. Örneğin yalnızca ilk trader için miktar şöyle değiştirilebilir.
 
 ```csharp
 var tradeParams = algoTrader.Settings.CreateTradeParams(algoTrader.SymbolName);
@@ -142,19 +142,25 @@ trader.SetTradeParams(tradeParams);
 
 Ayarlar yüklenirken ve SetTradeParams çağrılırken doğrulanır. SingleTrader.Reset() parametreleri korur. Sonraki koşumda ayarlardan yeni bir kopya alınır. Configure kaydında miktar ve gerçekleşme zamanı seçimi görünür.
 
-- SingleTrader.QuantityProfile ve QuantityId seçilen miktar kaydını gösterir. MarketConfig.json içindeki BistHisse profili adet, Viop profili kontrat, Lot profili kesirli lot miktarlarını tutar. Opsiyon türleri kontrat, Varant ve Bist türleri adet kullanır. Endex, Hisse, Metal ve Parite için ayrı Default ve Overrides tanımları vardır. BistEndeks için 1.000 adet ve birim başına 0,10 TL, BistHisse için 1.000 adet ve birim başına 0,01 TL tanımlıdır. Kimlik 0 varsayılan olarak 1.000 adet, 1 kontrat veya 0,01 lot seçer. Miktar profili tanımlıysa ilgili TradeParams miktar alanı profil değerini alır. Miktar profili bulunmayan eski yapı doğrudan miktar alanlarını kullanır.
+- İşlem miktarı ve komisyon MarketConfig.json içindeki Default ve Overrides üzerinden seçilir. BistHisse varsayılanı 1.000 adet ve adet başına 0,01 TL’dir.
 - InitialCapital başlangıç sermayesidir. SingleTrader.MarketGroup ve MarketType seçilen piyasa grubunu ve türünü gösterir. Unit işlem birimi, UnitCount emir miktarıdır. Quantity = UnitCount × ContractMultiplier. Sermaye, miktar ve çarpan pozitif olmalıdır.
-- VİOP ve Opsiyon türleri için ContractCount, BIST hisse, endeks, varant, metal ve parite için ShareCount tam sayıdır. FX ve kriptoda LotCount kesirli olabilir. Kontrol etkin birim için yapılır. Lot adımı ve asgari lot kısıtı tanımlanmamıştır.
+- VİOP ve Opsiyon türleri için ContractCount, BIST hisse, endeks, varant, metal ve parite için ShareCount tam sayıdır. FX ve kriptoda LotCount kesirli olabilir. Kontrol etkin birim için yapılır. Lot miktarı pozitif bir LotStep katı olmalıdır.
 - SingleTrader üzerindeki ContractCount, ShareCount ve LotCount alanlarından yalnızca etkin olanı emir miktarını gösterir. Diğer ikisi sıfırdır. TradeParams üç girdiyi de korur. Position açılışta birim ve miktarı kaydeder. TradeRecord kapanıştan sonra bu bilgiyi saklar.
 - EnableLong ve EnableShort yön izinleridir. StopLoss.Enabled ve TakeProfit.Enabled otomatik çıkışları bağımsız yönetir.
-- CommissionPerOrder her gerçekleşen işlem bacağında sabit ücrettir. MarketConfig.json içinde Markets altındaki piyasalar CommissionProfile ve CommissionId ile ortak tarifeden bir ücret seçer. AppConfig.json okuma bölümündeki sembole özel CommissionId varsa piyasa varsayılanını değiştirir. CommissionPerShare, CommissionPerContract veya CommissionPerLot tutarı işlem birimiyle eşleşmelidir. Seçilen değer CommissionMultiplier alanına aktarılır. Bist ve Viop ana düğümlerinde kontrat başına komisyon doğrudan CommissionPerContract alanından gelir. Fiyat çarpanı komisyona uygulanmaz. 1.000 adet için tek yönlü komisyonu 1.000’e bölerek CommissionPerShare alanına yazın. Örneğin 100 TL için 0.10 kullanılır. Yeni bir profil eklemek için benzersiz bir Id verip ilgili sembolün CommissionId değerini güncelleyin. CommissionMultiplier birim başına sabit komisyondur. Piyasa profilinde bu iki alandan biri seçilir. MarketConfig.Args ile yöntem değiştirilebilir. Slippage değeri Fixed modunda fiyat birimidir, Percentage modunda yüzde olarak okunur.
+- Bir bacağın ücreti birim sayısı ile birim ücretin çarpımına işlem tutarı üzerinden alınan komisyonun eklenmesiyle hesaplanır. Giriş ve çıkış ayrı fiyatlarla hesaplanır. Net hedeflerde çıkış komisyonu hedef fiyata bağlıdır.
 - ExecutionMode için NextBarOpen sonraki barın açılışını, CurrentBarClose mevcut barın kapanışını ifade eder. Varsayılan NextBarOpen değeridir.
+
+### Pozisyon büyüklüğü
+
+TradeParamsConfig.json içindeki Params.PositionSizing.Mode varsayılan olarak Fixed değerini kullanır. Bu mod piyasa miktarını korur. InitialCapitalPercent başlangıç sermayesinin, EquityPercent ise önceki işlemlerin net sonucu dahil güncel sermayenin Percent kadarını girişe ayırır. Percent sıfırdan büyük ve en fazla 100 olmalıdır.
+
+Ters sinyalde önce eski pozisyon kapatılır. Yeni miktar gerçekleşme fiyatı, çarpan ve giriş komisyonuyla hesaplanır. Hisse ve kontratlar tam sayıya, lotlar LotStep katına aşağı yuvarlanır. Bütçe tek adımı karşılamazsa giriş InsufficientBudget gerekçesiyle engellenir. Yüzdeler nominal pozisyon tutarına uygulanır. Vadeli işlem teminatı veya kaldıraç modellenmez. Fixed ve InitialCapitalPercent bakiye azaldığında kendiliğinden küçülmez.
 
 ### Otomatik kâr al ve zarar kes
 
 [TakeProfitStopLoss](../../codes/src/AlgoTrade.Core/Trading/Traders/TakeProfitStopLoss.cs) her SingleTrader için ayrıdır. Seviyeler gerçekleşen girişte hesaplanır. Kapanış, Reset ve Init sırasında temizlenir. Ters işlemde yeni giriş için yeniden hesaplanır. Strateji her barda bir kez çalışır. StrategySignal ham karardır. Otomatik çıkış varsa LastSignal ve sinyal sayaçlarında bu çıkış önceliklidir. Aynı barda yeni pozisyon sinyali üretilmez. Stratejinin açıkça gönderdiği StopLoss ve TakeProfit komutları otomatik kurallar kapalıyken de çalışır.
 
-AppSettings.TradeParams içinde StopLoss ve TakeProfit ayrı ExitRule nesneleridir. Enabled, Mode, Basis ve pozitif Value kullanılır. Eski EnableStopLoss, StopLossPercent, EnableTakeProfit, TakeProfitPercent alanları da okunur. Aynı kural için iki biçim birlikte kullanılamaz.
+AppSettings.TradeParams içinde StopLoss ve TakeProfit ayrı ExitRule nesneleridir. Enabled, Mode, Basis ve pozitif Value kullanılır.
 
 | Mode | Value anlamı |
 |---|---|
@@ -214,11 +220,11 @@ Bu örnek manuel kurulum içindir. Program varsayılan olarak JSON ayarlarını 
 
 ### Sözleşme çarpanı
 
-Fx ve Crypto için LotCount varsayılanı 0,01, ContractMultiplier 1 ve CommissionPerLot 0 olarak ayarlanmıştır. Miktar lot ile çarpanın çarpımıdır. Komisyon lot sayısı üzerinden hesaplanır. Bu gruplarda para birimi belirtilmemiştir.
+Fx ve Crypto için LotCount ve LotStep varsayılanı 0,01, ContractMultiplier 1, CommissionPerLot ve CommissionRate 0 olarak tanımlıdır. CommissionRate ondalık orandır. Örneğin 0,001 işlem tutarının binde biridir. USDTRY için TRY, diğer mevcut FX tanımları için USD, kripto için USDT kullanılır. Sermaye ve ücretler seçili para birimindedir. Otomatik kur dönüşümü, fonlama ve gecelik taşıma gideri hesaplanmaz. Çarpan ve ücretler örnek başlangıç ayarlarıdır.
 
 Bist, Viop, Fx, Crypto, Opsiyon ve Varant ana düğümlerinde önce Default, ardından eşleşen Overrides grubu, son olarak MarketConfig.Args içindeki doğrudan değerler uygulanır. ViopHisse içinde VIP-ASELS, VIP-GARAN ve VIP-AKBNK için 5 kontrat ve kontrat başına 30 TL, VIP-THYAO ve VIP-PGSUS için 10 kontrat ve kontrat başına 40 TL uygulanır. İki grup da 100 çarpanını Default üzerinden alır. ViopHisse ve ViopEndex tam sembol adıyla eşleşir. CSV üst bilgisindeki VIP' bölümünden sonraki VIP- öneki ve seri ekleri korunur. ViopMetal ve ViopParite dayanak ile eşleşir. Bu gruplarda F_ ile başlayan sözleşmelerde sondaki dört vade rakamı atılır. Her sembolün işlem ayarları bağımsız kopyalanır.
 
-CreateTradeParams, CSV üst bilgisindeki GrafikSembol ile seçilen piyasa profilini bulur. Ortak TradeParams değerlerinin kopyasına piyasa ayarları uygulanır. MarketConfig.Args.ContractMultiplier varsa önceliklidir. Aksi halde profilin ContractMultipliers tablosunda sembol aranır. Eşleşme yoksa piyasanın ContractMultiplier değeri, o da yoksa TradeParams.ContractMultiplier kullanılır. Varsayılan değer 1 olur. VİOP endeks örneğinde VIP'VIP-X030-T için 10 girilmiştir. Bu değer veri döneminin tamamında sabittir. PyramidingEnabled ilerideki işlem kuralları için saklanır.
+CreateTradeParams etkin sembolün çözümlenmiş profilini kopyalar. Örneğin VIP'VIP-X030-T için fiyat çarpanı 10 olarak kalır.
 
 ### Kayma
 

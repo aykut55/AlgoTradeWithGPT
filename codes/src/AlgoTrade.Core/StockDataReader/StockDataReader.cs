@@ -124,37 +124,56 @@ namespace AlgoTrade.Core.StockDataReader
             if (!File.Exists(filePath))
                 throw new FileNotFoundException("The specified data file was not found.", filePath);
 
-            var culture = new CultureInfo("tr-TR");
-            var bag = new ConcurrentBag<StockData>();
-            int processedCount = 0;
-
-            File.ReadLines(filePath)
-                .AsParallel()
-                .Where(line => !string.IsNullOrWhiteSpace(line) && !line.TrimStart().StartsWith('#') && !line.TrimStart().StartsWith("Id"))
-                .ForAll(line =>
+            var culture = CultureInfo.GetCultureInfo("tr-TR");
+            int.TryParse(_metaData.GetValueOrDefault("BarCount"), out int declared);
+            int capacity = (int)Math.Clamp(declared, 0L, new FileInfo(filePath).Length / 20);
+            var sorted = new List<StockData>(capacity);
+            bool unordered = false;
+            // Yalnızca bir blok bellekte tutulur. İşçiler sonuçları satır sırasıyla ayrı hücrelere yazar.
+            int block = Math.Clamp(capacity, 128, 8192);
+            var lines = new string[block];
+            var bars = new StockData[block];
+            var valid = new bool[block];
+            using var reader = new StreamReader(filePath);
+            int count = 0;
+            while (reader.ReadLine() is string line)
+            {
+                var text = line.AsSpan().TrimStart();
+                if (text.IsEmpty || text[0] == '#' || text.StartsWith("Id"))
+                    continue;
+                lines[count++] = line;
+                if (count == block)
                 {
-                    var parts = line.Split(';').Select(p => p.Trim()).Where(p => !string.IsNullOrEmpty(p)).ToArray();
-                    if (parts.Length < 8)
-                        return;
+                    AppendBlock(count);
+                    count = 0;
+                }
+            }
+            if (count > 0)
+                AppendBlock(count);
 
-                    try
-                    {
-                        //Aykut Boorkmark 052 - Her geçerli satırı StockData nesnesine dönüştür.
-                        bag.Add(CreateStockData(parts, culture));
-                        var count = Interlocked.Increment(ref processedCount);
-                        if (count % 1000 == 0)
-                            //Aykut Boorkmark 054 - Her 1000 kayıtta ilerleme bildir.
-                            OnProgress?.Invoke(this, count, false);
-                    }
-                    catch (FormatException)
-                    {
-                        // Skip malformed lines
-                    }
+            void AppendBlock(int length)
+            {
+                Parallel.For(0, length, i =>
+                {
+                    //Aykut Boorkmark 052 - Her geçerli satırı StockData nesnesine dönüştür.
+                    valid[i] = TryReadBar(lines[i], culture, out bars[i]);
                 });
+                for (int i = 0; i < length; i++)
+                {
+                    if (!valid[i])
+                        continue;
+                    if (sorted.Count > 0 && bars[i].Id < sorted[^1].Id)
+                        unordered = true;
+                    sorted.Add(bars[i]);
+                    //Aykut Boorkmark 054 - Her 1000 kayıtta ilerleme bildir.
+                    if (sorted.Count % 1000 == 0)
+                        OnProgress?.Invoke(this, sorted.Count, false);
+                }
+            }
 
-            var sorted = bag.ToList();
-            //Aykut Boorkmark 056 - Barları sırala ve filtreyi uygula.
-            sorted.Sort((x, y) => x.Id.CompareTo(y.Id));
+            //Aykut Boorkmark 056 - Sıralı dosyalarda ikinci bir sıralamaya gerek yoktur.
+            if (unordered)
+                sorted.Sort((x, y) => x.Id.CompareTo(y.Id));
 
             var filtered = ApplyFilter(sorted, mode, n1, n2, dt1, dt2);
             _data = filtered;
@@ -313,39 +332,42 @@ namespace AlgoTrade.Core.StockDataReader
         }
 
         //Aykut Boorkmark 053 - CSV alanlarından bir bar oluştur.
-        private static StockData CreateStockData(string[] parts, CultureInfo culture)
+        private static bool TryReadBar(ReadOnlySpan<char> line, CultureInfo culture, out StockData bar)
         {
-            var dateTimePart = parts[1];
-
-            if (parts.Length >= 9 && parts[1].Length == 10 && parts[2].Contains(':'))
+            bar = default;
+            Span<Range> fields = stackalloc Range[10];
+            int n = line.Split(fields, ';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            bool separate = n >= 9 && line[fields[1]].Length == 10 && line[fields[2]].Contains(':');
+            int k = separate ? 3 : 2;
+            var inv = CultureInfo.InvariantCulture;
+            var format = separate ? "yyyy.MM.dd;HH:mm:ss" : "yyyy.MM.dd HH:mm:ss";
+            scoped ReadOnlySpan<char> stamp = n < 8 ? default : line[fields[1].Start..fields[k - 1].End];
+            Span<char> joined = stackalloc char[19];
+            if (separate && stamp.Length != 19 && line[fields[2]].Length == 8)
             {
-                dateTimePart = $"{parts[1]} {parts[2]}";
-                var newParts = new string[parts.Length - 1];
-                newParts[0] = parts[0];
-                newParts[1] = dateTimePart;
-                Array.Copy(parts, 3, newParts, 2, parts.Length - 3);
-                parts = newParts;
+                line[fields[1]].CopyTo(joined);
+                joined[10] = ';';
+                line[fields[2]].CopyTo(joined[11..]);
+                stamp = joined;
             }
-            else if (dateTimePart.Contains(';'))
+            bool success = false;
+            if (n >= k + 6 && int.TryParse(line[fields[0]], out int id) &&
+                DateTime.TryParseExact(stamp, format, inv, DateTimeStyles.None, out var time) &&
+                double.TryParse(line[fields[k]], inv, out double open) &&
+                double.TryParse(line[fields[k + 1]], inv, out double high) &&
+                double.TryParse(line[fields[k + 2]], inv, out double low) &&
+                double.TryParse(line[fields[k + 3]], inv, out double close) &&
+                long.TryParse(line[fields[k + 4]], NumberStyles.Any, culture, out long volume) &&
+                long.TryParse(line[fields[k + 5]], NumberStyles.Any, culture, out long size))
             {
-                dateTimePart = dateTimePart.Replace(";", " ");
+                bar = new StockData
+                {
+                    Id = id, DateTime = time, Date = time.Date, Time = time.TimeOfDay,
+                    Open = open, High = high, Low = low, Close = close, Volume = volume, Size = size
+                };
+                success = true;
             }
-
-            var dateTime = DateTime.ParseExact(dateTimePart, "yyyy.MM.dd HH:mm:ss", CultureInfo.InvariantCulture);
-
-            return new StockData
-            {
-                Id = int.Parse(parts[0]),
-                DateTime = dateTime,
-                Date = dateTime.Date,
-                Time = dateTime.TimeOfDay,
-                Open = double.Parse(parts[2], CultureInfo.InvariantCulture),
-                High = double.Parse(parts[3], CultureInfo.InvariantCulture),
-                Low = double.Parse(parts[4], CultureInfo.InvariantCulture),
-                Close = double.Parse(parts[5], CultureInfo.InvariantCulture),
-                Volume = long.Parse(parts[6], NumberStyles.Any, culture),
-                Size = long.Parse(parts[7], NumberStyles.Any, culture)
-            };
+            return success;
         }
     }
 }

@@ -85,11 +85,11 @@ public sealed class TakeProfitStopLoss
         Reset();
         if (settings.TrailingStop.Enabled && settings.TrailingStop.Activation == 0)
             Advance(position, position.EntryPrice, settings);
-        StopLossLevel = Level(position, settings.StopLoss, -1, settings.CalculateCommission(position.UnitCount));
-        TakeProfitLevel = Level(position, settings.TakeProfit, 1, settings.CalculateCommission(position.UnitCount));
+        StopLossLevel = Level(position, settings.StopLoss, -1, settings);
+        TakeProfitLevel = Level(position, settings.TakeProfit, 1, settings);
     }
 
-    private static double? Level(Position position, ExitRule rule, int sign, double commission)
+    private static double? Level(Position position, ExitRule rule, int sign, TradeParams settings)
     {
         double? level = null;
         if (rule.Enabled)
@@ -104,7 +104,7 @@ public sealed class TakeProfitStopLoss
             else
             {
                 double points = rule.Value * Unit(position, rule.Mode);
-                level = position.EntryPrice + side * (sign * points + Fees(position, rule.Basis, commission));
+                level = TargetPrice(position, settings, rule.Basis, sign * points);
             }
         }
         return level;
@@ -118,9 +118,19 @@ public sealed class TakeProfitStopLoss
         _ => throw new InvalidOperationException("Unknown exit mode.")
     };
 
-    private static double Fees(Position position, ProfitBasis basis, double commission) =>
+    private static double Fees(Position position, TradeParams settings, ProfitBasis basis, double price) =>
         basis == ProfitBasis.Net
-            ? (position.EntryCommission + commission) / position.Quantity : 0;
+            ? (position.EntryCommission + settings.CalculateCommission(position.UnitCount, price)) / position.Quantity : 0;
+
+    // Net hedefte çıkış komisyonu hedef fiyatın kendisine bağlıdır.
+    private static double TargetPrice(Position position, TradeParams settings, ProfitBasis basis, double points)
+    {
+        int side = (int)position.Type;
+        double price = position.EntryPrice + side * (points + Fees(position, settings, basis, 0));
+        if (basis == ProfitBasis.Net && settings.CommissionRate != 0)
+            price /= 1 - side * Math.Sign(price) * settings.CommissionRate;
+        return price;
+    }
 
     // Önce mevcut seviyeleri sınarız. Bu barın iyileştirdiği seviyeler sonraki barda kullanılır.
     internal void Advance(Position position, double bestPrice, TradeParams settings)
@@ -130,14 +140,16 @@ public sealed class TakeProfitStopLoss
         var trail = settings.TrailingStop;
         if (trail.Enabled)
         {
-            double fees = Fees(position, trail.Basis, settings.CalculateCommission(position.UnitCount));
+            double fees = Fees(position, settings, trail.Basis, bestPrice);
             double unit = Unit(position, trail.Mode);
             if (trail.Activation == 0 || points - fees >= trail.Activation * unit)
             {
                 // Yüzdesel mesafe izlenen zirve/dip fiyatına, aktivasyon girişe göredir.
                 double distance = trail.Mode == ExitMode.Percent
                     ? Math.Abs(bestPrice - side * fees) * trail.Distance / 100 : trail.Distance * unit;
-                double level = bestPrice - side * distance;
+                double level = trail.Basis == ProfitBasis.Net && settings.CommissionRate != 0
+                    ? TargetPrice(position, settings, trail.Basis, points - fees - distance)
+                    : bestPrice - side * distance;
                 if (!TrailingStopLevel.HasValue || side * (level - TrailingStopLevel.Value) > 0)
                     TrailingStopLevel = level;
             }
@@ -146,7 +158,7 @@ public sealed class TakeProfitStopLoss
         var steps = settings.SteppedExit;
         if (steps.Enabled)
         {
-            double fees = Fees(position, steps.Basis, settings.CalculateCommission(position.UnitCount));
+            double fees = Fees(position, settings, steps.Basis, bestPrice);
             double unit = Unit(position, steps.Mode);
             double profit = unit > 0 ? (points - fees) / unit : 0;
             if (profit >= steps.Start)
@@ -157,7 +169,7 @@ public sealed class TakeProfitStopLoss
                 if (value > _stepValue)
                 {
                     _stepValue = value;
-                    SteppedExitLevel = position.EntryPrice + side * (value * unit + fees);
+                    SteppedExitLevel = TargetPrice(position, settings, steps.Basis, value * unit);
                 }
             }
         }

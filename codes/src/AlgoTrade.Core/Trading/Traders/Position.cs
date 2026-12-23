@@ -60,14 +60,13 @@ public sealed class Position
         UnrealizedProfitPoints = 0;
     }
 
-    internal void Open(PositionType type, TradeParams parameters, double price, int barIndex)
+    internal void Open(PositionType type, TradeParams parameters, double price, int barIndex, double count)
     {
         if (IsOpen)
             throw new InvalidOperationException("Close the current position before opening another one.");
         if (type is not (PositionType.Long or PositionType.Short))
             throw new ArgumentOutOfRangeException(nameof(type));
-        parameters.ValidateSize();
-        if (!double.IsFinite(parameters.Quantity) || parameters.Quantity <= 0)
+        if (!double.IsFinite(count * parameters.ContractMultiplier) || count <= 0)
             throw new ArgumentOutOfRangeException(nameof(parameters));
         if (!double.IsFinite(price))
             throw new ArgumentOutOfRangeException(nameof(price));
@@ -75,9 +74,9 @@ public sealed class Position
 
         Type = type;
         Unit = parameters.Unit;
-        UnitCount = parameters.UnitCount;
+        UnitCount = count;
         ContractMultiplier = parameters.ContractMultiplier;
-        EntryCommission = parameters.CalculateCommission(UnitCount);
+        EntryCommission = parameters.CalculateCommission(UnitCount, price);
         ExitCommission = 0;
         EntryPrice = price;
         EntryBarIndex = barIndex;

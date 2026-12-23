@@ -16,23 +16,50 @@ public enum SlippageMode
 
 public enum TradeUnit { Contract, Share, Lot }
 
+public enum SizingMode { Fixed, InitialCapitalPercent, EquityPercent }
+
+public sealed record PositionSizing
+{
+    public SizingMode Mode { get; set; } = SizingMode.Fixed;
+    public double Percent { get; set; } = 100;
+
+    // Yeni giriş anında önceki pozisyon tamamen kapanmıştır. Bütçe giriş ücretini de kapsar.
+    internal double Resolve(TradeParams settings, double price, double realizedNet)
+    {
+        double count = settings.UnitCount;
+        if (Mode != SizingMode.Fixed)
+        {
+            double equity = settings.InitialCapital + (Mode == SizingMode.EquityPercent ? realizedNet : 0);
+            double budget = equity * (Percent / 100) - (settings.CommissionPerOrder ?? 0);
+            double notional = Math.Abs(price) * settings.ContractMultiplier;
+            double cost = notional * (1 + settings.CommissionRate) +
+                (settings.CommissionPerOrder.HasValue ? 0 : settings.CommissionMultiplier);
+            double step = settings.Unit == TradeUnit.Lot ? settings.LotStep : 1;
+            double steps = budget / (cost * step);
+            count = notional > 0 && double.IsFinite(steps) && steps >= 1
+                ? Math.Floor(steps) * step : 0;
+        }
+        return count;
+    }
+}
+
 public sealed class TradeParams
 {
     public string MarketGroup { get; set; } = "";
     public string MarketType { get; set; } = "Default";
     public string Currency { get; set; } = "";
     public double InitialCapital { get; set; } = 100000;
-    public string QuantityProfile { get; internal set; } = "";
-    public int? QuantityId { get; internal set; }
     public double ContractCount { get; set; } = 1;
     public double ContractMultiplier { get; set; } = 1;
+    public PositionSizing PositionSizing { get; set; } = new();
+    public double LotStep { get; set; } = 0.01;
     public double LotCount { get; set; } = 0.01;
     public double ShareCount { get; set; } = 1000;
     public double CommissionMultiplier { get; set; }
-    public string CommissionProfile { get; internal set; } = "";
-    public int? CommissionId { get; internal set; }
     public double? CommissionPerOrder { get; set; }
-    public double CalculateCommission(double units) => CommissionPerOrder ?? units * CommissionMultiplier;
+    public double CalculateCommission(double units, double price) =>
+        (CommissionPerOrder ?? units * CommissionMultiplier) +
+        Math.Abs(price) * units * ContractMultiplier * CommissionRate;
     public bool PyramidingEnabled { get; set; }
     public TradeUnit Unit => (MarketType ?? "").Trim().ToUpperInvariant() switch
     {
@@ -63,21 +90,7 @@ public sealed class TradeParams
     public SteppedExitRule SteppedExit { get; set; } = new();
     public ExitTriggerMode ExitTrigger { get; set; } = ExitTriggerMode.Close;
 
-    // Eski JSON dosyaları ve C# çağrıları için yüzde ayarları.
-    public bool EnableStopLoss { get => StopLoss.Enabled; set => StopLoss.Enabled = value; }
-    public bool EnableTakeProfit { get => TakeProfit.Enabled; set => TakeProfit.Enabled = value; }
-    public double StopLossPercent
-    {
-        get => StopLoss.Value;
-        set { StopLoss.Mode = ExitMode.Percent; StopLoss.Value = value; }
-    }
-    public double TakeProfitPercent
-    {
-        get => TakeProfit.Value;
-        set { TakeProfit.Mode = ExitMode.Percent; TakeProfit.Value = value; }
-    }
-
-    public double CommissionRate { get; set; } = 0.001;
+    public double CommissionRate { get; set; }
     public bool SlippageEnabled { get; set; }
     public SlippageMode SlippageMode { get; set; } = SlippageMode.HighLow;
     public double Slippage { get; set; }
@@ -96,15 +109,13 @@ public sealed class TradeParams
         MarketType = source.MarketType;
         Currency = source.Currency;
         InitialCapital = source.InitialCapital;
-        QuantityProfile = source.QuantityProfile;
-        QuantityId = source.QuantityId;
         ContractCount = source.ContractCount;
         ContractMultiplier = source.ContractMultiplier;
+        PositionSizing = source.PositionSizing with { };
+        LotStep = source.LotStep;
         LotCount = source.LotCount;
         ShareCount = source.ShareCount;
         CommissionMultiplier = source.CommissionMultiplier;
-        CommissionProfile = source.CommissionProfile;
-        CommissionId = source.CommissionId;
         CommissionPerOrder = source.CommissionPerOrder;
         PyramidingEnabled = source.PyramidingEnabled;
 
@@ -135,8 +146,6 @@ public sealed class TradeParams
     {
         MarketGroup = "Viop";
         MarketType = "ViopEndex";
-        QuantityProfile = "";
-        QuantityId = null;
         ContractCount = contractCount;
         ContractMultiplier = contractMultiplier;
         return this;
@@ -144,8 +153,7 @@ public sealed class TradeParams
 
     public TradeParams SetCommissionParams(double commissionMultiplier = 20)
     {
-        CommissionProfile = "";
-        CommissionId = null;
+        CommissionRate = 0;
         CommissionPerOrder = null;
         CommissionMultiplier = commissionMultiplier;
         return this;
@@ -167,11 +175,10 @@ public sealed class TradeParams
     internal void ValidateSize()
     {
         double count = UnitCount;
-        string field = Unit + "Count";
         if (!double.IsFinite(count) || count <= 0)
-            throw new InvalidDataException($"TradeParams.{field} must be positive for {MarketType}.");
+            throw new InvalidDataException($"TradeParams.{Unit}Count must be positive for {MarketType}.");
         if (Unit != TradeUnit.Lot && count != Math.Truncate(count))
-            throw new InvalidDataException($"TradeParams.{field} must be a whole number for {MarketType}.");
+            throw new InvalidDataException($"TradeParams.{Unit}Count must be a whole number for {MarketType}.");
     }
 
     public void Validate()
@@ -180,6 +187,16 @@ public sealed class TradeParams
             throw new InvalidDataException("TradeParams.InitialCapital must be positive.");
         if (string.IsNullOrWhiteSpace(MarketType))
             throw new InvalidDataException("TradeParams.MarketType is required.");
+        if (PositionSizing == null || !Enum.IsDefined(PositionSizing.Mode) ||
+            !double.IsFinite(PositionSizing.Percent) || PositionSizing.Percent is <= 0 or > 100)
+            throw new InvalidDataException("PositionSizing requires a valid Mode and Percent in (0, 100].");
+        if (Unit == TradeUnit.Lot)
+        {
+            double steps = LotCount / LotStep;
+            if (!double.IsFinite(LotStep) || LotStep <= 0 || !double.IsFinite(steps) ||
+                steps < 1 || Math.Abs(steps - Math.Round(steps)) > 1e-8)
+                throw new InvalidDataException("LotCount must be a positive multiple of LotStep.");
+        }
         ValidateSize();
         if (!double.IsFinite(ContractMultiplier) || ContractMultiplier <= 0)
             throw new InvalidDataException("TradeParams.ContractMultiplier must be positive.");
@@ -201,8 +218,8 @@ public sealed class TradeParams
         TrailingStop.Validate();
         SteppedExit.Validate();
 
-        if (!double.IsFinite(CommissionRate) || CommissionRate < 0 || CommissionRate > 1)
-            throw new InvalidDataException("TradeParams.CommissionRate must be between 0 and 1.");
+        if (!double.IsFinite(CommissionRate) || CommissionRate < 0 || CommissionRate >= 1)
+            throw new InvalidDataException("TradeParams.CommissionRate must be in [0, 1).");
         if (!double.IsFinite(Slippage) || Slippage < 0)
             throw new InvalidDataException("TradeParams.Slippage cannot be negative.");
         if (!Enum.IsDefined(SlippageMode))

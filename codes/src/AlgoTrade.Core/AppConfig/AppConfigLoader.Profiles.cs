@@ -1,0 +1,245 @@
+using System.Text.Json;
+using AlgoTrade.Core.Trading.Traders;
+
+namespace AlgoTrade.Core.Configuration;
+
+public static partial class AppConfigLoader
+{
+    private static JsonElement Overlay(JsonElement defaults, JsonElement overrides, bool recursive = false)
+    {
+        if (defaults.ValueKind != JsonValueKind.Object || overrides.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object))
+            throw new InvalidDataException("Profile arguments and filter settings must be JSON objects.");
+
+        var fields = defaults.EnumerateObject().ToDictionary(p => p.Name, p => p.Value);
+        if (overrides.ValueKind != JsonValueKind.Undefined)
+        {
+            foreach (var field in overrides.EnumerateObject())
+            {
+                fields[field.Name] = recursive && field.Value.ValueKind == JsonValueKind.Object &&
+                    fields.TryGetValue(field.Name, out var previous) && previous.ValueKind == JsonValueKind.Object
+                    ? Overlay(previous, field.Value, true) : field.Value;
+            }
+        }
+        return JsonSerializer.SerializeToElement(fields);
+    }
+
+    private sealed class ProfileFile
+    {
+        private readonly Dictionary<string, JsonElement> _items = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> _marketGroups = new(StringComparer.OrdinalIgnoreCase);
+        internal string MarketGroup(string id) => _marketGroups.GetValueOrDefault(id, "");
+        private readonly Dictionary<string, MarketSettings> _families = new();
+        internal MarketSettings SettingsFor(string id) => _families[MarketGroup(id)];
+        private readonly string _defaultId;
+
+        internal string FileName { get; }
+        internal JsonElement Args { get; }
+
+        internal ProfileFile(JsonElement link, string configPath, string group)
+        {
+            FileName = Path.GetFullPath(Required(link, "File"), Path.GetDirectoryName(configPath)!);
+            string ReadId(JsonElement entry)
+            {
+                string id;
+                if (group == "TradeParams")
+                {
+                    if (!entry.TryGetProperty("Id", out var number) || number.ValueKind != JsonValueKind.Number ||
+                        !number.TryGetInt32(out int index) || index < 0)
+                        throw new InvalidDataException("TradeParams Id must be a non-negative integer.");
+                    id = index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                }
+                else
+                    id = Required(entry, "Id");
+                return id;
+            }
+
+            _defaultId = ReadId(link);
+            if (link.TryGetProperty("Args", out var args))
+            {
+                if (args.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException($"{group}: Args must be an object.");
+                Args = args;
+            }
+
+            using var stream = File.OpenRead(FileName);
+            using var file = JsonDocument.Parse(stream, new JsonDocumentOptions
+            {
+                CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true
+            });
+            var root = file.RootElement;
+            if (group == "Markets" && (root.TryGetProperty("Markets", out _) ||
+                root.TryGetProperty("CommissionProfiles", out _) || root.TryGetProperty("QuantityProfiles", out _)))
+                throw new InvalidDataException("Use market groups with Default and Overrides in MarketConfig.json.");
+            if (group != "Markets")
+            {
+                if (!root.TryGetProperty(group, out var list) || list.ValueKind != JsonValueKind.Array)
+                    throw new InvalidDataException($"Expected '{group}' array in {FileName}.");
+                foreach (var item in list.EnumerateArray())
+                {
+                    string id = ReadId(item);
+                    if (!_items.TryAdd(id, item.Clone()))
+                        throw new InvalidDataException($"Duplicate Id '{id}' in {FileName}.");
+                }
+            }
+
+            void AddMarkets(string family)
+            {
+                if (root.TryGetProperty(family, out var entries))
+                {
+                    var settings = new MarketSettings(family);
+                    _families.Add(family, settings);
+                    foreach (var item in entries.EnumerateObject())
+                    {
+                        string id = item.Name;
+                        settings.Add(id, item.Value);
+                        var market = JsonSerializer.SerializeToElement(new { Id = id });
+                        if (!_items.TryAdd(id, market))
+                            throw new InvalidDataException($"Duplicate MarketId '{id}' in {FileName}.");
+                        _marketGroups.Add(id, family);
+                    }
+                }
+            }
+            if (group == "Markets")
+            {
+                foreach (string family in new[] { "Viop", "Bist", "Fx", "Crypto", "Opsiyon", "Varant" })
+                    AddMarkets(family);
+            }
+
+            if (!(group == "Markets" && _defaultId == "Auto") && !_items.ContainsKey(_defaultId))
+                throw new InvalidDataException($"Unknown Id '{_defaultId}' in {FileName}.");
+        }
+
+        internal JsonElement Selected => _items[_defaultId];
+
+        internal JsonElement SelectMarket(JsonElement selection, string symbol, Func<string, bool> isStock, Func<string, string> fromCsv)
+        {
+            string id = selection.TryGetProperty("MarketId", out _) ? Required(selection, "MarketId") : _defaultId;
+            if (id.Equals("Auto", StringComparison.OrdinalIgnoreCase))
+            {
+                string key = AppSettings.SymbolKey(symbol);
+                bool isViop = symbol.StartsWith("VIP'", StringComparison.OrdinalIgnoreCase) ||
+                    key.StartsWith("VIP-", StringComparison.OrdinalIgnoreCase) || key.StartsWith("F_", StringComparison.OrdinalIgnoreCase);
+                id = "Auto";
+                foreach (var (family, settings) in _families)
+                {
+                    if (family == "Viop" || (isViop && family is not ("Opsiyon" or "Varant")))
+                        continue;
+                    string mapped = settings.MappedMarket(key);
+                    if (mapped.Length > 0)
+                    {
+                        if (id != "Auto")
+                            throw new InvalidDataException($"Ambiguous symbol '{symbol}' in {id} and {mapped}.");
+                        id = mapped;
+                    }
+                }
+                if (id == "Auto")
+                {
+                    if (isViop && _families.TryGetValue("Viop", out var viop))
+                        id = viop.Resolve(symbol, isStock);
+                    else
+                        id = fromCsv(key);
+                }
+            }
+            if (!_items.TryGetValue(id, out var item))
+                throw new InvalidDataException($"Cannot resolve MarketId '{id}' for '{symbol}'. Check MarketConfig.json.");
+            return item;
+        }
+    }
+
+    private static string Required(JsonElement item, string key)
+    {
+        if (!item.TryGetProperty(key, out var value) || value.ValueKind != JsonValueKind.String ||
+            string.IsNullOrWhiteSpace(value.GetString()))
+            throw new InvalidDataException($"Profile requires a non-empty '{key}'.");
+        return value.GetString()!.Trim();
+    }
+
+    private static AppSettings LoadProfiles(AppSettings app, JsonElement root, string configPath)
+    {
+        var market = new ProfileFile(root.GetProperty("MarketConfig"), configPath, "Markets");
+        var strategy = new ProfileFile(root.GetProperty("StrategyConfig"), configPath, "Strategies");
+        var chartLink = root.GetProperty("ChartConfig");
+        var chart = new ProfileFile(chartLink, configPath, "Charts");
+        int enabled = chartLink.GetProperty("Enabled").GetInt32();
+
+        var read = app.ReadData;
+        IReadOnlyList<string> selected = read.ReadMode switch
+        {
+            ReadMode.SingleData => [Path.GetFileNameWithoutExtension(read.ReadSingleData.SingleData.StockDataFile)],
+            ReadMode.SingleSymbolSinglePeriod => [read.ReadSingleData.SingleSymbolSinglePeriod.Symbol],
+            _ => read.ReadMultipleData.Symbols
+        };
+
+        bool single = read.ReadMode is ReadMode.SingleData or ReadMode.SingleSymbolSinglePeriod;
+        var mode = root.GetProperty("ReadData").GetProperty(single ? "ReadSingleData" : "ReadMultipleData")
+            .GetProperty(read.ReadMode.ToString());
+        var choices = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+        if (read.ReadMode is ReadMode.MultiSymbolSinglePeriod or ReadMode.MultiSymbolMultiPeriod)
+        {
+            foreach (var entry in mode.GetProperty("Symbols").EnumerateArray())
+            {
+                if (entry.ValueKind == JsonValueKind.Object)
+                {
+                    string key = AppSettings.SymbolKey(Required(entry, "Symbol"));
+                    if (!choices.TryAdd(key, entry))
+                        throw new InvalidDataException($"Duplicate symbol selection '{key}'.");
+                }
+            }
+        }
+
+        Lazy<HashSet<string>> CsvSymbols(string folder)
+        {
+            string path = Path.Combine(app.DataDirectories["CsvFilesDir"], folder);
+            return new Lazy<HashSet<string>>(() => Directory.Exists(path)
+                ? Directory.EnumerateFiles(path, "*.csv", SearchOption.AllDirectories)
+                    .Select(file => Path.GetFileNameWithoutExtension(file)).ToHashSet(StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        }
+        var stocks = CsvSymbols("IMKBH");
+        var indices = CsvSymbols("IMKBX");
+        var crypto = CsvSymbols("CRP");
+        string FromCsv(string key) => indices.Value.Contains(key) ? "BistEndeks" :
+            stocks.Value.Contains(key) ? "BistHisse" : crypto.Value.Contains(key) ? "Crypto" : "Auto";
+
+        var profiles = new Dictionary<string, AppSettings>(StringComparer.OrdinalIgnoreCase);
+        foreach (var rawSymbol in selected.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            string symbol = AppSettings.SymbolKey(rawSymbol);
+            var selection = choices.GetValueOrDefault(symbol, mode);
+            var marketItem = market.SelectMarket(selection, rawSymbol, key => stocks.Value.Contains(key), FromCsv);
+            string marketId = Required(marketItem, "Id");
+            var parameters = app.TradeParams.Copy();
+            parameters.MarketGroup = market.MarketGroup(marketId);
+            parameters.MarketType = marketId;
+            parameters.Currency = "TRY";
+            string overrideGroup = market.SettingsFor(marketId).Apply(marketId, symbol, parameters, market.Args);
+            parameters.Validate();
+
+            var script = strategy.Selected;
+            string scriptPath = Path.GetFullPath(Required(script, "File"), Path.GetDirectoryName(strategy.FileName)!);
+            if (!scriptPath.EndsWith(".csx", StringComparison.OrdinalIgnoreCase) || !File.Exists(scriptPath))
+                throw new InvalidDataException($"Invalid strategy file for '{symbol}': {scriptPath}");
+            var args = script.TryGetProperty("Args", out var declared) ? declared : JsonSerializer.SerializeToElement(new { });
+            var chartItem = chart.Selected;
+            var provider = chartItem.TryGetProperty("Provider", out var name)
+                ? name.GetString()! : Required(chartItem, "Id");
+            var options = Overlay(chartItem, chart.Args).Deserialize<LightweightChartsSettings>()!;
+            profiles.Add(symbol, app with
+            {
+                MarketId = marketId,
+                OverrideGroup = overrideGroup,
+                TradeParams = parameters,
+                StrategyId = Required(script, "Id"),
+                StrategyFile = scriptPath,
+                StrategyArgs = Overlay(args, strategy.Args),
+                ChartId = Required(chartItem, "Id"),
+                ChartSettings = ValidateChart(new ChartSettings
+                {
+                    Enabled = enabled, Provider = provider,
+                    Charts = new ChartProviders { LightweightCharts = options }
+                })
+            });
+        }
+        return profiles[AppSettings.SymbolKey(selected[0])] with { Profiles = profiles.AsReadOnly() };
+    }
+}
