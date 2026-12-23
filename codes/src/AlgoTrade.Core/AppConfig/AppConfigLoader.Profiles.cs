@@ -41,11 +41,11 @@ public static partial class AppConfigLoader
             string ReadId(JsonElement entry)
             {
                 string id;
-                if (group == "TradeParams")
+                if (group is "TradeParams" or "Reports")
                 {
                     if (!entry.TryGetProperty("Id", out var number) || number.ValueKind != JsonValueKind.Number ||
                         !number.TryGetInt32(out int index) || index < 0)
-                        throw new InvalidDataException("TradeParams Id must be a non-negative integer.");
+                        throw new InvalidDataException($"{group} Id must be a non-negative integer.");
                     id = index.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 }
                 else

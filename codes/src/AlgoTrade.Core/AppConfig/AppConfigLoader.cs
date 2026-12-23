@@ -49,7 +49,7 @@ public static partial class AppConfigLoader
         ValidateSelection(multipleMode, multiple);
 
         //Aykut Boorkmark 011 - Grafik, menü, trader sayısı ve strateji ayarlarını oku.
-        foreach (string key in new[] { "TradeParamsConfig", "StrategyConfig", "ChartConfig", "MarketConfig" })
+        foreach (string key in new[] { "TradeParamsConfig", "StrategyConfig", "ChartConfig", "MarketConfig", "ReportConfig" })
         {
             if (!settings.TryGetProperty(key, out var link) || link.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException($"Missing AppSettings.{key} profile link.");
@@ -74,11 +74,56 @@ public static partial class AppConfigLoader
         var app = new AppSettings(directories, selection, new ChartSettings(), timeout, ReadRunMode(settings), singleTraderCount)
         {
             ConfigLinks = settings.EnumerateObject()
-                .Where(p => p.Name is "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "ChartConfig")
+                .Where(p => p.Name is "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "ChartConfig" or "ReportConfig")
                 .ToDictionary(p => p.Name, p => p.Value.Clone()).AsReadOnly(),
+            Reports = ReadReports(settings, Path.GetFullPath(configPath)),
             TradeParams = ReadTradeParams(settings, Path.GetFullPath(configPath))
         };
         return new AppConfig(LoadProfiles(app, settings, Path.GetFullPath(configPath)));
+    }
+
+    private static ReportSettings ReadReports(JsonElement settings, string configPath)
+    {
+        var profiles = new ProfileFile(settings.GetProperty("ReportConfig"), configPath, "Reports");
+        var profile = profiles.Selected;
+        if (profiles.Args.ValueKind == JsonValueKind.Object && profiles.Args.EnumerateObject().Any())
+            profile = Overlay(profile, profiles.Args, recursive: true);
+
+        static bool Enabled(JsonElement item, string key)
+        {
+            if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("Enabled", out var flag) ||
+                flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                throw new InvalidDataException($"ReportConfig.{key}.Enabled must be true or false.");
+            return flag.GetBoolean();
+        }
+
+        var files = new Dictionary<string, string>();
+        if (Enabled(profile, "Reports"))
+        {
+            if (!profile.TryGetProperty("SingleTrader", out var reports) || reports.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("ReportConfig requires a SingleTrader object.");
+
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var keys = new HashSet<string>();
+            foreach (var item in reports.EnumerateObject())
+            {
+                if (!ReportSettings.Formats.TryGetValue(item.Name, out var format) || !keys.Add(item.Name))
+                    throw new InvalidDataException($"Unknown or duplicate SingleTrader report: {item.Name}.");
+
+                if (Enabled(item.Value, item.Name))
+                {
+                    string name = Required(item.Value, "FileName");
+                    if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name != Path.GetFileName(name) ||
+                        !Path.GetExtension(name).Equals(Path.GetExtension(format), StringComparison.OrdinalIgnoreCase) ||
+                        string.IsNullOrWhiteSpace(Path.GetFileNameWithoutExtension(name)))
+                        throw new InvalidDataException($"Invalid ReportConfig.{item.Name}.FileName: {name}.");
+                    if (!names.Add(name))
+                        throw new InvalidDataException($"Duplicate SingleTrader report file: {name}.");
+                    files.Add(format, name);
+                }
+            }
+        }
+        return new ReportSettings(files);
     }
 
     private static TradeParams ReadTradeParams(JsonElement settings, string configPath)

@@ -1,3 +1,5 @@
+using AlgoTrade.Core.Configuration;
+using AlgoTrade.Core.Trading.Indicators;
 using AlgoTrade.Core.Logging;
 using AlgoTrade.Core.Trading.Strategies;
 using AlgoTrade.Core.Data;
@@ -56,7 +58,9 @@ public sealed class TraderManager : IDisposable
 
     //Aykut Boorkmark 086 - Bu koşuma katılacak trader grubunu belirle.
     internal void Configure(LoadedStockData data, TradeParams defaults, Func<IStrategy> createStrategy,
-        Action<LoadedStockData, Func<IStrategy>> configureTraders)
+        Action<LoadedStockData, Func<IStrategy>> configureTraders,
+        Func<LoadedStockData, IndicatorManager> indicatorsFor, Func<string, string, IndicatorManager> resolve,
+        ReportSettings reports)
     {
         lock (_lock)
         {
@@ -74,14 +78,22 @@ public sealed class TraderManager : IDisposable
             configureTraders(data, createStrategy);
             foreach (var trader in _activeTraders)
             {
+                if (trader is SingleTrader single)
+                    single.Reports = reports;
+
                 if (trader.Strategy == EmptyStrategy.Instance && trader.Data == LoadedStockData.Empty)
                 {
                     trader.SetData(data);
                     trader.SetTradeParams(defaults.Copy());
+                    trader.SetIndicators(indicatorsFor(data), resolve);
                     trader.SetStrategy(createStrategy());
                 }
+                else if (!trader.HasIndicators && trader.Data.Bars.Count > 0)
+                {
+                    trader.SetIndicators(indicatorsFor(trader.Data), resolve);
+                }
 
-                _logger.WriteLine($"[TraderManager] Configure | Trader=#{trader.Id} | Strategy={trader.Strategy.GetType().Name} | Bars={trader.Data.Bars.Count} | Group={trader.TradeParams.MarketGroup} | Market={trader.TradeParams.MarketType} | Unit={trader.TradeParams.Unit} | UnitCount={trader.TradeParams.UnitCount} | Multiplier={trader.TradeParams.ContractMultiplier} | Quantity={trader.TradeParams.Quantity} | ExecutionMode={trader.TradeParams.ExecutionMode}");
+                _logger.WriteDetail($"[TraderManager] Configure | Trader=#{trader.Id} | Strategy={trader.Strategy.GetType().Name} | Bars={trader.Data.Bars.Count} | Group={trader.TradeParams.MarketGroup} | Market={trader.TradeParams.MarketType} | Unit={trader.TradeParams.Unit} | UnitCount={trader.TradeParams.UnitCount} | Multiplier={trader.TradeParams.ContractMultiplier} | Quantity={trader.TradeParams.Quantity} | ExecutionMode={trader.TradeParams.ExecutionMode}");
             }
         }
         catch
@@ -93,14 +105,14 @@ public sealed class TraderManager : IDisposable
 
     internal void Reset()
     {
-        _logger.WriteLine($"[TraderManager] Reset | Traders={_activeTraders.Length}");
+        _logger.WriteDetail($"[TraderManager] Reset | Traders={_activeTraders.Length}");
         foreach (var trader in _activeTraders)
             trader.Reset();
     }
 
     internal void Init()
     {
-        _logger.WriteLine($"[TraderManager] Init | Traders={_activeTraders.Length}");
+        _logger.WriteDetail($"[TraderManager] Init | Traders={_activeTraders.Length}");
         foreach (var trader in _activeTraders)
         {
             _startedCount++;

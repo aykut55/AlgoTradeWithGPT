@@ -41,6 +41,7 @@ public partial class AlgoTrader
     public void ClearAllData()
     {
         ClearActiveData();
+        ClearIndicators();
         _symbols.Clear();
 
         if (_reader.IsValueCreated)
@@ -49,11 +50,31 @@ public partial class AlgoTrader
 
     private void ReleaseSeries(LoadedStockData data)
     {
+        ReleaseIndicators(data);
         if (ReferenceEquals(LoadedData, data))
             ClearActiveData();
 
         if (_reader.IsValueCreated && data.SharesBars(_reader.Value.GetData()))
             ResetReader();
+    }
+
+    private void ReleaseIndicators(LoadedStockData data)
+    {
+        lock (_lifecycleLock)
+        {
+            if (_indicators.Remove(data, out var manager))
+                manager.Dispose();
+        }
+    }
+
+    private void ClearIndicators()
+    {
+        lock (_lifecycleLock)
+        {
+            foreach (var manager in _indicators.Values)
+                manager.Dispose();
+            _indicators.Clear();
+        }
     }
 
     private void ResetReader()

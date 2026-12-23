@@ -1,3 +1,4 @@
+using AlgoTrade.Core.Trading.Indicators;
 using AlgoTrade.Core.Trading.Traders;
 
 namespace AlgoTrade.Core.Trading.Strategies;
@@ -27,6 +28,15 @@ public abstract class StrategyBase : IStrategy
 
     public SingleTrader Trader => _owner as SingleTrader
         ?? throw new InvalidOperationException("This strategy is not attached to a SingleTrader.");
+
+    protected IndicatorManager Indicators => Trader.Indicators;
+    protected IndicatorManager GetIndicators(string symbol, string period) => Trader.GetIndicators(symbol, period);
+
+    // Paylaşılan diziler yalnızca okunur. Değiştirmesi gereken strateji kendi kopyasını alır.
+    protected double[] Opens => Indicators.Opens;
+    protected double[] Highs => Indicators.Highs;
+    protected double[] Lows => Indicators.Lows;
+    protected double[] Closes => Indicators.Closes;
 
     internal void Attach(Trader owner)
     {

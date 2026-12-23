@@ -86,6 +86,12 @@
       "File": "ChartConfig.json",
       "Id": "LightweightCharts",
       "Args": {}
+    },
+
+    "ReportConfig": {
+      "File": "ReportConfig.json",
+      "Id": 0,
+      "Args": {}
     }
   }
 }

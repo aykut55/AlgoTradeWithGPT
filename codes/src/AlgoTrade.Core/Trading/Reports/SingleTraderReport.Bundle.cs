@@ -119,7 +119,10 @@ internal sealed partial class SingleTraderReport
             foreach (var values in series.Values)
                 for (int i = 0; i < count; i++)
                     writer.Write(values[i]);
+    }
 
+    private void SaveView()
+    {
         var view = JsonNode.Parse(ViewTemplate)!.AsObject();
         var panels = view["panels"]!.AsArray();
         panels[0]!["series"]![0]!["name"] = GrafikSembol;

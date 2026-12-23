@@ -15,16 +15,17 @@ namespace AlgoTrade.Core.DataProvider
         /// Market data (OHLCV)
         /// </summary>
         protected List<StockData> _data = new();
+        protected virtual IReadOnlyList<StockData> SourceBars => _data;
 
         /// <summary>
         /// Market data (OHLCV) - readonly property
         /// </summary>
-        public List<StockData> Data => _data;
+        public List<StockData> Data => SourceBars as List<StockData> ?? SourceBars.ToList();
 
         /// <summary>
         /// Is the provider initialized with data?
         /// </summary>
-        public virtual bool IsInitialized => _data != null && _data.Count > 0;
+        public virtual bool IsInitialized => SourceBars.Count > 0;
         public virtual bool IsDataRead => IsInitialized;
         public virtual bool IsDataReady => IsInitialized;
 
@@ -36,7 +37,7 @@ namespace AlgoTrade.Core.DataProvider
         public virtual double[] GetClosePrices()
         {
             ValidateInitialized();
-            return _data.Select(d => d.Close).ToArray();
+            return SourceBars.Select(d => d.Close).ToArray();
         }
 
         /// <summary>
@@ -45,7 +46,7 @@ namespace AlgoTrade.Core.DataProvider
         public virtual double[] GetOpenPrices()
         {
             ValidateInitialized();
-            return _data.Select(d => d.Open).ToArray();
+            return SourceBars.Select(d => d.Open).ToArray();
         }
 
         /// <summary>
@@ -54,7 +55,7 @@ namespace AlgoTrade.Core.DataProvider
         public virtual double[] GetHighPrices()
         {
             ValidateInitialized();
-            return _data.Select(d => d.High).ToArray();
+            return SourceBars.Select(d => d.High).ToArray();
         }
 
         /// <summary>
@@ -63,7 +64,7 @@ namespace AlgoTrade.Core.DataProvider
         public virtual double[] GetLowPrices()
         {
             ValidateInitialized();
-            return _data.Select(d => d.Low).ToArray();
+            return SourceBars.Select(d => d.Low).ToArray();
         }
 
         /// <summary>
@@ -72,7 +73,7 @@ namespace AlgoTrade.Core.DataProvider
         public virtual long[] GetVolume()
         {
             ValidateInitialized();
-            return _data.Select(d => (long)d.Volume).ToArray();
+            return SourceBars.Select(d => (long)d.Volume).ToArray();
         }
 
         /// <summary>
@@ -81,7 +82,7 @@ namespace AlgoTrade.Core.DataProvider
         public virtual long[] GetLotSizes()
         {
             ValidateInitialized();
-            return _data.Select(d => (long)d.Size).ToArray();
+            return SourceBars.Select(d => (long)d.Size).ToArray();
         }
 
         #endregion
@@ -94,7 +95,7 @@ namespace AlgoTrade.Core.DataProvider
         public virtual DateTime[] GetDateTimes()
         {
             ValidateInitialized();
-            return _data.Select(d => d.DateTime).ToArray();
+            return SourceBars.Select(d => d.DateTime).ToArray();
         }
 
         /// <summary>
@@ -103,7 +104,7 @@ namespace AlgoTrade.Core.DataProvider
         public virtual DateOnly[] GetDates()
         {
             ValidateInitialized();
-            return _data.Select(d => DateOnly.FromDateTime(d.DateTime)).ToArray();
+            return SourceBars.Select(d => DateOnly.FromDateTime(d.DateTime)).ToArray();
         }
 
         /// <summary>
@@ -112,7 +113,7 @@ namespace AlgoTrade.Core.DataProvider
         public virtual TimeOnly[] GetTimes()
         {
             ValidateInitialized();
-            return _data.Select(d => TimeOnly.FromDateTime(d.DateTime)).ToArray();
+            return SourceBars.Select(d => TimeOnly.FromDateTime(d.DateTime)).ToArray();
         }
 
         /// <summary>
@@ -121,7 +122,7 @@ namespace AlgoTrade.Core.DataProvider
         public virtual long[] GetEpochTimes()
         {
             ValidateInitialized();
-            return _data.Select(d => d.EpochTime).ToArray();
+            return SourceBars.Select(d => d.EpochTime).ToArray();
         }
 
         #endregion
@@ -144,24 +145,23 @@ namespace AlgoTrade.Core.DataProvider
         /// <summary>
         /// Get all data
         /// </summary>
-        public virtual List<StockData> GetData() => _data;
+        public virtual List<StockData> GetData() => Data;
 
         /// <summary>
         /// Get data by index range (inclusive)
         /// </summary>
         public virtual List<StockData> GetData(int start, int end)
         {
-            if (_data == null) return new List<StockData>();
             if (start < 0) start = 0;
-            if (end >= _data.Count) end = _data.Count - 1;
+            if (end >= SourceBars.Count) end = SourceBars.Count - 1;
             if (start > end) return new List<StockData>();
-            return _data.Skip(start).Take(end - start + 1).ToList();
+            return SourceBars.Skip(start).Take(end - start + 1).ToList();
         }
 
         /// <summary>
         /// Get data count
         /// </summary>
-        public virtual int GetDataCount() => _data?.Count ?? 0;
+        public virtual int GetDataCount() => SourceBars.Count;
 
         /// <summary>
         /// Get last bar index (0-based index of the last bar)
@@ -185,16 +185,16 @@ namespace AlgoTrade.Core.DataProvider
         public virtual (DateTime Start, DateTime End) GetDataRange()
         {
             ValidateInitialized();
-            return (_data.First().DateTime, _data.Last().DateTime);
+            return (SourceBars.First().DateTime, SourceBars.Last().DateTime);
         }
 
         public virtual StringBuilder GetDataInfo()
         {
             ValidateInitialized();
             var sb = new StringBuilder();
-            sb.AppendLine($"Total Bars : {Data.Count}");
-            sb.AppendLine($"Start Date : {Data[0].DateTime:yyyy-MM-dd HH:mm:ss}");
-            sb.AppendLine($"End Date   : {Data[Data.Count - 1].DateTime:yyyy-MM-dd HH:mm:ss}");
+            sb.AppendLine($"Total Bars : {SourceBars.Count}");
+            sb.AppendLine($"Start Date : {SourceBars[0].DateTime:yyyy-MM-dd HH:mm:ss}");
+            sb.AppendLine($"End Date   : {SourceBars[SourceBars.Count - 1].DateTime:yyyy-MM-dd HH:mm:ss}");
             return sb;
         }
 

@@ -1,5 +1,4 @@
 using AlgoTrade.Core.Logging;
-using AlgoTrade.Core.Trading.Indicators;
 
 public sealed class SimpleStrategy : StrategyBase
 {
@@ -13,7 +12,7 @@ public sealed class SimpleStrategy : StrategyBase
         _fastEma = Array.Empty<double>();
         _slowEma = Array.Empty<double>();
         _firstSignalBarIndex = 0;
-        _logger.WriteLine("SimpleStrategy | Reset");
+        _logger.WriteDetail("SimpleStrategy | Reset");
     }
 
     //Aykut Boorkmark 093 - Kapanışlardan hızlı ve yavaş EMA serilerini bir kez hesapla.
@@ -25,17 +24,11 @@ public sealed class SimpleStrategy : StrategyBase
         if (fastPeriod <= 0 || slowPeriod <= 0 || _firstSignalBarIndex < 0)
             throw new ArgumentException("SimpleStrategy requires positive EMA periods and a non-negative FirstSignalBarIndex.");
 
-        var closes = new double[bars.Count];
-        for (int i = 0; i < bars.Count; i++)
-            closes[i] = bars[i].Close;
-
-        _logger.WriteLine("Creating indicators...");
-        using var manager = new IndicatorManager();
-        _fastEma = manager.MA.EMA(closes, fastPeriod);
-        _slowEma = manager.MA.EMA(closes, slowPeriod);
+        _fastEma = Indicators.MA.EMA(Closes, fastPeriod);
+        _slowEma = Indicators.MA.EMA(Closes, slowPeriod);
         Trader.RegisterReportIndicator($"EMA({fastPeriod})", _fastEma);
         Trader.RegisterReportIndicator($"EMA({slowPeriod})", _slowEma);
-        _logger.WriteLine($"SimpleStrategy | Init | Trader=#{Trader.Id} | Bars={bars.Count} | Fast=EMA({fastPeriod}) | Slow=EMA({slowPeriod}) | FirstSignalBarIndex={_firstSignalBarIndex}");
+        _logger.WriteDetail($"SimpleStrategy | Init | Trader=#{Trader.Id} | Bars={bars.Count} | Fast=EMA({fastPeriod}) | Slow=EMA({slowPeriod}) | FirstSignalBarIndex={_firstSignalBarIndex}");
     }
 
     //Aykut Boorkmark 103 - Önceki ve güncel barda EMA kesişimini kontrol et.
@@ -71,7 +64,7 @@ public sealed class SimpleStrategy : StrategyBase
     {
         _fastEma = Array.Empty<double>();
         _slowEma = Array.Empty<double>();
-        _logger.WriteLine("SimpleStrategy | Terminate");
+        _logger.WriteDetail("SimpleStrategy | Terminate");
     }
 }
 

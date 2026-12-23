@@ -8,6 +8,7 @@
     <None Include="..\inputs\configs\appConfig\TradeParamsConfig.json" Link="inputs\configs\appConfig\TradeParamsConfig.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\inputs\configs\appConfig\StrategyConfig.json" Link="inputs\configs\appConfig\StrategyConfig.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\inputs\configs\appConfig\ChartConfig.json" Link="inputs\configs\appConfig\ChartConfig.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\inputs\configs\appConfig\ReportConfig.json" Link="inputs\configs\appConfig\ReportConfig.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\inputs\scripts\strategies\**\*.csx" Link="inputs\scripts\strategies\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

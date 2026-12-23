@@ -1,3 +1,4 @@
+using AlgoTrade.Core.Trading.Indicators;
 using AlgoTrade.Core.Timer;
 using AlgoTrade.Core.Trading.Strategies;
 using AlgoTrade.Core.Configuration;
@@ -12,6 +13,8 @@ public partial class AlgoTrader : IDisposable
     private readonly TimeManager _timer = TimeManager.GetInstance();
     private readonly LogManager _logger = LogManager.GetInstance();
     private readonly Dictionary<string, Dictionary<string, LoadedStockData>> _symbols = new(StringComparer.OrdinalIgnoreCase);
+    // GetData çözümlenmiş seri kimliğini verir. Kısa/tam sembol ve 5/05 aynı nesneyi paylaşır.
+    private readonly Dictionary<LoadedStockData, IndicatorManager> _indicators = new();
     private readonly Lock _lifecycleLock = new();
     private int _barCount;
     private enum RunState { Idle, Configuring, Configured, Resetting, Initializing, Ready, Running, Finished, Terminating }
@@ -59,13 +62,45 @@ public partial class AlgoTrader : IDisposable
         _appConfig = appConfig;
     }
 
+    public IndicatorManager Indicators => IndicatorsFor(GetData());
+
+    public IndicatorManager GetIndicators(string symbol, string period) =>
+        IndicatorsFor(GetData(symbol, period));
+
+    private IndicatorManager IndicatorsFor(LoadedStockData data)
+    {
+        lock (_lifecycleLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (data.Bars.Count == 0)
+                throw new InvalidOperationException("Load data before creating indicators.");
+
+            if (!_indicators.TryGetValue(data, out var manager))
+            {
+                _logger.WriteSection("Creating indicators...");
+                manager = new IndicatorManager(data);
+                _indicators.Add(data, manager);
+            }
+            return manager;
+        }
+    }
+
+    public void ConfigureSingleTraders(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(count);
+        ConfigureCore((_, _) => { }, count);
+    }
+
     public void Configure()
     {
         Configure((data, createStrategy) => { });
     }
 
     //Aykut Boorkmark 077 - Aktif seriyi al.
-    public void Configure(Action<LoadedStockData, Func<IStrategy>> configureTraders)
+    public void Configure(Action<LoadedStockData, Func<IStrategy>> configureTraders) =>
+        ConfigureCore(configureTraders, 0);
+
+    private void ConfigureCore(Action<LoadedStockData, Func<IStrategy>> configureTraders, int singleTraderCount)
     {
         ArgumentNullException.ThrowIfNull(configureTraders);
         var data = GetData();
@@ -84,7 +119,7 @@ public partial class AlgoTrader : IDisposable
 
         try
         {
-            _logger.WriteLine($"[AlgoTrader] Configure | Symbol={SymbolName} | Period={SymbolPeriod} | Bars={data.Bars.Count}");
+            _logger.WriteDetail($"[AlgoTrader] Configure | Symbol={SymbolName} | Period={SymbolPeriod} | Bars={data.Bars.Count}");
             string scriptPath = "";
             System.Text.Json.JsonElement args = default;
             if (_appConfig != null)
@@ -92,13 +127,49 @@ public partial class AlgoTrader : IDisposable
                 var profile = Settings.ForSymbol(SymbolName);
                 scriptPath = profile.StrategyFile;
                 args = profile.StrategyArgs;
-                _logger.WriteLine($"[Profiles] Symbol={SymbolName} | Market={profile.MarketId} | Strategy={profile.StrategyId} | Chart={profile.ChartId}");
+                _logger.WriteDetail($"[Profiles] Symbol={SymbolName} | Market={profile.MarketId} | Strategy={profile.StrategyId} | Chart={profile.ChartId}");
             }
             //Aykut Boorkmark 080 - Seçili script için strateji üretim fonksiyonunu al.
+            var indicators = IndicatorsFor(data);
+            _logger.WriteSection("Creating strategy...");
             var createStrategy = StrategyManager.Load(scriptPath, args);
             //Aykut Boorkmark 085 - Veriyi ve strateji üretim fonksiyonunu aktar.
             var defaults = _appConfig == null ? new TradeParams() : Settings.CreateTradeParams(SymbolName);
-            TraderManager.Configure(data, defaults, createStrategy, configureTraders);
+            if (singleTraderCount > 0)
+            {
+                var strategies = new IStrategy[singleTraderCount];
+                for (int i = 0; i < strategies.Length; i++)
+                    strategies[i] = createStrategy();
+                _logger.WriteLine($"        Strategy         : {strategies[0].GetType().Name}");
+
+                //Aykut Boorkmark 068 - Mevcut trader'ları koru, yalnızca eksikleri oluştur.
+                int existing = TraderManager.GetTraders().OfType<SingleTrader>().Count();
+                _logger.WriteSection(existing < singleTraderCount ? "Creating SingleTrader..." : "Configuring SingleTrader...");
+                for (int i = existing; i < singleTraderCount; i++)
+                {
+                    //Aykut Boorkmark 069 - Her eksik trader için yeni kimlik al.
+                    long id = Trader.GetNextId();
+                    //Aykut Boorkmark 071 - Kimliği yöneticiye geçir.
+                    TraderManager.CreateSingleTrader(id);
+                }
+
+                configureTraders = (series, _) =>
+                {
+                    for (int i = 0; i < strategies.Length; i++)
+                    {
+                        //Aykut Boorkmark 087 - Önceden oluşturulan stratejiyi ilgili trader ile eşleştir.
+                        var trader = TraderManager.GetSingleTrader(i);
+                        //Aykut Boorkmark 089 - Koşum girdilerini setter'larla bağla.
+                        trader.SetData(series);
+                        trader.SetTradeParams(defaults.Copy());
+                        trader.SetIndicators(indicators, GetIndicators);
+                        trader.SetStrategy(strategies[i]);
+                        _logger.WriteLine($"        Trader Id        : {trader.Id}");
+                    }
+                };
+            }
+            TraderManager.Configure(data, defaults, createStrategy, configureTraders, IndicatorsFor, GetIndicators,
+                _appConfig == null ? ReportSettings.Default : Settings.Reports);
             lock (_lifecycleLock)
             {
                 _barCount = data.Bars.Count;
@@ -191,10 +262,10 @@ public partial class AlgoTrader : IDisposable
         int processed = 0;
         try
         {
-            _logger.WriteLine($"[AlgoTrader] Run started | {DateTime.Now:yyyy.MM.dd HH:mm:ss.fff}");
+            _logger.WriteDetail($"[AlgoTrader] Run started | {DateTime.Now:yyyy.MM.dd HH:mm:ss.fff}");
             _timer.StartTimer(timerId);
 
-            _logger.WriteLine($"[AlgoTrader] Bar scanning started | Bars={totalBars} | First={startBarIndex} | Last={endBarIndex}");
+            _logger.WriteDetail($"[AlgoTrader] Bar scanning started | Bars={totalBars} | First={startBarIndex} | Last={endBarIndex}");
             //Aykut Boorkmark 097 - Her bar için aynı akışı tekrarla.
             for (int i = startBarIndex; i <= endBarIndex; i++)
             {
@@ -207,7 +278,8 @@ public partial class AlgoTrader : IDisposable
                 processed++;
             }
 
-            _logger.WriteLine($"[AlgoTrader] Bar scanning completed | Bars={processed}");
+            _logger.WriteDetail($"[AlgoTrader] Bar scanning completed | Bars={processed}");
+            _logger.WriteLine($"        Run() completed. Processed bars: {processed}");
             result = "Completed";
         }
         catch (OperationCanceledException)
@@ -223,7 +295,11 @@ public partial class AlgoTrader : IDisposable
             _timer.StopTimer(timerId);
             long elapsedMs = _timer.GetElapsedTime(timerId);
             _timer.RemoveTimer(timerId);
-            _logger.WriteLine($"[AlgoTrader] Run {result} | Bars={processed}/{totalBars} | Elapsed={elapsedMs} ms");
+            string summary = $"[AlgoTrader] Run {result} | Bars={processed}/{totalBars} | Elapsed={elapsedMs} ms";
+            if (result == "Completed")
+                _logger.WriteDetail(summary);
+            else
+                _logger.WriteLine(summary);
         }
     }
 
@@ -244,7 +320,7 @@ public partial class AlgoTrader : IDisposable
         {
             //Aykut Boorkmark 108 - Yönetici üzerinden trader grubunu sonlandır.
             TraderManager.Terminate();
-            _logger.WriteLine("[AlgoTrader] Terminate completed.");
+            _logger.WriteDetail("[AlgoTrader] Terminate completed.");
         }
         finally
         {
@@ -262,6 +338,7 @@ public partial class AlgoTrader : IDisposable
         LoadedData = data;
         if (data.Bars.Count == 0)
         {
+            ClearIndicators();
             _symbols.Clear();
             return;
         }
@@ -278,7 +355,10 @@ public partial class AlgoTrader : IDisposable
         }
 
         _symbols[symbol] = periods;
-        periods[StockPeriod.Normalize(period)] = data;
+        string key = StockPeriod.Normalize(period);
+        if (periods.TryGetValue(key, out var previous) && !ReferenceEquals(previous, data))
+            ReleaseIndicators(previous);
+        periods[key] = data;
     }
 
     public LoadedStockData GetData() => LoadedData;
@@ -309,6 +389,7 @@ public partial class AlgoTrader : IDisposable
         Terminate();
         _disposed = true;
         TraderManager.Dispose();
+        ClearIndicators();
         if (_reader.IsValueCreated)
         {
             _reader.Value.DetachBars();

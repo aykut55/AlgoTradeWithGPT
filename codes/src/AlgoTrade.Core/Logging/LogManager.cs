@@ -493,6 +493,12 @@ namespace AlgoTrade.Core.Logging
                 Write(message, color);
         }
 
+        public void WriteSection(string title)
+            => WriteLine(Environment.NewLine + title);
+
+        public void WriteDetail(string message)
+            => WriteText(message, null, LogSinks.AllButNetwork & ~LogSinks.Console, appendNewLine: true);
+
         public void WriteLine(string message = "", ConsoleColor? color = null)
             => WriteText(message, color, LogSinks.AllButNetwork, appendNewLine: true);
 

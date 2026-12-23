@@ -1,3 +1,4 @@
+using AlgoTrade.Core.Configuration;
 using AlgoTrade.Core.Trading.Strategies;
 using AlgoTrade.Core.Logging;
 
@@ -65,6 +66,7 @@ public class SingleTrader : Trader
     internal DateTime ResetTime { get; private set; }
     internal DateTime RunStart { get; private set; }
     internal DateTime RunEnd { get; private set; }
+    public ReportSettings Reports { get; internal set; } = ReportSettings.Default;
     internal Dictionary<string, IReadOnlyList<double>> ReportIndicators { get; } = new();
 
     public void RegisterReportIndicator(string name, IReadOnlyList<double> values)
@@ -72,7 +74,8 @@ public class SingleTrader : Trader
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         if (values.Count != Data.Bars.Count)
             throw new ArgumentException("Indicator length must match bar count.", nameof(values));
-        ReportIndicators[name] = values;
+        if (Reports.Files.ContainsKey("Bundle.npz") || Reports.Files.ContainsKey("Bundle.view.json"))
+            ReportIndicators[name] = values;
     }
 
     // Veri bağlantısı Terminate sonunda bırakılır. Rapor aynı koşumun listelerini
@@ -80,12 +83,13 @@ public class SingleTrader : Trader
     public Action PrepareLogExport(string outputDirectory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
-        var report = new Reports.SingleTraderReport(this, outputDirectory);
+        var report = new AlgoTrade.Core.Trading.Reports.SingleTraderReport(this, outputDirectory);
         return () =>
         {
             try
             {
-                report.Save();
+                if (Reports.Enabled)
+                    report.Save();
             }
             finally
             {
@@ -129,7 +133,7 @@ public class SingleTrader : Trader
         ResetRunState();
         Lists.Reset(Data.Bars.Count, TradeParams.InitialCapital);
         Strategy.Reset();
-        _logger.WriteLine($"SingleTrader #{Id} | Reset | Position={Position.Type}");
+        _logger.WriteDetail($"SingleTrader #{Id} | Reset | Position={Position.Type}");
     }
 
     //Aykut Boorkmark 091 - Yapılandırılan SingleTrader nesnesini başlat.
@@ -147,7 +151,7 @@ public class SingleTrader : Trader
 
         var symbol = Data.Metadata.GetValueOrDefault("GrafikSembol", "N/A");
         var period = Data.Metadata.GetValueOrDefault("GrafikPeriyot", "N/A");
-        _logger.WriteLine($"SingleTrader #{Id} | Init | Strategy={Strategy.GetType().Name} | Symbol={symbol} | Period={period} | Bars={Data.Bars.Count}");
+        _logger.WriteDetail($"SingleTrader #{Id} | Init | Strategy={Strategy.GetType().Name} | Symbol={symbol} | Period={period} | Bars={Data.Bars.Count}");
     }
 
     //Aykut Boorkmark 101 - Aktif barı ve indeksi güncelle.
@@ -192,7 +196,13 @@ public class SingleTrader : Trader
         }
 
         //Aykut Boorkmark 102 - Aynı indeksle stratejiyi bir kez çalıştır.
+        if (isFirstBar)
+            _logger.WriteLine($"        Running strategy... {Strategy.GetType().Name} (Trader #{Id})");
+
         StrategySignal = Strategy.Run(barIndex, isFirstBar, isLastBar);
+
+        if (isLastBar)
+            _logger.WriteLine($"        Strategy completed. {Strategy.GetType().Name} (Trader #{Id})");
         LastSignal = exit.HasValue ? exit.Value.Signal : StrategySignal;
         if (SessionEnded && !exit.HasValue)
         {
@@ -235,7 +245,7 @@ public class SingleTrader : Trader
 
         ProcessedBarCount++;
 
-        if (exit is { } decision)
+        if (LogPositionChanges && exit is { } decision)
             _logger.WriteLine($"SingleTrader #{Id} | Bar={barIndex} | Strategy={StrategySignal} | {decision.Kind} | {decision.Trigger} | {decision.Basis} {decision.Mode}={decision.Value} | Level={decision.Level} | Reference={decision.ReferencePrice}");
 
         if (LogPositionChanges &&
@@ -245,14 +255,16 @@ public class SingleTrader : Trader
         // Pozisyon değişimlerinden bağımsız olarak koşum sınırlarını da logla.
         if (isFirstBar || isLastBar)
         {
-            _logger.WriteLine($"SingleTrader #{Id} | Run({barIndex}) | {CurrentBar.DateTime:yyyy.MM.dd HH:mm:ss} | Close={CurrentBar.Close} | Signal={LastSignal}");
+            _logger.WriteDetail($"SingleTrader #{Id} | Run({barIndex}) | {CurrentBar.DateTime:yyyy.MM.dd HH:mm:ss} | Close={CurrentBar.Close} | Signal={LastSignal}");
         }
 
         if (isLastBar)
         {
             Lists.FinalizeLists();
-            TraderValidator.Validate(this);
-            _logger.WriteLine($"SingleTrader #{Id} | FinalizeLists | GrossReturn={Lists.CumulativeReturnPercent:F2}% | MaxDrawdown={Lists.MaxDrawdownPercent:F2}%");
+            _logger.WriteLine($"        FinalizeLists() completed. (Trader #{Id})");
+            bool valid = TraderValidator.Validate(this);
+            _logger.WriteLine($"        TraderValidator.Validate() {(valid ? "passed" : "failed")}. (Trader #{Id})");
+            _logger.WriteDetail($"SingleTrader #{Id} | FinalizeLists | GrossReturn={Lists.CumulativeReturnPercent:F2}% | MaxDrawdown={Lists.MaxDrawdownPercent:F2}%");
         }
     }
 
@@ -479,7 +491,7 @@ public class SingleTrader : Trader
 
         void LogResults(string side, string basis, ProfitSummary results)
         {
-            _logger.WriteLine($"SingleTrader #{Id} | {side} {basis} | Closed={results.TotalTrades} | Wins={results.Winners} | Losses={results.Losers} | Breakeven={results.Breakeven} | Profit={results.WinningProfit:F2} | Loss={results.LosingLoss:F2} | Total={results.Total:F2} | WinRatePct={Value(results.WinRate)} | ProfitFactor={Value(results.ProfitFactor)}");
+            _logger.WriteDetail($"SingleTrader #{Id} | {side} {basis} | Closed={results.TotalTrades} | Wins={results.Winners} | Losses={results.Losers} | Breakeven={results.Breakeven} | Profit={results.WinningProfit:F2} | Loss={results.LosingLoss:F2} | Total={results.Total:F2} | WinRatePct={Value(results.WinRate)} | ProfitFactor={Value(results.ProfitFactor)}");
         }
     }
 
@@ -488,7 +500,7 @@ public class SingleTrader : Trader
     private void CalculatePerformances()
     {
         Performances = new Performances(this);
-        _logger.WriteLine($"SingleTrader #{Id} | Performances | Rows={Performances.Rows.Count} | Open={Position.IsOpen} | Days={Performances.Daily.Count} | Months={Performances.Monthly.Count}");
+        _logger.WriteDetail($"SingleTrader #{Id} | Performances | Rows={Performances.Rows.Count} | Open={Position.IsOpen} | Days={Performances.Daily.Count} | Months={Performances.Monthly.Count}");
     }
 
     private void CalculateMetrics()
@@ -500,15 +512,15 @@ public class SingleTrader : Trader
 
         void LogMetrics(string basis, ProfitSummary results)
         {
-            _logger.WriteLine($"SingleTrader #{Id} | Metrics {basis} | Expectancy={Value(results.Expectancy)} | SQN={Value(results.Sqn)} | AvgWin={Value(results.AverageWin)} | AvgLoss={Value(results.AverageLoss)} | Payoff={Value(results.PayoffRatio)} | MaxWins={results.MaximumWinningStreak} | MaxLosses={results.MaximumLosingStreak}");
+            _logger.WriteDetail($"SingleTrader #{Id} | Metrics {basis} | Expectancy={Value(results.Expectancy)} | SQN={Value(results.Sqn)} | AvgWin={Value(results.AverageWin)} | AvgLoss={Value(results.AverageLoss)} | Payoff={Value(results.PayoffRatio)} | MaxWins={results.MaximumWinningStreak} | MaxLosses={results.MaximumLosingStreak}");
         }
 
-        _logger.WriteLine($"SingleTrader #{Id} | AvgDuration={trades.AverageTradeDuration:c} | MaxDuration={trades.MaximumTradeDuration:c} | MAE={trades.MaePercent:F2}% | MFE={trades.MfePercent:F2}%");
-        _logger.WriteLine($"SingleTrader #{Id} | Initial={Metrics.InitialCapital:F2} | NetEquity={Metrics.FinalCapital:F2} | NetProfit={Metrics.NetProfit:F2} | Commission={Metrics.TotalCommission:F2} | Slippage={Metrics.TotalSlippage:F2}");
-        _logger.WriteLine($"SingleTrader #{Id} | Return={Metrics.TotalReturnPercent:F2}% | BuyHoldPct={Value(Metrics.BuyAndHoldReturnPercent)} | Exposure={Metrics.MarketExposurePercent:F2}% | CAGR_Pct={Value(Metrics.CagrPercent)}");
+        _logger.WriteDetail($"SingleTrader #{Id} | AvgDuration={trades.AverageTradeDuration:c} | MaxDuration={trades.MaximumTradeDuration:c} | MAE={trades.MaePercent:F2}% | MFE={trades.MfePercent:F2}%");
+        _logger.WriteDetail($"SingleTrader #{Id} | Initial={Metrics.InitialCapital:F2} | NetEquity={Metrics.FinalCapital:F2} | NetProfit={Metrics.NetProfit:F2} | Commission={Metrics.TotalCommission:F2} | Slippage={Metrics.TotalSlippage:F2}");
+        _logger.WriteDetail($"SingleTrader #{Id} | Return={Metrics.TotalReturnPercent:F2}% | BuyHoldPct={Value(Metrics.BuyAndHoldReturnPercent)} | Exposure={Metrics.MarketExposurePercent:F2}% | CAGR_Pct={Value(Metrics.CagrPercent)}");
         string recovery = Metrics.RecoveryTime is TimeSpan time ? time.ToString("c") : "N/A";
-        _logger.WriteLine($"SingleTrader #{Id} | NetMaxDD={Metrics.MaximumDrawdown:F2} ({Metrics.MaximumDrawdownPercent:F2}%) | RecoveryTime={recovery} | RecoveryFactor={Value(Metrics.RecoveryFactor)} | Ulcer={Metrics.UlcerIndex:F2}");
-        _logger.WriteLine($"SingleTrader #{Id} | Sharpe={Value(Metrics.SharpeRatio)} | Sortino={Value(Metrics.SortinoRatio)} | Calmar={Value(Metrics.CalmarRatio)}");
+        _logger.WriteDetail($"SingleTrader #{Id} | NetMaxDD={Metrics.MaximumDrawdown:F2} ({Metrics.MaximumDrawdownPercent:F2}%) | RecoveryTime={recovery} | RecoveryFactor={Value(Metrics.RecoveryFactor)} | Ulcer={Metrics.UlcerIndex:F2}");
+        _logger.WriteDetail($"SingleTrader #{Id} | Sharpe={Value(Metrics.SharpeRatio)} | Sortino={Value(Metrics.SortinoRatio)} | Calmar={Value(Metrics.CalmarRatio)}");
     }
 
     //Aykut Boorkmark 111 - Önce stratejiyi sonlandır.
@@ -524,27 +536,37 @@ public class SingleTrader : Trader
                 PositionType.Long => "A", PositionType.Short => "S", _ => "F"
             };
             int bars = Position.IsOpen ? TradeHistory.OpenTrade.BarsInPosition : 0;
-            _logger.WriteLine($"Screening summary... : {side} | Bar:{bars} | KZ:{Lists.GrossUnrealizedProfitAmountList[i]:F2} | %:{Lists.GrossUnrealizedProfitPercentList[i]:F2}");
-            _logger.WriteLine($"Finalizing SingleTrader #{Id}...");
+            _logger.WriteSection($"Screening summary - SingleTrader #{Id}");
+            _logger.WriteLine($"        Direction        : {side}");
+            _logger.WriteLine($"        Bars in Position : {bars}");
+            _logger.WriteLine($"        Open Profit      : {Lists.GrossUnrealizedProfitAmountList[i]:F2}");
+            _logger.WriteLine($"        Open Profit %    : {Lists.GrossUnrealizedProfitPercentList[i]:F2}");
+            _logger.WriteSection($"Finalizing SingleTrader #{Id}...");
         }
         Strategy.Terminate();
+        _logger.WriteLine($"        Strategy.Terminate() completed. (Trader #{Id})");
 
         // Terminate iptal veya hata sonrasında da çağrılabilir.
         if (Lists.IsFinalized && !AnalysisCompleted)
         {
-            _logger.WriteLine("Calculating statistics...");
+            _logger.WriteSection("        Calculating statistics...");
             CalculateStatistics();
-            _logger.WriteLine("Calculating performances...");
+            _logger.WriteLine("        CalculateStatistics() completed.");
+
+            _logger.WriteSection("        Calculating performances...");
             CalculatePerformances();
-            _logger.WriteLine("Calculating metrics...");
+            _logger.WriteLine("        CalculatePerformances() completed.");
+
+            _logger.WriteSection("        Calculating metrics...");
             CalculateMetrics();
+            _logger.WriteLine("        CalculateMetrics() completed.");
             RunEnd = DateTime.Now;
             AnalysisCompleted = true;
         }
 
         //Aykut Boorkmark 113 - Trader sinyal sayılarını ve işlenen bar sayısını yaz.
         var counts = Enum.GetValues<TradeSignals>().Select(signal => $"{signal}={GetSignalCount(signal)}");
-        _logger.WriteLine($"SingleTrader #{Id} | Signals | {string.Join(" | ", counts)}");
-        _logger.WriteLine($"SingleTrader #{Id} | Terminate | Processed={ProcessedBarCount} | LastBar={CurrentBarIndex} | ClosedTrades={TradeHistory.Count} | Position={Position.Type} | RealizedGross={Position.RealizedProfit} | UnrealizedGross={Position.UnrealizedProfit}");
+        _logger.WriteDetail($"SingleTrader #{Id} | Signals | {string.Join(" | ", counts)}");
+        _logger.WriteDetail($"SingleTrader #{Id} | Terminate | Processed={ProcessedBarCount} | LastBar={CurrentBarIndex} | ClosedTrades={TradeHistory.Count} | Position={Position.Type} | RealizedGross={Position.RealizedProfit} | UnrealizedGross={Position.UnrealizedProfit}");
     }
 }

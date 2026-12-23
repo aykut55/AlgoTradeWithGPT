@@ -16,8 +16,9 @@ internal sealed partial class SingleTraderReport
     // Aynı hücreleri iki dosyada kullan. Bellekte yalnızca mevcut satır tutulur.
     private sealed class Table : IDisposable
     {
-        private readonly StreamWriter csv;
-        private readonly StreamWriter txt;
+        private readonly TextWriter csv = TextWriter.Null;
+        private readonly TextWriter txt = TextWriter.Null;
+        internal bool Active => csv != TextWriter.Null || txt != TextWriter.Null;
         private readonly (string Header, int Width)[] columns;
         private readonly bool endBar;
 
@@ -25,39 +26,56 @@ internal sealed partial class SingleTraderReport
         {
             this.columns = columns;
             endBar = name == "Performans";
-            csv = CreateSharedWriter(report.FileName(name + ".csv"));
-            txt = CreateSharedWriter(report.FileName(name + ".txt"));
-            var bars = report.Data.Bars;
-            txt.WriteLine($"{title} - {report.SistemName} ({report.GrafikSembol}, {report.GrafikPeriyot})");
-            txt.WriteLine($"Generated: {DateTime.Now:yyyy.MM.dd HH:mm:ss}");
-            if (name != "ListsMinimal")
-                txt.WriteLine($"BarSayisi: {bars.Count}  |  {bars[0].DateTime:yyyy.MM.dd HH:mm:ss} — {bars[^1].DateTime:yyyy.MM.dd HH:mm:ss}");
-            int width = columns.Sum(c => Math.Max(c.Header.Length, Math.Abs(c.Width)))
-                + (columns.Length - 1) * 3 + (endBar ? 2 : 0);
-            txt.WriteLine(new string('=', width));
-            Write(columns.Select(c => c.Header).ToArray());
-            txt.WriteLine(new string('-', width));
+            try
+            {
+                if (report.Enabled(name + ".csv"))
+                    csv = CreateSharedWriter(report.FileName(name + ".csv"));
+                if (report.Enabled(name + ".txt"))
+                    txt = CreateSharedWriter(report.FileName(name + ".txt"));
+                var bars = report.Data.Bars;
+                txt.WriteLine($"{title} - {report.SistemName} ({report.GrafikSembol}, {report.GrafikPeriyot})");
+                txt.WriteLine($"Generated: {DateTime.Now:yyyy.MM.dd HH:mm:ss}");
+                if (name != "ListsMinimal")
+                    txt.WriteLine($"BarSayisi: {bars.Count}  |  {bars[0].DateTime:yyyy.MM.dd HH:mm:ss} — {bars[^1].DateTime:yyyy.MM.dd HH:mm:ss}");
+                int width = columns.Sum(c => Math.Max(c.Header.Length, Math.Abs(c.Width)))
+                    + (columns.Length - 1) * 3 + (endBar ? 2 : 0);
+                txt.WriteLine(new string('=', width));
+                Write(columns.Select(c => c.Header).ToArray());
+                txt.WriteLine(new string('-', width));
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
         }
 
         internal void Write(params string[] row)
         {
-            for (int i = 0; i < columns.Length; i++)
+            if (csv != TextWriter.Null)
             {
-                if (i > 0)
+                for (int i = 0; i < columns.Length; i++)
                 {
-                    csv.Write(';');
-                    txt.Write(" | ");
+                    if (i > 0) csv.Write(';');
+                    csv.Write(row[i]);
                 }
-                string value = row[i];
-                csv.Write(value);
-                int width = columns[i].Width;
-                int spaces = Math.Max(0, Math.Abs(width) - value.Length);
-                if (width > 0) Pad(spaces);
-                txt.Write(value);
-                if (width < 0) Pad(spaces);
+                csv.WriteLine();
             }
-            csv.WriteLine();
-            txt.WriteLine(endBar ? " |" : "");
+
+            if (txt != TextWriter.Null)
+            {
+                for (int i = 0; i < columns.Length; i++)
+                {
+                    if (i > 0) txt.Write(" | ");
+                    string value = row[i];
+                    int width = columns[i].Width;
+                    int spaces = Math.Max(0, Math.Abs(width) - value.Length);
+                    if (width > 0) Pad(spaces);
+                    txt.Write(value);
+                    if (width < 0) Pad(spaces);
+                }
+                txt.WriteLine(endBar ? " |" : "");
+            }
         }
 
         private void Pad(int count) => txt.Write("                                                                ".AsSpan(0, count));
@@ -245,7 +263,6 @@ internal sealed partial class SingleTraderReport
         for (int i = 0; i <= Last; i++)
         {
             var b = Data.Bars[i];
-            double points = l.GrossReturnPointsList[i], net = l.NetReturnPointsList[i];
             row[0] = l.BarIndexList[i].ToString(Invariant);
             row[1] = D(b.DateTime);
             row[2] = T(b.DateTime);
@@ -254,56 +271,61 @@ internal sealed partial class SingleTraderReport
             row[5] = F(b.Low, price);
             row[6] = F(b.Close, price);
             row[7] = b.Volume.ToString(Invariant);
-            row[8] = b.Size.ToString(Invariant);
-            row[9] = F(b.Diff, price);
-            row[10] = F(b.ChangePct);
             row[11] = Direction(i);
             row[12] = F(Price(i), price);
             row[13] = F(l.SignalsList[i], "F1");
-            row[14] = F(l.GrossUnrealizedProfitPointsList[i], price);
-            row[15] = F(l.GrossUnrealizedProfitPercentList[i]);
-            row[16] = F(l.GrossBalancePointsList[i]);
-            row[17] = F(points, price);
-            row[18] = F(l.GrossReturnPointsPercentList[i]);
-            row[19] = F(l.NetBalancePointsList[i]);
-            row[20] = F(net, price);
-            row[21] = F(l.NetReturnPointsPercentList[i]);
             row[22] = F(l.GrossUnrealizedProfitAmountList[i]);
-            row[23] = F(l.GrossUnrealizedProfitPercentList[i]);
             row[24] = F(l.GrossEquityAmountList[i]);
             row[25] = F(l.GrossReturnAmountList[i]);
-            row[26] = F(l.GrossReturnAmountPercentList[i]);
             row[27] = F(l.NetEquityAmountList[i]);
             row[28] = F(l.NetReturnAmountList[i]);
-            row[29] = F(l.NetReturnAmountPercentList[i]);
             row[30] = l.TradeCountList[i].ToString();
-            row[31] = l.BuyCountList[i].ToString();
-            row[32] = l.SellCountList[i].ToString();
-            row[33] = l.FlatCountList[i].ToString();
-            row[34] = l.SkipCountList[i].ToString();
-            row[35] = F(l.ContractCountList[i], "0.00########");
-            row[36] = F(l.QuantityList[i], "0.00########");
-            row[37] = F(l.MicroQuantityList[i], "F4");
-            row[38] = F(l.LastQuantityList[i], "0.00########");
-            row[39] = F(l.LastMicroQuantityList[i], "F4");
-            row[40] = F(l.CommissionQuantityList[i], "0.00########");
-            row[41] = F(l.CommissionMicroQuantityList[i], "F4");
-            row[42] = l.CommissionTradeCountList[i].ToString();
             row[43] = F(l.TotalCommissionAmountList[i]);
             row[44] = l.IsTradeEnabledList[i] ? "1" : "0";
             row[45] = l.IsCloseEnabledList[i] ? "1" : "0";
-            row[46] = F(l.TakeProfitList[i] ? 1 : 0);
-            row[47] = F(l.StopLossList[i] ? 1 : 0);
-            row[48] = F(l.TrailingStopList[i], price);
-            row[49] = l.ProfitableBarCountList[i].ToString();
-            row[50] = l.LosingBarCountList[i].ToString();
             row[51] = ((int)l.OrderCommandList[i]).ToString();
             row[52] = ((int)l.OrderStatusList[i]).ToString();
-            for (int j = 0; j < extra.Length; j++)
-                row[extraStart + j] = extra[j].Read(i);
-            full.Write(row);
-            minimal.Write(row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[11], row[12],
-                row[13], row[22], row[24], row[25], row[43], row[27], row[28], row[30], row[51], row[52], row[44], row[45]);
+            if (full.Active)
+            {
+                double points = l.GrossReturnPointsList[i], net = l.NetReturnPointsList[i];
+                row[8] = b.Size.ToString(Invariant);
+                row[9] = F(b.Diff, price);
+                row[10] = F(b.ChangePct);
+                row[14] = F(l.GrossUnrealizedProfitPointsList[i], price);
+                row[15] = F(l.GrossUnrealizedProfitPercentList[i]);
+                row[16] = F(l.GrossBalancePointsList[i]);
+                row[17] = F(points, price);
+                row[18] = F(l.GrossReturnPointsPercentList[i]);
+                row[19] = F(l.NetBalancePointsList[i]);
+                row[20] = F(net, price);
+                row[21] = F(l.NetReturnPointsPercentList[i]);
+                row[23] = F(l.GrossUnrealizedProfitPercentList[i]);
+                row[26] = F(l.GrossReturnAmountPercentList[i]);
+                row[29] = F(l.NetReturnAmountPercentList[i]);
+                row[31] = l.BuyCountList[i].ToString();
+                row[32] = l.SellCountList[i].ToString();
+                row[33] = l.FlatCountList[i].ToString();
+                row[34] = l.SkipCountList[i].ToString();
+                row[35] = F(l.ContractCountList[i], "0.00########");
+                row[36] = F(l.QuantityList[i], "0.00########");
+                row[37] = F(l.MicroQuantityList[i], "F4");
+                row[38] = F(l.LastQuantityList[i], "0.00########");
+                row[39] = F(l.LastMicroQuantityList[i], "F4");
+                row[40] = F(l.CommissionQuantityList[i], "0.00########");
+                row[41] = F(l.CommissionMicroQuantityList[i], "F4");
+                row[42] = l.CommissionTradeCountList[i].ToString();
+                row[46] = F(l.TakeProfitList[i] ? 1 : 0);
+                row[47] = F(l.StopLossList[i] ? 1 : 0);
+                row[48] = F(l.TrailingStopList[i], price);
+                row[49] = l.ProfitableBarCountList[i].ToString();
+                row[50] = l.LosingBarCountList[i].ToString();
+                for (int j = 0; j < extra.Length; j++)
+                    row[extraStart + j] = extra[j].Read(i);
+                full.Write(row);
+            }
+            if (minimal.Active)
+                minimal.Write(row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[11], row[12],
+                    row[13], row[22], row[24], row[25], row[43], row[27], row[28], row[30], row[51], row[52], row[44], row[45]);
         }
     }
 
@@ -340,32 +362,38 @@ internal sealed partial class SingleTraderReport
             ("ExitCommission", 14), ("Commission", 14), ("NetProfit", 16));
         double total = 0;
         string price = PriceFormat;
-        foreach (var r in Trader.Performances.Rows)
+        if (perf.Active)
         {
-            var t = r.Trade;
-            total += r.GrossProfit;
-            perf.Write(t.TradeId.ToString(), t.Direction == PositionType.Long ? "A" : "S", F(t.Quantity),
-                t.EntryBarIndex.ToString(), D(t.EntryTime), T(t.EntryTime), F(t.EntryPrice, price),
-                r.ValuationBar.ToString(), D(r.ValuationTime), T(r.ValuationTime), F(r.Price, price),
-                F(r.RawChangePercent), F(r.DirectionalChangePercent), F(r.GrossProfit),
-                F(IlkBakiyeFiyat + total), F(total), F(Percent(total)), t.IsOpen ? "1" : "0");
+            foreach (var r in Trader.Performances.Rows)
+            {
+                var t = r.Trade;
+                total += r.GrossProfit;
+                perf.Write(t.TradeId.ToString(), t.Direction == PositionType.Long ? "A" : "S", F(t.Quantity),
+                    t.EntryBarIndex.ToString(), D(t.EntryTime), T(t.EntryTime), F(t.EntryPrice, price),
+                    r.ValuationBar.ToString(), D(r.ValuationTime), T(r.ValuationTime), F(r.Price, price),
+                    F(r.RawChangePercent), F(r.DirectionalChangePercent), F(r.GrossProfit),
+                    F(IlkBakiyeFiyat + total), F(total), F(Percent(total)), t.IsOpen ? "1" : "0");
+            }
         }
 
-        foreach (var t in Trader.TradeHistory)
+        if (history.Active)
         {
-            if (!t.IsOpen)
+            foreach (var t in Trader.TradeHistory)
             {
-                static string N(double value) => F(value, "0.##########");
-                history.Write(t.TradeId.ToString(), t.Direction.ToString(), t.Transition, t.EntrySignal.ToString(),
-                    t.ExitSignal.ToString(), t.ExitReason, t.Unit.ToString(), N(t.UnitCount), N(t.ContractMultiplier),
-                    N(t.Quantity), t.EntryBarIndex.ToString(), Stamp(t.EntryTime), F(t.EntryPrice, price),
-                    t.ExitBarIndex.ToString(), Stamp(t.ExitTime), F(t.ExitPrice, price), t.BarsInPosition.ToString(),
-                    (t.ExitTime - t.EntryTime).ToString("c"), F(t.HighestPrice, price), t.HighestPriceBarIndex.ToString(),
-                    Stamp(Data.Bars[t.HighestPriceBarIndex].DateTime), F(t.LowestPrice, price),
-                    t.LowestPriceBarIndex.ToString(), Stamp(Data.Bars[t.LowestPriceBarIndex].DateTime),
-                    N(t.MfePercent), N(t.MaePercent), N(t.GrossProfitPoints), N(t.NetProfitPoints),
-                    N(t.GrossProfitPercent), N(t.NetProfitPercent), N(t.GrossProfit), N(t.EntryCommission),
-                    N(t.ExitCommission), N(t.Commission), N(t.NetProfit));
+                if (!t.IsOpen)
+                {
+                    static string N(double value) => F(value, "0.##########");
+                    history.Write(t.TradeId.ToString(), t.Direction.ToString(), t.Transition, t.EntrySignal.ToString(),
+                        t.ExitSignal.ToString(), t.ExitReason, t.Unit.ToString(), N(t.UnitCount), N(t.ContractMultiplier),
+                        N(t.Quantity), t.EntryBarIndex.ToString(), Stamp(t.EntryTime), F(t.EntryPrice, price),
+                        t.ExitBarIndex.ToString(), Stamp(t.ExitTime), F(t.ExitPrice, price), t.BarsInPosition.ToString(),
+                        (t.ExitTime - t.EntryTime).ToString("c"), F(t.HighestPrice, price), t.HighestPriceBarIndex.ToString(),
+                        Stamp(Data.Bars[t.HighestPriceBarIndex].DateTime), F(t.LowestPrice, price),
+                        t.LowestPriceBarIndex.ToString(), Stamp(Data.Bars[t.LowestPriceBarIndex].DateTime),
+                        N(t.MfePercent), N(t.MaePercent), N(t.GrossProfitPoints), N(t.NetProfitPoints),
+                        N(t.GrossProfitPercent), N(t.NetProfitPercent), N(t.GrossProfit), N(t.EntryCommission),
+                        N(t.ExitCommission), N(t.Commission), N(t.NetProfit));
+                }
             }
         }
     }

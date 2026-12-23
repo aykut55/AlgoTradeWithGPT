@@ -52,7 +52,49 @@ namespace AlgoTrade.Core.Trading.Indicators
         public IndicatorConfig Config => _config;
 
         /// <summary>Number of bars/candles</summary>
-        public int BarCount => Data?.Count ?? 0;
+        public int BarCount => SourceBars.Count;
+        private readonly Lock _gate = new();
+        private readonly Dictionary<string, double[]> _prices = new();
+        private IReadOnlyList<StockData> _sharedBars = Array.Empty<StockData>();
+        private readonly bool _shared;
+        protected override IReadOnlyList<StockData> SourceBars => _shared ? _sharedBars : base.SourceBars;
+
+        // AlgoTrader serinin sahibidir. Barlar kopyalanmaz, stratejiler ortak fiyat dizilerini değiştirmemelidir.
+        internal IndicatorManager(AlgoTrade.Core.Data.LoadedStockData series) : this()
+        {
+            _shared = true;
+            _sharedBars = series.Bars;
+        }
+
+        public double[] Opens => GetOpenPrices();
+        public double[] Highs => GetHighPrices();
+        public double[] Lows => GetLowPrices();
+        public double[] Closes => GetClosePrices();
+
+        public override double[] GetOpenPrices() => Prices(nameof(Opens), base.GetOpenPrices);
+        public override double[] GetHighPrices() => Prices(nameof(Highs), base.GetHighPrices);
+        public override double[] GetLowPrices() => Prices(nameof(Lows), base.GetLowPrices);
+        public override double[] GetClosePrices() => Prices(nameof(Closes), base.GetClosePrices);
+
+        private double[] Prices(string name, Func<double[]> extract)
+        {
+            lock (_gate)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                if (!_prices.TryGetValue(name, out var values))
+                {
+                    values = extract();
+                    _prices.Add(name, values);
+                }
+                return values;
+            }
+        }
+
+        internal bool IsPriceSeries(double[] source)
+        {
+            lock (_gate)
+                return _prices.ContainsValue(source);
+        }
 
         // ==================== Sub-Managers (Category-based Access) ====================
 
@@ -144,7 +186,13 @@ namespace AlgoTrade.Core.Trading.Indicators
             if (data == null || data.Count == 0)
                 throw new ArgumentException("Data cannot be null or empty", nameof(data));
 
-            _data = data;
+            lock (_gate)
+            {
+                EnsureStandalone();
+                _cache.Clear();
+                _prices.Clear();
+                _data = data;
+            }
             _logManager?.WriteLog($"IndicatorManager initialized with {data.Count} bars");
 
             return this;
@@ -155,12 +203,24 @@ namespace AlgoTrade.Core.Trading.Indicators
         /// </summary>
         public void Reset()
         {
-            _cache.Clear();
-            _data.Clear();
+            lock (_gate)
+            {
+                EnsureStandalone();
+                _cache.Clear();
+                _prices.Clear();
+                _data = new();
+            }
             _logManager?.WriteLog("IndicatorManager reset - cache and data cleared");
         }
 
         #endregion
+
+        private void EnsureStandalone()
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_shared)
+                throw new InvalidOperationException("Change shared indicator data through AlgoTrader.");
+        }
 
         #region Cache Management
 
@@ -168,12 +228,25 @@ namespace AlgoTrade.Core.Trading.Indicators
         /// Hesaplanmış (cache'lenmiş) tüm indikatörleri döndürür.
         /// PythonPlotter tarafından td.indicators'a aktarmak için kullanılır.
         /// </summary>
-        public IReadOnlyDictionary<string, double[]> GetCachedIndicators() => _cache;
+        public IReadOnlyDictionary<string, double[]> GetCachedIndicators()
+        {
+            lock (_gate)
+                return new Dictionary<string, double[]>(_cache);
+        }
 
         /// <summary>
         /// Get cached result or calculate new (internal helper for sub-managers)
         /// </summary>
         internal double[] GetOrCalculate(string cacheKey, Func<double[]> calculator)
+        {
+            lock (_gate)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                return CalculateCached(cacheKey, calculator);
+            }
+        }
+
+        private double[] CalculateCached(string cacheKey, Func<double[]> calculator)
         {
             // Check cache
             if (_cache.TryGetValue(cacheKey, out var cached))
@@ -222,12 +295,15 @@ namespace AlgoTrade.Core.Trading.Indicators
         /// </summary>
         public Dictionary<string, int> GetCacheStats()
         {
-            return new Dictionary<string, int>
+            lock (_gate)
             {
-                ["CacheSize"] = _cache.Count,
-                ["MaxCacheSize"] = _config.CacheSize,
-                ["BarCount"] = BarCount
-            };
+                return new Dictionary<string, int>
+                {
+                    ["CacheSize"] = _cache.Count,
+                    ["MaxCacheSize"] = _config.CacheSize,
+                    ["BarCount"] = BarCount
+                };
+            }
         }
 
         /// <summary>
@@ -235,7 +311,8 @@ namespace AlgoTrade.Core.Trading.Indicators
         /// </summary>
         public void ClearCache()
         {
-            _cache.Clear();
+            lock (_gate)
+                _cache.Clear();
             _logManager?.WriteLog("Cache cleared");
         }
 
@@ -255,15 +332,15 @@ namespace AlgoTrade.Core.Trading.Indicators
         /// </summary>
         public void Dispose()
         {
-            if (_disposed)
-                return;
-
-            ClearCache();
-            _data.Clear();
-
+            lock (_gate)
+            {
+                _disposed = true;
+                _cache.Clear();
+                _prices.Clear();
+                _sharedBars = Array.Empty<StockData>();
+                _data = new();
+            }
             _logManager?.WriteLog("IndicatorManager disposed");
-
-            _disposed = true;
             GC.SuppressFinalize(this);
         }
 

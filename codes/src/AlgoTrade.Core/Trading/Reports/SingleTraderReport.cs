@@ -52,7 +52,8 @@ internal sealed partial class SingleTraderReport
 
     private double Price(int i) => i < 0 ? 0 : Lists.ExecutionPriceList[i];
     private double Percent(double value) => Lists.InitialCapital == 0 ? 0 : 100 * value / Lists.InitialCapital;
-    private string FileName(string suffix) => Path.Combine(directory, "SingleTrader" + suffix);
+    private bool Enabled(string suffix) => Trader.Reports.Files.ContainsKey(suffix);
+    private string FileName(string suffix) => Path.Combine(directory, Trader.Reports.Files[suffix]);
 
     internal void Save()
     {
@@ -66,60 +67,97 @@ internal sealed partial class SingleTraderReport
                 throw new IOException($"Unsafe report directory: {parent.FullName}");
         }
         target.Create();
-        if (target.EnumerateFileSystemInfos("SingleTrader*").Any(f => f.Attributes.HasFlag(FileAttributes.ReparsePoint)))
+        if (target.EnumerateFileSystemInfos().Any(f => f.Attributes.HasFlag(FileAttributes.ReparsePoint) &&
+            Trader.Reports.Files.Values.Contains(f.Name, StringComparer.OrdinalIgnoreCase)))
             throw new IOException($"Unsafe report file in {directory}");
-        logger.WriteLine($"[WriteTraderDataToFilesAsync] SingleTrader #{Trader.Id} | Saving statistics to files... {directory}");
-        FindLastExecutions();
-        Hesapla(Last);
-        var files = new List<string>();
-
-        void WriteGroup(Action save, params string[] suffixes)
+        logger.WriteDetail($"[WriteTraderDataToFilesAsync] SingleTrader #{Trader.Id} | Saving statistics to files... {directory}");
+        logger.WriteSection($"SingleTrader #{Trader.Id} reports");
+        logger.WriteLine($"        Directory        : {directory}");
+        if (Enabled("Bundle.npz") || Enabled("Metrics.csv") || Enabled("Metrics.txt") ||
+            Trader.Reports.Files.Keys.Any(key => key.StartsWith("Statistics", StringComparison.Ordinal)))
         {
-            foreach (string suffix in suffixes)
-                logger.WriteLine($"    Saving SingleTrader{suffix}...");
-            save();
-            foreach (string suffix in suffixes)
+            FindLastExecutions();
+            Hesapla(Last);
+        }
+
+        var files = new List<string>();
+        string section = "";
+        void WriteGroup(string title, Action save, params string[] keys)
+        {
+            var active = keys.Where(Enabled).ToArray();
+            if (active.Length > 0)
             {
-                logger.WriteLine($"    SingleTrader{suffix} saved.");
-                if (suffix.EndsWith(".txt") || suffix.EndsWith(".csv"))
-                    files.Add("SingleTrader" + suffix);
+                if (section != title)
+                {
+                    section = title;
+                    logger.WriteSection("        " + title);
+                }
+
+                logger.WriteLine();
+                foreach (string key in active)
+                {
+                    string category = key switch
+                    {
+                        "Performans.csv" or "Performans.txt" => "performance",
+                        "TradeHistory.csv" or "TradeHistory.txt" => "trade history",
+                        "Metrics.csv" or "Metrics.txt" => "metrics",
+                        "Bundle.npz" => "chart data",
+                        "Bundle.view.json" => "chart settings",
+                        "Bundle.reports.json" => "report index",
+                        _ when key.StartsWith("Lists", StringComparison.Ordinal) => "bar lists",
+                        _ => "statistics"
+                    };
+                    logger.WriteLine($"\tSaving {category} to {Trader.Reports.Files[key]}...");
+                }
+                save();
+                foreach (string key in active)
+                {
+                    logger.WriteLine($"\t{Trader.Reports.Files[key]} saved.");
+                    if (key.EndsWith(".txt") || key.EndsWith(".csv"))
+                        files.Add(key);
+                }
             }
         }
 
-        void WriteStatistics(string suffix, Action<string> save) =>
-            WriteGroup(() => save(FileName(suffix)), suffix);
+        const string stats = "Statistics";
+        const string trades = "Performance, trade history and metrics";
+        const string summary = "Summary and grid reports";
+        const string bundle = "Chart bundle and report index";
+        void WriteStatistics(string title, string key, Action<string> save) =>
+            WriteGroup(title, () => save(FileName(key)), key);
 
-        WriteStatistics("Statistics.csv", SaveToCsv);
-        WriteStatistics("Statistics.txt", SaveToTxt);
-        WriteGroup(SaveTrades, "Performans.csv", "Performans.txt", "TradeHistory.csv", "TradeHistory.txt");
-        WriteGroup(SaveMetrics, "Metrics.csv", "Metrics.txt");
-        WriteStatistics("StatisticsMinimal.csv", SaveToCsvMinimal);
-        WriteStatistics("StatisticsMinimal.txt", SaveToTxtMinimal);
-        WriteStatistics("StatisticsFormatted.txt", SaveToTxtFormatted);
-        WriteStatistics("StatisticsMinimalFormatted.txt", SaveToTxtMinimalFormatted);
-        WriteStatistics("StatisticsGrid.txt", SaveToTxtGrid);
-        WriteStatistics("StatisticsMinimalGrid.txt", SaveToTxtMinimalGrid);
-        WriteGroup(SaveBars, "Lists.csv", "Lists.txt", "ListsMinimal.csv", "ListsMinimal.txt");
-        logger.WriteLine("[WriteTraderDataToFilesAsync] File writing completed.");
-        WriteGroup(SaveBundle, "Bundle.npz", "Bundle.view.json");
-        WriteGroup(() => WriteReportIndex(files), "Bundle.reports.json");
-        logger.WriteLine($"[BundleReports] Rapor paketi oluşturuldu: {FileName("Bundle.reports.json")}");
+        WriteStatistics(stats, "Statistics.csv", SaveToCsv);
+        WriteStatistics(stats, "Statistics.txt", SaveToTxt);
+        WriteGroup(trades, SaveTrades, "Performans.csv", "Performans.txt", "TradeHistory.csv", "TradeHistory.txt");
+        WriteGroup(trades, SaveMetrics, "Metrics.csv", "Metrics.txt");
+        WriteStatistics(summary, "StatisticsMinimal.csv", SaveToCsvMinimal);
+        WriteStatistics(summary, "StatisticsMinimal.txt", SaveToTxtMinimal);
+        WriteStatistics(summary, "StatisticsFormatted.txt", SaveToTxtFormatted);
+        WriteStatistics(summary, "StatisticsMinimalFormatted.txt", SaveToTxtMinimalFormatted);
+        WriteStatistics(summary, "StatisticsGrid.txt", SaveToTxtGrid);
+        WriteStatistics(summary, "StatisticsMinimalGrid.txt", SaveToTxtMinimalGrid);
+        WriteGroup("Bar lists", SaveBars, "Lists.csv", "Lists.txt", "ListsMinimal.csv", "ListsMinimal.txt");
+        WriteGroup(bundle, SaveBundle, "Bundle.npz");
+        WriteGroup(bundle, SaveView, "Bundle.view.json");
+        WriteGroup(bundle, () => WriteReportIndex(files), "Bundle.reports.json");
+        logger.WriteDetail("[WriteTraderDataToFilesAsync] File writing completed.");
     }
 
     private void WriteReportIndex(List<string> files)
     {
         var index = new
         {
-            Bundle = "SingleTraderBundle.npz",
+            Bundle = Trader.Reports.Files.GetValueOrDefault("Bundle.npz", ""),
             TraderType = "SingleTrader",
             GeneratedAt = DateTimeOffset.Now,
-            Files = files.Select(file => new
+            Files = files.Select(key => new
             {
-                Name = Path.GetFileNameWithoutExtension(file),
-                Type = file.Contains("Performans") ? "performance"
-                    : file.Contains("Statistics") || file.Contains("Metrics") ? "statistics" : "trade-list",
-                Format = Path.GetExtension(file).TrimStart('.'),
-                Path = file
+                Name = Path.GetFileNameWithoutExtension(Trader.Reports.Files[key]),
+                Type = key.StartsWith("Performans", StringComparison.Ordinal) ? "performance"
+                    : key.StartsWith("Statistics", StringComparison.Ordinal) || key.StartsWith("Metrics", StringComparison.Ordinal)
+                        ? "statistics" : "trade-list",
+                Format = Path.GetExtension(key).TrimStart('.'),
+                Path = Trader.Reports.Files[key]
             })
         };
         string json = JsonSerializer.Serialize(index, new JsonSerializerOptions { WriteIndented = true });

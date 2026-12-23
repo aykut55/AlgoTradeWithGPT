@@ -1,3 +1,4 @@
+using AlgoTrade.Core.Trading.Indicators;
 using AlgoTrade.Core.Trading.Strategies;
 using AlgoTrade.Core.Data;
 
@@ -13,11 +14,37 @@ public class Trader
     public IStrategy Strategy { get; private set; } = EmptyStrategy.Instance;
     public LoadedStockData Data { get; private set; } = LoadedStockData.Empty;
 
+    private IndicatorManager _indicators = null!;
+    private Func<string, string, IndicatorManager> _resolveIndicators = null!;
+    public IndicatorManager Indicators => _indicators
+        ?? throw new InvalidOperationException("SetIndicators must be called before using indicators.");
+
+    internal bool HasIndicators => _indicators != null;
+
+    public void SetIndicators(IndicatorManager indicators, Func<string, string, IndicatorManager>? resolve = null)
+    {
+        ArgumentNullException.ThrowIfNull(indicators);
+        _indicators = indicators;
+        _resolveIndicators = resolve!;
+    }
+
+    public IndicatorManager GetIndicators(string symbol, string period)
+    {
+        if (_resolveIndicators == null)
+            throw new InvalidOperationException("No indicator resolver is attached.");
+        return _resolveIndicators(symbol, period);
+    }
+
     public TradeParams TradeParams { get; private set; } = new();
 
     public void SetData(LoadedStockData data)
     {
         ArgumentNullException.ThrowIfNull(data);
+        if (!ReferenceEquals(Data, data))
+        {
+            _indicators = null!;
+            _resolveIndicators = null!;
+        }
         Data = data;
     }
 
@@ -49,7 +76,7 @@ public class Trader
 
     internal void ReleaseRunData()
     {
-        Data = LoadedStockData.Empty;
+        SetData(LoadedStockData.Empty);
         SetStrategy(EmptyStrategy.Instance);
     }
 

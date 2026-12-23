@@ -30,14 +30,16 @@ namespace AlgoTrade.Core.Trading.Indicators.MovingAverages
         /// <returns>MA values</returns>
         public double[] Calculate(double[] source, MAMethod method, int period)
         {
-            var cacheKey = $"{method}_{period}_{GetHashCode(source)}";
+            ArgumentNullException.ThrowIfNull(source);
+            var identity = _sources.GetValue(source, _ => new SourceId(Interlocked.Increment(ref _nextSourceId)));
+            var cacheKey = $"{method}_{period}_{identity.Value}";
             return _manager.GetOrCalculate(cacheKey, () =>
             {
                 return method switch
                 {
                     // Basic MAs
                     MAMethod.SIMPLE => SMA(source, period),
-                    MAMethod.EMA => EMA(source, period),
+                    MAMethod.EMA => CalculateEma(source, period),
                     MAMethod.WMA => WMA(source, period),
                     MAMethod.HULL => HullMA(source, period),
                     MAMethod.DEMA => DEMA(source, period),
@@ -160,7 +162,10 @@ namespace AlgoTrade.Core.Trading.Indicators.MovingAverages
         /// <summary>
         /// Exponential Moving Average
         /// </summary>
-        public double[] EMA(double[] source, int period)
+        public double[] EMA(double[] source, int period) =>
+            _manager.IsPriceSeries(source) ? Calculate(source, MAMethod.EMA, period) : CalculateEma(source, period);
+
+        private static double[] CalculateEma(double[] source, int period)
         {
             if (source == null || source.Length == 0)
                 throw new ArgumentException("Source cannot be null or empty", nameof(source));
@@ -452,21 +457,10 @@ namespace AlgoTrade.Core.Trading.Indicators.MovingAverages
 
         #region Helpers
 
-        private static int GetHashCode(double[] array)
-        {
-            if (array == null || array.Length == 0)
-                return 0;
-
-            unchecked
-            {
-                int hash = 17;
-                hash = hash * 23 + array.Length;
-                hash = hash * 23 + array[0].GetHashCode();
-                if (array.Length > 1)
-                    hash = hash * 23 + array[^1].GetHashCode();
-                return hash;
-            }
-        }
+        // Aynı uzunluk ve uç değerler, iki farklı fiyat dizisini ayırt etmeye yetmez.
+        private sealed record SourceId(long Value);
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<double[], SourceId> _sources = new();
+        private long _nextSourceId;
 
         #endregion
     }

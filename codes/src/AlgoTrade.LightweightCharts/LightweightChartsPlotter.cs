@@ -132,13 +132,14 @@ public sealed class LightweightChartsPlotter
         try
         {
             string url = server.Urls.Single();
+            Console.WriteLine();
             Console.WriteLine($"Grafik {url}");
             if (openBrowser)
                 //Aykut Boorkmark 126 - OpenBrowser etkinse tarayıcıyı aç.
                 Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
-            onStarted?.Invoke();
             Console.WriteLine("Grafiği kapatmak için Enter tuşuna basın.");
+            onStarted?.Invoke();
             //Aykut Boorkmark 127 - Enter beklenirken tarayıcı bar isteği gönderebilir.
             await Console.In.ReadLineAsync(server.Lifetime.ApplicationStopping);
         }

@@ -33,8 +33,47 @@ public sealed record AppSettings(
         return ReferenceEquals(result, this) ? this : result with { Profiles = Profiles };
     }
 
+    public ReportSettings Reports { get; init; } = ReportSettings.Default;
     public TradeParams TradeParams { get; init; } = new();
     public TradeParams CreateTradeParams(string symbol) => ForSymbol(symbol).TradeParams.Copy();
+}
+
+public sealed class ReportSettings
+{
+    // JSON anahtarları dosya adından bağımsızdır. Değerler yazıcıların biçim kimlikleridir.
+    internal static readonly IReadOnlyDictionary<string, string> Formats = new Dictionary<string, string>
+    {
+        ["StatisticsCsv"] = "Statistics.csv",
+        ["StatisticsTxt"] = "Statistics.txt",
+        ["PerformansCsv"] = "Performans.csv",
+        ["PerformansTxt"] = "Performans.txt",
+        ["TradeHistoryCsv"] = "TradeHistory.csv",
+        ["TradeHistoryTxt"] = "TradeHistory.txt",
+        ["MetricsCsv"] = "Metrics.csv",
+        ["MetricsTxt"] = "Metrics.txt",
+        ["StatisticsMinimalCsv"] = "StatisticsMinimal.csv",
+        ["StatisticsMinimalTxt"] = "StatisticsMinimal.txt",
+        ["StatisticsFormattedTxt"] = "StatisticsFormatted.txt",
+        ["StatisticsMinimalFormattedTxt"] = "StatisticsMinimalFormatted.txt",
+        ["StatisticsGridTxt"] = "StatisticsGrid.txt",
+        ["StatisticsMinimalGridTxt"] = "StatisticsMinimalGrid.txt",
+        ["ListsCsv"] = "Lists.csv",
+        ["ListsTxt"] = "Lists.txt",
+        ["ListsMinimalCsv"] = "ListsMinimal.csv",
+        ["ListsMinimalTxt"] = "ListsMinimal.txt",
+        ["BundleNpz"] = "Bundle.npz",
+        ["BundleViewJson"] = "Bundle.view.json",
+        ["BundleReportsJson"] = "Bundle.reports.json"
+    }.AsReadOnly();
+
+    internal static ReportSettings Default { get; } = new(
+        Formats.Values.ToDictionary(key => key, key => "SingleTrader" + key));
+
+    internal IReadOnlyDictionary<string, string> Files { get; }
+    public int EnabledCount => Files.Count;
+    public bool Enabled => EnabledCount > 0;
+
+    internal ReportSettings(Dictionary<string, string> files) => Files = files.AsReadOnly();
 }
 
 public enum RunMode

@@ -69,13 +69,21 @@ internal static partial class Program
     //Aykut Boorkmark 023 - Program.RunMenu içinde seçimleri işle.
     private static void RunMenu(MenuManager menuManager, ChartManager chartManager)
     {
+        // İlk koşumun dizini başlangıçta temizlendi. Sonraki koşumları birbirinden ayır.
+        bool hasRun = false;
         while (true)
         {
             //Aykut Boorkmark 024 - Menüyü göster ve seçimi al.
             string selection = menuManager.ShowMainMenu();
-            LogManager.LogRaw($"[Menu] Selection={selection}", LogSinks.Log);
             try
             {
+                if (selection is "5" or "6" || (selection is "2" or "3" && algoTrader.IsDataReady))
+                {
+                    if (hasRun)
+                        ResetRunLogs();
+                    hasRun = true;
+                }
+                LogManager.LogRaw($"[Menu] Selection={selection}", LogSinks.Log);
                 //Aykut Boorkmark 029 - Seçime göre ilgili dala geç.
                 switch (selection)
                 {
@@ -136,50 +144,20 @@ internal static partial class Program
     {
         if (HasData())
         {
-            //Aykut Boorkmark 068 - Kayıtlı ve hedef trader sayılarını karşılaştır.
             var data = algoTrader.GetData();
-            logger.WriteLine("Running SingleTrader AlgoTrader");
-            logger.WriteLine($"Total Bars : {data.Bars.Count}");
-            logger.WriteLine($"Start Date : {data.Bars[0].DateTime:yyyy-MM-dd HH:mm:ss}");
-            logger.WriteLine($"End Date   : {data.Bars[^1].DateTime:yyyy-MM-dd HH:mm:ss}");
+            logger.WriteSection("Running SingleTrader AlgoTrader");
+            logger.WriteLine($"        Total Bars       : {data.Bars.Count}");
+            logger.WriteLine($"        Start Date       : {data.Bars[0].DateTime:yyyy-MM-dd HH:mm:ss}");
+            logger.WriteLine($"        End Date         : {data.Bars[^1].DateTime:yyyy-MM-dd HH:mm:ss}");
             var elapsed = System.Diagnostics.Stopwatch.StartNew();
             var manager = algoTrader.TraderManager;
             int targetCount = algoTrader.Settings.SingleTraderCount;
-            int existingCount = manager.GetTraders().OfType<SingleTrader>().Count();
-
-            if (existingCount < targetCount)
-                logger.WriteLine("Creating SingleTrader...");
-            for (int i = existingCount; i < targetCount; i++)
-            {
-                //Aykut Boorkmark 069 - Her eksik trader için yeni kimlik al.
-                long id = Trader.GetNextId();
-                //Aykut Boorkmark 071 - Kimliği yöneticiye geçir.
-                manager.CreateSingleTrader(id);
-                logger.WriteLine($"SingleTrader #{id} created.");
-            }
-
-            //Aykut Boorkmark 076 - Tüm SingleTrader nesnelerini yapılandır.
-            logger.WriteLine("Creating strategy...");
-            algoTrader.Configure((data, createStrategy) =>
-            {
-                for (int idx = 0; idx < targetCount; idx++)
-                {
-                    //Aykut Boorkmark 087 - Sıradaki trader için parametre ve strateji oluştur.
-                    var trader = manager.GetSingleTrader(idx);
-                    var tradeParams = algoTrader.Settings.CreateTradeParams(algoTrader.SymbolName);
-                    var strategy = createStrategy();
-
-                    //Aykut Boorkmark 089 - Veri, işlem parametreleri ve stratejiyi ata.
-                    trader.SetData(data);
-                    trader.SetTradeParams(tradeParams);
-                    trader.SetStrategy(strategy);
-                    logger.WriteLine($"Strategy configured: {strategy.GetType().Name}");
-                }
-            });
+            //Aykut Boorkmark 076 - Göstergeleri, stratejileri ve SingleTrader grubunu sırayla hazırla.
+            algoTrader.ConfigureSingleTraders(targetCount);
 
             var exports = RunTraders("SingleTrader");
             elapsed.Stop();
-            logger.WriteLine($"RunSingleTrader elapsed time: {elapsed.ElapsedMilliseconds} msec.");
+            logger.WriteDetail($"RunSingleTrader elapsed time: {elapsed.ElapsedMilliseconds} msec.");
 
             // İlk trader'ın son işlenen barını incele.
             var firstTrader = manager.GetSingleTrader(0);
@@ -200,12 +178,23 @@ internal static partial class Program
                 var grossEquity = lists.GrossEquityAmountList[i];
                 var netEquity = lists.NetEquityAmountList[i];
 
-                logger.WriteLine($"SingleTrader #{firstTrader.Id} | Bar={lists.BarIndexList[i]} | Signal={signal} | Position={position} | OpenPoints={points} | OpenPercent={percent:F2}% | OpenContractPoints={contractPoints} | GrossOpenProfit={profit}");
-                logger.WriteLine($"Commission={lists.CommissionAmountList[i]:F2} | TotalCommission={lists.TotalCommissionAmountList[i]:F2} ({lists.TotalCommissionPercentList[i]:F4}%)");
-                logger.WriteLine($"GrossBalance={grossBalance:F2} ({lists.GrossBalancePercentList[i]:F2}%) | NetBalance={netBalance:F2} ({lists.NetBalancePercentList[i]:F2}%)");
-                logger.WriteLine($"GrossEquity={grossEquity:F2} ({lists.GrossEquityPercentList[i]:F2}%) | NetEquity={netEquity:F2} ({lists.NetEquityPercentList[i]:F2}%)");
+                logger.WriteDetail($"SingleTrader #{firstTrader.Id} | Bar={lists.BarIndexList[i]} | Signal={signal} | Position={position} | OpenPoints={points} | OpenPercent={percent:F2}% | OpenContractPoints={contractPoints} | GrossOpenProfit={profit}");
+                logger.WriteDetail($"Commission={lists.CommissionAmountList[i]:F2} | TotalCommission={lists.TotalCommissionAmountList[i]:F2} ({lists.TotalCommissionPercentList[i]:F4}%)");
+                logger.WriteDetail($"GrossBalance={grossBalance:F2} ({lists.GrossBalancePercentList[i]:F2}%) | NetBalance={netBalance:F2} ({lists.NetBalancePercentList[i]:F2}%)");
+                logger.WriteDetail($"GrossEquity={grossEquity:F2} ({lists.GrossEquityPercentList[i]:F2}%) | NetEquity={netEquity:F2} ({lists.NetEquityPercentList[i]:F2}%)");
             }
-            logger.WriteLine($"SingleTrader finished. Processed {lists.BarCount} bars.");
+            logger.WriteSection("SingleTrader finished.");
+            logger.WriteLine($"        Processed Bars   : {lists.BarCount}");
+            logger.WriteLine($"        Elapsed Time     : {elapsed.ElapsedMilliseconds} ms");
+            foreach (var trader in manager.GetTraders().OfType<SingleTrader>())
+            {
+                if (targetCount > 1)
+                    logger.WriteSection($"SingleTrader #{trader.Id}");
+                logger.WriteLine($"        Closed Trades    : {trader.TradeHistory.Count}");
+                logger.WriteLine($"        Total Commission : {trader.Metrics.TotalCommission:F2}");
+                logger.WriteLine($"        Net Profit       : {trader.Metrics.NetProfit:F2}");
+                logger.WriteLine($"        Net Equity       : {trader.Metrics.FinalCapital:F2}");
+            }
             //Aykut Boorkmark 115 - Grafik hazır olduğunda raporları arka planda yaz.
             ShowChartAndWriteReports(chartManager, exports);
         }
@@ -241,7 +230,7 @@ internal static partial class Program
 
     private static Task WriteTraderDataToFilesAsync(List<Action> exports)
     {
-        logger.WriteLine("[Background] SingleTrader statistics and auxiliary bundles started.");
+        logger.WriteSection("[Background] SingleTrader statistics and auxiliary bundles started.");
         return Task.Run(() =>
         {
             List<Exception> errors = [];
@@ -260,7 +249,7 @@ internal static partial class Program
 
             if (errors.Count > 0)
                 throw new AggregateException("SingleTrader report export failed.", errors);
-            logger.WriteLine("[Background] SingleTrader statistics and auxiliary bundles completed.");
+            logger.WriteSection("[Background] SingleTrader statistics and auxiliary bundles completed.");
         });
     }
 
@@ -282,11 +271,14 @@ internal static partial class Program
         var exports = new List<Action>();
         try
         {
+            logger.WriteSection($"Running {runName}...");
             algoTrader.Reset();
+            logger.WriteLine("        Reset() completed.");
 
             algoTrader.Init();
+            logger.WriteLine("        Init() completed.");
 
-            logger.WriteLine($"Running {runName}...");
+            logger.WriteLine("        Run() started.");
             //Aykut Boorkmark 095 - Bar döngüsünü başlat.
             algoTrader.Run();
 
@@ -299,7 +291,7 @@ internal static partial class Program
                 string directory = Path.Combine(logs, FolderName(symbol), FolderName(period));
                 if (!seen.Add(directory))
                     directory = Path.Combine(directory, $"Trader-{trader.Id}");
-                if (trader.Lists.BarCount > 0 && trader.Lists.IsFinalized)
+                if (trader.Reports.Enabled && trader.Lists.BarCount > 0 && trader.Lists.IsFinalized)
                     exports.Add(trader.PrepareLogExport(directory));
             }
         }
@@ -358,20 +350,30 @@ internal static partial class Program
     //Aykut Boorkmark 002 - Log ayarlarını burada kur.
     private static void InitializeLogger()
     {
-        var logDirectory = Path.Combine(rootDirectory, "outputs", "logs");
-        //Aykut Boorkmark 003 - Önce eski logları temizle.
-        ClearLogDirectory(logDirectory);
-
         //Aykut Boorkmark 005 - Ortak log hedeflerini bağla.
         logger.RegisterSink(new ConsoleSink());
         logger.RegisterSink(new TraceSink());
+        ResetRunLogs(startup: true);
+    }
+
+    private static void ResetRunLogs(bool startup = false)
+    {
+        string logDirectory = Path.Combine(rootDirectory, "outputs", "logs");
+        // Önceki koşumun bekleyen yazıları yeni dosyalara taşınmasın.
+        logger.UnregisterSink(LogSinks.Debug);
+        logger.UnregisterSink(LogSinks.Error);
+        logger.UnregisterSink(LogSinks.Log);
+        logger.ClearBuffer();
+
+        //Aykut Boorkmark 003 - Önce eski logları temizle.
+        ClearLogDirectory(logDirectory);
         logger.RegisterSink(new DebugSink(logDirectory));
         logger.RegisterSink(new ErrorSink(logDirectory));
         logger.RegisterSink(new LogSink(logDirectory));
 
-        logger.WriteLine("Application started", ConsoleColor.Green);
-        logger.WriteLine();
-        logger.WriteLine($"{logDirectory} initialized. Existing singleTrader reports retained.");
+        if (startup)
+            logger.WriteLine("Application started", ConsoleColor.Green);
+        logger.WriteSection($"{logDirectory} cleared...");
         logger.WriteLine();
     }
 
@@ -414,8 +416,6 @@ internal static partial class Program
         logs.Create();
         foreach (var entry in logs.EnumerateFileSystemInfos())
         {
-            if (entry is DirectoryInfo && entry.Name.Equals("singleTrader", StringComparison.OrdinalIgnoreCase))
-                continue;
             if (entry is DirectoryInfo directory && !entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 directory.Delete(recursive: true);
             else

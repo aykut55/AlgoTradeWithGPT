@@ -26,7 +26,7 @@ public sealed class StrategyManager
             }
             else
             {
-                _logger.WriteLine($"[StrategyManager] Script={scriptPath}");
+                _logger.WriteDetail($"[StrategyManager] Script={scriptPath}");
                 string source = File.ReadAllText(scriptPath);
                 if (_scriptPath != scriptPath || _source != source)
                 {
@@ -34,11 +34,11 @@ public sealed class StrategyManager
                     _factory = Compile(scriptPath, source);
                     _scriptPath = scriptPath;
                     _source = source;
-                    _logger.WriteLine("[StrategyManager] Script compiled.");
+                    _logger.WriteDetail("[StrategyManager] Script compiled.");
                 }
                 else
                 {
-                    _logger.WriteLine("[StrategyManager] Reusing compiled script.");
+                    _logger.WriteDetail("[StrategyManager] Reusing compiled script.");
                 }
             }
 

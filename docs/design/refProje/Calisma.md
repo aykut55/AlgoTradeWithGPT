@@ -74,6 +74,8 @@ Gereken tarih eksikse ilgili tarih kolu tüm listeyi verir. `LastN` dosyanın ya
 
 **Buy geldiği halde işlem yoksa** aynı barın `OnStep` sonucunu, `MapStrategyCommands` sonrasını, `ResolveFilterDecisions` sonrasını ve `ExecuteOrders` çıkışını karşılaştır. Bu dört nokta önerinin, filtrenin veya pozisyon kurallarının hangisinde değiştiğini gösterir.
 
+Referanstaki [AlgoTrader.cs](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/AlgoTrader.cs) önce IndicatorManager, ardından strateji, QueryIsEnabled açıksa sorgu ve son olarak SingleTrader oluşturur. Gösterge yöneticisi oluşturuculara iletilir. AlgoTradeWithGPT ise yöneticiye veri serisi bazında sahip olur ve SingleTrader bağlantılarını setter'larla kurar. Sorgu adımı eklenmemiştir.
+
 ## 5. Durum ve kapanış
 
 Referansta [SingleTrader.cs](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs) kayıt çağrılarını yönetir. [StatisticsExporter.cs](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Utils/StatisticsExporter.cs) TXT ve CSV raporlarını, [TradeDataBundleConverter.cs](../../../../AlgoTrade/src/AlgoTrade.Core/Python/DearPyGuiDataPlotter/TradeDataBundleConverter.cs) NPZ ve görünüm JSON dosyasını üretir. İncelenen `outputs/logs` dizininde 10 metin/tablo raporu ve iki grafik dosyası vardı. Minimal Statistics ve Lists için dört düz TXT/CSV çağrısı kaynakta yorum satırındaydı.

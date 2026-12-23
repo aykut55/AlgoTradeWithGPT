@@ -343,16 +343,16 @@ public sealed class TraderValidator
     private void LogSummary()
     {
         var lists = _trader.Lists;
-        _logger.WriteLine($"TraderValidator | SingleTrader #{_trader.Id} | Bars={lists.FirstBarIndex}..{lists.LastBarIndex} | Closed={_trader.TradeHistory.Count} | Open={_trader.Position.IsOpen}");
+        _logger.WriteDetail($"TraderValidator | SingleTrader #{_trader.Id} | Bars={lists.FirstBarIndex}..{lists.LastBarIndex} | Closed={_trader.TradeHistory.Count} | Open={_trader.Position.IsOpen}");
         if (_failed.Count == 0)
         {
-            _logger.WriteLine("[OK] Gross/net PnL, realized PnL, returns and commissions in points, amounts and percentages");
-            _logger.WriteLine("[OK] GrossReturn, NetReturn, GrossBalance, NetBalance, GrossEquity, NetEquity");
-            _logger.WriteLine("[OK] TradeHistory gross profit and commission totals");
+            _logger.WriteDetail("[OK] Gross/net PnL, realized PnL, returns and commissions in points, amounts and percentages");
+            _logger.WriteDetail("[OK] GrossReturn, NetReturn, GrossBalance, NetBalance, GrossEquity, NetEquity");
+            _logger.WriteDetail("[OK] TradeHistory gross profit and commission totals");
             if (_trader.TradeHistory.Count > 0)
-                _logger.WriteLine("[OK] Closed trades, prices, duration, MFE, MAE, gross and net profit");
+                _logger.WriteDetail("[OK] Closed trades, prices, duration, MFE, MAE, gross and net profit");
             else
-                _logger.WriteLine("[SKIP] No closed trades to validate.");
+                _logger.WriteDetail("[SKIP] No closed trades to validate.");
         }
         else
             _logger.WriteError($"[FAIL] SingleTrader #{_trader.Id} | Checks failed: {string.Join(", ", _failed)}");

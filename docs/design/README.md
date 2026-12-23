@@ -68,6 +68,7 @@ flowchart LR
 | MarketConfig.json | Piyasa grubu, piyasa türü, para birimi, işlem miktarı, komisyon ve sözleşme çarpanları |
 | StrategyConfig.json | CSX dosyası ve stratejinin Args değerleri |
 | ChartConfig.json | Grafik motoru, tarayıcı ve filigran ayarları |
+| [ReportConfig.json](../../codes/inputs/configs/appConfig/ReportConfig.json) | SingleTrader raporlarının dosya adları ve etkinlik durumları |
 
 Her bağlantıda `File` ana JSON'a göre çözülür. `TradeParamsConfig.Id`, `TradeParams` dizisinde aynı sayısal `Id` değerini taşıyan kaydın `Params` alanını seçer. Dizi sırası önemli değildir. Profil 0 tüm seçili semboller için ortaktır. Örneğin `Args` içine `{"StopLoss":{"Value":3}}` yazıldığında diğer StopLoss alanları korunur. Piyasa ayarları bu ortak parametrelerden sonra uygulanır.
 
@@ -99,7 +100,9 @@ Strateji ve grafik profillerini ilgili bağlantının Id alanı seçer. Ana dosy
 
 Konsol, CSV taraması tamamlandığında ve ilk dosyanın üst bilgisi okunmadan önce ayar özetini bir kez yazar. Doğrudan dosya yolu verilen SingleData modunda tarama yapılmaz. Özet doğrudan dosya okunmadan önce yazılır. Bağlantılardaki Id ve Args girdileri ile her sembol için uygulanan değerler ayrı gösterilir.
 
-Her seçili sembol için ayrı ayarlar hazırlanır. `AppSettings.ForSymbol(symbol)` etkin sembolün profilini verir. AppConfig.json dört profil bağlantısını içerir. Eski gömülü ayarlar ve kimlikli miktar/komisyon tabloları kaldırılmıştır.
+AppSettings.ReportConfig.File rapor dosyasını, sayısal Id ise Reports dizisindeki profili seçer. Args, seçilen profile iç içe uygulanır. [SingleTrader raporları](Trader.md#singletrader-raporları) için varsayılan profil 0 ve tüm dosyalar açıktır. ChartConfig.Enabled rapor seçimini etkilemez.
+
+Her seçili sembol için ayrı ayarlar hazırlanır. `AppSettings.ForSymbol(symbol)` etkin sembolün profilini verir. AppConfig.json beş profil bağlantısını içerir. Eski gömülü ayarlar ve kimlikli miktar/komisyon tabloları kaldırılmıştır.
 
 CSV okuyucu paralel olarak en fazla 8.192 satırlık blokları işler. Alanları metin dilimleriyle ayrıştırır. Geçerli barları dosya sırasında biriktirir ve yalnızca kimlik sırası bozulmuşsa sıralar. Filtreler bu aşamadan sonra uygulanır.
 
@@ -262,7 +265,7 @@ Bu örnekte iki liste de doludur. Bu örnek yalnızca veri erişimini gösterir.
 
 [TraderManager](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs) her AlgoTrader için bir kez oluşturulur. [SingleTrader](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs) ve [MultipleTrader](../../codes/src/AlgoTrade.Core/Trading/Traders/MultipleTrader.cs) aynı Trader tabanından türetilir. [Tasarım kararları](Trader.md) mevcut API ile gelecek planlarını ayırır.
 
-[IndicatorManager](../../codes/src/AlgoTrade.Core/Trading/Indicators/IndicatorManager.cs) ve C# gösterge sınıfları refProje’den alındı. MA, Trend, Momentum, Volatility, VolumeInd, PriceAction, SupportResistance ve Utils üzerinden hesaplama yapılabilir. [Kaynak üye dizini](refProje/Gostergeler.md) yöntemleri listeler. Grafik ve trader akışları henüz bu yöneticiye bağlanmadı.
+[IndicatorManager](../../codes/src/AlgoTrade.Core/Trading/Indicators/IndicatorManager.cs) ve C# gösterge sınıfları refProje’den alındı. MA, Trend, Momentum, Volatility, VolumeInd, PriceAction, SupportResistance ve Utils üzerinden hesaplama yapılabilir. [Kaynak üye dizini](refProje/Gostergeler.md) yöntemleri listeler. [AlgoTrader](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs) her yüklü veri serisi için ilk erişimde bir gösterge yöneticisi oluşturur. [StrategyBase](../../codes/src/AlgoTrade.Core/Trading/Strategies/IStrategy.cs) aktif seriye `Indicators`, diğer yüklü serilere `GetIndicators(symbol, period)` ile erişir. [Sahiplik ve önbellek](Trader.md#merkezi-gösterge-yönetimi) kuralları trader ve strateji yaşam döngüsüne dahildir.
 
 ## Ortak loglama kararı
 
@@ -272,7 +275,7 @@ Console ve WinForms ayrı çalıştırıldığında her sürecin kendi logger'ı
 
 ### Console nasıl çalışır?
 
-1. `Program.cs` ortak logger'ı alır. Başlangıçta `outputs/logs` oluşturulur. `singleTrader` rapor dizini korunur, diğer günlükler temizlenir. [Koşum raporları](Trader.md#singletrader-raporları) sembol ve periyoda göre ayrılır. Ardından aşağıdaki beş hedefi kaydeder. Temizlik başarısız olursa program hata koduyla çıkar.
+1. `Program.cs` ortak logger'ı alır. Başlangıçta `outputs/logs` oluşturulur ve tüm içeriği temizlenir. Aynı oturumda sonraki [2], [3], [5] ve [6] seçimlerinde dosya hedefleri kapatılır, dizin yeniden temizlenir ve hedefler tekrar bağlanır. [Koşum raporları](Trader.md#singletrader-raporları) sembol ve periyoda göre ayrılır. Ardından aşağıdaki beş hedefi kaydeder. Temizlik başarısız olursa program hata koduyla çıkar.
 2. `new AlgoTrader(appConfig)` aynı logger'ı alır ve oluşturulduğunu kaydeder.
 3. Hata olursa `catch` hatayı kaydeder ve çıkış kodunu 1 yapar. Konsol hedefi henüz kaydedilmemişse hata standart hata akışına da yazılır.
 4. `finally` içinde `AlgoTrader` kapatılırken kendi okuyucusunu da kapatır. Ardından programın bitişini kaydeder ve en son logger'ı kapatır. Böylece kapanış mesajları da hedeflere ulaşır.
