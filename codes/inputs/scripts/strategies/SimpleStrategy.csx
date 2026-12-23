@@ -29,9 +29,12 @@ public sealed class SimpleStrategy : StrategyBase
         for (int i = 0; i < bars.Count; i++)
             closes[i] = bars[i].Close;
 
+        _logger.WriteLine("Creating indicators...");
         using var manager = new IndicatorManager();
         _fastEma = manager.MA.EMA(closes, fastPeriod);
         _slowEma = manager.MA.EMA(closes, slowPeriod);
+        Trader.RegisterReportIndicator($"EMA({fastPeriod})", _fastEma);
+        Trader.RegisterReportIndicator($"EMA({slowPeriod})", _slowEma);
         _logger.WriteLine($"SimpleStrategy | Init | Trader=#{Trader.Id} | Bars={bars.Count} | Fast=EMA({fastPeriod}) | Slow=EMA({slowPeriod}) | FirstSignalBarIndex={_firstSignalBarIndex}");
     }
 

@@ -65,7 +65,7 @@ public sealed class LightweightChartsPlotter
     }
 
     //Aykut Boorkmark 123 - Grafik sayfası ve veri yollarını hazırla.
-    public async Task ShowAsync(bool openBrowser = true, int port = 18765)
+    public async Task ShowAsync(bool openBrowser = true, int port = 18765, Action? onStarted = null)
     {
         if (series.Count == 0)
             throw new InvalidOperationException("Grafiğe veri eklenmedi.");
@@ -126,7 +126,7 @@ public sealed class LightweightChartsPlotter
         }
         catch (IOException ex) when (port != 0 && ex.InnerException is AddressInUseException)
         {
-            await ShowAsync(openBrowser, port: 0);
+            await ShowAsync(openBrowser, port: 0, onStarted: onStarted);
             return;
         }
         try
@@ -137,6 +137,7 @@ public sealed class LightweightChartsPlotter
                 //Aykut Boorkmark 126 - OpenBrowser etkinse tarayıcıyı aç.
                 Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
+            onStarted?.Invoke();
             Console.WriteLine("Grafiği kapatmak için Enter tuşuna basın.");
             //Aykut Boorkmark 127 - Enter beklenirken tarayıcı bar isteği gönderebilir.
             await Console.In.ReadLineAsync(server.Lifetime.ApplicationStopping);

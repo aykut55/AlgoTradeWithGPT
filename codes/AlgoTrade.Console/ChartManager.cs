@@ -29,7 +29,7 @@ internal sealed class ChartManager
     }
 
     //Aykut Boorkmark 117 - Veriyi ve grafik sağlayıcısını kontrol et.
-    public void Show()
+    public void Show(Action? onStarted = null)
     {
         if (!Enabled)
         {
@@ -48,7 +48,7 @@ internal sealed class ChartManager
         {
             case "LightweightCharts":
                 //Aykut Boorkmark 118 - LightweightCharts sağlayıcısını çalıştır.
-                ShowLightweightCharts(settings.Charts.LightweightCharts);
+                ShowLightweightCharts(settings.Charts.LightweightCharts, onStarted);
                 break;
             default:
                 throw new NotSupportedException($"Unsupported chart provider: {settings.Provider}");
@@ -56,7 +56,7 @@ internal sealed class ChartManager
     }
 
     //Aykut Boorkmark 119 - Grafik nesnesini oluştur.
-    private void ShowLightweightCharts(LightweightChartsSettings settings)
+    private void ShowLightweightCharts(LightweightChartsSettings settings, Action? onStarted)
     {
         var chart = new LightweightChartsPlotter(settings);
         var mode = trader.Settings.ReadData.ReadMode;
@@ -70,6 +70,6 @@ internal sealed class ChartManager
             chart.SetAnalysis(data, analysisLists);
 
         //Aykut Boorkmark 122 - Yerel sunucuyu başlat ve kapanmasını bekle.
-        chart.ShowAsync(settings.OpenBrowser == 1).GetAwaiter().GetResult();
+        chart.ShowAsync(settings.OpenBrowser == 1, onStarted: onStarted).GetAwaiter().GetResult();
     }
 }

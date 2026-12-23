@@ -21,7 +21,7 @@ if (lists.BarCount > 0)
 - OrderCommandList stratejinin ürettiği TradeSignals değeridir. Sayısal kodlar refProje ile birebir aynı değildir. OrderStatusList gerçekleşme barında geçişi gösterir. Aynı barda Skip gelirse gerçekleşen geçiş önceliklidir.
 - TradeCountList pozisyon değişimlerini sayar. Ters işlem bir değişim, iki emir bacağı sayılır. CommissionTradeCountList ve CommissionQuantityList toplam emir bacağı sayısını ve işlem miktarını gösterir. Kapanan işlem sayısı için TradeHistory.Count kullanılır.
 - Açık pozisyonun brüt sonucu bar kapanışında hesaplanır. Kârlı ve zararlı barlar bu sonuca göre birikimli sayılır.
-- TakeProfitList ve StopLossList ilgili sinyalle gerçekleşen kapanışı gösterir. StopLossLevelList ve TakeProfitLevelList değerlendirme sırasında geçerli fiyatları taşır. Pasif seviyeler null olur. EffectiveCommandList koruyucu çıkış dahil nihai komuttur. OrderCommandList ham strateji komutudur. Mikro lot ve puan bazlı başlangıç bakiyesi henüz üretilmez.
+- TakeProfitList ve StopLossList ilgili sinyalle gerçekleşen kapanışı gösterir. StopLossLevelList ve TakeProfitLevelList değerlendirme sırasında geçerli fiyatları taşır. Pasif seviyeler null olur. EffectiveCommandList koruyucu çıkış dahil nihai komuttur. OrderCommandList ham strateji komutudur. `TrailingStopLevelList` pasifken null, aynı seviyeyi taşıyan `TrailingStopList` ise 0 verir. Üç mikro miktar alanı henüz hesaplanmaz.
 - EffectiveCommandList sinyal barında alınan karardır. NextBarOpen için yeni giriş izni sonraki bar açılışında kesinleşir. AppliedCommandList gerçekleşme barındaki son işlenen komutu gösterir. Aynı barda birden fazla işlem için TradeHistory kullanılır.
 - EntryBlockReasonList giriş engelleme nedenini tutar. None, Day, Time, LongDisabled, ShortDisabled, Strategy ve EndOfSession değerlerini alır. SessionEndedList kapanış kuralının etkin olduğu barları işaretler. IsTradeEnabledList genel gün, saat, seans ve en az bir yön iznini gösterir. Stratejinin yön bazlı veto kararı aday oluştuğunda kaydedilir.
 - TrailingStopLevelList ve SteppedExitLevelList o barda kontrol edilen fiyatları gösterir. Etkinleşmeyen seviyeler null olur. İki kural da kapalıysa bu seviyeler için bar kaydı ayrılmaz. StopLossList izleyen stopu, TakeProfitList seviyeli çıkışı da kapsar. Kesin neden TradeHistory içindeki ExitReason alanındadır.
@@ -64,7 +64,7 @@ Açık net sonuçtan yalnızca ödenen giriş komisyonu düşülür. Kapanışta
 
 Açık ve gerçekleşmiş net sonuçların toplamı, puan ve tutar cinsinden net getiriyi verir. Açık pozisyon yüzdesi giriş fiyatına, birikimli gerçekleşmiş sonuç yüzdesi başlangıç sermayesine göre hesaplanır. Bu yüzdeler toplanmaz. Strateji çağrısından önceki değerler için ilk altı satırdaki adlara ve toplam komisyon alanlarına BeforeStrategy öneki eklenir.
 
-Balance ve Equity sermaye dahil parasal büyüklüklerdir. Return başlangıçta 0, Equity başlangıç sermayesi kadardır. Eski GrossBalancePointsList, NetBalancePointsList, GrossReturnPointsPercentList ve NetReturnPointsPercentList alanları 0 döndürür. Getiri yüzdesi için tabloda belirtilen AmountPercentList alanları kullanılır.
+Balance ve Equity sermaye dahil parasal büyüklüklerdir. Return başlangıçta 0, Equity başlangıç sermayesi kadardır. Puan bakiyeleri, raporlardaki başlangıç değerini (`InitialCapital`) brüt veya net puan getirisine ekler. Puan getiri yüzdesi aynı başlangıç değeri üzerinden hesaplanır. Payda sıfırsa sonuç 0 olur. Parasal getiri yüzdesi için `AmountPercentList` alanları kullanılır.
 
 ## Bar indeksleri
 
@@ -135,7 +135,7 @@ Sonuç serileri tek bir zirve dizisini paylaşır. Ek depolama bar başına 8 ba
 | KarZararFiyatYuzdeList | GrossUnrealizedProfitPercentList | double | Aktif |
 | KarAlList | TakeProfitList | bool | Aktif |
 | ZararKesList | StopLossList | bool | Aktif |
-| IzleyenStopList | TrailingStopList | double | Başlangıç değeri |
+| IzleyenStopList | TrailingStopList | double | TrailingStopLevelList seviyesi, pasifse 0 |
 
 ## Sayaçlar
 
@@ -167,20 +167,20 @@ Sonuç serileri tek bir zirve dizisini paylaşır. Ek depolama bar başına 8 ba
 
 | refProje | TraderLists | Eleman tipi | Durum |
 |---|---|---|---|
-| BakiyePuanList | GrossBalancePointsList | double | Başlangıç değeri |
+| BakiyePuanList | GrossBalancePointsList | double | Başlangıç değeri + brüt puan getirisi |
 | BakiyeFiyatList | GrossBalanceAmountList | double | Aktif |
 | GetiriPuanList | GrossReturnPointsList | double | Aktif |
 | GetiriFiyatList | GrossReturnAmountList | double | Aktif |
-| GetiriPuanYuzdeList | GrossReturnPointsPercentList | double | Başlangıç değeri |
+| GetiriPuanYuzdeList | GrossReturnPointsPercentList | double | Brüt puan getirisinin başlangıç değerine oranı (%) |
 | GetiriFiyatYuzdeList | GrossReturnAmountPercentList | double | Aktif |
 
 ## Net bakiye ve getiri
 
 | refProje | TraderLists | Eleman tipi | Durum |
 |---|---|---|---|
-| BakiyePuanNetList | NetBalancePointsList | double | Başlangıç değeri |
+| BakiyePuanNetList | NetBalancePointsList | double | Başlangıç değeri + net puan getirisi |
 | BakiyeFiyatNetList | NetBalanceAmountList | double | Aktif |
 | GetiriPuanNetList | NetReturnPointsList | double | Aktif |
 | GetiriFiyatNetList | NetReturnAmountList | double | Aktif |
-| GetiriPuanYuzdeNetList | NetReturnPointsPercentList | double | Başlangıç değeri |
+| GetiriPuanYuzdeNetList | NetReturnPointsPercentList | double | Net puan getirisinin başlangıç değerine oranı (%) |
 | GetiriFiyatYuzdeNetList | NetReturnAmountPercentList | double | Aktif |

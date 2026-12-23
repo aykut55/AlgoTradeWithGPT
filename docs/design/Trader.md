@@ -295,6 +295,25 @@ public override bool ShouldCloseSession(DateTime barOpen, DateTime barClose)
 
 `codes/outputs/logs/app.log` içinde [Menu] seçimi, [AlgoTrader] aktif seri, [StrategyManager] script yolu ve derlemenin durumu, [TraderManager] trader sayısı sırasıyla görünür. [AlgoTrader] Run özeti yalnızca bar döngüsünün süresini ve tüm trader'ların tamamladığı bar sayısını gösterir. Trader sayısıyla çarpılmaz. Completed, Cancelled ve Failed sonuçlarını ayır. Sinyal adetlerini ve Terminate kayıtlarını ardından kontrol et. Run hataları trader kimliği, strateji adı ve bar indeksini içerir.
 
+### SingleTrader raporları
+
+Konsol [2] ve [5] akışında başarılı bar döngüsünden sonra `PrepareLogExport` ile verinin referansını, strateji adını ve rapor hedefini alır. `SingleTrader.Terminate()` son pozisyon özetini yazar, stratejiyi sonlandırır ve istatistik, performans ve metrikleri hesaplar. `TraderManager` veri ve strateji bağlantılarını bırakır. Koşum süresi grafik ve dosya yazımını içermez.
+
+LightweightCharts sunucusu dinlemeye başlayıp varsa tarayıcı açılışı tetiklendikten sonra `WriteTraderDataToFilesAsync` raporları arka planda yazar. Grafik kapalıysa veya başlatılamazsa yazım yine yapılır. Eşlenik CSV ve TXT dosyaları tek geçişte üretilir. Başarı kayıtları dosyalar kapatılınca yazılır. Menüye dönmeden önce yazma görevi beklenir. Böylece aynı listeler okunurken Reset veya Init uygulanamaz. Kütüphane kullanıcıları veri bağlantısı mevcutken tamamlanmış koşum için `SaveLogs` çağırabilir.
+
+Çıktı yolu `codes/outputs/logs/singleTrader/<sembol>/<periyot>/` şeklindedir. Örneğin `VIP-X030-T/01`. Aynı koşumda aynı hedefi kullanan ikinci ve sonraki trader'lar `Trader-<Id>` altına yazılır. Aynı hedefteki yeni koşum aynı adlı dosyaları yeniler. Başka sembol ve periyotların dosyaları korunur.
+
+[SingleTraderReport](../../codes/src/AlgoTrade.Core/Trading/Reports/SingleTraderReport.cs) tarafından üretilen dosyaların öneki `SingleTrader` olur.
+
+- `Statistics` TXT ve CSV ana özettir. Referans anahtarlarına portföy, All/Long/Short brüt ve net metrikler ile son bar değerleri eklenir. `IslemSayisi` işlem sayacıdır. Kapanan pozisyon sayısı için `ClosedTrades`, komisyon sonrası sonuç için `All.Net.Total` kullanılır. `NetKarFiyat` referans terminolojisinde brüt kazanç ve kayıpların toplamıdır. Portföy sonucu açık pozisyonu da içerir.
+- `StatisticsMinimal` ve `Metrics` TXT ve CSV, aynı özetteki alanları seçer. Tam ve minimal `Formatted` ve `Grid` TXT görünümleri aynı kaynağı kullanır. Hesaplanamayan metrikler N/A olarak görünür. Referansa özgü sistem kimlikleri boşsa üç nokta kullanılır.
+- `Lists` TXT ve CSV her barı yazar. İlk 53 sütun referans sırasındadır. Strateji öncesi ve sonrası brüt/net gerçekleşmiş ve açık sonuçlar, komisyon, bakiye, özsermaye, getiri, sinyal ve emir ayrıntıları ek sütunlardadır. `ListsMinimal` aynı satırdan 22 sütun seçer. Büyük koşumlarda tam liste birkaç GB tutabilir.
+  110 public listenin 24'ü referans başlıklarıyla yazılır. Örneğin `BarIndexList` → `BarNo`, `DirectionList` → `Yon`, `ExecutionPriceList` → `Seviye`. Diğer 86 sütunun başlığı sondaki `List` kaldırılarak oluşturulur. `NormalizedGrossEquity` başlangıç sermayesi 100 kabul edilen seridir. `TrailingStopList` ve `TrailingStopLevelList` aynı seviyeyi taşır. Pasifken ilki 0, ikincisi null verir. Puan bakiyesi ve yüzdesi hem referans hem ek sütunlarda doğrudan motor listelerinden okunur. Yalnızca üç mikro miktar listesi sıfır için ayrılmıştır.
+- `Performans` açık pozisyonu son bardaki değeriyle içerir. `TradeHistory` yalnızca kapanan pozisyonların giriş, çıkış, süre, ekstrem fiyat ve barları, MAE/MFE, komisyon ve kâr/zararını gösterir. İkisi de TXT ve CSV üretilir.
+- `Bundle.npz` ve `Bundle.view.json` grafik verisi ve panel tanımıdır. Strateji `RegisterReportIndicator` ile gerçek serilerini bildirir. SimpleStrategy iki EMA serisini kaydeder. Grafik penceresinin açık olması gerekmez. `SingleTraderBundle.reports.json` aynı dizindeki 18 TXT/CSV dosyasını göreli yollarla indeksler. Toplam 21 dosya yazılır.
+
+Dosya adı ve etkinlik ayarlarının JSON üzerinden yönetilmesi sonraki aşamadır.
+
 ## Beş SingleTrader denemesi
 
 AppSettings.SingleTraderCount şu an 5. Alan verilmezse 1 kullanılır. Menüde 2 veya 5 seçildiğinde eksik SingleTrader nesneleri oluşturulur. Aynı seçim tekrarlanırsa mevcut nesneler yeniden kullanılır. Yöneticiye kayıtlı diğer trader'lar da koşuma katılır.

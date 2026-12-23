@@ -76,6 +76,12 @@ Gereken tarih eksikse ilgili tarih kolu tüm listeyi verir. `LastN` dosyanın ya
 
 ## 5. Durum ve kapanış
 
+Referansta [SingleTrader.cs](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs) kayıt çağrılarını yönetir. [StatisticsExporter.cs](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Utils/StatisticsExporter.cs) TXT ve CSV raporlarını, [TradeDataBundleConverter.cs](../../../../AlgoTrade/src/AlgoTrade.Core/Python/DearPyGuiDataPlotter/TradeDataBundleConverter.cs) NPZ ve görünüm JSON dosyasını üretir. İncelenen `outputs/logs` dizininde 10 metin/tablo raporu ve iki grafik dosyası vardı. Minimal Statistics ve Lists için dört düz TXT/CSV çağrısı kaynakta yorum satırındaydı.
+
+AlgoTradeWithGPT bu dört raporu da üretir. Metrikler, kapalı işlem geçmişi ve ek bar sütunları [ana projenin genişletmeleridir](../Trader.md#singletrader-raporları). Referansın kayıt ayarları ana projede okunmaz.
+
+Referansta DearImGuiBundleDataPlotter gerçek paketi aldıktan sonra raporlar arka planda yazılır. [BundleReportPackager](../../../../AlgoTrade/src/AlgoTrade.Core/Python/BundleReportPackager.cs) dosyaları kopyalayabilir veya yerinde indeksleyebilir. Ana proje LightweightCharts sunucusu hazır olduğunda yazımı başlatır ve raporları yerinde indeksler.
+
 `CreateModules` (610) başlangıç parametrelerini, `Signals`, `Status`, `Flags`, `Lists`, `TimeUtils`, `KarZarar`, `KarAlZararKes` ve `Statistics` nesnelerini kurar. ResetModules (653), InitModules (676) ve DeleteModules (699) ayrı aşamalardır. Kaynakta yorum içinde kalan eski modüller yürütülmez.
 
 [Finalize](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L556) burada motorun açıkça çağırdığı sonuç üretme metodudur. OnFinal başlangıcı ve sonu arasında işlem modlarında istatistikler, optimizasyon dışındaki ilgili kollarda performanslar, sorgu tarafında sorgu özeti hesaplanır. [Statistics.Hesapla](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Core/Statistics.cs#L1060) sonrasında düşüş (1286), kâr faktörü (1332), tam ve daraltılmış sonuç eşlemeleri (1371 ve 1789) izlenebilir. `Dispose` (2745) modüllerin bırakılması içindir.

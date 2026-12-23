@@ -272,7 +272,7 @@ Console ve WinForms ayrı çalıştırıldığında her sürecin kendi logger'ı
 
 ### Console nasıl çalışır?
 
-1. `Program.cs` ortak logger'ı alır. Her başlangıçta `outputs/logs` klasörünü oluşturur veya içindeki tüm dosya ve alt klasörleri siler. Ardından aşağıdaki beş hedefi kaydeder. Temizlik başarısız olursa program hata koduyla çıkar.
+1. `Program.cs` ortak logger'ı alır. Başlangıçta `outputs/logs` oluşturulur. `singleTrader` rapor dizini korunur, diğer günlükler temizlenir. [Koşum raporları](Trader.md#singletrader-raporları) sembol ve periyoda göre ayrılır. Ardından aşağıdaki beş hedefi kaydeder. Temizlik başarısız olursa program hata koduyla çıkar.
 2. `new AlgoTrader(appConfig)` aynı logger'ı alır ve oluşturulduğunu kaydeder.
 3. Hata olursa `catch` hatayı kaydeder ve çıkış kodunu 1 yapar. Konsol hedefi henüz kaydedilmemişse hata standart hata akışına da yazılır.
 4. `finally` içinde `AlgoTrader` kapatılırken kendi okuyucusunu da kapatır. Ardından programın bitişini kaydeder ve en son logger'ı kapatır. Böylece kapanış mesajları da hedeflere ulaşır.

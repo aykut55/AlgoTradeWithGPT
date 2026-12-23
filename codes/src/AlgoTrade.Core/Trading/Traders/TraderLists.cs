@@ -90,7 +90,7 @@ public sealed partial class TraderLists
     public IReadOnlyList<double> NetUnrealizedProfitPercentList { get; }               // Açık pozisyonun net puanı / giriş fiyatı (%).
     public IReadOnlyList<bool> TakeProfitList { get; }                                 // Bu barda kâr al sinyaliyle kapanış oldu mu?
     public IReadOnlyList<bool> StopLossList { get; }                                   // Bu barda zarar kes sinyaliyle kapanış oldu mu?
-    public IReadOnlyList<double> TrailingStopList { get; }                             // İzleyen stop seviyesi, henüz hesaplanmıyor.
+    public IReadOnlyList<double> TrailingStopList { get; }                             // TrailingStopLevelList seviyesi, pasifse 0.
 
     // Sayaçlar
     public IReadOnlyList<int> TradeCountList { get; }                                  // Toplam pozisyon değişimi, ters işlem bir kez sayılır.
@@ -139,33 +139,28 @@ public sealed partial class TraderLists
     public IReadOnlyList<double> NetEquityPercentList => NetReturnAmountPercentList;   // Başlangıç sermayesine göre net özsermaye değişimi (%).
 
     // Brüt bakiye ve getiri
-    public IReadOnlyList<double> GrossBalancePointsList { get; }                       // Puan bazlı bakiye tanımsız, ayrılmış alan (0).
+    public IReadOnlyList<double> GrossBalancePointsList { get; }                       // Başlangıç değeri + brüt puan getirisi.
     public IReadOnlyList<double> GrossBalanceAmountList { get; }                       // Başlangıç sermayesi + gerçekleşmiş brüt sonuç.
     public IReadOnlyList<double> GrossReturnPointsList { get; }                        // Açık ve kapanmış işlemlerin toplam brüt puanı.
     public IReadOnlyList<double> GrossReturnAmountList { get; }                        // Açık pozisyon dahil brüt getiri, başlangıç sermayesi hariç (ilk değer 0).
-    public IReadOnlyList<double> GrossReturnPointsPercentList { get; }                 // Brüt puan yüzdesi tanımsız, ayrılmış alan (0).
+    public IReadOnlyList<double> GrossReturnPointsPercentList { get; }                 // Brüt puan getirisinin başlangıç değerine oranı (%).
     public IReadOnlyList<double> GrossReturnAmountPercentList { get; }                 // Toplam brüt getiri / başlangıç sermayesi (%).
 
     // Net bakiye ve getiri
-    public IReadOnlyList<double> NetBalancePointsList { get; }                         // Puan bazlı bakiye tanımsız, ayrılmış alan (0).
+    public IReadOnlyList<double> NetBalancePointsList { get; }                         // Başlangıç değeri + net puan getirisi.
     public IReadOnlyList<double> NetBalanceAmountList { get; }                         // Brüt bakiye eksi açık pozisyonun girişi dahil tüm komisyonlar.
     public IReadOnlyList<double> NetReturnPointsList { get; }                          // Açık ve kapanmış işlemlerin toplam net puanı.
     public IReadOnlyList<double> NetReturnAmountList { get; }                          // Komisyon sonrası getiri, başlangıç sermayesi hariç (ilk değer 0).
-    public IReadOnlyList<double> NetReturnPointsPercentList { get; }                   // Net puan yüzdesi tanımsız, ayrılmış alan (0).
+    public IReadOnlyList<double> NetReturnPointsPercentList { get; }                   // Net puan getirisinin başlangıç değerine oranı (%).
     public IReadOnlyList<double> NetReturnAmountPercentList { get; }                   // Toplam net getiri / başlangıç sermayesi (%).
 
     public TraderLists()
     {
         // Henüz hesaplanmayan sütunlar tek bir salt okunur sıfır serisini paylaşır.
         var zeros = new Series<double>(this, i => 0);
-        TrailingStopList = zeros;
         MicroQuantityList = zeros;
         LastMicroQuantityList = zeros;
         CommissionMicroQuantityList = zeros;
-        GrossBalancePointsList = zeros;
-        GrossReturnPointsPercentList = zeros;
-        NetBalancePointsList = zeros;
-        NetReturnPointsPercentList = zeros;
 
         BeforeStrategyPositionsList = new Series<sbyte>(this, i => (sbyte)BeforeState(i).Direction, Phase.Before);
         BeforeStrategyGrossUnrealizedProfitPointsList = new Series<double>(this, i => BarAt(i).BeforeProfitPoints, Phase.Before);
@@ -216,6 +211,7 @@ public sealed partial class TraderLists
         StopLossLevelList = new Series<double?>(this, i => BeforeState(i).StopLossLevel, Phase.Before);
         TakeProfitLevelList = new Series<double?>(this, i => BeforeState(i).TakeProfitLevel, Phase.Before);
         TrailingStopLevelList = new Series<double?>(this, i => _dynamicLevels.Count == 0 ? null : _dynamicLevels[i - FirstBarIndex].Trail, Phase.Before);
+        TrailingStopList = new Series<double>(this, i => TrailingStopLevelList[i] ?? 0, Phase.Before);
         SteppedExitLevelList = new Series<double?>(this, i => _dynamicLevels.Count == 0 ? null : _dynamicLevels[i - FirstBarIndex].Step, Phase.Before);
         OrderStatusList = new Series<OrderStatus>(this, i => Status(i));
 
@@ -269,8 +265,12 @@ public sealed partial class TraderLists
         NetBalancePercentList = new Series<double>(this, i => Percent(GrossRealizedProfitAmountList[i] - TotalCommissionAmountList[i], _capital));
 
         GrossReturnPointsList = new Series<double>(this, i => GrossRealizedProfitPointsList[i] + GrossUnrealizedProfitPointsList[i]);
+        GrossBalancePointsList = new Series<double>(this, i => _capital + GrossReturnPointsList[i], Phase.Always);
+        GrossReturnPointsPercentList = new Series<double>(this, i => Percent(GrossReturnPointsList[i], _capital));
         GrossReturnAmountList = new Series<double>(this, i => GrossRealizedProfitAmountList[i] + GrossUnrealizedProfitAmountList[i]);
         NetReturnPointsList = new Series<double>(this, i => GrossReturnPointsList[i] - TotalCommissionPointsList[i]);
+        NetBalancePointsList = new Series<double>(this, i => _capital + NetReturnPointsList[i], Phase.Always);
+        NetReturnPointsPercentList = new Series<double>(this, i => Percent(NetReturnPointsList[i], _capital));
         NetReturnAmountList = new Series<double>(this, i => GrossReturnAmountList[i] - TotalCommissionAmountList[i]);
         GrossReturnAmountPercentList = new Series<double>(this, i => Percent(GrossReturnAmountList[i], _capital));
         NetReturnAmountPercentList = new Series<double>(this, i => Percent(NetReturnAmountList[i], _capital));

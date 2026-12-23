@@ -135,6 +135,8 @@
 
 ## Terminate ve özet
 
+Başarılı döngüden sonra konsol `PrepareLogExport` ile veri bağlantısı bırakılmadan rapor görevini hazırlar. `SingleTrader.Terminate` özet ve hesaplamaları tamamlar. Grafik sunucusu hazır olduğunda `WriteTraderDataToFilesAsync` [raporları](Trader.md#singletrader-raporları) arka planda yazar. Grafik kapalıysa yazım hemen başlar. Menüye dönmeden görev tamamlanır.
+
 - [106 · Program.cs](../../codes/AlgoTrade.Console/Program.cs#L230) — Döngü bittiğinde veya hata durumunda kapanışı başlat.
 - [107 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L230) — AlgoTrader kapanış durumunu kontrol eder.
 - [108 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L245) — Yönetici üzerinden trader grubunu sonlandır.
@@ -148,8 +150,8 @@
 
 ## Grafik ve menüye dönüş
 
-- [115 · Program.cs](../../codes/AlgoTrade.Console/Program.cs#L100) — [5] Grafik etkinse göster, kapalıysa menüye dön.
-- [116 · Program.cs](../../codes/AlgoTrade.Console/Program.cs#L102) — Grafik yöneticisine geç.
+- [115 · Program.cs](../../codes/AlgoTrade.Console/Program.cs#L209) — Grafik hazır olduğunda raporları arka planda yaz.
+- [116 · Program.cs](../../codes/AlgoTrade.Console/Program.cs#L230) — Grafik sunucusu hazır olduğunda yazımı başlat.
 - [117 · ChartManager.cs](../../codes/AlgoTrade.Console/ChartManager.cs#L31) — Veriyi ve grafik sağlayıcısını kontrol et.
 - [118 · ChartManager.cs](../../codes/AlgoTrade.Console/ChartManager.cs#L50) — LightweightCharts sağlayıcısını çalıştır.
 - [119 · ChartManager.cs](../../codes/AlgoTrade.Console/ChartManager.cs#L58) — Grafik nesnesini oluştur.

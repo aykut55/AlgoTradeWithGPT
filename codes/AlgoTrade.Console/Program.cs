@@ -95,10 +95,6 @@ internal static partial class Program
                         {
                             //Aykut Boorkmark 066 - [5] Okuma başarılı. SingleTrader akışını başlat.
                             RunSingleTrader(chartManager);
-                            //Aykut Boorkmark 115 - [5] Grafik etkinse göster, kapalıysa menüye dön.
-                            if (chartManager.Enabled)
-                                //Aykut Boorkmark 116 - Grafik yöneticisine geç.
-                                chartManager.Show();
                         }
                         //Aykut Boorkmark 132 - [5] bitti. Menü döngüsüne dön.
                         break;
@@ -141,10 +137,18 @@ internal static partial class Program
         if (HasData())
         {
             //Aykut Boorkmark 068 - Kayıtlı ve hedef trader sayılarını karşılaştır.
+            var data = algoTrader.GetData();
+            logger.WriteLine("Running SingleTrader AlgoTrader");
+            logger.WriteLine($"Total Bars : {data.Bars.Count}");
+            logger.WriteLine($"Start Date : {data.Bars[0].DateTime:yyyy-MM-dd HH:mm:ss}");
+            logger.WriteLine($"End Date   : {data.Bars[^1].DateTime:yyyy-MM-dd HH:mm:ss}");
+            var elapsed = System.Diagnostics.Stopwatch.StartNew();
             var manager = algoTrader.TraderManager;
             int targetCount = algoTrader.Settings.SingleTraderCount;
             int existingCount = manager.GetTraders().OfType<SingleTrader>().Count();
 
+            if (existingCount < targetCount)
+                logger.WriteLine("Creating SingleTrader...");
             for (int i = existingCount; i < targetCount; i++)
             {
                 //Aykut Boorkmark 069 - Her eksik trader için yeni kimlik al.
@@ -155,6 +159,7 @@ internal static partial class Program
             }
 
             //Aykut Boorkmark 076 - Tüm SingleTrader nesnelerini yapılandır.
+            logger.WriteLine("Creating strategy...");
             algoTrader.Configure((data, createStrategy) =>
             {
                 for (int idx = 0; idx < targetCount; idx++)
@@ -168,10 +173,13 @@ internal static partial class Program
                     trader.SetData(data);
                     trader.SetTradeParams(tradeParams);
                     trader.SetStrategy(strategy);
+                    logger.WriteLine($"Strategy configured: {strategy.GetType().Name}");
                 }
             });
 
-            RunTraders();
+            var exports = RunTraders("SingleTrader");
+            elapsed.Stop();
+            logger.WriteLine($"RunSingleTrader elapsed time: {elapsed.ElapsedMilliseconds} msec.");
 
             // İlk trader'ın son işlenen barını incele.
             var firstTrader = manager.GetSingleTrader(0);
@@ -197,7 +205,63 @@ internal static partial class Program
                 logger.WriteLine($"GrossBalance={grossBalance:F2} ({lists.GrossBalancePercentList[i]:F2}%) | NetBalance={netBalance:F2} ({lists.NetBalancePercentList[i]:F2}%)");
                 logger.WriteLine($"GrossEquity={grossEquity:F2} ({lists.GrossEquityPercentList[i]:F2}%) | NetEquity={netEquity:F2} ({lists.NetEquityPercentList[i]:F2}%)");
             }
+            logger.WriteLine($"SingleTrader finished. Processed {lists.BarCount} bars.");
+            //Aykut Boorkmark 115 - Grafik hazır olduğunda raporları arka planda yaz.
+            ShowChartAndWriteReports(chartManager, exports);
         }
+    }
+
+    private static void ShowChartAndWriteReports(ChartManager chartManager, List<Action> exports)
+    {
+        Task writing = Task.CompletedTask;
+        bool started = false;
+        void StartWriting()
+        {
+            if (!started && exports.Count > 0)
+            {
+                started = true;
+                writing = WriteTraderDataToFilesAsync(exports);
+            }
+        }
+
+        try
+        {
+            if (chartManager.Enabled)
+                //Aykut Boorkmark 116 - Grafik sunucusu hazır olduğunda yazımı başlat.
+                chartManager.Show(StartWriting);
+        }
+        finally
+        {
+            // Grafik devre dışıysa veya açılamadıysa da raporları tamamla.
+            // Sonraki koşum aynı listeleri Reset ile temizlemeden önce yazım bitmeli.
+            StartWriting();
+            writing.GetAwaiter().GetResult();
+        }
+    }
+
+    private static Task WriteTraderDataToFilesAsync(List<Action> exports)
+    {
+        logger.WriteLine("[Background] SingleTrader statistics and auxiliary bundles started.");
+        return Task.Run(() =>
+        {
+            List<Exception> errors = [];
+            foreach (var export in exports)
+            {
+                try
+                {
+                    export();
+                }
+                catch (Exception ex)
+                {
+                    LogManager.LogError("[Background] SingleTrader report export failed.", ex);
+                    errors.Add(ex);
+                }
+            }
+
+            if (errors.Count > 0)
+                throw new AggregateException("SingleTrader report export failed.", errors);
+            logger.WriteLine("[Background] SingleTrader statistics and auxiliary bundles completed.");
+        });
     }
 
     private static void RunMultipleTrader()
@@ -208,25 +272,51 @@ internal static partial class Program
         var manager = algoTrader.TraderManager;
         manager.CreateMultipleTrader();
         algoTrader.Configure();
-        RunTraders();
+        foreach (var export in RunTraders("MultipleTrader"))
+            export();
         Console.WriteLine($"MultipleTrader created. Traders: {manager.Count}. MultipleTrader consensus is not implemented yet.");
     }
 
-    private static void RunTraders()
+    private static List<Action> RunTraders(string runName)
     {
+        var exports = new List<Action>();
         try
         {
             algoTrader.Reset();
 
             algoTrader.Init();
 
+            logger.WriteLine($"Running {runName}...");
             //Aykut Boorkmark 095 - Bar döngüsünü başlat.
             algoTrader.Run();
+
+            string logs = Path.Combine(rootDirectory, "outputs", "logs", "singleTrader");
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var trader in algoTrader.TraderManager.GetTraders().OfType<SingleTrader>())
+            {
+                string symbol = trader.Data.Metadata.GetValueOrDefault("GrafikSembol", "Unknown").Split('\'')[^1];
+                string period = AlgoTrade.Core.Data.StockPeriod.Normalize(trader.Data.Metadata.GetValueOrDefault("GrafikPeriyot", "Unknown"));
+                string directory = Path.Combine(logs, FolderName(symbol), FolderName(period));
+                if (!seen.Add(directory))
+                    directory = Path.Combine(directory, $"Trader-{trader.Id}");
+                if (trader.Lists.BarCount > 0 && trader.Lists.IsFinalized)
+                    exports.Add(trader.PrepareLogExport(directory));
+            }
         }
         finally
         {
             //Aykut Boorkmark 106 - Döngü bittiğinde veya hata durumunda kapanışı başlat.
             algoTrader.Terminate();
+        }
+
+        return exports;
+
+        static string FolderName(string value)
+        {
+            string name = value.Trim().TrimEnd('.', ' ');
+            if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                throw new InvalidDataException($"Invalid report directory name: {value}");
+            return name;
         }
     }
 
@@ -281,7 +371,7 @@ internal static partial class Program
 
         logger.WriteLine("Application started", ConsoleColor.Green);
         logger.WriteLine();
-        logger.WriteLine($"{logDirectory} cleared...");
+        logger.WriteLine($"{logDirectory} initialized. Existing singleTrader reports retained.");
         logger.WriteLine();
     }
 
@@ -324,6 +414,8 @@ internal static partial class Program
         logs.Create();
         foreach (var entry in logs.EnumerateFileSystemInfos())
         {
+            if (entry is DirectoryInfo && entry.Name.Equals("singleTrader", StringComparison.OrdinalIgnoreCase))
+                continue;
             if (entry is DirectoryInfo directory && !entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 directory.Delete(recursive: true);
             else

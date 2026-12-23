@@ -105,8 +105,15 @@ public sealed class TraderValidator
             Check(i, "NetRealizedPoints", netRealizedPoints, lists.NetRealizedProfitPointsList[i]);
             Check(i, "GrossPnLPoints", pnlPoints, lists.GrossUnrealizedProfitPointsList[i]);
             Check(i, "NetPnLPoints", netPnlPoints, lists.NetUnrealizedProfitPointsList[i]);
-            Check(i, "GrossReturnPoints", realizedPoints + pnlPoints, lists.GrossReturnPointsList[i]);
-            Check(i, "NetReturnPoints", netRealizedPoints + netPnlPoints, lists.NetReturnPointsList[i]);
+            double grossPointsReturn = realizedPoints + pnlPoints;
+            double netPointsReturn = netRealizedPoints + netPnlPoints;
+            Check(i, "GrossReturnPoints", grossPointsReturn, lists.GrossReturnPointsList[i]);
+            Check(i, "NetReturnPoints", netPointsReturn, lists.NetReturnPointsList[i]);
+            Check(i, "GrossBalancePoints", capital + grossPointsReturn, lists.GrossBalancePointsList[i]);
+            Check(i, "NetBalancePoints", capital + netPointsReturn, lists.NetBalancePointsList[i]);
+            Check(i, "GrossReturnPointsPercent", Percent(grossPointsReturn, capital), lists.GrossReturnPointsPercentList[i]);
+            Check(i, "NetReturnPointsPercent", Percent(netPointsReturn, capital), lists.NetReturnPointsPercentList[i]);
+            Check(i, "TrailingStop", lists.TrailingStopLevelList[i] ?? 0, lists.TrailingStopList[i]);
 
             Check(i, "NetRealizedPnL", netRealized, lists.NetRealizedProfitAmountList[i]);
             Check(i, "NetPnL", netPnl, lists.NetUnrealizedProfitAmountList[i]);

@@ -62,8 +62,46 @@ public class SingleTrader : Trader
     {
     }
 
+    internal DateTime ResetTime { get; private set; }
+    internal DateTime RunStart { get; private set; }
+    internal DateTime RunEnd { get; private set; }
+    internal Dictionary<string, IReadOnlyList<double>> ReportIndicators { get; } = new();
+
+    public void RegisterReportIndicator(string name, IReadOnlyList<double> values)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (values.Count != Data.Bars.Count)
+            throw new ArgumentException("Indicator length must match bar count.", nameof(values));
+        ReportIndicators[name] = values;
+    }
+
+    // Veri bağlantısı Terminate sonunda bırakılır. Rapor aynı koşumun listelerini
+    // okuduğundan, yeni Reset/Init öncesinde yazma işlemi tamamlanmalıdır.
+    public Action PrepareLogExport(string outputDirectory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
+        var report = new Reports.SingleTraderReport(this, outputDirectory);
+        return () =>
+        {
+            try
+            {
+                report.Save();
+            }
+            finally
+            {
+                if (ReferenceEquals(Data, AlgoTrade.Core.Data.LoadedStockData.Empty))
+                    ReportIndicators.Clear();
+            }
+        };
+    }
+
+    public void SaveLogs(string outputDirectory) => PrepareLogExport(outputDirectory)();
+
     private void ResetRunState()
     {
+        ReportIndicators.Clear();
+        ResetTime = DateTime.Now;
+        RunStart = RunEnd = default;
         Position.Reset();
         TradeHistory.Reset();
         TakeProfitStopLoss.Reset();
@@ -99,6 +137,7 @@ public class SingleTrader : Trader
     {
         ResetRunState();
 
+        RunStart = DateTime.Now;
         Lists.Init(Data.Bars.Count, TradeParams.InitialCapital);
         if (int.TryParse(Data.Metadata.GetValueOrDefault("GrafikPeriyot"), out int minutes) && minutes is > 0 and < 1440)
             _periodMinutes = minutes;
@@ -477,14 +516,29 @@ public class SingleTrader : Trader
     {
         _pendingSignal = TradeSignals.None;
         _pendingExit = null;
+        if (Lists.IsFinalized && !AnalysisCompleted && Lists.BarCount > 0)
+        {
+            int i = Lists.LastBarIndex;
+            string side = Position.Type switch
+            {
+                PositionType.Long => "A", PositionType.Short => "S", _ => "F"
+            };
+            int bars = Position.IsOpen ? TradeHistory.OpenTrade.BarsInPosition : 0;
+            _logger.WriteLine($"Screening summary... : {side} | Bar:{bars} | KZ:{Lists.GrossUnrealizedProfitAmountList[i]:F2} | %:{Lists.GrossUnrealizedProfitPercentList[i]:F2}");
+            _logger.WriteLine($"Finalizing SingleTrader #{Id}...");
+        }
         Strategy.Terminate();
 
         // Terminate iptal veya hata sonrasında da çağrılabilir.
         if (Lists.IsFinalized && !AnalysisCompleted)
         {
+            _logger.WriteLine("Calculating statistics...");
             CalculateStatistics();
+            _logger.WriteLine("Calculating performances...");
             CalculatePerformances();
+            _logger.WriteLine("Calculating metrics...");
             CalculateMetrics();
+            RunEnd = DateTime.Now;
             AnalysisCompleted = true;
         }
 
