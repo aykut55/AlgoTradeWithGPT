@@ -67,13 +67,21 @@ public static partial class AppConfigLoader
                 CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true
             });
             var root = file.RootElement;
+            string listName = group;
+            if (group == "TradeParams")
+            {
+                if (!root.TryGetProperty("TradeParams", out var tradeParams) || tradeParams.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException($"Expected TradeParams.SingleTrader in {FileName}.");
+                root = tradeParams;
+                listName = "SingleTrader";
+            }
             if (group == "Markets" && (root.TryGetProperty("Markets", out _) ||
                 root.TryGetProperty("CommissionProfiles", out _) || root.TryGetProperty("QuantityProfiles", out _)))
                 throw new InvalidDataException("Use market groups with Default and Overrides in MarketConfig.json.");
             if (group != "Markets")
             {
-                if (!root.TryGetProperty(group, out var list) || list.ValueKind != JsonValueKind.Array)
-                    throw new InvalidDataException($"Expected '{group}' array in {FileName}.");
+                if (!root.TryGetProperty(listName, out var list) || list.ValueKind != JsonValueKind.Array)
+                    throw new InvalidDataException($"Expected '{listName}' array in {FileName}.");
                 foreach (var item in list.EnumerateArray())
                 {
                     string id = ReadId(item);
@@ -110,6 +118,48 @@ public static partial class AppConfigLoader
         }
 
         internal JsonElement Selected => _items[_defaultId];
+
+        internal (JsonElement Defaults, JsonElement Groups) ResolveTradeParams()
+        {
+            var chain = new Stack<JsonElement>();
+            var visited = new HashSet<string>();
+            string id = _defaultId;
+            var profile = Selected;
+            while (profile.TryGetProperty("BaseId", out var parent))
+            {
+                if (!visited.Add(id))
+                    throw new InvalidDataException($"TradeParams BaseId cycle at Id {id} in {FileName}.");
+                if (parent.ValueKind != JsonValueKind.Number || !parent.TryGetInt32(out int baseId) || baseId < 0)
+                    throw new InvalidDataException($"TradeParams Id {id} requires a non-negative integer BaseId.");
+                if (profile.EnumerateObject().Any(p => p.Name is not ("Id" or "Name" or "BaseId" or "Overrides" or "SymbolOverrides")))
+                    throw new InvalidDataException($"Unexpected field in derived TradeParams Id {id}.");
+
+                chain.Push(profile);
+                id = baseId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (!_items.TryGetValue(id, out profile))
+                    throw new InvalidDataException($"Unknown TradeParams BaseId {id} in {FileName}.");
+            }
+
+            if (!profile.TryGetProperty("Params", out var values) || values.ValueKind != JsonValueKind.Object ||
+                !values.TryGetProperty("Default", out var defaults) || defaults.ValueKind != JsonValueKind.Object ||
+                values.EnumerateObject().Any(field => field.Name is not ("Default" or "Overrides")))
+                throw new InvalidDataException($"Expected Params.Default and optional Params.Overrides in {FileName}.");
+
+            values.TryGetProperty("Overrides", out var groups);
+            // Kökten seçilen profile ilerle. Sembol listesi verilmezse miras alınır, [] ile temizlenir.
+            while (chain.TryPop(out var child))
+            {
+                if (child.TryGetProperty("Overrides", out var changes))
+                    defaults = Overlay(defaults, changes, recursive: true);
+                if (child.TryGetProperty("SymbolOverrides", out var symbols))
+                {
+                    if (symbols.ValueKind != JsonValueKind.Array)
+                        throw new InvalidDataException("TradeParams.SymbolOverrides must be an array.");
+                    groups = symbols;
+                }
+            }
+            return (defaults, groups);
+        }
 
         internal JsonElement SelectMarket(JsonElement selection, string symbol, Func<string, bool> isStock, Func<string, string> fromCsv)
         {
@@ -154,7 +204,8 @@ public static partial class AppConfigLoader
         return value.GetString()!.Trim();
     }
 
-    private static AppSettings LoadProfiles(AppSettings app, JsonElement root, string configPath)
+    private static AppSettings LoadProfiles(AppSettings app, JsonElement root, string configPath,
+        IReadOnlyDictionary<string, TradeParams> tradeOverrides)
     {
         var market = new ProfileFile(root.GetProperty("MarketConfig"), configPath, "Markets");
         var strategy = new ProfileFile(root.GetProperty("StrategyConfig"), configPath, "Strategies");
@@ -208,7 +259,7 @@ public static partial class AppConfigLoader
             var selection = choices.GetValueOrDefault(symbol, mode);
             var marketItem = market.SelectMarket(selection, rawSymbol, key => stocks.Value.Contains(key), FromCsv);
             string marketId = Required(marketItem, "Id");
-            var parameters = app.TradeParams.Copy();
+            var parameters = tradeOverrides.GetValueOrDefault(symbol, app.TradeParams).Copy();
             parameters.MarketGroup = market.MarketGroup(marketId);
             parameters.MarketType = marketId;
             parameters.Currency = "TRY";

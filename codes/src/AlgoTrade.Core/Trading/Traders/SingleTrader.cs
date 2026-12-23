@@ -36,9 +36,11 @@ public class SingleTrader : Trader
     public IReadOnlyList<sbyte> SignalsList => Lists.SignalsList;
 
     public TakeProfitStopLoss TakeProfitStopLoss { get; } = new();
+    public SignalPermissions Signals => TradeParams.Signals;
     public TradeSignals StrategySignal { get; private set; }
     private int _periodMinutes;
     private EntryBlockReason _timeBlock;
+    private EntryBlockReason _strategyBlock;
     public DateTime BarCloseTime { get; private set; }
     public DateTime ExecutionTime { get; private set; }
     public bool SessionEnded { get; private set; }
@@ -113,7 +115,7 @@ public class SingleTrader : Trader
         _periodMinutes = 0;
         BarCloseTime = ExecutionTime = default;
         SessionEnded = false;
-        EntryBlock = _timeBlock = EntryBlockReason.None;
+        EntryBlock = _timeBlock = _strategyBlock = EntryBlockReason.None;
         AppliedCommand = TradeSignals.None;
         _pendingExit = null;
         Statistics = new();
@@ -142,12 +144,20 @@ public class SingleTrader : Trader
         ResetRunState();
 
         RunStart = DateTime.Now;
+        if (!Strategy.IsValidParameterCombination())
+            throw new ArgumentException($"{Strategy.GetType().Name} için geçersiz parametre kombinasyonu.");
+
         Lists.Init(Data.Bars.Count, TradeParams.InitialCapital);
         if (int.TryParse(Data.Metadata.GetValueOrDefault("GrafikPeriyot"), out int minutes) && minutes is > 0 and < 1440)
             _periodMinutes = minutes;
 
         //Aykut Boorkmark 092 - Barları stratejiye bir kez bağla.
         Strategy.Init(Data.Bars);
+        var indicators = Strategy.GetPlotIndicators();
+        foreach (var (name, values) in indicators)
+            RegisterReportIndicator(name, values);
+        Lists.StrategyName = Strategy.GetType().Name;
+        Lists.PlotIndicators = indicators;
 
         var symbol = Data.Metadata.GetValueOrDefault("GrafikSembol", "N/A");
         var period = Data.Metadata.GetValueOrDefault("GrafikPeriyot", "N/A");
@@ -195,8 +205,8 @@ public class SingleTrader : Trader
         if (Position.IsOpen)
         {
             if (TradeParams.ExitManagementMode == ManagementMode.Strategy &&
-                TakeProfitStopLoss.LastDecision is { } strategyExit &&
-                strategyExit.SignalBar == barIndex && strategyExit.Signal == StrategySignal)
+                TakeProfitStopLoss.GetDecision(StrategySignal) is { } strategyExit &&
+                strategyExit.SignalBar == barIndex)
                 exit = strategyExit;
 
             // Bar içi çıkıştan sonra oluşmuş olabilecek uçları işleme ekleme.
@@ -216,7 +226,8 @@ public class SingleTrader : Trader
 
         LastSignal = exit.HasValue ? exit.Value.Signal : StrategySignal;
         if (!exit.HasValue && TradeParams.ExitManagementMode == ManagementMode.Central &&
-            LastSignal is TradeSignals.TakeProfit or TradeSignals.StopLoss or TradeSignals.Flat)
+            (LastSignal is TradeSignals.TakeProfit or TradeSignals.StopLoss ||
+             (LastSignal == TradeSignals.Flat && _strategyBlock == EntryBlockReason.None)))
             LastSignal = TradeSignals.None;
         if (TradeParams.FilterManagementMode == ManagementMode.Central && LastSignal == TradeSignals.Skip)
             LastSignal = TradeSignals.None;
@@ -352,9 +363,17 @@ public class SingleTrader : Trader
         return price;
     }
 
+    public void ReportStrategyBlock(EntryBlockReason reason)
+    {
+        _strategyBlock = reason;
+        // Açılışta gerçekleşmiş veya reddedilmiş emrin kaydını koru.
+        if (EntryBlock == EntryBlockReason.None && AppliedCommand == TradeSignals.None)
+            EntryBlock = reason;
+    }
+
     private void PrepareTradeFilter()
     {
-        EntryBlock = EntryBlockReason.None;
+        EntryBlock = _strategyBlock = EntryBlockReason.None;
         AppliedCommand = TradeSignals.None;
         var open = CurrentBar.DateTime;
         BarCloseTime = open.AddMinutes(_periodMinutes);

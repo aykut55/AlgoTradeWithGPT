@@ -110,6 +110,7 @@ const panels=[
  {name:'Momentum 10',levels:[0],lines:[['MOM','#8edc85',i=>ind.mom[i]]]}
 ];
 const analysisMode=!!catalog[0].hasAnalysis;
+const indicatorNames=[...new Set(catalog.flatMap(row=>Object.values(row.indicators).flatMap(group=>group.names)))];
 let analysis=null;
 if(analysisMode){
  const series=[
@@ -138,11 +139,29 @@ if(analysisMode){
   }
   panels.push({id:'pane'+(column+3),name,analysis:true,levels:[0],lines,equity,separateScale:equity&&!equityPercent});
  });
+ if(indicatorNames.length){
+  const colors=[blue,gold,'#57dbc1','#c3a5ff','#f48fb1'];
+  const lines=indicatorNames.map((name,j)=>[name,colors[j%colors.length],
+   i=>analysis&&data===sourceData?analysis.plotIndicators.get(name)?.[i]??NaN:NaN]);
+  panels.push({id:'pane14',name:'Strateji göstergeleri',analysis:true,strategy:true,levels:[],lines});
+ }
 }
 const panelById=Object.fromEntries(panels.map((p,i)=>{
  p.id??='pane'+i;
  p.style={width:2,values:true,axis:false,hidden:false,down,
   ...Object.fromEntries(p.lines.map((line,j)=>['color'+j,line[1]]))};
+ if(p.strategy){
+  p.style.source=JSON.stringify(indicatorNames);
+  indicatorNames.forEach((name,j)=>{
+   p.style['width'+j]=2;
+   p.style['hidden'+j]=false;
+   const ma=/^(EMA|SMA|WMA)\(([1-9]\d*)\)$/.exec(name);
+   if(ma){
+    p.style['method'+j]=ma[1];
+    p.style['period'+j]=Number(ma[2]);
+   }
+  });
+ }
  if(p.equity)p.style.showEquity=p.separateScale;
  return [p.id,p];
 }));
@@ -382,8 +401,8 @@ function configurePanels(){
    const equity=p.equity&&j===1;
    const s=c.addSeries(hist?L.HistogramSeries:L.LineSeries,{
     ...(equity&&p.separateScale?{priceScaleId:'left'}:{}),
-    color:p.style['color'+j],lineWidth:p.style.width,lineType:(p.name==='Signals'||p.name.startsWith('Realized PnL')||p.name==='Total Commission')?1:0,priceLineVisible:false,
-    visible:equity?p.style.showEquity:!p.style.hidden,lastValueVisible:p.style.axis,crosshairMarkerRadius:2,priceFormat:{type:'price',precision:p===panels[1]?3:2,minMove:p===panels[1]?.001:.01}},index);
+    color:p.style['color'+j],lineWidth:p.style['width'+j]??p.style.width,lineType:(p.name==='Signals'||p.name.startsWith('Realized PnL')||p.name==='Total Commission')?1:0,priceLineVisible:false,
+    visible:equity?p.style.showEquity:!p.style.hidden&&!p.style['hidden'+j],lastValueVisible:p.style.axis,crosshairMarkerRadius:2,priceFormat:{type:'price',precision:p===panels[1]?3:2,minMove:p===panels[1]?.001:.01}},index);
    p.series.push(s);
   }
   const main=p.series[0];
@@ -395,7 +414,7 @@ function configurePanels(){
   if(N)plotPanel(p);
  }
  arrangePanes();
- c.panes().forEach((pane,i)=>pane.setStretchFactor(i===priceIndex?3.4:1));
+ c.panes().forEach((pane,i)=>pane.setStretchFactor(i===priceIndex?3.4:panelById.pane14?.index===i?2:1));
  if(view)ts.setVisibleLogicalRange(view);
  requestAnimationFrame(positionTags);
 }
@@ -447,14 +466,22 @@ function label(i){
  $('volumeValue').style.color=bar.close>=bar.open?styles.volume.color:styles.volume.down;
  $('ema20Value').textContent=num(emaAt('ema20',i));
  $('ema50Value').textContent=num(emaAt('ema50',i));
- for(const p of panels)studyRows[p.id].output.innerHTML=p.lines.map(([name,,read,hist],j)=>{
+ for(const p of panels){
+  if(p.strategy){
+   p.rows.forEach(({row,output},j)=>{
+    if(!row.hidden&&!output.hidden)output.textContent=num(p.lines[j][2](i));
+   });
+   continue;
+  }
+  studyRows[p.id].output.innerHTML=p.lines.map(([name,,read,hist],j)=>{
   if(p.equity&&j===1){
    if(p.style.showEquity)p.equityRow.output.textContent=num(read(i));
    return '';
   }
   const v=read(i),text=Number.isFinite(v)?(p===panels[1]?v.toFixed(3).replace('.',','):num(v)):'—';
-  return '<span style="color:'+(hist&&v<0?p.style.down:p.style['color'+j])+'">'+(!p.equity&&p.lines.length>1?name+' ':'')+text+'</span>';
- }).join('');
+  return '<span style="color:'+(hist&&v<0?p.style.down:p.style['color'+j])+'">'+(!p.equity&&p.lines.length>1?name.replaceAll('&','&amp;').replaceAll('<','&lt;')+' ':'')+text+'</span>';
+  }).join('');
+ }
  if(!$('treePanel').hidden&&!$('dataRows').hidden)drawData(bar,cells,i,direction);
 }
 c.subscribeCrosshairMove(p=>{
@@ -1347,7 +1374,7 @@ function syncAnalysisPanels(){
  let changed=false;
  for(const p of panels){
   if(!p.analysis)continue;
-  const available=!!analysis&&data===sourceData;
+  const available=!!analysis&&data===sourceData&&(!p.strategy||analysis.indicators.size>0);
   $(p.id).disabled=!available;
   const enabled=available&&prefs[p.id];
   if(p.enabled!==enabled){p.enabled=enabled;changed=true}
@@ -1358,7 +1385,9 @@ function refreshBars(anchor){
  dismissRuler();
  clearZoom();
  N=data.length/9;ind=indicators(data,N);haOpen=null;buckets=[];viewStart=viewEnd=0;
+ refreshStrategyIndicators();
  syncAnalysisPanels();
+ if(indicatorNames.length)syncStudyRow('pane14');
  for(const id of ['ema20','ema50'])calculateEma(id);
  $('start').textContent=day(time(0));$('end').textContent=day(time(N-1));
  $('date').min=iso(time(0));$('date').max=iso(time(N-1));
@@ -1619,21 +1648,54 @@ function volumePoint(bar){
  const style=styles.volume;
  return {time:bar.time,value:bar.volume,color:(bar.close>=bar.open?style.color:style.down)+'85'};
 }
+// Grafik önizlemesi için yalnızca tür ve periyodu al. Özgün dizilere yazma.
+function strategyMAParameters(){
+ const style=styles.pane14;
+ return indicatorNames.map((source,j)=>({source,method:style['method'+j],period:style['period'+j]}))
+  .filter(item=>item.method&&analysis?.indicators.has(item.source));
+}
+function refreshStrategyIndicators(){
+ if(!analysis||data!==sourceData||!indicatorNames.length)return;
+ const panel=panelById.pane14;
+ analysis.plotIndicators=new Map(analysis.indicators);
+ for(const {source,method,period} of strategyMAParameters()){
+  const name=method+'('+period+')';
+  panel.lines[indicatorNames.indexOf(source)][0]=name;
+  if(name!==source){
+   const values=analysis.indicators.get(name)??movingAverage(data,N,method,period);
+   analysis.plotIndicators.set(source,values);
+  }
+ }
+}
+function movingAverage(src,n,method,period){
+ const values=new Float64Array(n);
+ values.fill(NaN,0,period-1);
+ if(n<period)return values;
+ const close=i=>src[4*n+i]/100;
+ let sum=0,weighted=0;
+ for(let i=0;i<period;i++){
+  const price=close(i);
+  sum+=price;
+  weighted+=price*(i+1);
+ }
+ const divisor=period*(period+1)/2,alpha=2/(period+1);
+ values[period-1]=method==='WMA'?weighted/divisor:sum/period;
+ for(let i=period;i<n;i++){
+  const price=close(i);
+  if(method==='EMA')values[i]=(price-values[i-1])*alpha+values[i-1];
+  else{
+   weighted+=period*price-sum;
+   sum+=price-close(i-period);
+   values[i]=method==='WMA'?weighted/divisor:sum/period;
+  }
+ }
+ return values;
+}
 function customEma(id,src,n){
  const period=styles[id].period;
  if(!n||period===(id==='ema20'?20:50)&&!analysisMode)return null;
+ if(analysisMode)return movingAverage(src,n,'EMA',period);
  const values=new Float64Array(n),alpha=2/(period+1);
- if(analysisMode){
-  // SimpleStrategy uses the first full window's SMA as the EMA seed.
-  values.fill(NaN,0,period-1);
-  if(n>=period){
-   let sum=0;
-   for(let i=0;i<period;i++)sum+=src[4*n+i]/100;
-   values[period-1]=sum/period;
-   for(let i=period;i<n;i++)values[i]=(src[4*n+i]/100-values[i-1])*alpha+values[i-1];
-  }
-  return values;
- }
  values[0]=src[4*n]/100;
  for(let i=1;i<n;i++)values[i]=values[i-1]+alpha*(src[4*n+i]/100-values[i-1]);
  return values;
@@ -1663,6 +1725,20 @@ function syncStudyRow(id){
  if(!panel)row.hidden=style.removed;
  row.classList.toggle('muted',!visible);
  title.textContent=name;output.hidden=!visible||!style.values;
+ if(panel?.strategy){
+  panel.heading.textContent=analysis?.strategyName?'Strateji Göstergeleri · '+analysis.strategyName:'Strateji Göstergeleri';
+  panel.rows.forEach(({row,title,output,eye},j)=>{
+   const show=visible&&!style['hidden'+j];
+   row.hidden=!analysis?.indicators.has(indicatorNames[j]);
+   row.classList.toggle('muted',!show);
+   title.textContent=panel.lines[j][0].replace(/^(EMA|SMA|WMA)\((\d+)\)$/,'$1 $2');
+   output.hidden=!show||!style.values;
+   output.style.color=style['color'+j];
+   eye.title=show?'Gizle':'Göster';
+   eye.setAttribute('aria-label',title.textContent+' · '+eye.title);
+   eye.querySelector('path').setAttribute('d',studyIcons.eye+(show?'':'M3 3l18 18'));
+  });
+ }
  if(panel?.equity){
   const eq=panel.equityRow;
   eq.row.classList.toggle('muted',!style.showEquity);
@@ -1687,9 +1763,10 @@ function applyStudyStyle(id,recalculate=false){
    panel.series[0].priceScale().applyOptions({scaleMargins:{top:style.showEquity ? .35 : .21,bottom:.07}});
    panel.series[1].priceScale().applyOptions({visible:style.showEquity});
   }
-  panel.series.forEach((s,j)=>s.applyOptions({visible:panel.equity&&j===1?style.showEquity:!style.hidden,lastValueVisible:style.axis,
-   color:style['color'+j],lineWidth:style.width}));
-  if(N&&(panel.equity||panel.lines.some(line=>line[3])))plotPanel(panel);
+  panel.series.forEach((s,j)=>s.applyOptions({visible:panel.equity&&j===1?style.showEquity:!style.hidden&&!style['hidden'+j],lastValueVisible:style.axis,
+   color:style['color'+j],lineWidth:style['width'+j]??style.width}));
+  if(panel.strategy&&recalculate)refreshStrategyIndicators();
+  if(N&&(panel.strategy&&recalculate||panel.equity||panel.lines.some(line=>line[3])))plotPanel(panel);
  }else if(id==='volume'){
   series.priceScale().applyOptions({scaleMargins:{top:1-style.height/100,bottom:0}});
   if(N)series.setData(buckets.map(volumePoint));
@@ -1703,21 +1780,23 @@ function applyStudyStyle(id,recalculate=false){
  syncStudyRow(id);
  if(loaded){label(lastVisible);updateLayoutStatus()}
 }
-function studyMenu(id,button,more){
+function studyMenu(id,button,more,lineIndex=null){
  if(optionsMenu.matches(':popover-open'))optionsMenu.hidePopover();
  const style=styles[id],heading=document.createElement('strong');
  heading.textContent=studyName(id)+(more?' · Daha Fazla':' · Ayarlar');
  optionsMenu.replaceChildren(heading);
  function field(key,text,type,min,max){
-  const label=document.createElement('label'),input=document.createElement('input');
-  input.type=type;
+  const label=document.createElement('label'),input=document.createElement(type==='select'?'select':'input');
+  if(type==='select'){
+   for(const method of ['EMA','SMA','WMA'])input.add(new Option(method,method));
+  }else input.type=type;
   if(type==='checkbox')input.checked=style[key];
   else input.value=style[key];
   if(type==='number'){input.min=min;input.max=max;input.required=true}
   input.onchange=()=>{
    if(!input.checkValidity()){input.value=style[key];return}
    style[key]=type==='number'?input.valueAsNumber:type==='checkbox'?input.checked:input.value;
-   applyStudyStyle(id,key==='period');
+   applyStudyStyle(id,key.startsWith('period')||key.startsWith('method'));
    if(key==='period')heading.textContent=studyName(id)+' · Ayarlar';
   };
   if(type==='checkbox')label.append(input,text);else label.append(text,input);
@@ -1732,6 +1811,19 @@ function studyMenu(id,button,more){
    expand.onclick=()=>{optionsMenu.hidePopover();togglePane(panelById[id].index)};
    optionsMenu.append(expand);
   }
+ }else if(panelById[id]?.strategy){
+  indicatorNames.forEach((source,j)=>{
+   if(!analysis?.indicators.has(source)||lineIndex!==null&&lineIndex!==j)return;
+   const title=document.createElement('strong');
+   title.textContent='Strateji · '+source;
+   optionsMenu.append(title);
+   if(style['method'+j]){
+    field('method'+j,'MA türü','select');
+    field('period'+j,'Periyot','number',1,10000);
+   }
+   field('color'+j,'Çizgi rengi','color');
+   field('width'+j,'Kalınlık','number',1,4);
+  });
  }else if(panelById[id]){
   if(panelById[id].equity)field('showEquity',panelById[id].lines[1][0]+' çizgisini göster','checkbox');
   panelById[id].lines.forEach(([name,,,hist],j)=>{
@@ -1746,9 +1838,14 @@ function studyMenu(id,button,more){
   field('period','Periyot','number',1,10000);
   field('color','Çizgi rengi','color');field('width','Kalınlık','number',1,4);
  }
- const reset=document.createElement('button');reset.textContent='Varsayılana dön';
+ const reset=document.createElement('button');reset.textContent=panelById[id]?.strategy?'Strateji değerlerine dön':'Varsayılana dön';
  reset.onclick=()=>{
-  Object.assign(style,studyDefaults[id]);applyStudyStyle(id,true);optionsMenu.hidePopover();
+  if(lineIndex===null)Object.assign(style,studyDefaults[id]);
+  else for(const key of ['method','period','width','color','hidden']){
+   const field=key+lineIndex;
+   if(field in studyDefaults[id])style[field]=studyDefaults[id][field];
+  }
+  applyStudyStyle(id,true);optionsMenu.hidePopover();
  };
  optionsMenu.append(reset);
  const rect=button.getBoundingClientRect();
@@ -1756,13 +1853,13 @@ function studyMenu(id,button,more){
  optionsMenu.style.top=Math.max(4,Math.min(rect.bottom+5,innerHeight-240))+'px';
  optionsMenu.showPopover();
  optionsMenu.style.top=Math.max(4,Math.min(rect.bottom+5,innerHeight-optionsMenu.offsetHeight-6))+'px';
- studyRows[id].row.classList.add('editing');
+ (button.closest('.studyRow')??studyRows[id].row).classList.add('editing');
 }
 optionsMenu.addEventListener('beforetoggle',e=>{
- if(e.newState==='closed')for(const {row} of Object.values(studyRows))row.classList.remove('editing');
+ if(e.newState==='closed')for(const row of document.querySelectorAll('.studyRow.editing'))row.classList.remove('editing');
 });
 for(const id of Object.keys(styles)){
- const panel=panelById[id],row=panel&&!panel.equity?panel.tag:document.createElement('div'),title=document.createElement('span');
+ const panel=panelById[id],row=panel&&!panel.equity&&!panel.strategy?panel.tag:document.createElement('div'),title=document.createElement('span');
  const output=document.createElement('output'),actions=document.createElement('div');
  row.classList.add('studyRow');row.tabIndex=0;actions.className='studyActions';
  output.id=id+'Value';output.setAttribute('aria-live','off');
@@ -1781,6 +1878,27 @@ for(const id of Object.keys(styles)){
   change(id,false);syncStudyRow(id);updateLayoutStatus();
  });
  action('more','Daha Fazla',b=>studyMenu(id,b,true));
+ if(panel?.strategy){
+  panel.tag.classList.add('strategyLegend');
+  panel.heading=document.createElement('strong');
+  panel.tag.append(panel.heading);
+  panel.rows=indicatorNames.map((source,j)=>{
+   const row=document.createElement('div'),title=document.createElement('span');
+   const actions=document.createElement('div'),output=document.createElement('output');
+   row.className='studyRow';row.tabIndex=0;actions.className='studyActions';
+   const eye=action('eye','Gizle',()=>{
+    const style=panel.style;
+    style['hidden'+j]=!style.hidden&&!style['hidden'+j];
+    style.hidden=false;
+    applyStudyStyle(id);
+   },actions);
+   action('settings','Ayarlar',b=>studyMenu(id,b,false,j),actions);
+   action('more','Daha Fazla',b=>studyMenu(id,b,true),actions);
+   row.append(title,actions,output);
+   panel.tag.append(row);
+   return {row,title,output,eye};
+  });
+ }
  if(panel?.equity){
   const eqRow=document.createElement('div'),eqTitle=document.createElement('span');
   const eqOutput=document.createElement('output'),eqActions=document.createElement('div');
@@ -1963,12 +2081,13 @@ function restoreLayout(){
  showPriceTable(stored.infoView?stored.ohlc!==false:true);
  for(const id of Object.keys(styles)){
   const saved=stored.styles?.[id];
-  if(!saved)continue;
+  if(!saved||panelById[id]?.strategy&&saved.source!==studyDefaults[id].source)continue;
   for(const [key,value] of Object.entries(studyDefaults[id])){
+   if(key.startsWith('method')&&['EMA','SMA','WMA'].includes(saved[key]))styles[id][key]=saved[key];
    if(typeof value==='boolean'&&typeof saved[key]==='boolean')styles[id][key]=saved[key];
    if(typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(saved[key]))styles[id][key]=saved[key];
    if(typeof value==='number'&&Number.isInteger(saved[key])){
-    const [min,max]={width:[1,4],height:[5,80],period:[1,10000]}[key];
+    const [min,max]={width:[1,4],height:[5,80],period:[1,10000]}[key.replace(/\d+$/,'')];
     styles[id][key]=clamp(saved[key],min,max);
    }
   }
@@ -2356,16 +2475,18 @@ async function readBars(symbol,period,signal){
   if(!response.ok)throw Error(await response.text());
   const raw=new Float64Array(await response.arrayBuffer());
   const count=Number(response.headers.get('X-Columns'));
- if((count!==10&&count!==21)||raw.length%count)throw Error('Invalid bar data');
+ const {names=[],strategyName=''}=catalog.find(row=>row.symbol===symbol).indicators[period]??{};
+ if((count!==10&&count!==21+names.length)||raw.length%count)throw Error('Invalid bar data');
  const n=raw.length/count;
  let trades=null;
- if(count===21){
+ if(count>=21){
   const columns=Array.from({length:count-10},(_,i)=>raw.subarray((10+i)*n,(11+i)*n));
   const side=columns[0],starts=new Int32Array(n);
   for(let i=1;i<n;i++)starts[i]=side[i]===side[i-1]?starts[i-1]:i;
   const capital=Number(response.headers.get('X-Initial-Capital'));
   if(!Number.isFinite(capital)||capital<=0)throw Error('Invalid initial capital');
-  trades={columns,side,starts,capital};
+  const indicators=new Map(names.map((name,j)=>[name,columns[11+j]]));
+  trades={columns,side,starts,capital,strategyName,indicators,plotIndicators:indicators};
  }
   return {values:raw.subarray(0,9*n),turnover:raw.subarray(9*n,10*n),trades,precision:Number(response.headers.get('X-Precision'))};
 
@@ -3049,6 +3170,7 @@ function drawData(bar,cells,i,direction){
   if(!prefs[id]||(style.hidden&&!style.showEquity))continue;
   if(id==='volume')pair(section,'Hacim',measureVolume(bar.volume),bar.close>=bar.open?style.color:style.down);
   else if(panel)panel.lines.forEach(([name,,read,hist],j)=>{
+   if(panel.strategy&&!analysis?.indicators.has(indicatorNames[j]))return;
    if(panel.equity&&(j===1?!style.showEquity:style.hidden))return;
    const value=read(i);
    pair(section,name,Number.isFinite(value)?(panel===panels[1]?value.toFixed(3).replace('.',','):num(value)):'—',hist&&value<0?style.down:style['color'+j]);

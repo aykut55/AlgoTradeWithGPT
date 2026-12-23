@@ -25,27 +25,37 @@ public sealed record TradeFilter
             throw new InvalidDataException("TradeFilter.Start and End must differ when FilterTime is enabled.");
     }
 
-    // Gece yarısını geçen aralıkta sabah bölümü önceki günün seansına aittir.
     public EntryBlockReason CheckTime(DateTime executionTime)
     {
         EntryBlockReason reason = EntryBlockReason.None;
-        var time = TimeOnly.FromDateTime(executionTime);
-        bool overnight = FilterTime && Start > End;
+        if (!IsDayAllowed(executionTime))
+            reason = EntryBlockReason.Day;
+        else if (!IsTimeAllowed(executionTime))
+            reason = EntryBlockReason.Time;
+        return reason;
+    }
+
+    // Gece yarısını geçen aralıkta sabah bölümü önceki günün seansına aittir.
+    public bool IsDayAllowed(DateTime executionTime)
+    {
         var day = executionTime.DayOfWeek;
-        if (overnight && time <= End)
+        if (FilterTime && Start > End && TimeOnly.FromDateTime(executionTime) <= End)
             day = (DayOfWeek)(((int)day + 6) % 7);
 
-        if (FilterDays && !Days.Contains(day))
-            reason = EntryBlockReason.Day;
-        else if (FilterTime)
+        return !FilterDays || Days.Contains(day);
+    }
+
+    public bool IsTimeAllowed(DateTime executionTime)
+    {
+        bool allowed = true;
+        if (FilterTime)
         {
+            var time = TimeOnly.FromDateTime(executionTime);
             bool afterStart = time > Start || (IncludeStart && time == Start);
             bool beforeEnd = time < End || (IncludeEnd && time == End);
-            bool allowed = overnight ? afterStart || beforeEnd : afterStart && beforeEnd;
-            if (!allowed)
-                reason = EntryBlockReason.Time;
+            allowed = Start > End ? afterStart || beforeEnd : afterStart && beforeEnd;
         }
-        return reason;
+        return allowed;
     }
 
     // Veri kesitinin bitmesi tek başına seans kapanışı sayılmaz.

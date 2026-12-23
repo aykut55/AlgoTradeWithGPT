@@ -296,6 +296,8 @@ body.studiesFolded #verticalInfo,body.studiesFolded #priceOverlay > #ohlc{displa
 #symbolActions button:hover{background:#243852}
 @media(max-width:900px){#dataStatus{display:none}#ohlc th,#ohlc td{padding-inline:5px}#ohlc td{font-size:12px;min-width:0}}
 .studyRow{display:grid;grid-template-columns:auto auto;align-items:center;width:max-content;height:25px;gap:5px;border-radius:4px;padding:0 5px;background:#0c1420b8;pointer-events:auto;color:#d3dfed}
+.strategyLegend>strong{display:block;padding:0 5px;line-height:19px;color:#c5cbd5;font-weight:600;pointer-events:none}
+.strategyLegend .studyRow{height:22px;margin-left:8px}
 .studyRow[hidden]{display:none}
 .studyRow output,.studyRow .studyActions{grid-area:1/2;justify-self:start}
 .studyRow.muted{color:#8493a7}
@@ -310,7 +312,9 @@ body.studiesFolded #verticalInfo,body.studiesFolded #priceOverlay > #ohlc{displa
 .studyActions button{display:grid;place-items:center;width:25px;height:23px;padding:0;border:0;background:none;color:#d0def0}
 .studyActions button:hover{background:#324662}
 .studyActions svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linejoin:round;stroke-linecap:round}
-#studyOptions input:not([type=checkbox]){margin-left:auto;width:70px;padding:3px;height:27px;box-sizing:border-box}
+#studyOptions{max-height:calc(100vh - 16px);overflow-y:auto;box-sizing:border-box}
+#studyOptions strong{display:block;margin:6px 0}
+#studyOptions select,#studyOptions input:not([type=checkbox]){margin-left:auto;width:70px;padding:3px;height:27px;box-sizing:border-box}
 #studyOptions button{width:100%;margin-top:5px}
 @media(hover:none){.studyRow .studyActions{visibility:visible;width:auto}.studyRow output{grid-area:1/3}}
 #plotNav{position:fixed;left:50%;bottom:84px;z-index:30;display:flex;gap:5px;transform:translate(-50%,4px);opacity:0;pointer-events:none;transition:opacity .14s,transform .14s}

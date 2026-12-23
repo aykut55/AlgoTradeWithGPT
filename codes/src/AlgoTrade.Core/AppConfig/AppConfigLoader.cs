@@ -77,9 +77,9 @@ public static partial class AppConfigLoader
                 .Where(p => p.Name is "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "ChartConfig" or "ReportConfig")
                 .ToDictionary(p => p.Name, p => p.Value.Clone()).AsReadOnly(),
             Reports = ReadReports(settings, Path.GetFullPath(configPath)),
-            TradeParams = ReadTradeParams(settings, Path.GetFullPath(configPath))
+            TradeParams = ReadTradeParams(settings, Path.GetFullPath(configPath), out var tradeOverrides)
         };
-        return new AppConfig(LoadProfiles(app, settings, Path.GetFullPath(configPath)));
+        return new AppConfig(LoadProfiles(app, settings, Path.GetFullPath(configPath), tradeOverrides));
     }
 
     private static ReportSettings ReadReports(JsonElement settings, string configPath)
@@ -126,21 +126,56 @@ public static partial class AppConfigLoader
         return new ReportSettings(files);
     }
 
-    private static TradeParams ReadTradeParams(JsonElement settings, string configPath)
+    private static TradeParams ReadTradeParams(JsonElement settings, string configPath,
+        out Dictionary<string, TradeParams> tradeOverrides)
     {
         var profiles = new ProfileFile(settings.GetProperty("TradeParamsConfig"), configPath, "TradeParams");
-        if (!profiles.Selected.TryGetProperty("Params", out var values) || values.ValueKind != JsonValueKind.Object)
-            throw new InvalidDataException($"Selected TradeParams profile requires a Params object in {profiles.FileName}.");
-        var section = Overlay(values, profiles.Args, recursive: true);
+        var (defaults, groups) = profiles.ResolveTradeParams();
+
         var options = new JsonSerializerOptions { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
         options.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
-        var parameters = section.Deserialize<TradeParams>(options)
-            ?? throw new InvalidDataException("TradeParamsConfig.Params must be an object.");
-        if (parameters.PositionSizing == null || parameters.TradeFilter == null || parameters.TradeFilter.Days == null ||
-            parameters.StopLoss == null || parameters.TakeProfit == null ||
-            parameters.TrailingStop == null || parameters.SteppedExit == null)
-            throw new InvalidDataException("Position sizing, filters and exit rules cannot be null.");
-        return parameters;
+
+        TradeParams Resolve(JsonElement section)
+        {
+            var merged = Overlay(section, profiles.Args, recursive: true);
+            var parameters = merged.Deserialize<TradeParams>(options)
+                ?? throw new InvalidDataException("Trade parameters must be an object.");
+            if (parameters.PositionSizing == null || parameters.Signals == null ||
+                parameters.TradeFilter == null || parameters.TradeFilter.Days == null ||
+                parameters.StopLoss == null || parameters.TakeProfit == null ||
+                parameters.TrailingStop == null || parameters.SteppedExit == null)
+                throw new InvalidDataException("Position sizing, signals, filters and exit rules cannot be null.");
+            return parameters;
+        }
+
+        var common = Resolve(defaults);
+        tradeOverrides = new Dictionary<string, TradeParams>(StringComparer.OrdinalIgnoreCase);
+        if (groups.ValueKind != JsonValueKind.Undefined)
+        {
+            if (groups.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("Params.Overrides must be an array.");
+
+            foreach (var group in groups.EnumerateArray())
+            {
+                if (group.ValueKind != JsonValueKind.Object || !group.TryGetProperty("Symbols", out var symbols) ||
+                    symbols.ValueKind != JsonValueKind.Array || symbols.GetArrayLength() == 0)
+                    throw new InvalidDataException("Params.Overrides requires a non-empty Symbols array.");
+
+                // İç içe nesnelerde yalnızca belirtilen alanları değiştir. Dizileri bütün olarak al.
+                var fields = group.EnumerateObject().Where(field => field.Name != "Symbols")
+                    .ToDictionary(field => field.Name, field => field.Value);
+                var parameters = Resolve(Overlay(defaults, JsonSerializer.SerializeToElement(fields), recursive: true));
+                foreach (var item in symbols.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(item.GetString()))
+                        throw new InvalidDataException("Params.Overrides.Symbols requires non-empty symbol names.");
+                    string key = AppSettings.SymbolKey(item.GetString()!);
+                    if (key.Length == 0 || !tradeOverrides.TryAdd(key, parameters))
+                        throw new InvalidDataException($"Invalid or duplicate symbol '{key}' in Params.Overrides.");
+                }
+            }
+        }
+        return common;
     }
 
     private static RunMode ReadRunMode(JsonElement settings)

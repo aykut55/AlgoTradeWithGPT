@@ -5,6 +5,8 @@ namespace AlgoTrade.Core.Trading.Strategies;
 
 public interface IStrategy
 {
+    bool IsValidParameterCombination() => true;
+    Dictionary<string, double[]> GetPlotIndicators() => new();
     void Reset();
     void Init(IReadOnlyList<StockData> bars);
     TradeSignals Run(int barIndex, bool isFirstBar, bool isLastBar);
@@ -16,6 +18,19 @@ public abstract class StrategyBase : IStrategy
 {
     private Trader _owner = null!;
     internal System.Text.Json.JsonElement Arguments { get; set; }
+
+    protected int buyModeIndex => Trader.Signals.BuyModeIndex;
+    protected int sellModeIndex => Trader.Signals.SellModeIndex;
+    protected int takeProfitModeIndex => Trader.Signals.TakeProfitModeIndex;
+    protected int stopLossModeIndex => Trader.Signals.StopLossModeIndex;
+    protected int flatModeIndex => Trader.Signals.FlatModeIndex;
+    protected int skipModeIndex => Trader.Signals.SkipModeIndex;
+
+    protected int dayFilterModeIndex => Trader.Signals.DayFilterModeIndex;
+    protected int timeFilterModeIndex => Trader.Signals.TimeFilterModeIndex;
+    protected int sessionEndFilterModeIndex => Trader.Signals.SessionEndFilterModeIndex;
+    protected int longFilterModeIndex => Trader.Signals.LongFilterModeIndex;
+    protected int shortFilterModeIndex => Trader.Signals.ShortFilterModeIndex;
 
     protected T GetArgument<T>(string name, T fallback)
     {
@@ -70,6 +85,10 @@ public abstract class StrategyBase : IStrategy
     // Yalnızca yeni girişte çağrılır. Ters işlemde mevcut pozisyonun kapanmasını engellemez.
     public virtual bool AllowEntry(PositionType direction, DateTime executionTime) => true;
     public virtual bool ShouldCloseSession(DateTime barOpen, DateTime barClose) => false;
+
+    // Optimizasyon, Init çağırmadan önce parametreleri sınayabilir.
+    public virtual bool IsValidParameterCombination() => true;
+    public virtual Dictionary<string, double[]> GetPlotIndicators() => new();
 
     public abstract void Reset();
     public abstract void Init(IReadOnlyList<StockData> bars);

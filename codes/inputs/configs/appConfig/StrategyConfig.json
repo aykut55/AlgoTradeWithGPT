@@ -4,6 +4,7 @@
       "Id": "SimpleStrategy",
       "File": "../../scripts/strategies/SimpleStrategy.csx",
       "Args": {
+        "MaType": "EMA",
         "FastEmaPeriod": 20,
         "SlowEmaPeriod": 50,
         "FirstSignalBarIndex": 0

@@ -86,6 +86,7 @@ public sealed class TradeParams
     public bool EnableShort { get; set; } = true;
     public ManagementMode ExitManagementMode { get; set; } = ManagementMode.Strategy;
     public ManagementMode FilterManagementMode { get; set; } = ManagementMode.Strategy;
+    public SignalPermissions Signals { get; set; } = new();
     public TradeFilter TradeFilter { get; set; } = new();
 
     public ExitRule StopLoss { get; set; } = new() { Enabled = true, Value = 2 };
@@ -125,6 +126,7 @@ public sealed class TradeParams
 
         EnableLong = source.EnableLong;
         EnableShort = source.EnableShort;
+        Signals = source.Signals with { };
         ExitManagementMode = source.ExitManagementMode;
         FilterManagementMode = source.FilterManagementMode;
         TradeFilter = source.TradeFilter with { Days = [.. source.TradeFilter.Days] };

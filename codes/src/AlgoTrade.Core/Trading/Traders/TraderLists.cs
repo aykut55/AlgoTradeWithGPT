@@ -19,6 +19,8 @@ public enum OrderStatus : byte
 
 public sealed partial class TraderLists
 {
+    public string StrategyName { get; internal set; } = string.Empty;
+    public IReadOnlyDictionary<string, double[]> PlotIndicators { get; internal set; } = new Dictionary<string, double[]>();
     public int DataCount { get; private set; }
     public int LastBarIndex => BarCount == 0 ? -1 : FirstBarIndex + BarCount - 1;
     public int FirstBarIndex { get; private set; } = -1;

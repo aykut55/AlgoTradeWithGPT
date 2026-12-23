@@ -70,7 +70,15 @@ public sealed class TakeProfitStopLoss
     public double? TrailingStopLevel { get; private set; }
     public double? SteppedExitLevel { get; private set; }
     private double _stepValue;
-    internal ExitDecision? LastDecision { get; private set; }
+    private ExitDecision? _takeProfitDecision;
+    private ExitDecision? _stopLossDecision;
+
+    internal ExitDecision? GetDecision(TradeSignals signal) => signal switch
+    {
+        TradeSignals.TakeProfit => _takeProfitDecision,
+        TradeSignals.StopLoss => _stopLossDecision,
+        _ => null
+    };
 
     internal void Reset()
     {
@@ -78,7 +86,8 @@ public sealed class TakeProfitStopLoss
         TakeProfitLevel = null;
         TrailingStopLevel = null;
         SteppedExitLevel = null;
-        LastDecision = null;
+        _takeProfitDecision = null;
+        _stopLossDecision = null;
         _stepValue = 0;
     }
 
@@ -177,19 +186,22 @@ public sealed class TakeProfitStopLoss
         }
     }
 
-    public ExitDecision? Evaluate(PositionType direction, in StockData bar, int index, TradeParams settings)
+    public ExitDecision? Evaluate(PositionType direction, in StockData bar, int index, TradeParams settings,
+        bool checkTakeProfit = true, bool checkStopLoss = true)
     {
         bool longSide = direction == PositionType.Long;
         bool intrabar = settings.ExitTrigger == ExitTriggerMode.HighLow;
         double first = intrabar ? bar.Open : bar.Close;
-        double? stop = StopLossLevel;
+        double? stop = checkStopLoss ? StopLossLevel : null;
         ExitKind kind = ExitKind.StopLoss;
         // Geri dönüşte ilk karşılaşılacak koruma seviyesi önceliklidir.
-        Tighten(TrailingStopLevel, ExitKind.TrailingStop);
-        Tighten(SteppedExitLevel, ExitKind.SteppedExit);
+        if (checkStopLoss)
+            Tighten(TrailingStopLevel, ExitKind.TrailingStop);
+        if (checkTakeProfit)
+            Tighten(SteppedExitLevel, ExitKind.SteppedExit);
 
         bool Stop(double price) => longSide ? price <= stop : price >= stop;
-        bool Target(double price) => longSide ? price >= TakeProfitLevel : price <= TakeProfitLevel;
+        bool Target(double price) => checkTakeProfit && (longSide ? price >= TakeProfitLevel : price <= TakeProfitLevel);
         ExitDecision? decision = null;
         if (Stop(first))
             decision = Create(kind, first);
@@ -200,7 +212,11 @@ public sealed class TakeProfitStopLoss
         else if (intrabar && Target(longSide ? bar.High : bar.Low))
             decision = Create(ExitKind.TakeProfit, TakeProfitLevel.GetValueOrDefault());
 
-        LastDecision = decision;
+        // Strateji aynı barda iki çıkışı ayrı ayrı kontrol edebilir.
+        if (checkTakeProfit)
+            _takeProfitDecision = decision is { Signal: TradeSignals.TakeProfit } ? decision : null;
+        if (checkStopLoss)
+            _stopLossDecision = decision is { Signal: TradeSignals.StopLoss } ? decision : null;
         return decision;
 
         void Tighten(double? candidate, ExitKind source)

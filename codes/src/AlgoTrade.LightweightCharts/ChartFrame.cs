@@ -18,7 +18,8 @@ internal static class ChartFrame
 
         var response = context.Response;
         response.ContentType = "application/octet-stream";
-        int columns = lists == null ? 10 : 21;
+        var indicators = lists == null ? Array.Empty<double[]>() : lists.PlotIndicators.Values.ToArray();
+        int columns = lists == null ? 10 : 21 + indicators.Length;
         response.Headers["X-Columns"] = columns.ToString();
         if (lists != null)
             response.Headers["X-Initial-Capital"] = lists.InitialCapital.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -75,7 +76,7 @@ internal static class ChartFrame
                             18 => lists.TotalCommissionAmountList[i],
                             19 => lists.GrossRealizedProfitAmountList[i],
                             20 => lists.GrossRealizedProfitPercentList[i],
-                            _ => throw new ArgumentOutOfRangeException(nameof(column))
+                            _ => indicators[column - 21][i]
                         };
                         break;
                 }

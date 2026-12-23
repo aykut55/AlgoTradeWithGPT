@@ -101,6 +101,12 @@ public sealed class LightweightChartsPlotter
             market = pair.Value,
             defaultPeriod,
             hasAnalysis = analyses.Count > 0,
+            indicators = series.Where(item => item.Key.Symbol == pair.Key && analyses.ContainsKey(item.Value))
+                .ToDictionary(item => item.Key.Period, item => new
+                {
+                    strategyName = analyses[item.Value].StrategyName,
+                    names = analyses[item.Value].PlotIndicators.Keys.ToArray()
+                }),
             periods = series.Keys.Where(k => k.Symbol == pair.Key).Select(k => k.Period)
         });
         string html = Resource("Chart.html")

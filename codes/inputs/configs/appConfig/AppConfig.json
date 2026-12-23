@@ -71,7 +71,7 @@
 
     "TradeParamsConfig": {
       "File": "TradeParamsConfig.json",
-      "Id": 0,
+      "Id": 1,
       "Args": {}
     },
 

@@ -111,6 +111,10 @@ internal static class ConfigLog
             yield return Row("Initial Capital", p.InitialCapital);
             yield return Row("Long", p.EnableLong);
             yield return Row("Short", p.EnableShort);
+            var disabled = JsonSerializer.SerializeToElement(p.Signals).EnumerateObject()
+                .Where(item => item.Value.ValueKind == JsonValueKind.False)
+                .Select(item => item.Name).ToArray();
+            yield return Row("Disabled flags", disabled.Length == 0 ? "None" : string.Join(", ", disabled));
             yield return Row("Pyramiding", p.PyramidingEnabled);
             yield return Row("Slippage Enabled", p.SlippageEnabled);
             yield return Row("Slippage Mode", p.SlippageMode);
