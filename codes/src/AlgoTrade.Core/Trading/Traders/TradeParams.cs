@@ -1,5 +1,7 @@
 namespace AlgoTrade.Core.Trading.Traders;
 
+public enum ManagementMode { Strategy, Central }
+
 public enum ExecutionMode
 {
     CurrentBarClose = 0,
@@ -82,6 +84,8 @@ public sealed class TradeParams
 
     public bool EnableLong { get; set; } = true;
     public bool EnableShort { get; set; } = true;
+    public ManagementMode ExitManagementMode { get; set; } = ManagementMode.Strategy;
+    public ManagementMode FilterManagementMode { get; set; } = ManagementMode.Strategy;
     public TradeFilter TradeFilter { get; set; } = new();
 
     public ExitRule StopLoss { get; set; } = new() { Enabled = true, Value = 2 };
@@ -121,6 +125,8 @@ public sealed class TradeParams
 
         EnableLong = source.EnableLong;
         EnableShort = source.EnableShort;
+        ExitManagementMode = source.ExitManagementMode;
+        FilterManagementMode = source.FilterManagementMode;
         TradeFilter = source.TradeFilter with { Days = [.. source.TradeFilter.Days] };
         StopLoss = source.StopLoss with { };
         TakeProfit = source.TakeProfit with { };
@@ -224,6 +230,8 @@ public sealed class TradeParams
             throw new InvalidDataException("TradeParams.Slippage cannot be negative.");
         if (!Enum.IsDefined(SlippageMode))
             throw new InvalidDataException("TradeParams.SlippageMode must be None, Fixed, Percentage or HighLow.");
+        if (!Enum.IsDefined(ExitManagementMode) || !Enum.IsDefined(FilterManagementMode))
+            throw new InvalidDataException("ExitManagementMode and FilterManagementMode must be Strategy or Central.");
         if (!Enum.IsDefined(ExecutionMode))
             throw new InvalidDataException("TradeParams.ExecutionMode must be CurrentBarClose or NextBarOpen.");
     }

@@ -117,7 +117,8 @@ internal static class ConfigLog
             yield return Row("Slippage", p.Slippage);
 
             yield return "";
-            yield return Row("Exit Trigger", p.ExitTrigger, 0);
+            yield return Row("Exit Management", p.ExitManagementMode, 0);
+            yield return Row("Exit Trigger", p.ExitTrigger);
             yield return Row("Stop Loss", $"{p.StopLoss.Enabled} ({p.StopLoss.Value} {p.StopLoss.Mode} {p.StopLoss.Basis})");
             yield return Row("Take Profit", $"{p.TakeProfit.Enabled} ({p.TakeProfit.Value} {p.TakeProfit.Mode} {p.TakeProfit.Basis})");
             yield return Row("Trailing Stop", p.TrailingStop.Enabled);
@@ -137,21 +138,24 @@ internal static class ConfigLog
             }
 
             yield return "";
-            yield return "Trade Filter";
-            yield return Row("Filter Days", f.FilterDays);
-            if (f.FilterDays)
-                yield return Row("Days", string.Join(", ", f.Days));
-            yield return Row("Filter Time", f.FilterTime);
-            if (f.FilterTime)
+            yield return Row("Filter Management", p.FilterManagementMode, 0);
+            if (p.FilterManagementMode == ManagementMode.Central)
             {
-                yield return Row("Start", $"{f.Start:HH:mm:ss}");
-                yield return Row("End", $"{f.End:HH:mm:ss}");
-                yield return Row("Include Start", f.IncludeStart);
-                yield return Row("Include End", f.IncludeEnd);
+                yield return Row("Filter Days", f.FilterDays);
+                if (f.FilterDays)
+                    yield return Row("Days", string.Join(", ", f.Days));
+                yield return Row("Filter Time", f.FilterTime);
+                if (f.FilterTime)
+                {
+                    yield return Row("Start", $"{f.Start:HH:mm:ss}");
+                    yield return Row("End", $"{f.End:HH:mm:ss}");
+                    yield return Row("Include Start", f.IncludeStart);
+                    yield return Row("Include End", f.IncludeEnd);
+                }
+                yield return Row("Close At End", f.CloseAtSessionEnd);
+                if (f.CloseAtSessionEnd)
+                    yield return Row("Session End", $"{f.SessionEnd:HH:mm:ss}");
             }
-            yield return Row("Close At End", f.CloseAtSessionEnd);
-            if (f.CloseAtSessionEnd)
-                yield return Row("Session End", $"{f.SessionEnd:HH:mm:ss}");
 
             yield return "";
             yield return Row("Strategy", profile.StrategyId, 0);

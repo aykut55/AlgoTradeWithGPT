@@ -15,6 +15,9 @@
         "EnableLong": true,
         "EnableShort": true,
 
+        "ExitManagementMode": "Strategy",
+        "FilterManagementMode": "Strategy",
+
         "TradeFilter": {
           "FilterDays": false,
           "Days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],

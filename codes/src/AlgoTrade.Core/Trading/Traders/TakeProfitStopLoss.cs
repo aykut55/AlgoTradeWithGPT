@@ -70,6 +70,7 @@ public sealed class TakeProfitStopLoss
     public double? TrailingStopLevel { get; private set; }
     public double? SteppedExitLevel { get; private set; }
     private double _stepValue;
+    internal ExitDecision? LastDecision { get; private set; }
 
     internal void Reset()
     {
@@ -77,6 +78,7 @@ public sealed class TakeProfitStopLoss
         TakeProfitLevel = null;
         TrailingStopLevel = null;
         SteppedExitLevel = null;
+        LastDecision = null;
         _stepValue = 0;
     }
 
@@ -175,7 +177,7 @@ public sealed class TakeProfitStopLoss
         }
     }
 
-    internal ExitDecision? Evaluate(PositionType direction, in StockData bar, int index, TradeParams settings)
+    public ExitDecision? Evaluate(PositionType direction, in StockData bar, int index, TradeParams settings)
     {
         bool longSide = direction == PositionType.Long;
         bool intrabar = settings.ExitTrigger == ExitTriggerMode.HighLow;
@@ -198,6 +200,7 @@ public sealed class TakeProfitStopLoss
         else if (intrabar && Target(longSide ? bar.High : bar.Low))
             decision = Create(ExitKind.TakeProfit, TakeProfitLevel.GetValueOrDefault());
 
+        LastDecision = decision;
         return decision;
 
         void Tighten(double? candidate, ExitKind source)

@@ -1,3 +1,4 @@
+using AlgoTrade.Core.Trading.Traders;
 using AlgoTrade.Core.Logging;
 
 public sealed class SimpleStrategy : StrategyBase
@@ -31,33 +32,55 @@ public sealed class SimpleStrategy : StrategyBase
         _logger.WriteDetail($"SimpleStrategy | Init | Trader=#{Trader.Id} | Bars={bars.Count} | Fast=EMA({fastPeriod}) | Slow=EMA({slowPeriod}) | FirstSignalBarIndex={_firstSignalBarIndex}");
     }
 
+    // Strategy modunda filtreleri burada özelleştirebiliriz.
+    public override bool AllowEntry(PositionType direction, DateTime executionTime) =>
+        TradeFilter.CheckTime(executionTime) == EntryBlockReason.None;
+
+    public override bool ShouldCloseSession(DateTime barOpen, DateTime barClose) =>
+        TradeFilter.IsSessionEnd(barOpen, barClose);
+
     //Aykut Boorkmark 103 - Önceki ve güncel barda EMA kesişimini kontrol et.
     public override TradeSignals Run(int barIndex, bool isFirstBar, bool isLastBar)
     {
-        // Bu indeksten önceki kesişimler sinyal üretmez.
         TradeSignals signal = TradeSignals.None;
+        ExitDecision? exit = null;
+        if (IsExitManagedByStrategy && Position.IsOpen)
+            exit = TakeProfitStopLoss.Evaluate(Position.Type, CurrentBar, barIndex, TradeParams);
 
-        if (barIndex >= _firstSignalBarIndex && barIndex > 0)
-        {
-            double previousFast = _fastEma[barIndex - 1];
-            double previousSlow = _slowEma[barIndex - 1];
-            double fast = _fastEma[barIndex];
-            double slow = _slowEma[barIndex];
-
-            if (previousFast <= previousSlow && fast > slow)
-                signal = TradeSignals.Buy;
-            else if (previousFast >= previousSlow && fast < slow)
-                signal = TradeSignals.Sell;
-        }
-
-        if (isFirstBar || isLastBar || signal != TradeSignals.None)
-        {
-            //_logger.WriteLine($"SimpleStrategy | Run({barIndex}) | FastEMA={_fastEma[barIndex]:F4} | SlowEMA={_slowEma[barIndex]:F4} | Signal={signal}");
-        }
+        if (exit.HasValue)
+            signal = exit.Value.Signal;
+        else if (IsExitManagedByStrategy && FlatCondition(barIndex))
+            signal = FlatOl();
+        else if (IsFilterManagedByStrategy && SkipCondition(barIndex))
+            signal = PasGec();
+        else if (BuyCondition(barIndex))
+            signal = Al();
+        else if (SellCondition(barIndex))
+            signal = Sat();
 
         //Aykut Boorkmark 104 - Sinyali SingleTrader.Run metoduna döndür.
         return signal;
     }
+
+    // Örnek çıkış: fiyat iki EMA arasına döndüğünde açık pozisyonu kapat.
+    private bool FlatCondition(int i) =>
+        Trader.Position.IsOpen &&
+        Trader.CurrentBar.Close > Math.Min(_fastEma[i], _slowEma[i]) &&
+        Trader.CurrentBar.Close < Math.Max(_fastEma[i], _slowEma[i]);
+
+    // EMA kesişimini değerlendirecek kadar veri yoksa bu barı pas geç.
+    private bool SkipCondition(int i) =>
+        i == 0 || i < _firstSignalBarIndex ||
+        !double.IsFinite(_fastEma[i - 1]) || !double.IsFinite(_slowEma[i - 1]) ||
+        !double.IsFinite(_fastEma[i]) || !double.IsFinite(_slowEma[i]);
+
+    private bool BuyCondition(int i) =>
+        i > 0 && i >= _firstSignalBarIndex &&
+        _fastEma[i - 1] <= _slowEma[i - 1] && _fastEma[i] > _slowEma[i];
+
+    private bool SellCondition(int i) =>
+        i > 0 && i >= _firstSignalBarIndex &&
+        _fastEma[i - 1] >= _slowEma[i - 1] && _fastEma[i] < _slowEma[i];
 
     //Aykut Boorkmark 112 - EMA dizilerinin referanslarını bırak.
     public override void Terminate()

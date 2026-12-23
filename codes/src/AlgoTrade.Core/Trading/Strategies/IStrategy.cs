@@ -29,6 +29,22 @@ public abstract class StrategyBase : IStrategy
     public SingleTrader Trader => _owner as SingleTrader
         ?? throw new InvalidOperationException("This strategy is not attached to a SingleTrader.");
 
+    // Yalnızca sinyal üretir. Emri uygulama ve fiyat seçimi SingleTrader'a aittir.
+    protected static TradeSignals Al() => TradeSignals.Buy;
+    protected static TradeSignals Sat() => TradeSignals.Sell;
+    protected static TradeSignals FlatOl() => TradeSignals.Flat;
+    protected static TradeSignals PasGec() => TradeSignals.Skip;
+    protected static TradeSignals KarAl() => TradeSignals.TakeProfit;
+    protected static TradeSignals ZararKes() => TradeSignals.StopLoss;
+
+    protected TradeParams TradeParams => Trader.TradeParams;
+    protected Position Position => Trader.Position;
+    protected StockData CurrentBar => Trader.CurrentBar;
+    protected TradeFilter TradeFilter => TradeParams.TradeFilter;
+    protected TakeProfitStopLoss TakeProfitStopLoss => Trader.TakeProfitStopLoss;
+    protected bool IsExitManagedByStrategy => TradeParams.ExitManagementMode == ManagementMode.Strategy;
+    protected bool IsFilterManagedByStrategy => TradeParams.FilterManagementMode == ManagementMode.Strategy;
+
     protected IndicatorManager Indicators => Trader.Indicators;
     protected IndicatorManager GetIndicators(string symbol, string period) => Trader.GetIndicators(symbol, period);
 
