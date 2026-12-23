@@ -22,8 +22,8 @@
 - [008 · Program.cs](../../codes/AlgoTrade.Console/Program.cs#L294) — Dosyayı merkezi yükleyiciye ver.
 - [009 · AppConfigLoader.cs](../../codes/src/AlgoTrade.Core/AppConfig/AppConfigLoader.cs#L12) — JSON dosyasını aç.
 - [010 · AppConfigLoader.cs](../../codes/src/AlgoTrade.Core/AppConfig/AppConfigLoader.cs#L22) — AppSettings altındaki okuma ayarlarını çöz.
-- [011 · AppConfigLoader.cs](../../codes/src/AlgoTrade.Core/AppConfig/AppConfigLoader.cs#L47) — Grafik, menü, trader sayısı ve strateji ayarlarını oku.
-- [012 · AppConfigLoader.cs](../../codes/src/AlgoTrade.Core/AppConfig/AppConfigLoader.cs#L71) — AppConfig nesnesini Program.LoadConfig metoduna döndür.
+- [011 · AppConfigLoader.cs](../../codes/src/AlgoTrade.Core/AppConfig/AppConfigLoader.cs#L51) — Grafik, menü, trader sayısı ve strateji ayarlarını oku.
+- [012 · AppConfigLoader.cs](../../codes/src/AlgoTrade.Core/AppConfig/AppConfigLoader.cs#L75) — AppConfig nesnesini Program.LoadConfig metoduna döndür.
 - [013 · Program.cs](../../codes/AlgoTrade.Console/Program.cs#L30) — AlgoTrader nesnesini oluştur.
 - [014 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L36) — Her AlgoTrader için strateji ve trader yöneticilerini oluştur.
 - [015 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L49) — Parametresiz kurucu önce çalışır.
@@ -56,7 +56,7 @@
 - [036 · Program.Data.cs](../../codes/AlgoTrade.Console/Program.Data.cs#L25) — Önce ayarları bul, sonra ReadSingleData çağır.
 - [037 · AlgoTrader.SingleData.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.SingleData.cs#L17) — SingleData için yapılandırılmış CSV ayarlarını döndür.
 - [038 · Program.Data.cs](../../codes/AlgoTrade.Console/Program.Data.cs#L48) — Tek CSV dosyasını oku.
-- [039 · Program.Data.cs](../../codes/AlgoTrade.Console/Program.Data.cs#L53) — Okuyucuya ayarları ve üç callback metodunu ver.
+- [039 · Program.Data.cs](../../codes/AlgoTrade.Console/Program.Data.cs#L54) — Okuyucuya ayarları ve üç callback metodunu ver.
 - [040 · AlgoTrader.SingleData.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.SingleData.cs#L51) — Olayları alan ReadData metodu.
 - [041 · AlgoTrader.SingleData.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.SingleData.cs#L61) — Okuyucu olaylarını bu okuma için bağla.
 - [042 · AlgoTrader.SingleData.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.SingleData.cs#L68) — Okuyucu ve ayarlarla okumaya geç.
@@ -66,22 +66,22 @@
 - [046 · AlgoTrader.ReadStockData.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.ReadStockData.cs#L24) — Önce CSV üst bilgisini oku.
 - [047 · StockDataReader.cs](../../codes/src/AlgoTrade.Core/StockDataReader/StockDataReader.cs#L66) — Dosyadaki üst bilgileri ayrıştır.
 - [048 · StockDataReader.cs](../../codes/src/AlgoTrade.Core/StockDataReader/StockDataReader.cs#L116) — Üst bilgi hazır olduğunda Program metoduna bildir.
-- [049 · Program.Data.cs](../../codes/AlgoTrade.Console/Program.Data.cs#L165) — Sembol, periyot ve tarih aralığını yaz.
+- [049 · Program.Data.cs](../../codes/AlgoTrade.Console/Program.Data.cs#L167) — Sembol, periyot ve tarih aralığını yaz.
 - [050 · AlgoTrader.ReadStockData.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.ReadStockData.cs#L37) — Seçilen filtre ile barları oku.
 - [051 · StockDataReader.cs](../../codes/src/AlgoTrade.Core/StockDataReader/StockDataReader.cs#L121) — Paralel CSV okumasını başlat.
 - [052 · StockDataReader.cs](../../codes/src/AlgoTrade.Core/StockDataReader/StockDataReader.cs#L142) — Her geçerli satırı StockData nesnesine dönüştür.
 - [053 · StockDataReader.cs](../../codes/src/AlgoTrade.Core/StockDataReader/StockDataReader.cs#L315) — CSV alanlarından bir bar oluştur.
 - [054 · StockDataReader.cs](../../codes/src/AlgoTrade.Core/StockDataReader/StockDataReader.cs#L146) — Her 1000 kayıtta ilerleme bildir.
-- [055 · Program.Data.cs](../../codes/AlgoTrade.Console/Program.Data.cs#L182) — Ara sayacı veya son kayıt sayısını göster.
+- [055 · Program.Data.cs](../../codes/AlgoTrade.Console/Program.Data.cs#L184) — Ara sayacı veya son kayıt sayısını göster.
 - [056 · StockDataReader.cs](../../codes/src/AlgoTrade.Core/StockDataReader/StockDataReader.cs#L156) — Barları sırala ve filtreyi uygula.
 - [057 · StockDataReader.cs](../../codes/src/AlgoTrade.Core/StockDataReader/StockDataReader.cs#L162) — Son sayıyı bildir, ardından OnReadData çağır.
-- [058 · Program.Data.cs](../../codes/AlgoTrade.Console/Program.Data.cs#L197) — Okuma tamamlandığında çalışan callback.
+- [058 · Program.Data.cs](../../codes/AlgoTrade.Console/Program.Data.cs#L199) — Okuma tamamlandığında çalışan callback.
 - [059 · AlgoTrader.SingleData.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.SingleData.cs#L74) — Okuyucunun geçici olay aboneliklerini kaldır.
-- [060 · Program.Data.cs](../../codes/AlgoTrade.Console/Program.Data.cs#L58) — Okunan seriyi aktif veri olarak ata.
+- [060 · Program.Data.cs](../../codes/AlgoTrade.Console/Program.Data.cs#L59) — Okunan seriyi aktif veri olarak ata.
 - [061 · AlgoTrader.SingleData.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.SingleData.cs#L94) — Okuyucunun listesini kopyalamadan paylaş.
 - [062 · AlgoTrader.ReadStockData.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.ReadStockData.cs#L54) — Bar listesini ve üst bilgiyi LoadedStockData içinde birleştir.
 - [063 · AlgoTrader.SingleData.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.SingleData.cs#L97) — Veriyi ve kullanılan okuma ayarlarını sakla.
-- [064 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L248) — Aktif seri ile sembol ve periyot dizinini güncelle.
+- [064 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L256) — Aktif seri ile sembol ve periyot dizinini güncelle.
 - [065 · Program.Data.cs](../../codes/AlgoTrade.Console/Program.Data.cs#L38) — Okuma sonucunu menüye döndür.
 
 ## SingleTrader oluşturma
@@ -93,7 +93,7 @@
 - [070 · Trader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/Trader.cs#L56) — Ortak sayacı artır ve kimliği döndür.
 - [071 · Program.cs](../../codes/AlgoTrade.Console/Program.cs#L154) — Kimliği yöneticiye geçir.
 - [072 · TraderManager.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs#L28) — SingleTrader oluştur ve kaydet.
-- [073 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L49) — Kimliği temel Trader kurucusuna ilet.
+- [073 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L61) — Kimliği temel Trader kurucusuna ilet.
 - [074 · Trader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/Trader.cs#L67) — Kimliği doğrula ve sakla.
 - [075 · TraderManager.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs#L164) — Trader nesnesini yönetici listesine ekle.
 - [076 · Program.cs](../../codes/AlgoTrade.Console/Program.cs#L159) — Tüm SingleTrader nesnelerini yapılandır.
@@ -103,47 +103,47 @@
 - [077 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L67) — Aktif seriyi al.
 - [078 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L72) — Önceki koşumun bittiğini doğrula.
 - [079 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L81) — Yapılandırmayı başlat.
-- [080 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L89) — Seçili script için strateji üretim fonksiyonunu al.
+- [080 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L97) — Seçili script için strateji üretim fonksiyonunu al.
 - [081 · StrategyManager.cs](../../codes/src/AlgoTrade.Core/Trading/Strategies/StrategyManager.cs#L15) — Script kaynağını kontrol et.
 - [082 · StrategyManager.cs](../../codes/src/AlgoTrade.Core/Trading/Strategies/StrategyManager.cs#L33) — İlk yüklemede veya içerik değiştiğinde derle.
-- [083 · StrategyManager.cs](../../codes/src/AlgoTrade.Core/Trading/Strategies/StrategyManager.cs#L49) — CSX derleyicisini hazırla.
-- [084 · StrategyManager.cs](../../codes/src/AlgoTrade.Core/Trading/Strategies/StrategyManager.cs#L59) — Derlenmiş koddan çağrılabilir fonksiyon oluştur.
-- [085 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L91) — Veriyi ve strateji üretim fonksiyonunu aktar.
+- [083 · StrategyManager.cs](../../codes/src/AlgoTrade.Core/Trading/Strategies/StrategyManager.cs#L59) — CSX derleyicisini hazırla.
+- [084 · StrategyManager.cs](../../codes/src/AlgoTrade.Core/Trading/Strategies/StrategyManager.cs#L69) — Derlenmiş koddan çağrılabilir fonksiyon oluştur.
+- [085 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L99) — Veriyi ve strateji üretim fonksiyonunu aktar.
 - [086 · TraderManager.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs#L57) — Bu koşuma katılacak trader grubunu belirle.
 - [087 · Program.cs](../../codes/AlgoTrade.Console/Program.cs#L164) — Sıradaki trader için parametre ve strateji oluştur.
-- [088 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx#L68) — Script yeni SimpleStrategy nesnesini döndürür.
+- [088 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx#L75) — Script yeni SimpleStrategy nesnesini döndürür.
 - [089 · Program.cs](../../codes/AlgoTrade.Console/Program.cs#L169) — Veri, işlem parametreleri ve stratejiyi ata.
 - [090 · TraderManager.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs#L107) — Tüm atamalar tamamlandı. Sıradaki trader için Init çağır.
-- [091 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L86) — Yapılandırılan SingleTrader nesnesini başlat.
-- [092 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L95) — Barları stratejiye bir kez bağla.
-- [093 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx#L17) — Kapanışlardan EMA(20) ve EMA(50) serilerini bir kez hesapla.
-- [094 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L144) — Tüm trader'lar hazır. Program.RunTraders metoduna dön.
+- [091 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L98) — Yapılandırılan SingleTrader nesnesini başlat.
+- [092 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L107) — Barları stratejiye bir kez bağla.
+- [093 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx#L19) — Kapanışlardan EMA(20) ve EMA(50) serilerini bir kez hesapla.
+- [094 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L152) — Tüm trader'lar hazır. Program.RunTraders metoduna dön.
 
 ## Bar döngüsü ve sinyal
 
 - [095 · Program.cs](../../codes/AlgoTrade.Console/Program.cs#L225) — Bar döngüsünü başlat.
-- [096 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L158) — AlgoTrader.Run içinde koşum durumunu kontrol et.
-- [097 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L190) — Her bar için aynı akışı tekrarla.
-- [098 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L195) — İlk ve son barı belirleyip yöneticiye ilet.
+- [096 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L166) — AlgoTrader.Run içinde koşum durumunu kontrol et.
+- [097 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L198) — Her bar için aynı akışı tekrarla.
+- [098 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L203) — İlk ve son barı belirleyip yöneticiye ilet.
 - [099 · TraderManager.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs#L112) — Aynı indeks için kayıtlı trader grubunu dolaş.
 - [100 · TraderManager.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs#L119) — Sıradaki trader'a bar indeksini ve ilk/son bar bilgisini ver.
-- [101 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L103) — Aktif barı ve indeksi güncelle.
-- [102 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L144) — Aynı indeksle stratejiyi bir kez çalıştır.
-- [103 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx#L30) — Önceki ve güncel barda EMA kesişimini kontrol et.
-- [104 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx#L55) — Sinyali SingleTrader.Run metoduna döndür.
-- [105 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L157) — Sinyali say ve seçilen işlem zamanına göre değerlendir.
+- [101 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L115) — Aktif barı ve indeksi güncelle.
+- [102 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L156) — Aynı indeksle stratejiyi bir kez çalıştır.
+- [103 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx#L38) — Önceki ve güncel barda EMA kesişimini kontrol et.
+- [104 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx#L62) — Sinyali SingleTrader.Run metoduna döndür.
+- [105 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L169) — Sinyali say ve seçilen işlem zamanına göre değerlendir.
 
 ## Terminate ve özet
 
 - [106 · Program.cs](../../codes/AlgoTrade.Console/Program.cs#L230) — Döngü bittiğinde veya hata durumunda kapanışı başlat.
-- [107 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L222) — AlgoTrader kapanış durumunu kontrol eder.
-- [108 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L237) — Yönetici üzerinden trader grubunu sonlandır.
+- [107 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L230) — AlgoTrader kapanış durumunu kontrol eder.
+- [108 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L245) — Yönetici üzerinden trader grubunu sonlandır.
 - [109 · TraderManager.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs#L130) — Başlatılan trader'ları sırayla kapat.
 - [110 · TraderManager.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs#L139) — İlgili trader'ın Terminate metodunu çağır.
-- [111 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L459) — Önce stratejiyi sonlandır.
-- [112 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx#L59) — EMA dizilerinin referanslarını bırak.
+- [111 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L471) — Önce stratejiyi sonlandır.
+- [112 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx#L66) — EMA dizilerinin referanslarını bırak.
 - [Koşum sonu analizi](Trader.md#koşum-sonu-analizi) — Son bar tamamlandıysa CalculateStatistics(), CalculatePerformances() ve CalculateMetrics() çalışır.
-- [113 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L475) — Trader sinyal sayılarını ve işlenen bar sayısını yaz.
+- [113 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L487) — Trader sinyal sayılarını ve işlenen bar sayısını yaz.
 - [114 · TraderManager.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs#L149) — Init tamamlanmasa da tüm grubun veri ve strateji bağlantılarını bırak.
 
 ## Grafik ve menüye dönüş
@@ -171,5 +171,5 @@
 
 - [133 · Program.cs](../../codes/AlgoTrade.Console/Program.cs#L125) — [0] veya Esc seçilince menüden çık.
 - [134 · Program.cs](../../codes/AlgoTrade.Console/Program.cs#L58) — Main içindeki finally bloğunda kaynakları bırak.
-- [135 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L295) — Trader yöneticisini ve okuyucuyu kapat.
+- [135 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L303) — Trader yöneticisini ve okuyucuyu kapat.
 - [136 · Program.cs](../../codes/AlgoTrade.Console/Program.cs#L66) — Log hedeflerini kapat ve uygulamayı bitir.

@@ -56,7 +56,8 @@ public sealed class LightweightChartsPlotter
     {
         var settings = trader.Settings.ReadData.ReadMultipleData;
         defaultPeriod = settings.DefaultPeriod;
-        foreach (var symbol in settings.Symbols)
+        // Grafik ilk katalog kaydıyla açılır.
+        foreach (var symbol in settings.Symbols.OrderByDescending(s => s == settings.DefaultSymbol))
         {
             foreach (var period in settings.Periods)
                 Add(trader.GetData(symbol, period));

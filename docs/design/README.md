@@ -36,18 +36,18 @@ flowchart LR
 - [ChartManager](../../codes/AlgoTrade.Console/ChartManager.cs) sağlayıcı seçimi, veri aktarımı ve grafik gösterimini üstlenir. Grafik bağımlılığı Core projesine taşınmaz.
 
 - Etkileşimli açılışta AppSettings.MenuTimeoutSeconds varsayılan 5 saniyedir. 0 süre sınırını kaldırır. T duraklatır veya devam ettirir. Yazmaya başlayınca sayaç durur. İlk süre dolduğunda veya boş Enter ile 5 seçilir. Menüye dönüşte tekrar sayım yapılmaz. Esc veya 0 çıkış yapar.
-- 1 seçili ReadMode ile veri yükler. 2 ve 5 mevcut SingleTrader sayısını AppSettings.SingleTraderCount değerine tamamlar. Her trader için [işlem parametreleri](Trader.md#işlem-parametreleri) AppSettings.TradeParams üzerinden kopyalanır. 3 ve 6 bir MultipleTrader ekler. 2 ve 3 mevcut veriyi kullanır. 5 ve 6 önce veriyi okur, koşumdan sonra etkinse grafiği açar. 2, 3, 5 ve 6 seçeneklerinde oluşturma sonrasında Configure() tamamlanır. Program.RunTraders() sırasıyla Reset(), Init(), Run() ve Terminate() çağırır. Run() aktif serinin her barını tüm kayıtlı nesnelere iletir. SingleTrader, AppSettings.StrategyFile ile seçilen CSX stratejisini çalıştırır. Yeniden oluşturulan nesneler TraderManager'da kapanışa kadar tutulur.
+- 1 seçili ReadMode ile veri yükler. 2 ve 5 mevcut SingleTrader sayısını AppSettings.SingleTraderCount değerine tamamlar. Her trader için [işlem parametreleri](Trader.md#işlem-parametreleri) etkin sembolün profilinden kopyalanır. 3 ve 6 bir MultipleTrader ekler. 2 ve 3 mevcut veriyi kullanır. 5 ve 6 önce veriyi okur, koşumdan sonra etkinse grafiği açar. 2, 3, 5 ve 6 seçeneklerinde oluşturma sonrasında Configure() tamamlanır. Program.RunTraders() sırasıyla Reset(), Init(), Run() ve Terminate() çağırır. Run() aktif serinin her barını tüm kayıtlı nesnelere iletir. SingleTrader, AppSettings.StrategyFile ile seçilen CSX stratejisini çalıştırır. Yeniden oluşturulan nesneler TraderManager'da kapanışa kadar tutulur.
 - 9c grafik açıksa bellekteki veriyi kullanır. 4, 7, 8, 9 ve 9b henüz uygulanmadığına ilişkin bilgi verir.
 - Menüde veri yeniden okumaya veya kapanışa kadar saklanır. Tek seferlik çalışmada RunOnce sonunda temizlenir. AppSettings.RunMode için Interactive (varsayılan) menüyü gösterir. Automatic menüyü atlar, veriyi bir kez okur ve grafik etkinse örnek temizleme işlemlerinden önce grafiği gösterir. Strateji çalıştırmaz. Çalışma ve grafik ayarları yalnızca AppConfig.json üzerinden seçilir. Yönlendirilmiş girişte seçimler satır satır okunur, sayaç yoktur.
 
 ## Verileri grafikte gösterme
 
-`codes` dizininde `dotnet run --project AlgoTrade.Console` çalıştırılır. Her iki modda da `AppSettings.ChartSettings.Enabled` değeri `0` ise veriler okunur ve grafik açılmaz. `1` ise başarılı okumanın ardından `Provider` ile seçilen grafik açılır. `SingleData` ve `SingleSymbolSinglePeriod` için CSV başlığındaki tek periyot seçilir. `SingleSymbolMultiPeriod` için `DefaultPeriod` hem `AlgoTrader.GetData()` tarafından döndürülen aktif seriyi hem de grafiğin başlangıç periyodunu belirler. Değer `Periods` içinde bulunmalıdır. Alan verilmezse ilk periyot kullanılır. Grafikte daha sonra yapılan seçim henüz analizi tetiklemez. Grafik her sembol için bellekteki periyot listesini alır. 12 standart periyot her zaman görünür. Yalnızca seçili sembolde verisi bulunanlar etkinleşir. Standart liste dışındaki yüklü periyotlar da eklenir.
+`codes` dizininde `dotnet run --project AlgoTrade.Console` çalıştırılır. Her iki modda da `AppSettings.ChartConfig.Enabled` değeri `0` ise veriler okunur ve grafik açılmaz. `1` ise başarılı okumanın ardından `Provider` ile seçilen grafik açılır. `SingleData` ve `SingleSymbolSinglePeriod` için CSV başlığındaki tek periyot seçilir. Çoklu sembol modlarında `DefaultSymbol` ile aktif sembol seçilir. `MultiSymbolSinglePeriod` için tek periyot `"Period": "05"` biçiminde yazılır. Eski tek elemanlı Periods dizisi de okunur. İki alan birlikte kullanılamaz. Birden fazla periyot varsa `DefaultPeriod` başlangıç periyodunu belirler. Seçimler ilgili listelerde bulunmalıdır. Belirtilmeyen seçim için listenin ilk öğesi kullanılır. Grafik ve SingleTrader aynı seriyle başlar. Grafikte daha sonra yapılan seçim henüz analizi tetiklemez. Grafik her sembol için bellekteki periyot listesini alır. 12 standart periyot her zaman görünür. Yalnızca seçili sembolde verisi bulunanlar etkinleşir. Standart liste dışındaki yüklü periyotlar da eklenir.
 
-- `ChartSettings.Charts` altında her grafik motoru için ayrı bir ayar bölümü bulunur. Yalnızca `LightweightCharts` uygulanmıştır. `DearImGuiBundleDataPlotter` ve `DearPyGuiDataPlotter` gelecekteki ayarlar için ayrılmıştır. Grafik etkinse desteklenmeyen bir motor seçildiğinde hata bildirilir.
-- OHLC yanındaki **Filigran** düğmesi fiyat panelinin ortasındaki yarı saydam sembol ve periyot bilgisini açıp kapatır. Başlangıç görünürlüğünü `ChartSettings.Charts.LightweightCharts.ShowWatermark` belirler. `0` gizli, `1` görünür anlamına gelir. Düğme her zaman görünür. Periyot değiştiğinde filigran güncellenir.
-- Kullanıcı girişi beklemeyen testler için `RunMode` değerini `Automatic`, `ChartSettings.Enabled` değerini `0` yap.
-- `ChartSettings.Charts.LightweightCharts.OpenBrowser` varsayılan olarak 1 değerini alır. Grafik etkin ve bu ayar 0 olduğunda tarayıcı açılmadan sunucu başlatılır ve adres konsola yazılır. Enter ile sunucu durdurulur. Ardından Interactive modunda menüye dönülür. Automatic modunda örnek işlemler tamamlanır, veriler temizlenir ve uygulama kapanır.
+- ChartConfig.json içindeki `Charts` altında her grafik motoru için ayrı bir ayar bölümü bulunur. Yalnızca `LightweightCharts` uygulanmıştır. `DearImGuiBundleDataPlotter` ve `DearPyGuiDataPlotter` gelecekteki ayarlar için ayrılmıştır. Grafik etkinse desteklenmeyen bir motor seçildiğinde hata bildirilir.
+- OHLC yanındaki **Filigran** düğmesi fiyat panelinin ortasındaki yarı saydam sembol ve periyot bilgisini açıp kapatır. Başlangıç görünürlüğünü ChartConfig.json içindeki LightweightCharts profilinin `ShowWatermark` alanı belirler. `0` gizli, `1` görünür anlamına gelir. Düğme her zaman görünür. Periyot değiştiğinde filigran güncellenir.
+- Kullanıcı girişi beklemeyen testler için `RunMode` değerini `Automatic`, `ChartConfig.Enabled` değerini `0` yap.
+- ChartConfig.json içindeki LightweightCharts profilinin `OpenBrowser` alanı varsayılan olarak 1 değerini alır. Grafik etkin ve bu ayar 0 olduğunda tarayıcı açılmadan sunucu başlatılır ve adres konsola yazılır. Enter ile sunucu durdurulur. Ardından Interactive modunda menüye dönülür. Automatic modunda örnek işlemler tamamlanır, veriler temizlenir ve uygulama kapanır.
 - Sunucu yalnızca 127.0.0.1 üzerinde çalışır. Önce 18765 portu denenir. Doluysa işletim sistemi başka bir port seçer. Çizimler tarayıcının yerel deposunda sembol ve periyoda göre ayrılır. Port veya tarayıcı profili değişirse kayıtlı çizimlere aynı depodan erişilemez.
 - [ChartFrame](../../codes/src/AlgoTrade.LightweightCharts/ChartFrame.cs) bellekteki barları kopya liste oluşturmadan okur. `/bars` üzerinden istenen serinin zamanı, OHLC, lot, EMA20, EMA50, RSI ve hacmi sütunlar halinde aktarılır. Analizle eşleşen seriye on bir sütun daha eklenir. Periyot değiştirilirken CSV tekrar okunmaz.
 - Menüde 5 seçildiğinde ilk SingleTrader sonuçları ChartManager.SetAnalysis ile bağlanır. Kaynak veri zayıf referansla izlenir. Yalnızca aynı LoadedStockData nesnesi için sonuç aktarılır. Renko görünümünde ve analiz edilmeyen serilerde pozisyon renkleri, işlem çizgileri ve sonuç panelleri gizlenir.
@@ -56,6 +56,50 @@ flowchart LR
 - Net Return ve Net Equity aynı panelde iki ayrı satırda gösterilir. Gross Return ve Gross Equity de aynı düzeni kullanır. Her satırın göz düğmesi yalnızca kendi çizgisini açar veya kapatır. Varsayılan olarak Net Equity ve Gross Equity görünür, yüzde karşılıkları gizlidir. Tümü düz çizgidir. Tutar panellerinde Equity sol ekseni, getiri sağ ekseni kullanır. Başlangıç sermayesi X-Initial-Capital başlığından alınır. Tarayıcı her barda tutar cinsinden getiriye bu sermayeyi ekler. Net Return % ve Gross Return % panellerinde Net Equity % ve Gross Equity % ayrı satırlardır. Yüzde değerleri eşit olduğu için iki düz çizgi aynı eksende üst üste gelir.
 - Alt paneller sırayla Signals, PnL %, PnL, Realized PnL %, Realized PnL, Net Return %, Net Return, Gross Return %, Gross Return ve Total Commission gösterir. Signals stratejinin yönünü, çubuk ve mum renkleri gerçekleşen pozisyonu izler. NextBarOpen kullanıldığında bunlar farklı barlarda değişebilir. PnL açık pozisyonun brüt tutarıdır. PnL % giriş fiyatına göredir. Realized PnL % birikimli gerçekleşmiş brüt sonucun başlangıç sermayesine oranını GrossRealizedProfitPercentList üzerinden gösterir. Realized PnL, kapanan işlemlerin birikimli brüt sonucunu GrossRealizedProfitAmountList üzerinden basamaklı çizgiyle gösterir. Getiriler açık sonuç dahil birikimlidir ve yüzdeleri başlangıç sermayesine göredir. Total Commission, TotalCommissionAmountList değerlerini basamaklı çizgiyle gösterir. İlk kesintiye kadar sıfırdır. Her kesinti toplama eklenir. Son işlenen bardaki değer koşumun toplam komisyonudur. İzleme listesinde günlük fiyat bilgisi için G serisi yüklenmiş olmalıdır.
 - [Web arayüzü](../../codes/src/AlgoTrade.LightweightCharts/Web/Chart.html) 15-pylightcharts menülerini ve panellerini, 26-tradingview-advanced-drawing projesindeki Lightweight Charts 5.4.0 ve lightweight-charts-drawing 0.11.2 ile kullanır. Dosyalar derlemeye gömülür. Çalışma sırasında Python veya Node.js gerekmez. Pine betiği çalıştırma ve gerçek zamanlı alarm hizmeti yoktur.
+
+## Sembole göre profil seçimi
+
+`inputs/configs/appConfig/AppConfig.json` içinde `ReadData` ile sembol ve periyot seçilir. SingleData modunda dosya adının uzantısız kısmı, diğer modlarda seçilen sembol veya sembol listesi kullanılır. Örneğin `VIP'VIP-X030-T` ve `VIP-X030-T` aynı profile gider.
+
+| Dosya | Değiştirilecek ayarlar |
+| --- | --- |
+| AppConfig.json | Okuma modu, ortak DefaultFilter, moda özel filtre alanları, çalışma modu, grafik açma ve profil seçimleri |
+| TradeParamsConfig.json | Başlangıç sermayesi, kayma, yönler, filtreler ve çıkış kuralları |
+| MarketConfig.json | Piyasa grubu, piyasa türü, para birimi, işlem miktarı, komisyon ve sözleşme çarpanları |
+| StrategyConfig.json | CSX dosyası ve stratejinin Args değerleri |
+| ChartConfig.json | Grafik motoru, tarayıcı ve filigran ayarları |
+
+Her bağlantıda `File` ana JSON'a göre çözülür. `TradeParamsConfig.Id`, `TradeParams` dizisinde aynı sayısal `Id` değerini taşıyan kaydın `Params` alanını seçer. Dizi sırası önemli değildir. Profil 0 tüm seçili semboller için ortaktır. Örneğin `Args` içine `{"StopLoss":{"Value":3}}` yazıldığında diğer StopLoss alanları korunur. Piyasa ayarları bu ortak parametrelerden sonra uygulanır.
+
+MarketConfig.json dosyasının başındaki Viop düğümü ViopEndex, ViopHisse, ViopMetal ve ViopParite bölümlerini içerir. Diğer ana gruplar Bist, Fx, Crypto, Opsiyon ve Varant olarak sıralanır. Opsiyon ve Varant, Viop ile aynı dört alt türü kullanır. Endex, Hisse, Metal ve Parite adlarının önüne grup adı gelir. Örneğin OpsiyonHisse ve VarantEndex için tam sembol kodları ilgili Overrides grubunda tanımlanır. Liste boşsa açık MarketId ile Default seçilebilir. Markets eski profil kimliklerini destekler. MarketType, [işlem birimini](Trader.md#işlem-parametreleri) belirler.
+
+MarketConfig.Id değeri Auto olduğunda beş okuma modu da sembolü kullanır. Örneğin tekli seçimde `{"Symbol":"VIP-X030-T","Period":"05"}` yeterlidir. Çoklu seçimde her sembol bağımsız çözümlenir.
+
+```json
+"Symbols": [
+  { "Symbol": "VIP-X030-T" },
+  { "Symbol": "THYAO" },
+  { "Symbol": "GARAN" }
+]
+```
+
+VIP- ve F_ önekleri VİOP seçer. Program piyasayı Overrides gruplarındaki Symbols listelerinden belirler. Kayıt yoksa IMKBH dizininde CSV dosyası bulunan pay dayanakları ViopHisse olarak değerlendirilir. VİOP dışındaki semboller diğer ana grupların Symbols listelerinde tam adla aranır. EURUSD, GBPUSD ve USDTRY FxParite seçer. Yeni FX ürünleri ilgili alt türün Overrides listesine eklenir. CRP dizinindeki semboller özel eşleşme yoksa Crypto seçer. FxCrypto ayrı bir FX türüdür. Eşleşme yoksa IMKBX dizinindeki semboller BistEndeks, IMKBH dizinindekiler BistHisse seçer. Örneğin THYAO spot paydır, VIP-THYAO ise ViopHisse grubundadır. Tanınmayan sembol için hata verilir. Otomatik eşleşme dışındaki piyasalar için açık MarketId kullanılabilir.
+
+Viop altında her piyasanın Default bölümünde ContractCount, ContractMultiplier ve CommissionPerContract bulunur. Overrides listesinde Symbols ile grup tanımlanır. Yalnızca değişen alanlar yazılır. Sadece Symbols içeren gruplar tüm ayarları Default bölümünden alır. ViopEndex altında Symbols tam seri adlarını kullanır. VIP-X030-T, VIP-X10XB ve VIP-XLBNK ayrı gruplarda 1 kontrat ve 10 çarpan kullanır. VIP-X030 aynı dayanak üzerinden ViopEndex olarak tanınır. Tam adı Symbols içinde yoksa ViopEndex.Default kullanılır. Komisyon Default üzerinden 20 TL gelir. ViopHisse de tam adla eşleşir. Aynı sembol bir piyasa ailesinde iki grupta olamaz. Konsolda Settings satırı eşleşen grubun sembollerini veya Default değerini gösterir.
+
+Markets altındaki diğer piyasalarda QuantityProfiles miktar seçeneklerini tanımlar. Her piyasa QuantityProfile ve QuantityId ile varsayılan miktarı seçer. Öncelik sırası sembolün QuantityId değeri, MarketConfig.Args.QuantityId ve piyasanın QuantityId değeridir. Miktar ve komisyon kimlikleri birbirinden bağımsızdır. Bist ve Viop ana bölümlerinde miktar ve komisyon doğrudan Default içine yazılır. Örneğin BistHisse.Overrides içinde iki payın miktarını birlikte değiştirmek için aşağıdaki kayıt kullanılabilir. Komisyon Default üzerinden gelir.
+
+```json
+{ "Symbols": ["THYAO", "GARAN"], "ShareCount": 500 }
+```
+
+Markets altındaki CommissionProfile ortak tarifenin adıdır. CommissionId o tarifedeki kaydı seçer. Seçim önceliği sembolün CommissionId değeri, MarketConfig.Args.CommissionId ve piyasanın varsayılan CommissionId değeri şeklindedir. MarketConfig.Args içinde doğrudan CommissionMultiplier veya CommissionPerOrder verilirse tüm sembollerde o ücret uygulanır. Konsolda Fee Profile, Commission Id ve birim başına ücret gösterilir.
+
+Strateji ve grafik profillerini ilgili bağlantının Id alanı seçer. Ana dosyadaki `Args` aynı adlı profil alanlarını tüm seçili semboller için geçersiz kılar. Örneğin `StrategyConfig.Args` içine `{"FastEmaPeriod": 12}` yazmak yalnızca hızlı EMA periyodunu değiştirir. Boş nesne profil değerlerini korur.
+
+Konsol, CSV taraması tamamlandığında ve ilk dosyanın üst bilgisi okunmadan önce ayar özetini bir kez yazar. Doğrudan dosya yolu verilen SingleData modunda tarama yapılmaz. Özet doğrudan dosya okunmadan önce yazılır. Bağlantılardaki Id ve Args girdileri ile her sembol için uygulanan değerler ayrı gösterilir.
+
+Her seçili sembol için ayrı ayarlar hazırlanır. `AppSettings.ForSymbol(symbol)` etkin sembolün profilini verir. Eski tek dosyalı yapı da desteklenir.
 
 ## Merkezi ayarlar ve verinin tekrar kullanımı
 
@@ -97,7 +141,7 @@ Uygulama açılırken `AppSettings.ReadData.ReadMode` okunur. JSON değiştirild
 | MultiSymbolSinglePeriod | ReadMultipleData.MultiSymbolSinglePeriod | En az 2 | 1 |
 | MultiSymbolMultiPeriod | ReadMultipleData.MultiSymbolMultiPeriod | En az 2 | En az 2 |
 
-`ReadMode` eksikse `SingleSymbolMultiPeriod` kullanılır. `SingleSymbolSinglePeriod` modunda `GetSingleDataSettings()` sembol ve periyot için `CsvFilesDir` altında tek bir CSV bulur. `SingleData` modunda doğrudan `StockDataFile` kullanılır. Her iki bölüm de kendi filtrelerini kullanır. Diğer üç modda `ReadMultipleData()` verilen listelerdeki tüm kombinasyonları okur. Tekrarlar çıkarıldıktan sonra sembol veya periyot sayısı moda uymuyorsa CSV okunmadan hata bildirilir.
+`ReadMode` eksikse `SingleSymbolMultiPeriod` kullanılır. `SingleSymbolSinglePeriod` modunda `GetSingleDataSettings()` sembol ve periyot için `CsvFilesDir` altında tek bir CSV bulur. `SingleData` modunda doğrudan `StockDataFile` kullanılır. Tüm modlarda `DefaultFilter` temel alınır. Seçilen modda belirtilen filtre alanları önceliklidir. Diğer üç modda `ReadMultipleData()` verilen listelerdeki tüm kombinasyonları okur. Tekrarlar çıkarıldıktan sonra sembol veya periyot sayısı moda uymuyorsa CSV okunmadan hata bildirilir.
 
 Kod içinden ayar değiştirme örnekleri gerektiğinde kullanılabilir. Aşağıdaki örnekler otomatik çalışmaz.
 
@@ -120,7 +164,7 @@ Tekli okuma veriyi aktardığında başarılıdır. Çoklu okuma `ScanFiles(symb
 
 Tekli okuma için `with` kullanılarak yalnızca dosya yolu, filtre modu ve bar sayısı değiştirilir. JSON ve çoklu okuma ayarları korunur. Config değerlerini doğrudan kullanmak için `ReadSingleData(algoTrader.GetSingleDataSettings())` çağrılır. `algoTrader.LoadData(dosyaYolu)` yalnızca o çağrıda yolu değiştirir. `ScanFiles` yalnızca `CsvFilesDir` altında dosyaları bulur. `foreach` döngüsünde `ReadData` okuyucuyu hazırlar, `SetData` hazır seriyi belleğe ekler. `ReadData` önceki serileri temizlemez. Her sembol için istenen periyotları listedeki sırayla işler. Periyot verilmezse her sembolün bulunan tüm periyotları seçilir. Çoklu okumada her dosyaya `ReadMultipleData` filtreleri uygulanır. `ReadSingleData(settings)` tek dosyayı okur. `UseSingleSample()` aktif seriye erişir. `ClearAllData()` sonrasında döngü seçilen tüm dosyaları yeniden okur.
 
-Liste yüklemesi önceki seçimi değiştirir. Seçilen tüm sembol ve periyotlar bellekte birlikte tutulur. Parametresiz `GetData()` son başarılı seriyi döndürür. Ayrı bir metot olan `LoadAllSymbols` tüm CSV dosyalarını sırayla işler ve her turda önceki seriyi bırakır.
+Liste yüklemesi önceki seçimi değiştirir. Seçilen tüm sembol ve periyotlar bellekte birlikte tutulur. Parametresiz `GetData()` başarılı çoklu okumanın ardından seçilen aktif seriyi döndürür. Ayrı bir metot olan `LoadAllSymbols` tüm CSV dosyalarını sırayla işler ve her turda önceki seriyi bırakır.
 
 Kök dizin, piyasa, sembol ve periyot listesi birlikte verildiğinde `AlgoTrader.ResolveFiles` doğrudan `kök/piyasa/periyot/sembol.csv` yollarını oluşturur. Dönen liste `LoadMultipleData` metoduna verilir. Dizin taraması yapmaz. Tüm dosyaların varlığını okumadan önce kontrol eder. `List<string>` veya tek tek periyotlar verilebilir. Tekrarlanan periyotlar ilk geçtikleri sırayla bir kez okunur. Boş liste kabul edilmez.
 
@@ -169,7 +213,7 @@ Tarayıcı her kök dizini ve alt klasörlerini tarar. Dosyaların adını ve ta
 
 ### Sembol verilerinin konumu
 
-[AppConfig.json](../../codes/inputs/configs/appConfig/AppConfig.json) dosyasının tek kök bölümü `AppSettings` olur. Bu bölümde önce `DataDirectories`, ardından `ReadData` ve `ChartSettings` bulunur. `ReadData` içinde `ReadMode` seçimi ile `ReadSingleData` ve `ReadMultipleData` bölümleri yer alır. `AppSettings.DataDirectories` altında adı `Dir` ile biten her ayar bir tarama köküdür. `CsvFilesDir` ve `ConfigDir` zorunludur.
+[AppConfig.json](../../codes/inputs/configs/appConfig/AppConfig.json) dosyasının tek kök bölümü `AppSettings` olur. Bu bölümde önce `DataDirectories`, ardından `ReadData` gelir. `ReadData` içinde `ReadMode` seçimi ile `ReadSingleData` ve `ReadMultipleData` bölümleri yer alır. `AppSettings.DataDirectories` altında adı `Dir` ile biten her ayar bir tarama köküdür. `CsvFilesDir` ve `ConfigDir` zorunludur.
 
 Çoklu okuma için `AppSettings.ReadData.ReadMultipleData` altında her çoklu modun kendi bölümü bulunur. `SingleSymbolMultiPeriod` bölümünde `Symbol` tek elemanlı bir dizidir. Çok sembollü iki bölümde `Symbols` kullanılır. Her bölümde `Periods` listesi ile `FilterMode`, `N1`, `N2`, `Dt1` ve `Dt2` yer alır. JSON yüklenirken iki liste de dolu olmalıdır. Sembol ve periyot tekrarları kaldırılır. Örneğin `5` ve `05` tek periyot sayılır. `settings.ForFile(file.FullName)` seçilen dosya yolunu bu filtrelerle birleştirir. Tekli okuma ayarları korunur.
 

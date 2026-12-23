@@ -85,8 +85,8 @@ public sealed class TakeProfitStopLoss
         Reset();
         if (settings.TrailingStop.Enabled && settings.TrailingStop.Activation == 0)
             Advance(position, position.EntryPrice, settings);
-        StopLossLevel = Level(position, settings.StopLoss, -1, settings.CommissionMultiplier);
-        TakeProfitLevel = Level(position, settings.TakeProfit, 1, settings.CommissionMultiplier);
+        StopLossLevel = Level(position, settings.StopLoss, -1, settings.CalculateCommission(position.UnitCount));
+        TakeProfitLevel = Level(position, settings.TakeProfit, 1, settings.CalculateCommission(position.UnitCount));
     }
 
     private static double? Level(Position position, ExitRule rule, int sign, double commission)
@@ -120,7 +120,7 @@ public sealed class TakeProfitStopLoss
 
     private static double Fees(Position position, ProfitBasis basis, double commission) =>
         basis == ProfitBasis.Net
-            ? (position.EntryCommission + position.ContractCount * commission) / position.Quantity : 0;
+            ? (position.EntryCommission + commission) / position.Quantity : 0;
 
     // Önce mevcut seviyeleri sınarız. Bu barın iyileştirdiği seviyeler sonraki barda kullanılır.
     internal void Advance(Position position, double bestPrice, TradeParams settings)
@@ -130,7 +130,7 @@ public sealed class TakeProfitStopLoss
         var trail = settings.TrailingStop;
         if (trail.Enabled)
         {
-            double fees = Fees(position, trail.Basis, settings.CommissionMultiplier);
+            double fees = Fees(position, trail.Basis, settings.CalculateCommission(position.UnitCount));
             double unit = Unit(position, trail.Mode);
             if (trail.Activation == 0 || points - fees >= trail.Activation * unit)
             {
@@ -146,7 +146,7 @@ public sealed class TakeProfitStopLoss
         var steps = settings.SteppedExit;
         if (steps.Enabled)
         {
-            double fees = Fees(position, steps.Basis, settings.CommissionMultiplier);
+            double fees = Fees(position, steps.Basis, settings.CalculateCommission(position.UnitCount));
             double unit = Unit(position, steps.Mode);
             double profit = unit > 0 ? (points - fees) / unit : 0;
             if (profit >= steps.Start)

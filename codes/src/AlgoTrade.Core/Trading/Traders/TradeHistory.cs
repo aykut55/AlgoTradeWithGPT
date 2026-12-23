@@ -8,9 +8,13 @@ public sealed class TradeRecord
     public int TradeId { get; }
     public PositionType Direction { get; }
     public TradeSignals EntrySignal { get; }
-    public double ContractCount { get; }
+    public TradeUnit Unit { get; }
+    public double UnitCount { get; }
+    public double ContractCount => Unit == TradeUnit.Contract ? UnitCount : 0;
+    public double ShareCount => Unit == TradeUnit.Share ? UnitCount : 0;
+    public double LotCount => Unit == TradeUnit.Lot ? UnitCount : 0;
     public double ContractMultiplier { get; }
-    public double Quantity => ContractCount * ContractMultiplier;
+    public double Quantity => UnitCount * ContractMultiplier;
     public int EntryBarIndex { get; }
     public DateTime EntryTime { get; }
     public double EntryPrice { get; }
@@ -59,7 +63,8 @@ public sealed class TradeRecord
         TradeId = id;
         Direction = position.Type;
         EntrySignal = Direction == PositionType.Long ? TradeSignals.Buy : TradeSignals.Sell;
-        ContractCount = position.ContractCount;
+        Unit = position.Unit;
+        UnitCount = position.UnitCount;
         ContractMultiplier = position.ContractMultiplier;
         EntryBarIndex = position.EntryBarIndex;
         EntryTime = time;

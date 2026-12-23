@@ -7,7 +7,7 @@ using FilterMode = AlgoTrade.Core.StockDataReader.StockDataReader.FilterMode;
 
 namespace AlgoTrade.Core.Configuration;
 
-public static class AppConfigLoader
+public static partial class AppConfigLoader
 {
     //Aykut Boorkmark 009 - JSON dosyasını aç.
     public static AppConfig Load(string configPath)
@@ -32,15 +32,19 @@ public static class AppConfigLoader
                 throw new InvalidDataException($"ReadData.ReadMode must be one of: {string.Join(", ", Enum.GetNames<ReadMode>())}.");
         }
 
+        // Modun kendi alanları ortak filtre değerlerinden önceliklidir.
+        JsonElement WithFilter(JsonElement profile) =>
+            readData.TryGetProperty("DefaultFilter", out var defaults) ? Overlay(defaults, profile) : profile;
+
         var singleProfiles = readData.GetProperty("ReadSingleData");
         var single = new ReadSingleDataConfig(
-            ReadSingleSettings(singleProfiles.GetProperty("SingleData")),
-            ReadSymbolSettings(singleProfiles.GetProperty("SingleSymbolSinglePeriod")));
+            ReadSingleSettings(WithFilter(singleProfiles.GetProperty("SingleData"))),
+            ReadSymbolSettings(WithFilter(singleProfiles.GetProperty("SingleSymbolSinglePeriod"))));
 
         var profiles = readData.GetProperty("ReadMultipleData");
         var multipleMode = mode is ReadMode.SingleData or ReadMode.SingleSymbolSinglePeriod
             ? ReadMode.MultiSymbolMultiPeriod : mode;
-        var multiple = ReadMultipleSettings(profiles.GetProperty(multipleMode.ToString()), multipleMode);
+        var multiple = ReadMultipleSettings(WithFilter(profiles.GetProperty(multipleMode.ToString())), multipleMode);
 
         ValidateSelection(multipleMode, multiple);
 
@@ -69,11 +73,15 @@ public static class AppConfigLoader
 
         var selection = new ReadDataConfig(mode, single, multiple);
         //Aykut Boorkmark 012 - AppConfig nesnesini Program.LoadConfig metoduna döndür.
-        return new AppConfig(new AppSettings(directories, selection, chartSettings, timeout, ReadRunMode(settings), singleTraderCount, strategyFile)
+        var app = new AppSettings(directories, selection, chartSettings, timeout, ReadRunMode(settings), singleTraderCount, strategyFile)
         {
-            TradeParams = ReadTradeParams(settings),
+            ConfigLinks = settings.EnumerateObject()
+                .Where(p => p.Name is "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "ChartConfig")
+                .ToDictionary(p => p.Name, p => p.Value.Clone()).AsReadOnly(),
+            TradeParams = ReadTradeParams(settings, Path.GetFullPath(configPath)),
             ContractMultipliers = ReadContractMultipliers(settings)
-        });
+        };
+        return new AppConfig(LoadProfiles(app, settings, Path.GetFullPath(configPath)));
     }
 
     private static IReadOnlyDictionary<string, double> ReadContractMultipliers(JsonElement settings)
@@ -93,10 +101,22 @@ public static class AppConfigLoader
         return multipliers;
     }
 
-    private static TradeParams ReadTradeParams(JsonElement settings)
+    private static TradeParams ReadTradeParams(JsonElement settings, string configPath)
     {
         var parameters = new TradeParams();
-        if (settings.TryGetProperty("TradeParams", out var section))
+        bool inline = settings.TryGetProperty("TradeParams", out var section);
+        if (settings.TryGetProperty("TradeParamsConfig", out var link))
+        {
+            if (inline || link.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Use a TradeParamsConfig object without inline TradeParams.");
+
+            var profiles = new ProfileFile(link, configPath, "TradeParams");
+            if (!profiles.Selected.TryGetProperty("Params", out var values) || values.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException($"Selected TradeParams profile requires a Params object in {profiles.FileName}.");
+            section = Overlay(values, profiles.Args, recursive: true);
+        }
+
+        if (section.ValueKind != JsonValueKind.Undefined)
         {
             var options = new JsonSerializerOptions();
             options.Converters.Add(new JsonStringEnumConverter<ExecutionMode>(allowIntegerValues: false));
@@ -119,7 +139,13 @@ public static class AppConfigLoader
                 parameters.ContractCount = quantity.GetDouble();
         }
 
-        parameters.Validate();
+        // Profil varsa miktar, sembolün piyasa türü belirlendikten sonra doğrulanır.
+        if (!settings.TryGetProperty("MarketConfig", out _))
+            parameters.Validate();
+        else if (parameters.TradeFilter == null || parameters.TradeFilter.Days == null ||
+                 parameters.StopLoss == null || parameters.TakeProfit == null ||
+                 parameters.TrailingStop == null || parameters.SteppedExit == null)
+            throw new InvalidDataException("TradeParams filter and exit rules cannot be null.");
         return parameters;
     }
 
@@ -146,7 +172,12 @@ public static class AppConfigLoader
             return new ChartSettings();
 
         var options = chart.Deserialize<ChartSettings>();
-        if (options == null || options.Enabled is not (0 or 1))
+        return ValidateChart(options ?? throw new InvalidDataException("ChartSettings cannot be null."));
+    }
+
+    private static ChartSettings ValidateChart(ChartSettings options)
+    {
+        if (options.Enabled is not (0 or 1))
             throw new InvalidDataException("AppSettings.ChartSettings.Enabled must be 0 or 1.");
 
         if (options.Enabled == 1 && options.Provider != "LightweightCharts")
@@ -225,11 +256,26 @@ public static class AppConfigLoader
         var symbols = readMode == ReadMode.SingleSymbolMultiPeriod
             ? ReadList(data, section, "Symbol")
             : ReadList(data, section, "Symbols").Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        var periods = ReadList(data, section, "Periods").Select(StockPeriod.Normalize).Distinct().ToArray();
+        string[] periods;
+        if (readMode == ReadMode.MultiSymbolSinglePeriod && data.TryGetProperty("Period", out var period))
+        {
+            if (data.TryGetProperty("Periods", out _) || period.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(period.GetString()))
+                throw new InvalidDataException($"{section} requires a single Period string without Periods.");
+            periods = [StockPeriod.Normalize(period.GetString()!.Trim())];
+        }
+        else
+            periods = ReadList(data, section, "Periods").Select(StockPeriod.Normalize).Distinct().ToArray();
         var (mode, n1, n2, dt1, dt2) = ReadFilters(data, section);
         var settings = new ReadMultipleDataSettings(symbols, periods, mode, n1, n2, dt1, dt2);
-        if (readMode != ReadMode.SingleSymbolMultiPeriod)
-            return settings;
+        string defaultSymbol = symbols[0];
+        if (data.TryGetProperty("DefaultSymbol", out var selected))
+        {
+            if (selected.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(selected.GetString()))
+                throw new InvalidDataException($"{section}.DefaultSymbol must be a non-empty string.");
+            defaultSymbol = symbols.FirstOrDefault(s => s.Equals(selected.GetString()!.Trim(), StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidDataException($"{section}.DefaultSymbol must be listed in Symbols.");
+        }
 
         string defaultPeriod = periods[0];
         if (data.TryGetProperty("DefaultPeriod", out var value))
@@ -242,13 +288,16 @@ public static class AppConfigLoader
                 throw new InvalidDataException($"{section}.DefaultPeriod must be listed in Periods.");
         }
 
-        return settings with { DefaultPeriod = defaultPeriod };
+        return settings with { DefaultSymbol = defaultSymbol, DefaultPeriod = defaultPeriod };
     }
 
     private static string[] ReadList(JsonElement data, string section, string key)
     {
-        var values = data.GetProperty(key).Deserialize<string[]>();
-        if (values == null || values.Length == 0 || values.Any(string.IsNullOrWhiteSpace))
+        var values = data.GetProperty(key).EnumerateArray()
+            .Select(item => key == "Symbols" && item.ValueKind == JsonValueKind.Object
+                ? Required(item, "Symbol") : item.GetString() ?? "")
+            .ToArray();
+        if (values.Length == 0 || values.Any(string.IsNullOrWhiteSpace))
             throw new InvalidDataException($"{section}.{key} requires a non-empty list.");
 
         return values.Select(value => value.Trim()).ToArray();

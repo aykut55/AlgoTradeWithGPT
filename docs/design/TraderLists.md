@@ -28,16 +28,16 @@ if (lists.BarCount > 0)
 
 ## Açık pozisyonun brüt sonucu
 
-GrossUnrealizedProfitContractPointsList açık puanı o barın kontrat sayısıyla çarpar. Sözleşme çarpanı yalnızca parasal sonuca uygulanır. ContractCountList kontrat sayısını, QuantityList çarpan dahil miktarı gösterir. CommissionQuantityList kontrat adedini temel alır. Açılış 100, kapanış 110, Long 2 kontrat ve çarpan 10 olduğunda açık sonuç 10 puan, %10, 20 kontrat-puan ve 200 TL olur.
+GrossUnrealizedProfitContractPointsList açık puanı o barın birim sayısıyla çarpar. UnitCountList açık miktarı, QuantityList çarpan dahil miktarı gösterir. ContractCountList, ShareCountList ve LotCountList yalnızca ilgili birim aktif olduğunda miktarı gösterir. CommissionQuantityList birim sayısını temel alır. Açılış 100, kapanış 110, Long 2 kontrat ve çarpan 10 olduğunda açık sonuç 10 puan, %10, 20 kontrat-puan ve 200 TL olur.
 
 ## Komisyon, gerçekleşen sonuç ve özsermaye
 
-CommissionAmountList ilgili bardaki komisyonu, TotalCommissionAmountList o ana kadar ödenen toplamı gösterir. İşlemsiz barda ilk değer sıfırdır. İkincisi korunur. Her işlem bacağında kontrat sayısı CommissionMultiplier ile çarpılır. Bir kontrat ve 20 TL katsayıyla açılış 20 TL, yön değişimi 40 TL tutar. Bu iki bar sonunda toplam 60 TL olur.
+CommissionAmountList ilgili bardaki komisyonu, TotalCommissionAmountList o ana kadar ödenen toplamı gösterir. İşlemsiz barda ilk değer sıfırdır. İkincisi korunur. CommissionPerOrder varsa birim sayısından bağımsız olarak her işlem bacağına bir kez uygulanır. Hisse başına 0,10 TL komisyonla 1.000 adetlik yön değişimi 100 TL kapanış ve 100 TL açılış ücreti doğurur. Birim bazlı modelde birim sayısı CommissionMultiplier ile çarpılır. Bir kontrat ve 20 TL katsayıyla açılış 20 TL, yön değişimi 40 TL tutar. Bu iki bar sonunda toplam 60 TL olur.
 
 | Liste | Hesap |
 |---|---|
 | GrossRealizedProfitPointsList | Kapanan işlemlerin yönlü puan toplamı |
-| GrossRealizedProfitContractPointsList | Her kapanışın puanı kendi kontrat sayısıyla çarpılıp toplanır |
+| GrossRealizedProfitContractPointsList | Her kapanışın puanı kendi birim sayısıyla çarpılıp toplanır |
 | GrossRealizedProfitAmountList | Gerçekleşen brüt parasal sonuç |
 | NetRealizedProfitAmountList | Gerçekleşen brüt sonuçtan kapanmış işlemlerin giriş ve çıkış komisyonları düşülür |
 | GrossBalanceAmountList | Başlangıç sermayesi + gerçekleşen brüt sonuç |
@@ -60,7 +60,7 @@ Açık pozisyonun yüzdesi giriş fiyatına göredir. CommissionPercentList ve T
 | Bar komisyonu | CommissionPointsList | CommissionAmountList | CommissionPercentList |
 | Toplam komisyon | TotalCommissionPointsList | TotalCommissionAmountList | TotalCommissionPercentList |
 
-Açık net sonuçtan yalnızca ödenen giriş komisyonu düşülür. Kapanışta iki komisyon da gerçekleşmiş net sonuca geçer. Yön değişiminde eski çıkış ve yeni giriş ücretleri ayrı ayrı kendi kontrat sayısı × sözleşme çarpanına bölünür. Örneğin 2 kontrat, 10 çarpan ve kontrat başına 20 TL komisyon için tek yönde 40 TL, yani 2 puan kesilir.
+Açık net sonuçtan yalnızca ödenen giriş komisyonu düşülür. Kapanışta iki komisyon da gerçekleşmiş net sonuca geçer. Yön değişiminde eski çıkış ve yeni giriş ücretleri ayrı ayrı kendi birim sayısı × sözleşme çarpanına bölünür. Örneğin 2 kontrat, 10 çarpan ve kontrat başına 20 TL komisyon için tek yönde 40 TL, yani 2 puan kesilir.
 
 Açık ve gerçekleşmiş net sonuçların toplamı, puan ve tutar cinsinden net getiriyi verir. Açık pozisyon yüzdesi giriş fiyatına, birikimli gerçekleşmiş sonuç yüzdesi başlangıç sermayesine göre hesaplanır. Bu yüzdeler toplanmaz. Strateji çağrısından önceki değerler için ilk altı satırdaki adlara ve toplam komisyon alanlarına BeforeStrategy öneki eklenir.
 
@@ -83,7 +83,7 @@ AlgoTrader.Run(15, 30) iki sınır dahil 16 barı işler. İlk çağrı Run(15, 
 |---|---|
 | BeforeStrategyPositionsList | Açılış işlemleri sonrası pozisyon yönü |
 | BeforeStrategyGrossUnrealizedProfitPointsList | Açık brüt kâr/zarar, puan |
-| BeforeStrategyGrossUnrealizedProfitContractPointsList | Açık puan × strateji öncesi kontrat sayısı |
+| BeforeStrategyGrossUnrealizedProfitContractPointsList | Açık puan × strateji öncesi birim sayısı |
 | BeforeStrategyGrossUnrealizedProfitAmountList | Açık brüt kâr/zarar, tutar |
 | BeforeStrategyGrossUnrealizedProfitPercentList | Giriş fiyatına göre yüzde |
 | BeforeStrategyGrossRealizedProfitAmountList | Gerçekleşmiş toplam brüt sonuç |

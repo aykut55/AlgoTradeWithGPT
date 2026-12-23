@@ -6,11 +6,11 @@ public partial class AlgoTrader
 {
     public void SelectDefaultPeriod(ReadMultipleDataSettings settings)
     {
-        if (settings.Symbols.Count != 1 || settings.DefaultPeriod == "")
-            return;
-
-        var data = GetData(settings.Symbols[0], settings.DefaultPeriod);
-        SetData(data);
+        if (settings.DefaultSymbol.Length > 0 && settings.DefaultPeriod.Length > 0)
+        {
+            var data = GetData(settings.DefaultSymbol, settings.DefaultPeriod);
+            SetData(data);
+        }
     }
 
     public (int Loaded, int Skipped, int Failed) LoadMultipleData(IReadOnlyList<FileInfo> files)
@@ -53,7 +53,7 @@ public partial class AlgoTrader
             }
         }
 
-        if (settings.DefaultPeriod != "" && HasData(settings.Symbols[0], settings.DefaultPeriod))
+        if (settings.DefaultPeriod != "" && HasData(settings.DefaultSymbol, settings.DefaultPeriod))
             SelectDefaultPeriod(settings);
 
         _logger.WriteLine($"CSV files: {loaded} loaded, {skipped} skipped, {failed} failed.");

@@ -4,9 +4,13 @@ public sealed class Position
 {
     public PositionType Type { get; private set; } = PositionType.Flat;
     public bool IsOpen => Type != PositionType.Flat;
-    public double ContractCount { get; private set; }
+    public TradeUnit Unit { get; private set; }
+    public double UnitCount { get; private set; }
+    public double ContractCount => Unit == TradeUnit.Contract ? UnitCount : 0;
+    public double ShareCount => Unit == TradeUnit.Share ? UnitCount : 0;
+    public double LotCount => Unit == TradeUnit.Lot ? UnitCount : 0;
     public double ContractMultiplier { get; private set; } = 1;
-    public double Quantity => ContractCount * ContractMultiplier;
+    public double Quantity => UnitCount * ContractMultiplier;
 
     public double EntryPrice { get; private set; }
     public double ExitPrice { get; private set; }
@@ -19,7 +23,7 @@ public sealed class Position
     public double RealizedProfitContractPoints { get; private set; }
     public double RealizedProfit { get; private set; }
     public double UnrealizedProfitPoints { get; private set; }
-    public double UnrealizedProfitContractPoints => CalculateContractPoints(UnrealizedProfitPoints, ContractCount);
+    public double UnrealizedProfitContractPoints => CalculateContractPoints(UnrealizedProfitPoints, UnitCount);
     public double UnrealizedProfit => CalculateAmount(UnrealizedProfitPoints, Quantity);
     public double UnrealizedProfitPercent => CalculatePercent(UnrealizedProfitPoints, EntryPrice);
 
@@ -41,7 +45,8 @@ public sealed class Position
     internal void Reset()
     {
         Type = PositionType.Flat;
-        ContractCount = 0;
+        Unit = default;
+        UnitCount = 0;
         ContractMultiplier = 1;
         EntryPrice = 0;
         ExitPrice = 0;
@@ -61,6 +66,7 @@ public sealed class Position
             throw new InvalidOperationException("Close the current position before opening another one.");
         if (type is not (PositionType.Long or PositionType.Short))
             throw new ArgumentOutOfRangeException(nameof(type));
+        parameters.ValidateSize();
         if (!double.IsFinite(parameters.Quantity) || parameters.Quantity <= 0)
             throw new ArgumentOutOfRangeException(nameof(parameters));
         if (!double.IsFinite(price))
@@ -68,9 +74,10 @@ public sealed class Position
         ArgumentOutOfRangeException.ThrowIfNegative(barIndex);
 
         Type = type;
-        ContractCount = parameters.ContractCount;
+        Unit = parameters.Unit;
+        UnitCount = parameters.UnitCount;
         ContractMultiplier = parameters.ContractMultiplier;
-        EntryCommission = ContractCount * parameters.CommissionMultiplier;
+        EntryCommission = parameters.CalculateCommission(UnitCount);
         ExitCommission = 0;
         EntryPrice = price;
         EntryBarIndex = barIndex;
@@ -89,7 +96,7 @@ public sealed class Position
         UnrealizedProfitPoints = (price - EntryPrice) * (int)Type;
     }
 
-    internal double Close(double price, int barIndex, double commissionMultiplier)
+    internal double Close(double price, int barIndex, double exitCommission)
     {
         if (barIndex < EntryBarIndex)
             throw new ArgumentOutOfRangeException(nameof(barIndex));
@@ -97,13 +104,14 @@ public sealed class Position
         UpdatePrice(price);
         ExitPrice = price;
         ExitBarIndex = barIndex;
-        ExitCommission = ContractCount * commissionMultiplier;
+        ExitCommission = exitCommission;
         double grossProfit = UnrealizedProfit;
         RealizedProfitPoints += UnrealizedProfitPoints;
         RealizedProfitContractPoints += UnrealizedProfitContractPoints;
         RealizedProfit += grossProfit;
         UnrealizedProfitPoints = 0;
-        ContractCount = 0;
+        Unit = default;
+        UnitCount = 0;
         ContractMultiplier = 1;
         Type = PositionType.Flat;
         return grossProfit;

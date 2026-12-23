@@ -43,7 +43,7 @@ internal sealed class ChartManager
             return;
         }
 
-        var settings = trader.Settings.ChartSettings;
+        var settings = trader.Settings.ForSymbol(trader.SymbolName).ChartSettings;
         switch (settings.Provider)
         {
             case "LightweightCharts":

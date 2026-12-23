@@ -5,9 +5,22 @@ namespace AlgoTrade.Core.Trading.Traders;
 
 public class SingleTrader : Trader
 {
+    private static readonly bool LogPositionChanges = false;
     private readonly LogManager _logger = LogManager.GetInstance();
 
     private readonly int[] _signalCounts = new int[Enum.GetValues<TradeSignals>().Length];
+
+    public string MarketGroup => TradeParams.MarketGroup;
+    public string MarketType => TradeParams.MarketType;
+    public string QuantityProfile => TradeParams.QuantityProfile;
+    public int? QuantityId => TradeParams.QuantityId;
+    public TradeUnit Unit => TradeParams.Unit;
+    public double UnitCount => TradeParams.UnitCount;
+    public double ContractCount => Unit == TradeUnit.Contract ? UnitCount : 0;
+    public double ShareCount => Unit == TradeUnit.Share ? UnitCount : 0;
+    public double LotCount => Unit == TradeUnit.Lot ? UnitCount : 0;
+    public double ContractMultiplier => TradeParams.ContractMultiplier;
+    public double Quantity => TradeParams.Quantity;
 
     public Position Position { get; } = new();
     public Position GetPosition() => Position;
@@ -188,7 +201,8 @@ public class SingleTrader : Trader
         if (exit is { } decision)
             _logger.WriteLine($"SingleTrader #{Id} | Bar={barIndex} | Strategy={StrategySignal} | {decision.Kind} | {decision.Trigger} | {decision.Basis} {decision.Mode}={decision.Value} | Level={decision.Level} | Reference={decision.ReferencePrice}");
 
-        if (previousPosition != Position.Type || Lists.StopLossList[barIndex] || Lists.TakeProfitList[barIndex])
+        if (LogPositionChanges &&
+            (previousPosition != Position.Type || Lists.StopLossList[barIndex] || Lists.TakeProfitList[barIndex]))
             LogPositionChange(previousPosition);
 
         // Pozisyon değişimlerinden bağımsız olarak koşum sınırlarını da logla.
@@ -224,7 +238,7 @@ public class SingleTrader : Trader
         var trade = Position.IsOpen ? TradeHistory.OpenTrade : TradeHistory[^1];
 
         _logger.WriteLine($"SingleTrader #{Id} | BarIndex={i} | {CurrentBar.DateTime:yyyy.MM.dd HH:mm:ss} | SignalBar={signalBar} | Signal={signal} | {previous} -> {Position.Type}");
-        _logger.WriteLine($"  ExecutionPrice={Lists.ExecutionPriceList[i]} | ContractCount={trade.ContractCount} | Multiplier={trade.ContractMultiplier} | Commission={Lists.CommissionAmountList[i]} | TotalCommission={Lists.TotalCommissionAmountList[i]}");
+        _logger.WriteLine($"  ExecutionPrice={Lists.ExecutionPriceList[i]} | Unit={trade.Unit} | UnitCount={trade.UnitCount} | Multiplier={trade.ContractMultiplier} | Commission={Lists.CommissionAmountList[i]} | TotalCommission={Lists.TotalCommissionAmountList[i]}");
         _logger.WriteLine($"  RealizedPnL={Lists.GrossRealizedProfitAmountList[i]} | PnL={Lists.GrossUnrealizedProfitAmountList[i]} | GrossReturn={Lists.GrossReturnAmountList[i]} | NetReturn={Lists.NetReturnAmountList[i]}");
         _logger.WriteLine($"  GrossBalance={Lists.GrossBalanceAmountList[i]} | NetBalance={Lists.NetBalanceAmountList[i]} | GrossEquity={Lists.GrossEquityAmountList[i]} | NetEquity={Lists.NetEquityAmountList[i]}");
 
@@ -404,7 +418,7 @@ public class SingleTrader : Trader
     {
         if (Position.IsOpen)
         {
-            double grossProfit = Position.Close(price, CurrentBarIndex, TradeParams.CommissionMultiplier);
+            double grossProfit = Position.Close(price, CurrentBarIndex, TradeParams.CalculateCommission(Position.UnitCount));
             TradeHistory.Close(CurrentBarIndex, CurrentBar.DateTime, price, exitSignal, grossProfit, Position.ExitCommission);
         }
     }

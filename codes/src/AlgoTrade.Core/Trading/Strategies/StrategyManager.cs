@@ -13,7 +13,7 @@ public sealed class StrategyManager
     private Func<IStrategy> _factory = () => EmptyStrategy.Instance;
 
     //Aykut Boorkmark 081 - Script kaynağını kontrol et.
-    public Func<IStrategy> Load(string scriptPath)
+    public Func<IStrategy> Load(string scriptPath, System.Text.Json.JsonElement arguments = default)
     {
         lock (_lock)
         {
@@ -42,7 +42,17 @@ public sealed class StrategyManager
                 }
             }
 
-            return _factory;
+            // Yalnızca derlenmiş kod önbellektedir. Argümanlar çağrıya aittir.
+            var factory = _factory;
+            return () =>
+            {
+                var instance = factory();
+                if (instance is StrategyBase strategy)
+                    strategy.Arguments = arguments;
+                else if (arguments.ValueKind == System.Text.Json.JsonValueKind.Object && arguments.EnumerateObject().Any())
+                    throw new InvalidDataException($"Strategy must derive from StrategyBase to use Args: {scriptPath}");
+                return instance;
+            };
         }
     }
 

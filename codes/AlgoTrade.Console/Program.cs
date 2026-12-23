@@ -25,8 +25,6 @@ internal static partial class Program
             //Aykut Boorkmark 006 - JSON ayarlarını yükle.
             AppConfig appConfig = LoadConfig();
 
-            logger.WriteLine();
-
             //Aykut Boorkmark 013 - AlgoTrader nesnesini oluştur.
             algoTrader = new AlgoTrader(appConfig);
             //Aykut Boorkmark 017 - Grafik yöneticisini oluştur.

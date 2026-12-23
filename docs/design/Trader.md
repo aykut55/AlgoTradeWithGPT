@@ -31,13 +31,13 @@ Her SingleTrader bir Position nesnesi oluşturur. GetPosition() aynı nesneyi ve
 
 İki çağrı da ID, Data, TradeParams ve Strategy atamalarını korur. Terminate sonrasında son pozisyon incelenebilir. TraderManager kapanışta veri ve strateji referanslarını bırakır. Sonraki koşumda bu girdiler yeniden atanır.
 
-Position.Open, UpdatePrice ve Close sınıf içindeki pozisyon hesaplarını hazırlar. Position.UpdatePrice yönlü fiyat farkını UnrealizedProfitPoints alanına yazar. Position tutarı miktardan, yüzdesini giriş fiyatından hesaplar. Close gerçekleşen puanları RealizedProfitPoints içinde biriktirir. Close gerçekleşen sonucu koşum toplamına ekler. Position açılırken ContractCount ve ContractMultiplier saklanır. UnrealizedProfitContractPoints yönlü puan farkı ile kontrat sayısının çarpımıdır. Parasal brüt sonuç yönlü puan farkı × kontrat sayısı × sözleşme çarpanıdır. Kayma etkinse gerçekleşme fiyatına yansır. TradeRecord.NetProfit brüt sonuçtan giriş ve çıkış komisyonunu düşer. [TraderLists](TraderLists.md) brüt ve net bakiyeyi ayrı gösterir.
+Position.Open, UpdatePrice ve Close sınıf içindeki pozisyon hesaplarını hazırlar. Position.UpdatePrice yönlü fiyat farkını UnrealizedProfitPoints alanına yazar. Position tutarı miktardan, yüzdesini giriş fiyatından hesaplar. Close gerçekleşen puanları RealizedProfitPoints içinde biriktirir. Close gerçekleşen sonucu koşum toplamına ekler. Position açılırken Unit, UnitCount ve ContractMultiplier saklanır. UnrealizedProfitContractPoints yönlü puan farkı ile birim sayısının çarpımıdır. Parasal brüt sonuç yönlü puan farkı × birim sayısı × çarpandır. Kayma etkinse gerçekleşme fiyatına yansır. TradeRecord.NetProfit brüt sonuçtan giriş ve çıkış komisyonunu düşer. [TraderLists](TraderLists.md) brüt ve net bakiyeyi ayrı gösterir.
 
 ## Koşum doğrulaması
 
 Her SingleTrader son barı tamamlayınca Lists.FinalizeLists() ardından [TraderValidator.Validate(this)](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderValidator.cs) çağırır. Kontrol stratejiden ve menü seçiminden bağımsızdır. Yarım kalan koşumlarda son bar işlenmediği için başarı özeti üretilmez.
 
-- Pozisyon değiştiğinde LogPositionChange gerçekleşen emrin sinyal barını ve işlem barını yazar. Kapanan işlemde giriş ve çıkış, süre, en yüksek ve düşük fiyatlar, MFE, MAE ve işlem komisyonları ayrıca gösterilir. Ters işlemde kapanan ve açılan kayıtların kimlikleri ayrıdır.
+- SingleTrader.LogPositionChanges varsayılan olarak kapalıdır. Açılırsa LogPositionChange pozisyon değiştiğinde sinyal barını ve işlem barını yazar. Kapanan işlemde giriş ve çıkış, süre, en yüksek ve düşük fiyatlar, MFE, MAE ve işlem komisyonları ayrıca gösterilir. Ters işlemde kapanan ve açılan kayıtların kimlikleri ayrıdır.
 - CheckBars puan, parasal tutar ve yüzdeleri karşılaştırır. İşlenen aralıkta TradeHistory ve kapanış fiyatlarından pozisyonu, açık ve gerçekleşmiş sonucu, komisyonu, brüt ve net getiriyi, bakiyeyi ve özsermayeyi yeniden hesaplar. Her barın liste değerleriyle karşılaştırır.
 - CheckHistory kapanan işlemlerin brüt kazancını ve komisyonlarını toplar. Açık pozisyonun giriş ücreti toplam komisyona dahildir. İşlem fiyatları kaynak bar, emir zamanı ve kayma ayarlarıyla karşılaştırılır. Ekstremumlar ve MFE/MAE, pozisyonun açık olduğu aralıktan tekrar hesaplanır.
 - Başarılı kontroller [OK], kapanan işlem yoksa kapanış kontrolleri [SKIP] ile loglanır. Her başarısız kontrolün ilk barı, beklenen ve bulunan değerleri [FAIL] ile yazılır. Validate hata durumunda false döndürür. Uyuşmazlık grafik gösterimini engellemez. Kontrol aynı geçmişteki gerçekleşmeleri temel alır. Stratejinin tüm sinyalleri doğru ürettiğini kanıtlamaz.
@@ -104,7 +104,7 @@ Toplam brüt sonuç Position.RealizedProfit ile karşılaştırılabilir. Açık
 
 ## Bar döngüsü
 
-Aktif seri yüklendikten ve trader kayıtları oluşturulduktan sonra [Program.RunTraders](../../codes/AlgoTrade.Console/Program.cs) aşağıdaki sırayla [AlgoTrader](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs) metotlarını çağırır. SingleSymbolMultiPeriod modunda aktif seri DefaultPeriod ile seçilir.
+Aktif seri yüklendikten ve trader kayıtları oluşturulduktan sonra [Program.RunTraders](../../codes/AlgoTrade.Console/Program.cs) aşağıdaki sırayla [AlgoTrader](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs) metotlarını çağırır. SingleSymbolMultiPeriod modunda aktif seri DefaultPeriod ile seçilir. MultiSymbolSinglePeriod için DefaultSymbol ve Period, MultiSymbolMultiPeriod için DefaultSymbol ve DefaultPeriod kullanılır. Menü [5] tüm serileri yükler ve SingleTrader seçilen seriyi işler.
 
 ```csharp
 algoTrader.Configure();
@@ -130,7 +130,7 @@ Aynı yönetici üzerinde ikinci bir eş zamanlı koşum reddedilir. Kayıt değ
 
 ## İşlem parametreleri
 
-AppSettings.TradeParams her koşumun başlangıç ayarlarını tutar. Bölüm yoksa TradeParams sınıfındaki varsayılanlar kullanılır. RunSingleTrader içinde her trader için ayrı kopya oluşturulur. Örneğin yalnızca ilk trader için miktar şöyle değiştirilebilir.
+AppSettings.TradeParams her koşumun başlangıç ayarlarını tutar. AppConfig.json içindeki TradeParamsConfig.Id ile TradeParamsConfig.json dosyasındaki profil seçilir. Params alanına bağlantıdaki Args uygulanır. Aynı anda eski TradeParams bölümü ve yeni bağlantı verilemez. İkisi de yoksa sınıf varsayılanları kullanılır. RunSingleTrader içinde her trader için ayrı kopya oluşturulur. Örneğin yalnızca ilk trader için miktar şöyle değiştirilebilir.
 
 ```csharp
 var tradeParams = algoTrader.Settings.CreateTradeParams(algoTrader.SymbolName);
@@ -142,9 +142,12 @@ trader.SetTradeParams(tradeParams);
 
 Ayarlar yüklenirken ve SetTradeParams çağrılırken doğrulanır. SingleTrader.Reset() parametreleri korur. Sonraki koşumda ayarlardan yeni bir kopya alınır. Configure kaydında miktar ve gerçekleşme zamanı seçimi görünür.
 
-- InitialCapital başlangıç sermayesidir. ContractCount kontrat sayısıdır. Quantity, ContractCount × ContractMultiplier olarak hesaplanır. Üçü de pozitif olmalıdır.
+- SingleTrader.QuantityProfile ve QuantityId seçilen miktar kaydını gösterir. MarketConfig.json içindeki BistHisse profili adet, Viop profili kontrat, Lot profili kesirli lot miktarlarını tutar. Opsiyon türleri kontrat, Varant ve Bist türleri adet kullanır. Endex, Hisse, Metal ve Parite için ayrı Default ve Overrides tanımları vardır. BistEndeks için 1.000 adet ve birim başına 0,10 TL, BistHisse için 1.000 adet ve birim başına 0,01 TL tanımlıdır. Kimlik 0 varsayılan olarak 1.000 adet, 1 kontrat veya 0,01 lot seçer. Miktar profili tanımlıysa ilgili TradeParams miktar alanı profil değerini alır. Miktar profili bulunmayan eski yapı doğrudan miktar alanlarını kullanır.
+- InitialCapital başlangıç sermayesidir. SingleTrader.MarketGroup ve MarketType seçilen piyasa grubunu ve türünü gösterir. Unit işlem birimi, UnitCount emir miktarıdır. Quantity = UnitCount × ContractMultiplier. Sermaye, miktar ve çarpan pozitif olmalıdır.
+- VİOP ve Opsiyon türleri için ContractCount, BIST hisse, endeks, varant, metal ve parite için ShareCount tam sayıdır. FX ve kriptoda LotCount kesirli olabilir. Kontrol etkin birim için yapılır. Lot adımı ve asgari lot kısıtı tanımlanmamıştır.
+- SingleTrader üzerindeki ContractCount, ShareCount ve LotCount alanlarından yalnızca etkin olanı emir miktarını gösterir. Diğer ikisi sıfırdır. TradeParams üç girdiyi de korur. Position açılışta birim ve miktarı kaydeder. TradeRecord kapanıştan sonra bu bilgiyi saklar.
 - EnableLong ve EnableShort yön izinleridir. StopLoss.Enabled ve TakeProfit.Enabled otomatik çıkışları bağımsız yönetir.
-- CommissionMultiplier komisyon katsayısıdır. Slippage değeri Fixed modunda fiyat birimidir, Percentage modunda yüzde olarak okunur.
+- CommissionPerOrder her gerçekleşen işlem bacağında sabit ücrettir. MarketConfig.json içinde Markets altındaki piyasalar CommissionProfile ve CommissionId ile ortak tarifeden bir ücret seçer. AppConfig.json okuma bölümündeki sembole özel CommissionId varsa piyasa varsayılanını değiştirir. CommissionPerShare, CommissionPerContract veya CommissionPerLot tutarı işlem birimiyle eşleşmelidir. Seçilen değer CommissionMultiplier alanına aktarılır. Bist ve Viop ana düğümlerinde kontrat başına komisyon doğrudan CommissionPerContract alanından gelir. Fiyat çarpanı komisyona uygulanmaz. 1.000 adet için tek yönlü komisyonu 1.000’e bölerek CommissionPerShare alanına yazın. Örneğin 100 TL için 0.10 kullanılır. Yeni bir profil eklemek için benzersiz bir Id verip ilgili sembolün CommissionId değerini güncelleyin. CommissionMultiplier birim başına sabit komisyondur. Piyasa profilinde bu iki alandan biri seçilir. MarketConfig.Args ile yöntem değiştirilebilir. Slippage değeri Fixed modunda fiyat birimidir, Percentage modunda yüzde olarak okunur.
 - ExecutionMode için NextBarOpen sonraki barın açılışını, CurrentBarClose mevcut barın kapanışını ifade eder. Varsayılan NextBarOpen değeridir.
 
 ### Otomatik kâr al ve zarar kes
@@ -211,7 +214,11 @@ Bu örnek manuel kurulum içindir. Program varsayılan olarak JSON ayarlarını 
 
 ### Sözleşme çarpanı
 
-CreateTradeParams sembolün CSV üst bilgisindeki GrafikSembol değerini AppSettings.ContractMultipliers içinde arar. Eşleşme yoksa TradeParams.ContractMultiplier kullanılır. Varsayılan değer 1 olur. VİOP endeks örneğinde VIP'VIP-X030-T için 10 girilmiştir. Bu değer veri döneminin tamamında sabittir. LotCount, ShareCount ve PyramidingEnabled ilerideki işlem kuralları için saklanır. Şu an işlem boyutunu ContractCount belirler.
+Fx ve Crypto için LotCount varsayılanı 0,01, ContractMultiplier 1 ve CommissionPerLot 0 olarak ayarlanmıştır. Miktar lot ile çarpanın çarpımıdır. Komisyon lot sayısı üzerinden hesaplanır. Bu gruplarda para birimi belirtilmemiştir.
+
+Bist, Viop, Fx, Crypto, Opsiyon ve Varant ana düğümlerinde önce Default, ardından eşleşen Overrides grubu, son olarak MarketConfig.Args içindeki doğrudan değerler uygulanır. ViopHisse içinde VIP-ASELS, VIP-GARAN ve VIP-AKBNK için 5 kontrat ve kontrat başına 30 TL, VIP-THYAO ve VIP-PGSUS için 10 kontrat ve kontrat başına 40 TL uygulanır. İki grup da 100 çarpanını Default üzerinden alır. ViopHisse ve ViopEndex tam sembol adıyla eşleşir. CSV üst bilgisindeki VIP' bölümünden sonraki VIP- öneki ve seri ekleri korunur. ViopMetal ve ViopParite dayanak ile eşleşir. Bu gruplarda F_ ile başlayan sözleşmelerde sondaki dört vade rakamı atılır. Her sembolün işlem ayarları bağımsız kopyalanır.
+
+CreateTradeParams, CSV üst bilgisindeki GrafikSembol ile seçilen piyasa profilini bulur. Ortak TradeParams değerlerinin kopyasına piyasa ayarları uygulanır. MarketConfig.Args.ContractMultiplier varsa önceliklidir. Aksi halde profilin ContractMultipliers tablosunda sembol aranır. Eşleşme yoksa piyasanın ContractMultiplier değeri, o da yoksa TradeParams.ContractMultiplier kullanılır. Varsayılan değer 1 olur. VİOP endeks örneğinde VIP'VIP-X030-T için 10 girilmiştir. Bu değer veri döneminin tamamında sabittir. PyramidingEnabled ilerideki işlem kuralları için saklanır.
 
 ### Kayma
 
@@ -230,7 +237,7 @@ SingleTrader.Run(i, isFirstBar, isLastBar) önce bekleyen sinyali açılış fiy
 - Aynı yön tekrarlandığında miktar değişmez. Flat açık pozisyonu kapatır. TakeProfit ve StopLoss kendi metotlarından Flat metoduna kapanış nedenini iletir. TradeRecord.ExitSignal bu nedeni saklar. None ve Skip işlem üretmez.
 - Reset, Init ve Terminate bekleyen sinyali temizler. Terminate açık pozisyonu zorla kapatmaz.
 
-Pozisyon değişimlerinde sinyal ve işlem barları, gerçekleşme fiyatı, miktar, çarpan, komisyon, brüt ve net sonuçlar loglanır. Başlangıç sermayesi yeterlilik kontrolü henüz uygulanmaz.
+Pozisyon değişimlerinin ayrıntılı logları kapalıyken de işlem geçmişi ve koşum sonu özeti korunur. Başlangıç sermayesi yeterlilik kontrolü henüz uygulanmaz.
 
 ## Strateji ve SingleTrader bağlantısı
 
@@ -272,10 +279,10 @@ public override bool ShouldCloseSession(DateTime barOpen, DateTime barClose)
 
 ## Stratejilerin yaşam döngüsü
 
-1. AppSettings.StrategyFile alanı AppConfig.json konumuna göre çözülür. Mutlak yol da kullanılabilir. Alan yoksa eski veri denemeleri için EmptyStrategy her barda None döndürür. Geçersiz dosya veya derleme hatası koşumu durdurur.
+1. Strateji profili etkin sembole göre seçilir. CSX yolu StrategyConfig.json konumuna göre çözülür. StrategyManager her örneğe o koşumun birleştirilmiş Args değerlerini aktarır. Eski tek dosyalı yapıda AppSettings.StrategyFile yolu AppConfig.json konumuna göre çözülür. Mutlak yol da kullanılabilir. Alan yoksa eski veri denemeleri için EmptyStrategy her barda None döndürür. Geçersiz dosya veya derleme hatası koşumu durdurur.
 2. AlgoTrader.Configure içinde StrategyManager.Load kaynak dosyayı kontrol eder. Yol ve içerik değişmediğinde aynı derlenmiş kod kullanılır. CSX, Roslyn ile uygulama sürecinde çalışır. Yalnızca güvenilen scriptleri seç.
 3. RunSingleTrader içindeki döngü, gelen üretim fonksiyonunu her trader için ayrı çağırır ve dönen IStrategy nesnesini Init öncesi Strategy özelliğine atar. Trader sınıfları StrategyManager referansı taşımaz. Script her çağrıda yeni nesne döndürmeli ve değişebilir static alan kullanmamalıdır. Terminate sonrasında strateji referansı bırakılır.
-4. SingleTrader.Reset() sayaçları sıfırlar ve Strategy.Reset() çağırır. SimpleStrategy.Reset() ve Terminate() iki EMA dizisinin referanslarını bırakır. SingleTrader.Init() sırasında Strategy.Init(Data.Bars) kapanışları geçici bir diziye alır ve IndicatorManager.MA.EMA ile EMA(20) ve EMA(50) serilerini birer kez hesaplar. Her strateji kendi iki sonuç dizisini saklar. SingleTrader.Run(i, isFirstBar, isLastBar) aynı indeksle Strategy.Run(i, isFirstBar, isLastBar) çağırır. Yalnızca i-1 ve i indeksleri karşılaştırılır. Önceki ve güncel değerler hazır olduğunda hızlı EMA yavaş EMA değerini yukarı keserse Buy, aşağı keserse Sell, diğer durumlarda None döner. EMA değerleri 51. barda karşılaştırılabilir. SimpleStrategy.Run içindeki firstSignalBarIndex değeri 565800 olarak ayarlanmıştır. Bu indeksten önce None döner. Bu indeksten itibaren yalnızca yeni kesişimler değerlendirilir. Reset her iki ortalamayı sıfırlar. SingleTrader LastSignal ve GetSignalCount ile sonucu sunar. TradeSignals değerleri None (0), Buy (1), Sell (2), Flat (3), TakeProfit (4), StopLoss (5) ve Skip (6) olarak tanımlıdır. SimpleStrategy ortak LogManager ile Reset, Init ve Terminate çağrılarını kaydeder. İlk ve son bar bayrakları seçilen koşum aralığına aittir. Kesişim için önceki barın varlığı ayrıca i > 0 ile kontrol edilir. Bar log satırı yorumdadır. Her koşumda sayaçlar sıfırlanır. Bar listesi ortak ve salt okunurdur. Gelecekteki barlara erişmemek stratejinin sorumluluğundadır.
+4. SingleTrader.Reset() sayaçları sıfırlar ve Strategy.Reset() çağırır. SimpleStrategy.Reset() ve Terminate() iki EMA dizisinin referanslarını bırakır. SingleTrader.Init() sırasında Strategy.Init(Data.Bars) kapanışları geçici bir diziye alır ve IndicatorManager.MA.EMA ile FastEmaPeriod ve SlowEmaPeriod ile seçilen EMA serilerini birer kez hesaplar. Her strateji kendi iki sonuç dizisini saklar. SingleTrader.Run(i, isFirstBar, isLastBar) aynı indeksle Strategy.Run(i, isFirstBar, isLastBar) çağırır. Yalnızca i-1 ve i indeksleri karşılaştırılır. Önceki ve güncel değerler hazır olduğunda hızlı EMA yavaş EMA değerini yukarı keserse Buy, aşağı keserse Sell, diğer durumlarda None döner. Mevcut 20 ve 50 periyotlarında EMA değerleri 51. barda karşılaştırılabilir. StrategyConfig.json içindeki FirstSignalBarIndex ve betiğin varsayılanı 0 değerindedir. EMA değerleri hazır olduğunda ilk kesişimden itibaren sinyal üretilebilir. Daha büyük bir indeks seçilirse o indeksten önce None döner. Reset her iki ortalamayı sıfırlar. SingleTrader LastSignal ve GetSignalCount ile sonucu sunar. TradeSignals değerleri None (0), Buy (1), Sell (2), Flat (3), TakeProfit (4), StopLoss (5) ve Skip (6) olarak tanımlıdır. SimpleStrategy ortak LogManager ile Reset, Init ve Terminate çağrılarını kaydeder. İlk ve son bar bayrakları seçilen koşum aralığına aittir. Kesişim için önceki barın varlığı ayrıca i > 0 ile kontrol edilir. Bar log satırı yorumdadır. Her koşumda sayaçlar sıfırlanır. Bar listesi ortak ve salt okunurdur. Gelecekteki barlara erişmemek stratejinin sorumluluğundadır.
 5. Menüde 5 ile oku ve çalıştır. 2 ile mevcut veriyi kullanarak tekrarla. Automatic modu veri ve grafik akışını korur. MultipleTrader strateji örneğini alır, çocuk kararlarını henüz birleştirmez. Gerçek emir iletimi uygulanmadı.
 
 ## Koşumu logdan takip etme

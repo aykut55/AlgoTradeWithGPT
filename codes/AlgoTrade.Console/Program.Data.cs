@@ -50,6 +50,7 @@ internal static partial class Program
     {
         try
         {
+            ConfigLog.Write(algoTrader.Settings);
             //Aykut Boorkmark 039 - Okuyucuya ayarları ve üç callback metodunu ver.
             var stockDataReader = algoTrader.ReadData(settings, OnReadMetaData, OnProgress, OnReadData);
             if (stockDataReader == null || !stockDataReader.IsDataReady)
@@ -103,6 +104,7 @@ internal static partial class Program
         var periods = settings.Periods;
 
         var files = algoTrader.ScanFiles(symbols, periods, skipMissing: true);
+        ConfigLog.Write(algoTrader.Settings);
         int expected = symbols.Count * periods.Count;
         int loaded = 0;
 

@@ -1,4 +1,5 @@
-﻿using AlgoTrade.Core.Trading.Traders;
+﻿using System.Text.Json;
+using AlgoTrade.Core.Trading.Traders;
 using AlgoTrade.Core.Data;
 
 namespace AlgoTrade.Core.Configuration;
@@ -14,13 +15,33 @@ public sealed record AppSettings(
     int SingleTraderCount = 1,
     string StrategyFile = "")
 {
+    public IReadOnlyDictionary<string, JsonElement> ConfigLinks { get; init; } = new Dictionary<string, JsonElement>();
+    public string OverrideGroup { get; init; } = "";
+    public string MarketId { get; init; } = "";
+    public string StrategyId { get; init; } = "";
+    public string ChartId { get; init; } = "";
+    public JsonElement StrategyArgs { get; init; }
+    internal IReadOnlyDictionary<string, AppSettings> Profiles { get; init; } = new Dictionary<string, AppSettings>();
+
+    internal static string SymbolKey(string symbol) => symbol[(symbol.LastIndexOf('\'') + 1)..].Trim();
+
+    public AppSettings ForSymbol(string symbol)
+    {
+        var result = this;
+        if (Profiles.Count > 0 && !Profiles.TryGetValue(SymbolKey(symbol), out result))
+            throw new InvalidDataException($"No configuration for symbol '{symbol}'. Check AppConfig.ReadData and MarketId.");
+        return ReferenceEquals(result, this) ? this : result with { Profiles = Profiles };
+    }
+
     public TradeParams TradeParams { get; init; } = new();
     public IReadOnlyDictionary<string, double> ContractMultipliers { get; init; } = new Dictionary<string, double>();
 
     public TradeParams CreateTradeParams(string symbol)
     {
-        var parameters = TradeParams.Copy();
-        if (ContractMultipliers.TryGetValue(symbol, out double multiplier))
+        var profile = ForSymbol(symbol);
+        var parameters = profile.TradeParams.Copy();
+        if (profile.ContractMultipliers.TryGetValue(symbol, out double multiplier) ||
+            profile.ContractMultipliers.TryGetValue(SymbolKey(symbol), out multiplier))
             parameters.ContractMultiplier = multiplier;
 
         return parameters;

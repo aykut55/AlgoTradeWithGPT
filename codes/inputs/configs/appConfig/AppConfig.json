@@ -1,188 +1,87 @@
 {
-  "AppSettings": 
-  {
-    "DataDirectories": 
-    {
+  "AppSettings": {
+    "DataDirectories": {
       "CsvFilesDir": "C:\\data\\csvFiles",
       "TxtFilesDir": "C:\\data\\txtFiles",
       "ConfigDir": "C:\\data\\config"
     },
 
-    "ReadData": 
-    {
+    "ReadData": {
       "ReadMode": "SingleSymbolSinglePeriod",
-      "Comment1": "ReadMode: SingleData | SingleSymbolSinglePeriod | SingleSymbolMultiPeriod | MultiSymbolSinglePeriod | MultiSymbolMultiPeriod",
-      "Comment2": "Periyot kodları (dakika): 01, 05, 10, 15, 20, 30, 60 (1 saat), 120 (2 saat), 240 (4 saat). G = günlük, H = haftalık, A = aylık.",
-      "Comment3": "SingleSymbolSinglePeriod için tek değer girin. Örnek: \"Period\": \"05\"",
-      "Comment4": "ReadMultipleData için liste girin. Örnek: \"Periods\": [\"01\", \"05\", \"10\", \"15\", \"20\", \"30\", \"60\", \"120\", \"240\", \"G\", \"H\", \"A\"]. MultiSymbolSinglePeriod için listede tek değer olmalı.",
-      "Comment5": "SingleSymbolMultiPeriod için DefaultPeriod, Periods listesinden seçilir. Örnek: \"DefaultPeriod\": \"05\". Belirtilmezse ilk periyot kullanılır.",
 
-      "ReadSingleData":
-      {
-        "SingleData":
-        {
-          "StockDataFile": "C:\\data\\csvFiles\\VIP\\01\\VIP-X030-T.csv",
-          "FilterMode": "All",
-          "N1": 100000,
-          "N2": 100000,
-          "Dt1": "2020.01.01 00:00:00",
-          "Dt2": "2025.12.31 23:59:59",
+      "DefaultFilter": {
+        "FilterMode": "All",
+        "N1": 100000,
+        "N2": 100000,
+        "Dt1": "2020.01.01 00:00:00",
+        "Dt2": "2025.12.31 23:59:59"
+      },
 
-          "Comment1": "FilterMode: All | LastN | FirstN | IndexRange | AfterDateTime | BeforeDateTime | DateTimeRange",
-          "Comment2": "N1: LastN ve FirstN için bar sayısı, IndexRange için sıfır tabanlı başlangıç indeksi.",
-          "Comment3": "N2: IndexRange için bitiş indeksi (dahil).",
-          "Comment4": "Tarih biçimi: yyyy.MM.dd HH:mm:ss",
-          "Comment5": "Dt1: AfterDateTime ve DateTimeRange için başlangıç tarihi.",
-          "Comment6": "Dt2: BeforeDateTime ve DateTimeRange için bitiş tarihi."
+      "ReadSingleData": {
+        "SingleData": {
+          "StockDataFile": "C:\\data\\csvFiles\\VIP\\01\\VIP-X030-T.csv"
         },
-
-        "SingleSymbolSinglePeriod":
-        {
+        "SingleSymbolSinglePeriod": {
           "Symbol": "VIP-X030-T",
-          "Period": "05",
-          "FilterMode": "All",
-          "N1": 100000,
-          "N2": 100000,
-          "Dt1": "2020.01.01 00:00:00",
-          "Dt2": "2025.12.31 23:59:59",
-
-          "Comment1": "FilterMode: All | LastN | FirstN | IndexRange | AfterDateTime | BeforeDateTime | DateTimeRange",
-          "Comment2": "N1: LastN ve FirstN için bar sayısı, IndexRange için sıfır tabanlı başlangıç indeksi.",
-          "Comment3": "N2: IndexRange için bitiş indeksi (dahil).",
-          "Comment4": "Tarih biçimi: yyyy.MM.dd HH:mm:ss",
-          "Comment5": "Dt1: AfterDateTime ve DateTimeRange için başlangıç tarihi.",
-          "Comment6": "Dt2: BeforeDateTime ve DateTimeRange için bitiş tarihi."
+          "Period": "05"
         }
       },
 
-      "ReadMultipleData": 
-      {
-        "SingleSymbolMultiPeriod":
-        {
+      "ReadMultipleData": {
+        "SingleSymbolMultiPeriod": {
           "Symbol": ["VIP-X030-T"],
           "Periods": ["01", "05", "10", "15", "20", "30", "60", "120", "240", "G", "H", "A"],
-          "DefaultPeriod": "01",
-          "FilterMode": "All",
-          "N1": 100000,
-          "N2": 100000,
-          "Dt1": "2020.01.01 00:00:00",
-          "Dt2": "2025.12.31 23:59:59",
-
-          "Comment1": "FilterMode: All | LastN | FirstN | IndexRange | AfterDateTime | BeforeDateTime | DateTimeRange",
-          "Comment2": "N1: LastN ve FirstN için bar sayısı, IndexRange için sıfır tabanlı başlangıç indeksi.",
-          "Comment3": "N2: IndexRange için bitiş indeksi (dahil).",
-          "Comment4": "Tarih biçimi: yyyy.MM.dd HH:mm:ss",
-          "Comment5": "Dt1: AfterDateTime ve DateTimeRange için başlangıç tarihi.",
-          "Comment6": "Dt2: BeforeDateTime ve DateTimeRange için bitiş tarihi."
+          "DefaultPeriod": "01"
         },
-
-        "MultiSymbolSinglePeriod":
-        {
-          "Symbols": ["VIP-X030-T", "THYAO", "GARAN"],
-          "Periods": ["05"],
-          "FilterMode": "All",
-          "N1": 100000,
-          "N2": 100000,
-          "Dt1": "2020.01.01 00:00:00",
-          "Dt2": "2025.12.31 23:59:59",
-
-          "Comment1": "FilterMode: All | LastN | FirstN | IndexRange | AfterDateTime | BeforeDateTime | DateTimeRange",
-          "Comment2": "N1: LastN ve FirstN için bar sayısı, IndexRange için sıfır tabanlı başlangıç indeksi.",
-          "Comment3": "N2: IndexRange için bitiş indeksi (dahil).",
-          "Comment4": "Tarih biçimi: yyyy.MM.dd HH:mm:ss",
-          "Comment5": "Dt1: AfterDateTime ve DateTimeRange için başlangıç tarihi.",
-          "Comment6": "Dt2: BeforeDateTime ve DateTimeRange için bitiş tarihi."
+        "MultiSymbolSinglePeriod": {
+          "Symbols": [
+            { "Symbol": "VIP-X030-T" },
+            { "Symbol": "THYAO" },
+            { "Symbol": "GARAN" }
+          ],
+          "Period": "05",
+          "DefaultSymbol": "VIP-X030-T"
         },
-
-        "MultiSymbolMultiPeriod":
-        {
-          "Symbols": ["VIP-X030-T", "THYAO", "GARAN"],
+        "MultiSymbolMultiPeriod": {
+          "Symbols": [
+            { "Symbol": "VIP-X030-T" },
+            { "Symbol": "THYAO" },
+            { "Symbol": "GARAN" }
+          ],
           "Periods": ["01", "05", "10", "15", "20", "30", "60", "120", "240", "G", "H", "A"],
-          "FilterMode": "All",
-          "N1": 100000,
-          "N2": 100000,
-          "Dt1": "2020.01.01 00:00:00",
-          "Dt2": "2025.12.31 23:59:59",
-
-          "Comment1": "FilterMode: All | LastN | FirstN | IndexRange | AfterDateTime | BeforeDateTime | DateTimeRange",
-          "Comment2": "N1: LastN ve FirstN için bar sayısı, IndexRange için sıfır tabanlı başlangıç indeksi.",
-          "Comment3": "N2: IndexRange için bitiş indeksi (dahil).",
-          "Comment4": "Tarih biçimi: yyyy.MM.dd HH:mm:ss",
-          "Comment5": "Dt1: AfterDateTime ve DateTimeRange için başlangıç tarihi.",
-          "Comment6": "Dt2: BeforeDateTime ve DateTimeRange için bitiş tarihi."
+          "DefaultSymbol": "VIP-X030-T",
+          "DefaultPeriod": "05"
         }
       }
     },
 
     "RunMode": "Interactive",
-    "RunModeComment1": "RunMode: Interactive | Automatic. Interactive menüyü gösterir. Automatic menüyü atlayıp bir kez çalışır. Her iki modda da grafiği ChartSettings.Enabled belirler.",
     "MenuTimeoutSeconds": 5,
     "SingleTraderCount": 1,
-    "StrategyFile": "../../scripts/strategies/SimpleStrategy.csx",
 
-    "TradeParams":
-    {
-      "MarketType": "ViopEndex",
-      "InitialCapital": 100000.0,
-      "ContractCount": 1,
-      "LotCount": 0.01,
-      "ShareCount": 1000.0,
-      "CommissionMultiplier": 20.0,
-      "SlippageEnabled": false,
-      "SlippageMode": "HighLow",
-      "Slippage": 0.5,
-      "PyramidingEnabled": false,
-      "EnableLong": true,
-      "EnableShort": true,
-      "TradeFilter": {
-        "FilterDays": false,
-        "Days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
-        "FilterTime": false,
-        "Start": "09:30:00",
-        "End": "18:00:00",
-        "IncludeStart": true,
-        "IncludeEnd": false,
-        "CloseAtSessionEnd": false,
-        "SessionEnd": "18:00:00"
-      },
-      "StopLoss": { "Enabled": true, "Mode": "Percent", "Basis": "Gross", "Value": 2.0 },
-      "TakeProfit": { "Enabled": true, "Mode": "Percent", "Basis": "Gross", "Value": 5.0 },
-      "TrailingStop": { "Enabled": false, "Mode": "Amount", "Basis": "Net", "Activation": 2000.0, "Distance": 500.0 },
-      "SteppedExit": { "Enabled": false, "Mode": "Percent", "Basis": "Gross", "Start": 2.0, "Step": 1.0, "End": 10.0 },
-      "ExitTrigger": "Close",
-      "ExecutionMode": "CurrentBarClose",
-
-      "Comment1": "ExecutionMode: CurrentBarClose sinyali aynı barın kapanış fiyatından, NextBarOpen bir sonraki barın açılış fiyatından uygular.",
-      "Comment2": "StopLoss ve TakeProfit: Mode=Percent | Points | Amount | Price, Basis=Gross | Net (Price yalnız Gross). Value pozitif, Percent için 2 = %2. ExitTrigger=Close | HighLow.",
-      "Comment3": "CommissionMultiplier komisyon katsayısıdır. Sözleşme çarpanı ContractMultipliers altında sembole göre tanımlanır.",
-      "Comment4": "SlippageMode: None | Fixed | Percentage | HighLow. SlippageEnabled false ise kayma uygulanmaz.",
-      "Comment5": "HighLow alışta High, satışta Low kullanır. NextBarOpen ile sonraki barın tamamlanmış verisine dayalı bir simülasyondur.",
-      "Comment6": "Slippage, Fixed için fiyat farkı, Percentage için yüzde değeridir. HighLow bu sayıyı kullanmaz.",
-      "Comment7": "TrailingStop ve SteppedExit: Percent | Points | Amount, Gross | Net. Activation=0 girişte başlatır. Distance zirveden geri çekilme mesafesidir. Start, Step, End ilk seviye, adım ve üst sınırdır."
+    "StrategyConfig": {
+      "File": "StrategyConfig.json",
+      "Id": "SimpleStrategy",
+      "Args": {}
     },
 
-    "ContractMultipliers":
-    {
-      "VIP'VIP-X030-T": 10.0
+    "TradeParamsConfig": {
+      "File": "TradeParamsConfig.json",
+      "Id": 0,
+      "Args": {}
     },
 
-    "ChartSettings":
-    {
+    "MarketConfig": {
+      "File": "MarketConfig.json",
+      "Id": "Auto",
+      "Args": {}
+    },
+
+    "ChartConfig": {
       "Enabled": 1,
-      "Provider": "LightweightCharts",
-
-      "Charts":
-      {
-        "LightweightCharts":
-        {
-          "OpenBrowser": 1,
-          "ShowWatermark": 0
-        },
-
-        "DearImGuiBundleDataPlotter": {},
-
-        "DearPyGuiDataPlotter": {}
-      }
+      "File": "ChartConfig.json",
+      "Id": "LightweightCharts",
+      "Args": {}
     }
   }
 }

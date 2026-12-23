@@ -81,7 +81,7 @@ public sealed class TraderManager : IDisposable
                     trader.SetStrategy(createStrategy());
                 }
 
-                _logger.WriteLine($"[TraderManager] Configure | Trader=#{trader.Id} | Strategy={trader.Strategy.GetType().Name} | Bars={trader.Data.Bars.Count} | Market={trader.TradeParams.MarketType} | Contracts={trader.TradeParams.ContractCount} | Multiplier={trader.TradeParams.ContractMultiplier} | Quantity={trader.TradeParams.Quantity} | ExecutionMode={trader.TradeParams.ExecutionMode}");
+                _logger.WriteLine($"[TraderManager] Configure | Trader=#{trader.Id} | Strategy={trader.Strategy.GetType().Name} | Bars={trader.Data.Bars.Count} | Group={trader.TradeParams.MarketGroup} | Market={trader.TradeParams.MarketType} | Unit={trader.TradeParams.Unit} | UnitCount={trader.TradeParams.UnitCount} | Multiplier={trader.TradeParams.ContractMultiplier} | Quantity={trader.TradeParams.Quantity} | ExecutionMode={trader.TradeParams.ExecutionMode}");
             }
         }
         catch

@@ -14,17 +14,44 @@ public enum SlippageMode
     HighLow = 3
 }
 
+public enum TradeUnit { Contract, Share, Lot }
+
 public sealed class TradeParams
 {
+    public string MarketGroup { get; set; } = "";
     public string MarketType { get; set; } = "Default";
+    public string Currency { get; set; } = "";
     public double InitialCapital { get; set; } = 100000;
+    public string QuantityProfile { get; internal set; } = "";
+    public int? QuantityId { get; internal set; }
     public double ContractCount { get; set; } = 1;
     public double ContractMultiplier { get; set; } = 1;
     public double LotCount { get; set; } = 0.01;
     public double ShareCount { get; set; } = 1000;
     public double CommissionMultiplier { get; set; }
+    public string CommissionProfile { get; internal set; } = "";
+    public int? CommissionId { get; internal set; }
+    public double? CommissionPerOrder { get; set; }
+    public double CalculateCommission(double units) => CommissionPerOrder ?? units * CommissionMultiplier;
     public bool PyramidingEnabled { get; set; }
-    public double Quantity => ContractCount * ContractMultiplier;
+    public TradeUnit Unit => (MarketType ?? "").Trim().ToUpperInvariant() switch
+    {
+        "BIST" or "BISTSTOCK" or "BISTHISSE" or "BISTENDEX" or "BISTENDEKS" or
+            "BISTMETAL" or "BISTPARITE" or "VARANTENDEX" or "VARANTHISSE" or "VARANTMETAL" or "VARANTPARITE" => TradeUnit.Share,
+        "FX" or "FOREX" or "FXENDEX" or "FXHISSE" or "FXPARITE" or
+            "FXMETAL" or "FXCRYPTO" or "CRYPTO" => TradeUnit.Lot,
+        "DEFAULT" or "OPSIYONENDEX" or "OPSIYONHISSE" or "OPSIYONMETAL" or "OPSIYONPARITE" or "VIOP" or "VIOPENDEX" or
+            "VIOPHISSE" or "VIOPMETAL" or "VIOPPARITE" => TradeUnit.Contract,
+        _ => throw new InvalidDataException($"Unknown MarketType '{MarketType}'.")
+    };
+
+    public double UnitCount => Unit switch
+    {
+        TradeUnit.Share => ShareCount,
+        TradeUnit.Lot => LotCount,
+        _ => ContractCount
+    };
+    public double Quantity => UnitCount * ContractMultiplier;
 
     public bool EnableLong { get; set; } = true;
     public bool EnableShort { get; set; } = true;
@@ -65,13 +92,20 @@ public sealed class TradeParams
     {
         ArgumentNullException.ThrowIfNull(source);
 
+        MarketGroup = source.MarketGroup;
         MarketType = source.MarketType;
+        Currency = source.Currency;
         InitialCapital = source.InitialCapital;
+        QuantityProfile = source.QuantityProfile;
+        QuantityId = source.QuantityId;
         ContractCount = source.ContractCount;
         ContractMultiplier = source.ContractMultiplier;
         LotCount = source.LotCount;
         ShareCount = source.ShareCount;
         CommissionMultiplier = source.CommissionMultiplier;
+        CommissionProfile = source.CommissionProfile;
+        CommissionId = source.CommissionId;
+        CommissionPerOrder = source.CommissionPerOrder;
         PyramidingEnabled = source.PyramidingEnabled;
 
         EnableLong = source.EnableLong;
@@ -99,7 +133,10 @@ public sealed class TradeParams
 
     public TradeParams SetContractParamsViopEndex(double contractCount = 1, double contractMultiplier = 10)
     {
+        MarketGroup = "Viop";
         MarketType = "ViopEndex";
+        QuantityProfile = "";
+        QuantityId = null;
         ContractCount = contractCount;
         ContractMultiplier = contractMultiplier;
         return this;
@@ -107,6 +144,9 @@ public sealed class TradeParams
 
     public TradeParams SetCommissionParams(double commissionMultiplier = 20)
     {
+        CommissionProfile = "";
+        CommissionId = null;
+        CommissionPerOrder = null;
         CommissionMultiplier = commissionMultiplier;
         return this;
     }
@@ -124,14 +164,27 @@ public sealed class TradeParams
         return new TradeParams().ApplyFrom(this);
     }
 
+    internal void ValidateSize()
+    {
+        double count = UnitCount;
+        string field = Unit + "Count";
+        if (!double.IsFinite(count) || count <= 0)
+            throw new InvalidDataException($"TradeParams.{field} must be positive for {MarketType}.");
+        if (Unit != TradeUnit.Lot && count != Math.Truncate(count))
+            throw new InvalidDataException($"TradeParams.{field} must be a whole number for {MarketType}.");
+    }
+
     public void Validate()
     {
         if (!double.IsFinite(InitialCapital) || InitialCapital <= 0)
             throw new InvalidDataException("TradeParams.InitialCapital must be positive.");
-        if (!double.IsFinite(ContractCount) || ContractCount <= 0)
-            throw new InvalidDataException("TradeParams.ContractCount must be positive.");
+        if (string.IsNullOrWhiteSpace(MarketType))
+            throw new InvalidDataException("TradeParams.MarketType is required.");
+        ValidateSize();
         if (!double.IsFinite(ContractMultiplier) || ContractMultiplier <= 0)
             throw new InvalidDataException("TradeParams.ContractMultiplier must be positive.");
+        if (CommissionPerOrder is double fee && (!double.IsFinite(fee) || fee < 0))
+            throw new InvalidDataException("TradeParams.CommissionPerOrder must be finite and non-negative.");
         if (!double.IsFinite(CommissionMultiplier) || CommissionMultiplier < 0)
             throw new InvalidDataException("TradeParams.CommissionMultiplier cannot be negative.");
         if (!double.IsFinite(Quantity) || Quantity <= 0)

@@ -175,8 +175,9 @@ public sealed class TraderValidator
         var lists = _trader.Lists;
         int entry = trade.EntryBarIndex;
         int end = trade.IsOpen ? lists.LastBarIndex : trade.ExitBarIndex;
-        double fee = trade.ContractCount * _trader.TradeParams.CommissionMultiplier;
-        Check(entry, "ContractCount", _trader.TradeParams.ContractCount, trade.ContractCount);
+        double fee = _trader.TradeParams.CommissionPerOrder ?? trade.UnitCount * _trader.TradeParams.CommissionMultiplier;
+        Check(entry, "Unit", (int)_trader.Unit, (int)trade.Unit);
+        Check(entry, "UnitCount", _trader.UnitCount, trade.UnitCount);
         Check(entry, "ContractMultiplier", _trader.TradeParams.ContractMultiplier, trade.ContractMultiplier);
         Check(entry, "EntryPrice", ExpectedPrice(entry, trade.Direction == PositionType.Long), trade.EntryPrice);
         if (trade.ExitBarIndex != entry)

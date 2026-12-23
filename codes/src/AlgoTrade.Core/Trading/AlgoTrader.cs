@@ -85,9 +85,17 @@ public partial class AlgoTrader : IDisposable
         try
         {
             _logger.WriteLine($"[AlgoTrader] Configure | Symbol={SymbolName} | Period={SymbolPeriod} | Bars={data.Bars.Count}");
-            string scriptPath = _appConfig == null ? "" : Settings.StrategyFile;
+            string scriptPath = "";
+            System.Text.Json.JsonElement args = default;
+            if (_appConfig != null)
+            {
+                var profile = Settings.ForSymbol(SymbolName);
+                scriptPath = profile.StrategyFile;
+                args = profile.StrategyArgs;
+                _logger.WriteLine($"[Profiles] Symbol={SymbolName} | Market={profile.MarketId} | Strategy={profile.StrategyId} | Chart={profile.ChartId}");
+            }
             //Aykut Boorkmark 080 - Seçili script için strateji üretim fonksiyonunu al.
-            var createStrategy = StrategyManager.Load(scriptPath);
+            var createStrategy = StrategyManager.Load(scriptPath, args);
             //Aykut Boorkmark 085 - Veriyi ve strateji üretim fonksiyonunu aktar.
             var defaults = _appConfig == null ? new TradeParams() : Settings.CreateTradeParams(SymbolName);
             TraderManager.Configure(data, defaults, createStrategy, configureTraders);

@@ -34,7 +34,8 @@ public sealed partial class TraderLists
         public double Price;
         public double? StopLossLevel;
         public double? TakeProfitLevel;
-        public double ContractCount;
+        public TradeUnit Unit;
+        public double UnitCount;
         public double Quantity;
         public int Buys;
         public int Sells;
@@ -202,7 +203,7 @@ public sealed partial class TraderLists
             state.Flats++;
 
         // Ters yönde işlemde eski miktar kapatılır ve yeni miktar açılır.
-        double volume = state.ContractCount + position.ContractCount;
+        double volume = state.UnitCount + position.UnitCount;
         int legs = previous != PositionType.Flat && position.IsOpen ? 2 : 1;
         state.Legs += legs;
         state.Volume += volume;
@@ -220,7 +221,8 @@ public sealed partial class TraderLists
         state.CommissionPoints += priorPoints;
 
         state.Direction = position.Type;
-        state.ContractCount = position.ContractCount;
+        state.Unit = position.Unit;
+        state.UnitCount = position.UnitCount;
         state.Quantity = position.Quantity;
         state.Price = price;
         state.RealizedContractPoints = position.RealizedProfitContractPoints;

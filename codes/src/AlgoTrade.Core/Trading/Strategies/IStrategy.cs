@@ -14,6 +14,16 @@ public interface IStrategy
 public abstract class StrategyBase : IStrategy
 {
     private Trader _owner = null!;
+    internal System.Text.Json.JsonElement Arguments { get; set; }
+
+    protected T GetArgument<T>(string name, T fallback)
+    {
+        T value = fallback;
+        if (Arguments.ValueKind == System.Text.Json.JsonValueKind.Object && Arguments.TryGetProperty(name, out var arg))
+            value = System.Text.Json.JsonSerializer.Deserialize<T>(arg)
+                ?? throw new InvalidDataException($"Strategy argument '{name}' cannot be null.");
+        return value;
+    }
 
     public SingleTrader Trader => _owner as SingleTrader
         ?? throw new InvalidOperationException("This strategy is not attached to a SingleTrader.");

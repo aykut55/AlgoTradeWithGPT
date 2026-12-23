@@ -6,35 +6,42 @@ public sealed class SimpleStrategy : StrategyBase
     private readonly LogManager _logger = LogManager.GetInstance();
     private double[] _fastEma = Array.Empty<double>();
     private double[] _slowEma = Array.Empty<double>();
+    private int _firstSignalBarIndex;
 
     public override void Reset()
     {
         _fastEma = Array.Empty<double>();
         _slowEma = Array.Empty<double>();
+        _firstSignalBarIndex = 0;
         _logger.WriteLine("SimpleStrategy | Reset");
     }
 
-    //Aykut Boorkmark 093 - Kapanışlardan EMA(20) ve EMA(50) serilerini bir kez hesapla.
+    //Aykut Boorkmark 093 - Kapanışlardan hızlı ve yavaş EMA serilerini bir kez hesapla.
     public override void Init(IReadOnlyList<StockData> bars)
     {
+        int fastPeriod = GetArgument("FastEmaPeriod", 20);
+        int slowPeriod = GetArgument("SlowEmaPeriod", 50);
+        _firstSignalBarIndex = GetArgument("FirstSignalBarIndex", 0);
+        if (fastPeriod <= 0 || slowPeriod <= 0 || _firstSignalBarIndex < 0)
+            throw new ArgumentException("SimpleStrategy requires positive EMA periods and a non-negative FirstSignalBarIndex.");
+
         var closes = new double[bars.Count];
         for (int i = 0; i < bars.Count; i++)
             closes[i] = bars[i].Close;
 
         using var manager = new IndicatorManager();
-        _fastEma = manager.MA.EMA(closes, 20);
-        _slowEma = manager.MA.EMA(closes, 50);
-        _logger.WriteLine($"SimpleStrategy | Init | Trader=#{Trader.Id} | Bars={bars.Count} | Fast=EMA(20) | Slow=EMA(50)");
+        _fastEma = manager.MA.EMA(closes, fastPeriod);
+        _slowEma = manager.MA.EMA(closes, slowPeriod);
+        _logger.WriteLine($"SimpleStrategy | Init | Trader=#{Trader.Id} | Bars={bars.Count} | Fast=EMA({fastPeriod}) | Slow=EMA({slowPeriod}) | FirstSignalBarIndex={_firstSignalBarIndex}");
     }
 
     //Aykut Boorkmark 103 - Önceki ve güncel barda EMA kesişimini kontrol et.
     public override TradeSignals Run(int barIndex, bool isFirstBar, bool isLastBar)
     {
         // Bu indeksten önceki kesişimler sinyal üretmez.
-        const int firstSignalBarIndex = 565800;
         TradeSignals signal = TradeSignals.None;
 
-        if (barIndex >= firstSignalBarIndex && barIndex > 0)
+        if (barIndex >= _firstSignalBarIndex && barIndex > 0)
         {
             double previousFast = _fastEma[barIndex - 1];
             double previousSlow = _slowEma[barIndex - 1];
@@ -49,7 +56,7 @@ public sealed class SimpleStrategy : StrategyBase
 
         if (isFirstBar || isLastBar || signal != TradeSignals.None)
         {
-            //_logger.WriteLine($"SimpleStrategy | Run({barIndex}) | EMA(20)={_fastEma[barIndex]:F4} | EMA(50)={_slowEma[barIndex]:F4} | Signal={signal}");
+            //_logger.WriteLine($"SimpleStrategy | Run({barIndex}) | FastEMA={_fastEma[barIndex]:F4} | SlowEMA={_slowEma[barIndex]:F4} | Signal={signal}");
         }
 
         //Aykut Boorkmark 104 - Sinyali SingleTrader.Run metoduna döndür.

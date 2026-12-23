@@ -17,6 +17,7 @@ public sealed record ReadMultipleDataSettings(
     IReadOnlyList<string> Symbols, IReadOnlyList<string> Periods,
     FilterMode Mode, int N1, int N2, DateTime? Dt1, DateTime? Dt2)
 {
+    public string DefaultSymbol { get; init; } = Symbols.FirstOrDefault() ?? "";
     public string DefaultPeriod { get; init; } = "";
 
     public ReadDataSettings ForFile(string filePath) =>
