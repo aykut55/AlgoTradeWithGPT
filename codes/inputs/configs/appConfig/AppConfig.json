@@ -7,7 +7,7 @@
     },
 
     "ReadData": {
-      "ReadMode": "SingleSymbolMultiPeriod",
+      "ReadMode": "SingleData",
 
       "DefaultFilter": {
         "FilterMode": "All",

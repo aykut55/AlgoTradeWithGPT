@@ -3,6 +3,16 @@
     {
       "Id": 0,
       "Enabled": true,
+      "ChartProfiles": [
+        { "Id": 2, "Name": "Minimal", "Include": [
+          "StatisticsMinimalCsv", "StatisticsMinimalTxt", "MetricsCsv", "MetricsTxt"
+        ] },
+        { "Id": 1, "Name": "Standard", "Include": [
+          "StatisticsCsv", "StatisticsTxt", "PerformansCsv", "PerformansTxt",
+          "TradeHistoryCsv", "TradeHistoryTxt", "MetricsCsv", "MetricsTxt"
+        ] },
+        { "Id": 0, "Name": "Full", "Include": ["*"] }
+      ],
       "SingleTrader": {
         "StatisticsCsv": { "Enabled": true, "FileName": "SingleTraderStatistics.csv" },
         "StatisticsTxt": { "Enabled": true, "FileName": "SingleTraderStatistics.txt" },
@@ -24,7 +34,7 @@
         "ListsMinimalTxt": { "Enabled": true, "FileName": "SingleTraderListsMinimal.txt" },
         "SaveBinary": {
           "Enabled": true,
-          "Directory": "outputs/binaries",
+          "Directory": "outputs/binaries/singleTrader",
           "FileName": "SingleTrader.stb",
           "KeepHistory": true
         },

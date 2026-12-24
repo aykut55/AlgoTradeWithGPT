@@ -45,6 +45,19 @@ button:hover{background:#253957}button.on{background:#1c4156;color:#78e3ff;borde
 #period button:disabled{opacity:.48;cursor:not-allowed;background:transparent}
 @media(max-width:1300px){#period button{padding:7px 3px;font-size:13px}}
 #period{border-left:1px solid #354355;padding-left:14px}
+#reportsMenu{width:292px;overscroll-behavior:contain}
+#reportsMenu label{padding:6px 8px}
+#reportsMenu label:has(:checked){color:#90dcff;background:#203950}
+#reportsMenu hr{border:0;border-top:1px solid #35465e}
+#reportHint{display:block;white-space:normal;padding:6px 8px;color:#aebfd5}
+#reportActions{display:flex;gap:6px;margin:4px 0}
+#reportActions button{flex:1;font-size:12px}
+#reportFiles{max-height:min(30vh,260px);overflow:auto;font-size:12px;overscroll-behavior:contain}
+#reportHint.slow{color:#ffcc80}
+#reportFooter{position:sticky;bottom:-8px;display:flex;gap:6px;background:#142135;padding:6px 0 8px}
+#reportFooter button{flex:1}
+#reportsMenu #applyReports{background:#176a93;color:white}
+#reportsMenu #applyReports:disabled{opacity:.5;cursor:default}
 #executionMenu{width:244px;overscroll-behavior:contain}
 #executionMenu label{padding:6px 8px}
 #executionMenu label:has(:checked){color:#90dcff;background:#203950}

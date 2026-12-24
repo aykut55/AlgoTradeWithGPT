@@ -39,6 +39,8 @@ public sealed record AppSettings(
     public TradeParams CreateTradeParams(string symbol) => ForSymbol(symbol).TradeParams.Copy();
 }
 
+public sealed record ChartReportProfile(int Id, string Name, string[] Files);
+
 public sealed class ReportSettings
 {
     // JSON anahtarları dosya adından bağımsızdır. Değerler yazıcıların biçim kimlikleridir.
@@ -72,10 +74,26 @@ public sealed class ReportSettings
 
     internal IReadOnlyDictionary<string, string> Files { get; }
     public bool HasReports => Files.Count > 0;
+    public IReadOnlyList<ChartReportProfile> ChartProfiles { get; internal init; } = [];
+    public IEnumerable<string> AvailableReports => Files.Keys;
+
+    // İstemci yalnızca etkin biçimleri seçebilir. Dosya adları sunucudan gelir.
+    public ReportSettings SelectChartReports(int id, string[]? custom)
+    {
+        var selected = custom ?? ChartProfiles.FirstOrDefault(p => p.Id == id)?.Files
+            ?? throw new ArgumentException($"Bilinmeyen grafik rapor profili: {id}");
+        var files = new Dictionary<string, string>();
+        foreach (string key in selected)
+        {
+            if (!Files.TryGetValue(key, out var name) || !files.TryAdd(key, name))
+                throw new ArgumentException($"Geçersiz veya tekrarlanan rapor: {key}");
+        }
+        return new ReportSettings(files);
+    }
     public bool SaveBinary { get; init; }
     public bool KeepHistory { get; init; }
     public bool LoadBinary { get; init; }
-    public string BinaryDirectory { get; init; } = "outputs/binaries";
+    public string BinaryDirectory { get; init; } = "outputs/binaries/singleTrader";
     public string BinaryFileName { get; init; } = "SingleTrader.stb";
     public string BinaryInputDirectory { get; init; } = "inputs/binaries";
     public string BinaryFilePath { get; init; } = "";
@@ -156,6 +174,7 @@ public sealed record StrategyExecutionSettings
     public bool ShowPeriodStatus { get; init; } = true;
     public bool SaveBinary { get; init; }
     public bool WriteReports { get; init; }
+    public int ReportProfileId { get; init; }
 }
 
 public sealed record PanStepSettings

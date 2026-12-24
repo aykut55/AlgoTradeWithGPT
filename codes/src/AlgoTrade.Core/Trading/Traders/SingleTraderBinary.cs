@@ -11,6 +11,7 @@ namespace AlgoTrade.Core.Trading.Traders;
 public sealed record SavedRun(LoadedStockData Data, TraderLists Lists, ChartSettings ChartSettings,
     JsonElement Results)
 {
+    public string ArchivePath { get; internal init; } = "";
     internal Dictionary<string, IReadOnlyList<double>> ReportIndicators { get; } = new();
 
     public void WriteReports(string directory, ReportSettings reports)
@@ -65,6 +66,7 @@ public sealed class SingleTraderBinary
     private readonly LoadedStockData data;
     private readonly AppSettings settings;
     private readonly DateTime started;
+    public DateTime StartTime => started;
     private readonly string script;
 
     // Terminate veri bağlantısını bırakmadan önce alınır. Yazma analiz tamamlandıktan sonra yapılır.
@@ -257,7 +259,7 @@ public sealed class SingleTraderBinary
         }
         using var results = Entry("results.json", int.MaxValue).Open();
         var run = new SavedRun(new LoadedStockData(bars, header.Metadata), lists, header.Chart,
-            JsonSerializer.Deserialize<JsonElement>(results, Json));
+            JsonSerializer.Deserialize<JsonElement>(results, Json)) { ArchivePath = filePath };
         var extra = new Dictionary<string, IReadOnlyList<double>>();
         if (header.ExtraIndicators is { Length: > 0 } names)
         {

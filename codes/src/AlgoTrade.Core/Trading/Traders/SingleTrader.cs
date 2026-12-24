@@ -109,6 +109,16 @@ public class SingleTrader : Trader
         };
     }
 
+    // Grafik, işlem motorunu yeniden çalıştırmadan farklı rapor seçimleri yapabilir.
+    public Action<string, ReportSettings> CreateReportWriter(AlgoTrade.Core.Data.LoadedStockData data)
+    {
+        if (!AnalysisCompleted || data.Bars.Count != Lists.DataCount)
+            throw new InvalidOperationException("Tamamlanmış koşum gerekli.");
+        var run = ReportRun.FromTrader(this, data, Reports);
+        return (directory, files) =>
+            new AlgoTrade.Core.Trading.Reports.SingleTraderReport(run with { Reports = files }, directory).Save();
+    }
+
     public void SaveLogs(string outputDirectory) => PrepareLogExport(outputDirectory)();
 
     private void ResetRunState()

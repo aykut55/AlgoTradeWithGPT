@@ -2720,7 +2720,8 @@ function readAnalysis(response,raw,n,{names,plots:definitions=[],plotPanels,stra
  const plots=new Map();
  for(const [id,indices] of plotPanels??[])plots.set(id,indices.map(index=>columns[11+names.length+index]));
  const args=Object.fromEntries(parameters.map(p=>[p.Key,p.Value]));
- return {columns,side,starts,capital,strategyName,canRun,parameters,args,indicators,plotIndicators:indicators,plots};
+ return {columns,side,starts,capital,strategyName,canRun,parameters,args,indicators,plotIndicators:indicators,plots,
+  runId:response.headers.get('X-Run-Id')||''};
 }
 
 const standaloneControls={settings:$('panelParameters'),run:document.createElement('button'),result:document.createElement('span')};
@@ -2799,7 +2800,7 @@ async function rerunStrategy(panel,args=strategyArguments()){
  panel.run.textContent='Çalışıyor…';
  panel.result.textContent='';
  try{
-  const response=await fetch('/rerun?'+new URLSearchParams({symbol:sym,tf}),{
+  const response=await fetch('/rerun?'+new URLSearchParams({symbol:sym,tf,...reportQuery()}),{
    method:'POST',signal,headers:{'Content-Type':'application/json'},
    body:JSON.stringify(args)
   });
@@ -2847,6 +2848,94 @@ async function rerunStrategy(panel,args=strategyArguments()){
 }
 // Grafik oturumuna ait sonuçlar. İlk koşum /bars üzerinden gelir ve bu kuyrukta yeniden üretilmez.
 const executionConfig=chartSettings.StrategyExecution;
+const reportOptions=JSON.parse($('reportOptions').textContent);
+const reportsMenu=$('reportsMenu'),customReports=$('customReports');
+let reportMode=executionConfig.WriteReports?String(executionConfig.ReportProfileId):'off';
+let customFiles=[],reportWriting=false;
+function reportTarget(){
+ const label=$('period').querySelector('[aria-pressed=true]')?.textContent||tf;
+ return sym+' · '+label;
+}
+function reportQuery(){
+ return {reports:reportMode,...(reportMode==='custom'?{files:customFiles.join(',')}:{})};
+}
+if(reportOptions){
+ const {profiles,files}=reportOptions;
+ const inputs=[];
+ const addInput=(parent,type,value,text)=>{
+  const label=document.createElement('label'),input=document.createElement('input');
+  input.type=type;input.value=value;
+  if(type==='radio')input.name='reportMode';
+  label.append(input,document.createTextNode(text));$(parent).append(label);
+  return input;
+ };
+ for(const profile of profiles){
+  const radio=addInput('reportChoices','radio',profile.Id,profile.Name);
+  radio.disabled=!profile.Files.length;
+  if(radio.disabled&&radio.value===reportMode)reportMode='off';
+ }
+ for(const file of files)inputs.push(addInput('reportFiles','checkbox',file,file));
+ customReports.disabled=!files.length;
+ const selected=()=>inputs.filter(input=>input.checked).map(input=>input.value);
+ const draftMode=()=>reportsMenu.querySelector('[name=reportMode]:checked').value;
+ function updateApply(){
+  const mode=draftMode();
+  const chosen=mode==='custom'?selected():profiles.find(p=>String(p.Id)===mode)?.Files??[];
+  const slow=chosen.some(name=>name.startsWith('Lists'));
+  $('customOutput').hidden=mode!=='custom';
+  $('applyReports').disabled=reportWriting||(mode==='custom'&&!chosen.length);
+  $('reportHint').classList.toggle('slow',slow);
+  const action=analysis&&!busy&&chosen.length?chosen.length+' rapor şimdi üretilecek.':'Seçim sonraki hesaplamada geçerli.';
+  $('reportHint').textContent=reportTarget()+' · '+action+(slow?' Bar listelerini yazmak uzun sürebilir.':'');
+ }
+ function refreshReports(){
+  for(const radio of reportsMenu.querySelectorAll('[name=reportMode]'))radio.checked=radio.value===reportMode;
+  const checks=customFiles.length?customFiles:profiles.find(p=>String(p.Id)===reportMode)?.Files??[];
+  for(const input of inputs)input.checked=checks.includes(input.value);
+  updateApply();
+ }
+ reportsMenu.addEventListener('beforetoggle',e=>{if(e.newState==='open')refreshReports()});
+ reportsMenu.onchange=updateApply;
+ for(const id of ['reportAll','reportNone'])$(id).onclick=()=>{
+  for(const input of inputs)input.checked=id==='reportAll';
+  updateApply();
+ };
+ $('cancelReports').onclick=()=>reportsMenu.hidePopover();
+ $('applyReports').onclick=async()=>{
+  reportMode=draftMode();
+  if(reportMode==='custom')customFiles=selected();
+  reportsMenu.hidePopover();
+  if(reportMode==='off'){
+   notifyPeriod('Rapor üretimi kapalı.');return;
+  }
+  if(!analysis||busy){
+   notifyPeriod('Hazır koşum yok. Seçim sonraki hesaplamada geçerli.');return;
+  }
+  const target=reportTarget();
+  const query=new URLSearchParams({symbol:sym,tf,run:analysis.runId,...reportQuery()});
+  reportWriting=true;
+  $('reportsButton').disabled=true;
+  $('reportsButton').textContent='Reports …';
+  clearTimeout(noteTimer);
+  $('executionNote').hidden=false;
+  $('executionNote').textContent=target+' · Raporlar üretiliyor…';
+  let message;
+  try{
+   const response=await fetch('/reports?'+query,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+   if(!response.ok)throw Error(await response.text()||'Rapor üretilemedi.');
+   const result=await response.json();
+   message=target+' · '+result.count+' rapor üretildi ✓';
+  }catch(error){
+   message=target+' · '+error.message;
+  }finally{
+   reportWriting=false;
+   $('reportsButton').disabled=false;
+   $('reportsButton').textContent='Reports ▾';
+   notifyPeriod(message);
+  }
+ };
+ refreshReports();
+}
 const executionMenu=$('executionMenu'),executionButton=$('executionButton'),cacheResults=$('cacheResults');
 const periodResults=new Map(),periodStates=new Map(),periodJobs=new Map();
 let executionMode=executionConfig.Mode,executionQueue=Promise.resolve(),noteTimer;
@@ -2856,6 +2945,7 @@ const periodGroup=(row,period)=>row.indicators[period]??(row.periodStrategy?row.
 const stateLabels={idle:'Hesaplanmadı',queued:'Sırada',running:'Hesaplanıyor',done:'Hazır',failed:'Hesaplama hatası'};
 cacheResults.checked=executionConfig.CacheResults;
 function notifyPeriod(message){
+ if(reportWriting)return;
  clearTimeout(noteTimer);
  const note=$('executionNote');
  note.textContent=message;note.hidden=!message;
@@ -2863,6 +2953,7 @@ function notifyPeriod(message){
 }
 function updateExecution(){
  const row=currentRow();
+ $('reportsButton').hidden=!reportOptions||!(row.periodStrategy||row.indicators[tf]?.canRun);
  executionButton.hidden=!row.periodStrategy;
  if(!row.periodStrategy)return;
  const batch=executionMode==='AllPeriods'||executionMode==='SelectedPeriods';
@@ -2917,7 +3008,7 @@ function queuePeriod(period){
   if(period===tf&&!analysis)displayPeriod(periodResults.get(id));
   return;
  }
- const job=new AbortController();
+ const job=new AbortController(),outputs=reportQuery();
  periodJobs.set(id,job);periodStates.set(id,'queued');updateExecution();
  executionQueue=executionQueue.then(async()=>{
   if(job.signal.aborted)return;
@@ -2927,7 +3018,7 @@ function queuePeriod(period){
    periodStates.set(id,'running');updateExecution();
    notifyPeriod(caption+' · Hesaplanıyor…');
    const started=performance.now();
-   const response=await fetch('/rerun?'+new URLSearchParams({symbol,tf:period,defaults:'1'}),{
+   const response=await fetch('/rerun?'+new URLSearchParams({symbol,tf:period,defaults:'1',...outputs}),{
     method:'POST',signal:job.signal,headers:{'Content-Type':'application/json'},body:'{}'
    });
    if(!response.ok)throw Error(await response.text()||'Koşum başarısız.');

@@ -22,6 +22,18 @@ Değerleri ilk sütundaki yazımla gir. Canlı çoklu periyot grafiğinde strate
 
 ### Grafikten başlatılan yeni koşumların çıktıları
 
+**Reports ▾** menüsü grafik oturumu boyunca geçerlidir. JSON dosyaları değişmez. Grafik koşumlarında STB kaydını `StrategyExecution.SaveBinary` yönetir. Ana rapor profilinde de `SaveBinary.Enabled` açık olmalıdır. Hazır profili veya `Custom` ile tek tek dosyaları seç. **Uygula** seçili sembolün ekrandaki periyodu için raporları hemen üretir. Strateji yeniden çalıştırılmaz. Seçimler sonraki hesaplamalar için de korunur. Kapalı seçiliyse veya henüz sonuç yoksa yeni rapor yazılmaz. **Vazgeç** veya menüyü kapatma eski seçimi korur. Başlamış ve sıraya alınmış işler kendi ayarlarıyla devam eder.
+
+| Seçim | ReportProfileId | Çıktılar |
+|---|---|---|
+| Kapalı | `WriteReports=false` | Rapor yazılmaz. |
+| Minimal | 2 | StatisticsMinimal ve Metrics, CSV ve TXT |
+| Standard | 1 | Statistics, Performans, TradeHistory ve Metrics, CSV ve TXT |
+| Full | 0 | Etkin tüm raporlar, bar listeleri ve paketler dahil |
+| Custom | Oturum içi | Yalnızca işaretlenen dosyalar |
+
+Başlangıçta `SaveBinary=true`, `WriteReports=true` ve `ReportProfileId=1` kullanılır. Standard, milyonlarca bar içerebilen Lists dosyalarını atlar. Daha sonra tam rapor almak için [9f] ile ilgili grafik STB dosyasını seç.
+
 | SaveBinary | WriteReports | Yeni hesaplamada ne üretilir? |
 |---|---|---|
 | `false` | `false` | Yalnızca grafik sonucu |
@@ -29,7 +41,7 @@ Değerleri ilk sütundaki yazımla gir. Canlı çoklu periyot grafiğinde strate
 | `false` | `true` | Etkin raporlar |
 | `true` | `true` | STB arşivi ve etkin raporlar |
 
-Bu iki alan `StrategyExecution` altındadır. [ReportConfig](ReportConfig.md) profilindeki kayıt ve dosya izinleri de geçerlidir. Önbellekten veya arşivden gösterilen hazır sonuçlar tekrar kaydedilmez. Grafik ayarları konsol koşumlarının raporlarını kapatmaz.
+Bu alanlar `StrategyExecution` altındadır. [ReportConfig](ReportConfig.md) profilindeki kayıt ve dosya izinleri de geçerlidir. Önbellekten veya arşivden gösterilen sonuçların raporlarını tekrar yazmak için Uygula düğmesini kullan. Grafik ayarları konsol koşumlarının raporlarını kapatmaz.
 
 Grafik dosyalarında `Chart`, parametreleri elle değiştirip çalıştırınca `ChartCustom` eki kullanılır. Böylece ana koşumun sabit STB dosyası korunur. Raporlar `outputs/logs/chart/<sembol>/<periyot>/` altında ayrı klasörlere yazılır.
 

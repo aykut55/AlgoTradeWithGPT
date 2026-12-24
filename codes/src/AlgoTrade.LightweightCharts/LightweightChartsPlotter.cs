@@ -13,7 +13,8 @@ using System.Text.Json;
 
 namespace AlgoTrade.LightweightCharts;
 
-public sealed record PeriodAnalysis(TraderLists Lists, int Closed, double NetProfit);
+public sealed record PeriodAnalysis(TraderLists Lists, int Closed, double NetProfit,
+    Action<string, ReportSettings> WriteReports);
 
 public sealed class LightweightChartsPlotter
 {
@@ -27,6 +28,9 @@ public sealed class LightweightChartsPlotter
     public string OutputDirectory { get; set; } = "";
     public string ReportDirectory { get; set; } = "";
     private Task pendingReports = Task.CompletedTask;
+    private sealed record ChartResult(string Id, string Kind, Action<string, ReportSettings> Write);
+    private readonly Dictionary<(string, string), ChartResult> currentResults = new();
+    private readonly Dictionary<LoadedStockData, Action<string, ReportSettings>> primaryReports = new(ReferenceEqualityComparer.Instance);
 
     private readonly AlgoTrader? source;
     private readonly SemaphoreSlim executionGate = new(1, 1);
@@ -62,10 +66,14 @@ public sealed class LightweightChartsPlotter
 
     private readonly Dictionary<LoadedStockData, TraderLists> analyses = new(ReferenceEqualityComparer.Instance);
 
-    public void SetAnalysis(LoadedStockData data, TraderLists lists)
+    public void SetAnalysis(LoadedStockData data, TraderLists lists, Action<string, ReportSettings>? write = null)
     {
         if (lists.BarCount > 0 && lists.DataCount == data.Bars.Count && series.Values.Any(item => ReferenceEquals(item, data)))
+        {
             analyses[data] = lists;
+            if (write != null)
+                primaryReports[data] = write;
+        }
     }
 
     public void AddMultiple(AlgoTrader trader) => AddMultiple(trader, trader.GetData());
@@ -144,7 +152,13 @@ public sealed class LightweightChartsPlotter
                 }),
             periods = series.Keys.Where(k => k.Symbol == pair.Key).Select(k => k.Period)
         });
+        var reportOptions = source != null && analyses.Count > 0 ? new
+        {
+            profiles = source.Settings.Reports.ChartProfiles,
+            files = source.Settings.Reports.AvailableReports
+        } : null;
         string html = Resource("Chart.html")
+            .Replace("__REPORT_OPTIONS__", JsonSerializer.Serialize(reportOptions))
             .Replace("__CHART_SETTINGS__", JsonSerializer.Serialize(settings))
             .Replace("__CATALOG__", JsonSerializer.Serialize(catalog));
         server.MapGet("/", () => Results.Content(html, "text/html; charset=utf-8"));
@@ -153,6 +167,7 @@ public sealed class LightweightChartsPlotter
         //Aykut Boorkmark 124 - Tarayıcıdaki bar isteklerini WriteBarsAsync ile eşleştir.
         server.MapGet("/bars", WriteBarsAsync);
         server.MapPost("/rerun", RerunAsync);
+        server.MapPost("/reports", GenerateReportsAsync);
         server.MapGet("/favicon.ico", () => Results.NoContent());
         foreach (string file in new[] { "chart.js", "chart.css", "vendor/lightweight-charts.js", "vendor/drawing.js" })
         {
@@ -261,6 +276,7 @@ public sealed class LightweightChartsPlotter
                     var saved = defaults && prepared == null ? RunCache.Find(ArchiveDirectory, data, profile) : null;
                     if (prepared != null)
                     {
+                        RegisterResult(key, response, "Chart", prepared.WriteReports);
                         response.Headers["X-Run-Source"] = "memory";
                         response.Headers["X-Closed"] = prepared.Closed.ToString();
                         response.Headers["X-Net-Profit"] = prepared.NetProfit.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -271,6 +287,8 @@ public sealed class LightweightChartsPlotter
                         saved.Lists.PlotSeries.Select(p => (p.Panel, p.Name, p.IsSignal))
                             .SequenceEqual(original.PlotSeries.Select(p => (p.Panel, p.Name, p.IsSignal))))
                     {
+                        RegisterResult(key, response, "Chart", ArchiveWriter(saved.ArchivePath,
+                            saved.Results.GetProperty("RunStart").GetDateTime()));
                         response.Headers["X-Run-Source"] = "archive";
                         response.Headers["X-Closed"] = saved.Results.GetProperty("Statistics").GetProperty("All")
                             .GetProperty("TotalTrades").GetRawText();
@@ -280,6 +298,7 @@ public sealed class LightweightChartsPlotter
                     else
                     {
                         response.Headers["X-Run-Source"] = "strategy";
+                        var outputOptions = ReadChartOutput(request, profile.Reports);
                         var args = profile.StrategyArgs.ValueKind == JsonValueKind.Object
                             ? profile.StrategyArgs.Deserialize<Dictionary<string, JsonElement>>()!
                             : new Dictionary<string, JsonElement>();
@@ -305,7 +324,7 @@ public sealed class LightweightChartsPlotter
                         engine.Init();
                         engine.Run(context.RequestAborted);
                         // Terminate öncesinde veri ve strateji bağlantıları hâlâ geçerli.
-                        var output = PrepareChartOutput(trader, profile, key.Item1, key.Item2, defaults);
+                        var snapshot = outputOptions.Save ? new SingleTraderBinary(trader, profile) : null;
                         engine.Terminate();
                         context.RequestAborted.ThrowIfCancellationRequested();
                         if (!trader.AnalysisCompleted || trader.Lists.PlotIndicators.Count != original.PlotIndicators.Count ||
@@ -313,14 +332,26 @@ public sealed class LightweightChartsPlotter
                             !trader.Lists.PlotSeries.Select(p => (p.Panel, p.Name, p.IsSignal))
                                 .SequenceEqual(original.PlotSeries.Select(p => (p.Panel, p.Name, p.IsSignal))))
                             throw new InvalidOperationException("Koşumun grafik serileri değişti. Grafiği yeniden açın.");
-                        if (output != null)
+                        string kind = defaults ? "Chart" : "ChartCustom";
+                        string directory = ChartDirectory(key, kind);
+                        await pendingReports;
+                        context.RequestAborted.ThrowIfCancellationRequested();
+                        Action<string, ReportSettings> writer;
+                        if (snapshot != null && OutputDirectory.Length > 0 && ArchiveDirectory.Length > 0)
                         {
-                            await pendingReports;
-                            context.RequestAborted.ThrowIfCancellationRequested();
-                            output.Save();
-                            if (output.Reports != null)
-                                pendingReports = Task.Run(output.WriteReports);
+                            string stem = Path.GetFileNameWithoutExtension(profile.Reports.BinaryFileName);
+                            string file = $"{stem}_{kind}_{key.Item1}_{key.Item2}.stb";
+                            string input = Path.Combine(ArchiveDirectory, file);
+                            snapshot.SaveBinary(Path.Combine(OutputDirectory, file), input);
+                            writer = profile.Reports.LoadBinary
+                                ? ArchiveWriter(input, snapshot.StartTime)
+                                : trader.CreateReportWriter(data);
                         }
+                        else
+                            writer = trader.CreateReportWriter(data);
+                        RegisterResult(key, response, kind, writer);
+                        if (outputOptions.Files.HasReports && ReportDirectory.Length > 0)
+                            pendingReports = WriteReportsAsync(writer, directory, outputOptions.Files);
                         response.Headers["X-Closed"] = trader.TradeHistory.Count.ToString();
                         response.Headers["X-Net-Profit"] = trader.Metrics.NetProfit.ToString(System.Globalization.CultureInfo.InvariantCulture);
                         await ChartFrame.WriteAsync(context, data.Bars, 2, trader.Lists, analysisOnly: true);
@@ -340,57 +371,110 @@ public sealed class LightweightChartsPlotter
         }
     }
 
-    private sealed record ChartOutput(Action Save, Action? Reports)
+    private void RegisterResult((string, string) key, HttpResponse response, string kind, Action<string, ReportSettings> write)
     {
-        public void WriteReports()
+        var result = new ChartResult(Guid.NewGuid().ToString("N"), kind, write);
+        currentResults[key] = result;
+        response.Headers["X-Run-Id"] = result.Id;
+    }
+
+    // Yalnızca sunucunun kaydettiği dosyayı kullan. Yeni koşum eskisinin üzerine yazılmış olabilir.
+    private static Action<string, ReportSettings> ArchiveWriter(string path, DateTime start) => (directory, reports) =>
+    {
+        var saved = SingleTraderBinary.LoadBinary(path);
+        if (saved.Results.GetProperty("RunStart").GetDateTime() != start)
+            throw new InvalidDataException("Koşum arşivi değişti. Periyodu yeniden yükleyin.");
+        saved.WriteReports(directory, reports);
+    };
+
+    private string ChartDirectory((string Symbol, string Period) key, string kind)
+    {
+        foreach (var name in new[] { key.Symbol, key.Period })
+            if (name.TrimEnd(' ', '.').Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                throw new InvalidDataException("Geçersiz grafik dosya adı.");
+        return Path.Combine(ReportDirectory, key.Symbol, key.Period, kind);
+    }
+
+    private static Task<bool> WriteReportsAsync(Action<string, ReportSettings> writer, string directory, ReportSettings files)
+    {
+        return Task.Run(() =>
         {
             try
             {
-                if (Reports != null)
-                    Reports();
+                writer(directory, files);
+                return true;
             }
             catch (Exception ex)
             {
                 Console.Error.WriteLine($"Grafik raporu yazılamadı: {ex.Message}");
+                return false;
+            }
+        });
+    }
+
+    private async Task GenerateReportsAsync(HttpContext context)
+    {
+        var request = context.Request;
+        var response = context.Response;
+        var key = (request.Query["symbol"].ToString(), request.Query["tf"].ToString());
+        string id = request.Query["run"].ToString();
+        if (source == null || ReportDirectory.Length == 0 || request.Headers.Origin != "http://" + request.Host ||
+            !request.HasJsonContentType() || request.ContentLength is null or > 32)
+            response.StatusCode = 403;
+        else if (!series.TryGetValue(key, out var data))
+            response.StatusCode = 404;
+        else
+        {
+            try
+            {
+                var files = ReadChartOutput(request, source.Settings.Reports).Files;
+                if (!files.HasReports)
+                    throw new ArgumentException("En az bir rapor seçin.");
+                Task<bool> writing;
+                await executionGate.WaitAsync(context.RequestAborted);
+                try
+                {
+                    ChartResult result;
+                    if (id.Length == 0 && primaryReports.TryGetValue(data, out var primary))
+                        result = new ChartResult("", "Chart", primary);
+                    else if (id.Length > 0 && currentResults.TryGetValue(key, out var active) && active.Id == id)
+                        result = active;
+                    else
+                        throw new InvalidOperationException("Görüntülenen koşum değişti. Periyodu yeniden yükleyin.");
+                    await pendingReports;
+                    writing = WriteReportsAsync(result.Write, ChartDirectory(key, result.Kind), files);
+                    pendingReports = writing;
+                }
+                finally
+                {
+                    executionGate.Release();
+                }
+                if (await writing)
+                    await response.WriteAsJsonAsync(new { count = files.AvailableReports.Count() });
+                else
+                {
+                    response.StatusCode = 500;
+                    await response.WriteAsync("Rapor yazılamadı. Konsol kaydını kontrol edin.");
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                response.StatusCode = ex is ArgumentException ? 400 : 409;
+                await response.WriteAsync(ex.Message);
             }
         }
     }
 
-    private ChartOutput? PrepareChartOutput(SingleTrader trader, AppSettings profile, string symbol, string period, bool defaults)
+    private (bool Save, ReportSettings Files) ReadChartOutput(HttpRequest request, ReportSettings reports)
     {
         var options = settings.StrategyExecution;
-        var reports = profile.Reports;
-        bool save = options.SaveBinary && reports.SaveBinary && OutputDirectory.Length > 0 && ArchiveDirectory.Length > 0;
-        bool write = options.WriteReports && reports.HasReports && ReportDirectory.Length > 0;
-        ChartOutput output = null!;
-        if (save || write)
-        {
-            // Yollar yalnızca katalogda bulunan, güvenli sembol ve periyot adlarından oluşur.
-            foreach (var name in new[] { symbol, period })
-                if (name.TrimEnd(' ', '.').Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-                    throw new InvalidDataException("Geçersiz grafik dosya adı.");
-
-            string kind = defaults ? "Chart" : "ChartCustom";
-            string file = $"{Path.GetFileNameWithoutExtension(reports.BinaryFileName)}_{kind}_{symbol}_{period}.stb";
-            string input = Path.Combine(ArchiveDirectory, file);
-            string directory = Path.Combine(ReportDirectory, symbol, period, kind);
-            Action persist = () => { };
-            if (save)
-            {
-                var snapshot = new SingleTraderBinary(trader, profile);
-                persist = () => snapshot.SaveBinary(Path.Combine(OutputDirectory, file), input);
-            }
-            Action export = null!;
-            if (write)
-            {
-                if (save && reports.LoadBinary)
-                    export = () => SingleTraderBinary.LoadBinary(input).WriteReports(directory, reports);
-                else
-                    export = trader.PrepareLogExport(directory, reports);
-            }
-            output = new ChartOutput(persist, export);
-        }
-        return output;
+        string choice = request.Query["reports"].ToString();
+        int id = options.ReportProfileId;
+        bool off = choice == "off" || (choice == "" && !options.WriteReports);
+        string[]? custom = off ? [] : choice == "custom" ? request.Query["files"].ToString().Split(',') : null;
+        if (custom == null && choice.Length > 0 && !int.TryParse(choice, out id))
+            throw new ArgumentException("Geçersiz rapor profili.");
+        return (options.SaveBinary && reports.SaveBinary, reports.SelectChartReports(id, custom));
     }
 
     private IResult Watch(HttpRequest request)

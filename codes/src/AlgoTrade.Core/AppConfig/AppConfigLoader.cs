@@ -160,8 +160,31 @@ public static partial class AppConfigLoader
                 }
             }
         }
+        var chartProfiles = new List<ChartReportProfile>();
+        if (profile.TryGetProperty("ChartProfiles", out var definitions))
+        {
+            if (definitions.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("ReportConfig.ChartProfiles must be an array.");
+            foreach (var definition in definitions.EnumerateArray())
+            {
+                if (!definition.TryGetProperty("Id", out var number) || number.ValueKind != JsonValueKind.Number ||
+                    !number.TryGetInt32(out int id) || id < 0 || chartProfiles.Any(p => p.Id == id))
+                    throw new InvalidDataException("Invalid or duplicate ChartProfiles.Id.");
+                var keys = ReadList(definition, "ChartProfiles", "Include");
+                if (keys is ["*"])
+                    keys = ReportSettings.Formats.Keys.ToArray();
+                if (keys.Distinct().Count() != keys.Length || keys.Any(k => !ReportSettings.Formats.ContainsKey(k)))
+                    throw new InvalidDataException($"Invalid ChartProfiles.Include for Id {id}.");
+                var formats = keys.Select(k => ReportSettings.Formats[k]).Where(files.ContainsKey);
+                chartProfiles.Add(new ChartReportProfile(id, Required(definition, "Name"), formats.ToArray()));
+            }
+        }
+        else
+            chartProfiles.Add(new ChartReportProfile(0, "Full", files.Keys.ToArray()));
+
         return new ReportSettings(files)
         {
+            ChartProfiles = chartProfiles.AsReadOnly(),
             SaveBinary = save, KeepHistory = keepHistory, LoadBinary = load, BinaryDirectory = directory,
             BinaryFileName = fileName, BinaryInputDirectory = inputDirectory, BinaryFilePath = filePath
         };

@@ -279,6 +279,9 @@ public static partial class AppConfigLoader
             var provider = chartItem.TryGetProperty("Provider", out var name)
                 ? name.GetString()! : Required(chartItem, "Id");
             var options = Overlay(chartItem, chart.Args).Deserialize<LightweightChartsSettings>()!;
+            if (options.StrategyExecution != null &&
+                !app.Reports.ChartProfiles.Any(p => p.Id == options.StrategyExecution.ReportProfileId))
+                throw new InvalidDataException("ChartConfig.StrategyExecution.ReportProfileId bulunamadı.");
             profiles.Add(symbol, app with
             {
                 MarketId = marketId,

@@ -21,7 +21,8 @@
         "CacheResults": true,
         "ShowPeriodStatus": true,
         "SaveBinary": true,
-        "WriteReports": false
+        "WriteReports": true,
+        "ReportProfileId": 1
       },
 
       "PanStep": {

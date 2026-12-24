@@ -71,21 +71,16 @@ internal static partial class Program
     //Aykut Boorkmark 023 - Program.RunMenu içinde seçimleri işle.
     private static void RunMenu(MenuManager menuManager, ChartManager chartManager)
     {
-        // İlk koşumun dizini başlangıçta temizlendi. Sonraki koşumları birbirinden ayır.
-        bool hasRun = false;
         while (true)
         {
             //Aykut Boorkmark 024 - Menüyü göster ve seçimi al.
             string selection = menuManager.ShowMainMenu();
             try
             {
-                if (selection is "5" or "6" || (selection is "2" or "3" && algoTrader.IsDataReady))
-                {
-                    if (hasRun)
-                        ResetRunLogs();
-                    hasRun = true;
-                }
                 LogManager.LogRaw($"[Menu] Selection={selection}", LogSinks.Log);
+                if (selection is "1" or "2" or "3" or "5" or "6" or "9c" or "9d" or "9e" or "9f")
+                    ClearSingleTraderOutputs();
+
                 //Aykut Boorkmark 029 - Seçime göre ilgili dala geç.
                 switch (selection)
                 {
@@ -253,7 +248,8 @@ internal static partial class Program
                                 {
                                     // Yeniden kullanılacak trader bu listeleri sıfırlamamalı.
                                     var result = worker.TraderManager.GetSingleTrader(0);
-                                    ready.TrySetResult(new PeriodAnalysis(result.Lists, result.TradeHistory.Count, result.Metrics.NetProfit));
+                                    ready.TrySetResult(new PeriodAnalysis(result.Lists, result.TradeHistory.Count, result.Metrics.NetProfit,
+                                        result.CreateReportWriter(data)));
                                     worker.TraderManager.Clear();
                                 }
                                 else
@@ -534,26 +530,16 @@ internal static partial class Program
         //Aykut Boorkmark 005 - Ortak log hedeflerini bağla.
         logger.RegisterSink(new ConsoleSink());
         logger.RegisterSink(new TraceSink());
-        ResetRunLogs(startup: true);
-    }
-
-    private static void ResetRunLogs(bool startup = false)
-    {
-        string logDirectory = Path.Combine(rootDirectory, "outputs", "logs");
-        // Önceki koşumun bekleyen yazıları yeni dosyalara taşınmasın.
-        logger.UnregisterSink(LogSinks.Debug);
-        logger.UnregisterSink(LogSinks.Error);
-        logger.UnregisterSink(LogSinks.Log);
-        logger.ClearBuffer();
-
-        //Aykut Boorkmark 003 - Önce eski logları temizle.
-        ClearLogDirectory(logDirectory);
+        //Aykut Boorkmark 003 - Uygulama günlüklerini yalnızca açılışta temizle.
+        var logs = OutputFolder("logs");
+        ClearContents(logs);
+        ClearContents(OutputFolder("binaries", "singleTrader"));
+        string logDirectory = logs.FullName;
         logger.RegisterSink(new DebugSink(logDirectory));
         logger.RegisterSink(new ErrorSink(logDirectory));
         logger.RegisterSink(new LogSink(logDirectory));
 
-        if (startup)
-            logger.WriteLine("Application started", ConsoleColor.Green);
+        logger.WriteLine("Application started", ConsoleColor.Green);
         logger.WriteSection($"{logDirectory} cleared...");
         logger.WriteLine();
     }
@@ -582,20 +568,33 @@ internal static partial class Program
 
     #region Dizin işlemleri
 
-    //Aykut Boorkmark 004 - Log dizinini kontrol et ve içeriğini sil.
-    private static void ClearLogDirectory(string path)
+    //Aykut Boorkmark 004 - Menü geçişinde uygulama günlüklerine dokunma.
+    private static void ClearSingleTraderOutputs()
     {
-        var logs = new DirectoryInfo(path);
-        var outputs = logs.Parent;
-        if (outputs == null || outputs.Name != "outputs" || logs.Name != "logs" ||
-            (outputs.Exists && outputs.Attributes.HasFlag(FileAttributes.ReparsePoint)) ||
-            (logs.Exists && logs.Attributes.HasFlag(FileAttributes.ReparsePoint)))
+        ClearContents(OutputFolder("logs", "singleTrader"));
+        ClearContents(OutputFolder("binaries", "singleTrader"));
+    }
+
+    private static DirectoryInfo OutputFolder(string category, string child = "")
+    {
+        if ((category, child) is not (("logs", "") or ("logs", "singleTrader") or ("binaries", "singleTrader")))
+            throw new IOException("Invalid output folder.");
+
+        var folder = new DirectoryInfo(rootDirectory);
+        foreach (string part in new[] { "outputs", category, child })
         {
-            throw new IOException($"Unsafe log directory: {path}");
+            folder = new DirectoryInfo(Path.Combine(folder.FullName, part));
+            if (folder.LinkTarget != null || (folder.Exists && folder.Attributes.HasFlag(FileAttributes.ReparsePoint)))
+                throw new IOException($"Unsafe output directory: {folder.FullName}");
         }
 
-        logs.Create();
-        foreach (var entry in logs.EnumerateFileSystemInfos())
+        return folder;
+    }
+
+    private static void ClearContents(DirectoryInfo folder)
+    {
+        folder.Create();
+        foreach (var entry in folder.EnumerateFileSystemInfos())
         {
             if (entry is DirectoryInfo directory && !entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
                 directory.Delete(recursive: true);

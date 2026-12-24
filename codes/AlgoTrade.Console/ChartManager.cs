@@ -72,7 +72,7 @@ internal sealed class ChartManager
         {
             var lists = analysisLists;
             var reports = trader.Settings.Reports;
-            bool save = settings.StrategyExecution.SaveBinary && reports.SaveBinary;
+            bool save = reports.SaveBinary;
             if (reports.LoadBinary || save)
                 chart.ArchiveDirectory = binaryDirectory(true);
             if (save)
@@ -88,7 +88,9 @@ internal sealed class ChartManager
                 chart.Add(primary);
             else
                 chart.AddMultiple(trader, primary);
-            chart.SetAnalysis(primary, lists);
+            chart.SetAnalysis(primary, lists, archive != null
+                ? archive.Value.WriteReports
+                : trader.TraderManager.GetSingleTrader(0).CreateReportWriter(primary));
         }
         else if (mode is ReadMode.SingleData or ReadMode.SingleSymbolSinglePeriod)
             chart.Add(primary);

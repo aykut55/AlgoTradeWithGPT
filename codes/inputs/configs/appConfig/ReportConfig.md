@@ -17,7 +17,8 @@ Raporlar `outputs/logs/singleTrader/<sembol>/<periyot>` altında oluşturulur. *
 
 ## STB kayıtları
 
-- `SaveBinary.Enabled` koşumu kaydeder. `Directory` için varsayılan konum `outputs/binaries`, `FileName` için `SingleTrader.stb` kullanılır.
+- `SaveBinary.Enabled` koşumu kaydeder. `Directory` için varsayılan konum `outputs/binaries/singleTrader`, `FileName` için `SingleTrader.stb` kullanılır.
+- Uygulama açılışında ve etkin ana menü işlemlerinden önce `outputs/binaries/singleTrader` içeriği temizlenir. Diğer arşivler korunur.
 - `SaveBinary.KeepHistory` sabit dosyanın yanında tarihli kopyaları da tutar.
 - `LoadBinary.Directory` giriş kopyalarının dizinidir. Varsayılanı `inputs/binaries` olur. `LoadBinary.Enabled` arşiv okumayı açar.
 - `LoadBinary.FilePath` boşsa [9e] ve [9f] dosya seçtirir. [9d] son sabit kaydı açar.
@@ -27,3 +28,9 @@ Raporlar `outputs/logs/singleTrader/<sembol>/<periyot>` altında oluşturulur. *
 Log temizliği binary dosyalarını silmez. Arşivde kullanılan JSON dosyaları ve stratejinin kaynak metni bulunduğu için paylaşmadan önce içeriği kontrol et.
 
 Grafikten başlatılan hesaplamalar için ayrıca [ChartConfig](ChartConfig.md) içindeki `StrategyExecution.SaveBinary` ve `StrategyExecution.WriteReports` izinlerine bak.
+
+## Grafik profilleri
+
+`Reports` içindeki etkin profilin `ChartProfiles` listesi Reports menüsünün hazır seçeneklerini belirler. `Include` dizisine `SingleTrader` altındaki dosya anahtarlarını yaz. `["*"]` bütün etkin dosyaları seçer. Dosya adları ve izinleri yine `SingleTrader` bölümünden alınır.
+
+`AppConfig.ReportConfig.Id` ana profili, `ChartConfig.json` içindeki `StrategyExecution.ReportProfileId` ise grafik alt profilini seçer. Konsolda [2], [5] ve [9f] ana profilin tüm açık dosyalarını üretir. SingleSymbolSinglePeriod dahil bu koşumlarda grafik menüsü seçimleri kullanılmaz.

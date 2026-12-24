@@ -11,6 +11,7 @@
 <time id="lastUpdate" hidden></time>
 <nav id="drawingRail" class="toolbox leftTools"></nav>
 <input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+<script id="reportOptions" type="application/json">__REPORT_OPTIONS__</script>
 <script id="chartSettings" type="application/json">__CHART_SETTINGS__</script>
 <script id="catalog" type="application/json">__CATALOG__</script>
 
@@ -185,6 +186,24 @@
 <button id="erase" disabled title="Seçilen çizimi sil (Delete)">Sil</button>
 <button id="clear" disabled title="Bu sembol ve periyottaki tüm çizimleri sil">Tümünü sil</button>
 <div id="panControls">
+ <button id="reportsButton" popovertarget="reportsMenu" title="Grafik koşumunun çıktıları" hidden>Reports ▾</button>
+ <div id="reportsMenu" class="menu" popover aria-label="Reports">
+  <strong>Grafik koşumunun çıktıları</strong>
+  <hr>
+  <div id="reportChoices">
+   <label><input type="radio" name="reportMode" value="off">Kapalı</label>
+  </div>
+  <label><input type="radio" name="reportMode" value="custom" id="customReports">Custom</label>
+  <div id="customOutput" hidden>
+   <div id="reportActions"><button id="reportAll">Tümü</button><button id="reportNone">Temizle</button></div>
+   <div id="reportFiles"></div>
+  </div>
+  <small id="reportHint" aria-live="polite"></small>
+  <div id="reportFooter">
+   <button id="cancelReports" type="button">Vazgeç</button>
+   <button id="applyReports" type="button">Uygula</button>
+  </div>
+ </div>
  <button id="executionButton" popovertarget="executionMenu" title="Strategy Mode" hidden>Strategy Mode ▾</button>
  <div id="executionMenu" class="menu" popover aria-label="Strategy Mode">
   <strong>Strategy Mode</strong>
