@@ -19,6 +19,7 @@ public sealed record ReadMultipleDataSettings(
 {
     public string DefaultSymbol { get; init; } = Symbols.FirstOrDefault() ?? "";
     public string DefaultPeriod { get; init; } = "";
+    public bool UseDefaultPeriod { get; init; } = true;
 
     public ReadDataSettings ForFile(string filePath) =>
         new(filePath, Mode, N1, N2, Dt1, Dt2);

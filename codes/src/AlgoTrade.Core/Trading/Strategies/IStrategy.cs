@@ -42,6 +42,7 @@ public interface IStrategy
 public abstract class StrategyBase : IStrategy
 {
     private Trader _owner = null!;
+    internal string ScriptSource { get; set; } = "";
     internal System.Text.Json.JsonElement Arguments { get; set; }
 
     protected int buyModeIndex => Trader.Signals.BuyModeIndex;

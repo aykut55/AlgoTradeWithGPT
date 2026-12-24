@@ -364,7 +364,7 @@ internal sealed partial class SingleTraderReport
         string price = PriceFormat;
         if (perf.Active)
         {
-            foreach (var r in Trader.Performances.Rows)
+            foreach (var r in Trader.Rows)
             {
                 var t = r.Trade;
                 total += r.GrossProfit;

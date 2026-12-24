@@ -5,37 +5,37 @@ namespace AlgoTrade.Core.Trading.Traders;
 
 public sealed class TradeRecord
 {
-    public int TradeId { get; }
-    public PositionType Direction { get; }
-    public TradeSignals EntrySignal { get; }
-    public TradeUnit Unit { get; }
-    public double UnitCount { get; }
+    [System.Text.Json.Serialization.JsonInclude] public int TradeId { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public PositionType Direction { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public TradeSignals EntrySignal { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public TradeUnit Unit { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public double UnitCount { get; private init; }
     public double ContractCount => Unit == TradeUnit.Contract ? UnitCount : 0;
     public double ShareCount => Unit == TradeUnit.Share ? UnitCount : 0;
     public double LotCount => Unit == TradeUnit.Lot ? UnitCount : 0;
-    public double ContractMultiplier { get; }
+    [System.Text.Json.Serialization.JsonInclude] public double ContractMultiplier { get; private init; }
     public double Quantity => UnitCount * ContractMultiplier;
-    public int EntryBarIndex { get; }
-    public DateTime EntryTime { get; }
-    public double EntryPrice { get; }
+    [System.Text.Json.Serialization.JsonInclude] public int EntryBarIndex { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public DateTime EntryTime { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public double EntryPrice { get; private init; }
 
     public bool IsOpen => ExitBarIndex == -1;
-    public int BarsInPosition { get; private set; }
-    public double HighestPrice { get; private set; }
-    public double LowestPrice { get; private set; }
-    public int HighestPriceBarIndex { get; private set; }
-    public int LowestPriceBarIndex { get; private set; }
+    [System.Text.Json.Serialization.JsonInclude] public int BarsInPosition { get; private set; }
+    [System.Text.Json.Serialization.JsonInclude] public double HighestPrice { get; private set; }
+    [System.Text.Json.Serialization.JsonInclude] public double LowestPrice { get; private set; }
+    [System.Text.Json.Serialization.JsonInclude] public int HighestPriceBarIndex { get; private set; }
+    [System.Text.Json.Serialization.JsonInclude] public int LowestPriceBarIndex { get; private set; }
 
     public double MfePercent => ProfitPercent(Direction == PositionType.Long ? HighestPrice : LowestPrice);
     public double MaePercent => ProfitPercent(Direction == PositionType.Long ? LowestPrice : HighestPrice);
 
-    public int ExitBarIndex { get; private set; } = -1;
-    public DateTime ExitTime { get; private set; }
-    public double ExitPrice { get; private set; }
-    public TradeSignals ExitSignal { get; private set; }
-    public ExitDecision? AutomaticExit { get; internal set; }
-    public string Transition { get; private set; } = string.Empty;
-    public bool AtSessionClose { get; internal set; }
+    [System.Text.Json.Serialization.JsonInclude] public int ExitBarIndex { get; private set; } = -1;
+    [System.Text.Json.Serialization.JsonInclude] public DateTime ExitTime { get; private set; }
+    [System.Text.Json.Serialization.JsonInclude] public double ExitPrice { get; private set; }
+    [System.Text.Json.Serialization.JsonInclude] public TradeSignals ExitSignal { get; private set; }
+    [System.Text.Json.Serialization.JsonInclude] public ExitDecision? AutomaticExit { get; internal set; }
+    [System.Text.Json.Serialization.JsonInclude] public string Transition { get; private set; } = string.Empty;
+    [System.Text.Json.Serialization.JsonInclude] public bool AtSessionClose { get; internal set; }
     public string ExitReason => AutomaticExit is { } exit ? exit.Kind.ToString() : ExitSignal switch
     {
         TradeSignals.Flat when AtSessionClose => "EndOfSession",
@@ -52,11 +52,14 @@ public sealed class TradeRecord
     public double EntryCommissionPoints => EntryCommission / Quantity;
     public double ExitCommissionPoints => ExitCommission / Quantity;
     public double CommissionPoints => EntryCommissionPoints + ExitCommissionPoints;
-    public double GrossProfit { get; private set; }
-    public double EntryCommission { get; }
-    public double ExitCommission { get; private set; }
+    [System.Text.Json.Serialization.JsonInclude] public double GrossProfit { get; private set; }
+    [System.Text.Json.Serialization.JsonInclude] public double EntryCommission { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public double ExitCommission { get; private set; }
     public double Commission => EntryCommission + ExitCommission;
     public double NetProfit => GrossProfit - Commission;
+
+    [System.Text.Json.Serialization.JsonConstructor]
+    private TradeRecord() { }
 
     internal TradeRecord(int id, Position position, DateTime time)
     {

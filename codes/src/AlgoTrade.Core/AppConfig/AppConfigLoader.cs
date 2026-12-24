@@ -12,7 +12,10 @@ public static partial class AppConfigLoader
     //Aykut Boorkmark 009 - JSON dosyasını aç.
     public static AppConfig Load(string configPath)
     {
-        using var stream = File.OpenRead(configPath);
+        var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        var bytes = File.ReadAllBytes(configPath);
+        files.Add(Path.GetFileName(configPath), bytes);
+        using var stream = new MemoryStream(bytes, false);
         using var config = JsonDocument.Parse(stream, new JsonDocumentOptions
         {
             CommentHandling = JsonCommentHandling.Skip,
@@ -76,15 +79,16 @@ public static partial class AppConfigLoader
             ConfigLinks = settings.EnumerateObject()
                 .Where(p => p.Name is "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "ChartConfig" or "ReportConfig")
                 .ToDictionary(p => p.Name, p => p.Value.Clone()).AsReadOnly(),
-            Reports = ReadReports(settings, Path.GetFullPath(configPath)),
-            TradeParams = ReadTradeParams(settings, Path.GetFullPath(configPath), out var tradeOverrides)
+            ConfigFiles = files,
+            Reports = ReadReports(files, settings, Path.GetFullPath(configPath)),
+            TradeParams = ReadTradeParams(files, settings, Path.GetFullPath(configPath), out var tradeOverrides)
         };
         return new AppConfig(LoadProfiles(app, settings, Path.GetFullPath(configPath), tradeOverrides));
     }
 
-    private static ReportSettings ReadReports(JsonElement settings, string configPath)
+    private static ReportSettings ReadReports(Dictionary<string, byte[]> sources, JsonElement settings, string configPath)
     {
-        var profiles = new ProfileFile(settings.GetProperty("ReportConfig"), configPath, "Reports");
+        var profiles = new ProfileFile(sources, settings.GetProperty("ReportConfig"), configPath, "Reports");
         var profile = profiles.Selected;
         if (profiles.Args.ValueKind == JsonValueKind.Object && profiles.Args.EnumerateObject().Any())
             profile = Overlay(profile, profiles.Args, recursive: true);
@@ -163,10 +167,10 @@ public static partial class AppConfigLoader
         };
     }
 
-    private static TradeParams ReadTradeParams(JsonElement settings, string configPath,
+    private static TradeParams ReadTradeParams(Dictionary<string, byte[]> files, JsonElement settings, string configPath,
         out Dictionary<string, TradeParams> tradeOverrides)
     {
-        var profiles = new ProfileFile(settings.GetProperty("TradeParamsConfig"), configPath, "TradeParams");
+        var profiles = new ProfileFile(files, settings.GetProperty("TradeParamsConfig"), configPath, "TradeParams");
         var (defaults, groups) = profiles.ResolveTradeParams();
 
         var options = new JsonSerializerOptions { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
@@ -385,7 +389,15 @@ public static partial class AppConfigLoader
                 throw new InvalidDataException($"{section}.DefaultPeriod must be listed in Periods.");
         }
 
-        return settings with { DefaultSymbol = defaultSymbol, DefaultPeriod = defaultPeriod };
+        bool useDefault = true;
+        if (readMode is ReadMode.SingleSymbolMultiPeriod or ReadMode.MultiSymbolMultiPeriod &&
+            data.TryGetProperty("UseDefaultPeriod", out var flag))
+        {
+            if (flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                throw new InvalidDataException($"{section}.UseDefaultPeriod must be true or false.");
+            useDefault = flag.GetBoolean();
+        }
+        return settings with { DefaultSymbol = defaultSymbol, DefaultPeriod = defaultPeriod, UseDefaultPeriod = useDefault };
     }
 
     private static string[] ReadList(JsonElement data, string section, string key)

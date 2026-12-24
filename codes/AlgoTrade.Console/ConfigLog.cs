@@ -50,6 +50,8 @@ internal static class ConfigLog
                 yield return Row("Default Symbol", multiple.DefaultSymbol);
             if (multiple.Periods.Count > 1 && multiple.DefaultPeriod.Length > 0)
                 yield return Row("Default Period", multiple.DefaultPeriod);
+            if (read.ReadMode is ReadMode.SingleSymbolMultiPeriod or ReadMode.MultiSymbolMultiPeriod)
+                yield return Row("Run Periods", multiple.UseDefaultPeriod ? multiple.DefaultPeriod : "All");
         }
         yield return Row("Filter Mode", filter.Mode);
         if (filter.Mode is FilterMode.FirstN or FilterMode.LastN or FilterMode.IndexRange)

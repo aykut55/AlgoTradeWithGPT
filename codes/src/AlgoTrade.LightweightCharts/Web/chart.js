@@ -2942,7 +2942,9 @@ function queuePeriod(period){
    if(cacheResults.checked)periodResults.set(id,result);
    if(current)displayPeriod(result);
    periodStates.delete(id);
-   notifyPeriod(caption+' · '+Math.round(performance.now()-started)+' ms ✓');
+   const source=response.headers.get('X-Run-Source');
+   const origin=source==='archive'?'Arşivden':source==='memory'?'Bellekten':'Hesaplandı';
+   notifyPeriod(caption+' · '+origin+' · '+Math.round(performance.now()-started)+' ms ✓');
   }catch(error){
    if(!job.signal.aborted){
     periodStates.set(id,'failed');

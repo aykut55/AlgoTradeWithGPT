@@ -35,7 +35,7 @@ public static partial class AppConfigLoader
         internal string FileName { get; }
         internal JsonElement Args { get; }
 
-        internal ProfileFile(JsonElement link, string configPath, string group)
+        internal ProfileFile(Dictionary<string, byte[]> files, JsonElement link, string configPath, string group)
         {
             FileName = Path.GetFullPath(Required(link, "File"), Path.GetDirectoryName(configPath)!);
             string ReadId(JsonElement entry)
@@ -61,7 +61,11 @@ public static partial class AppConfigLoader
                 Args = args;
             }
 
-            using var stream = File.OpenRead(FileName);
+            var bytes = File.ReadAllBytes(FileName);
+            string name = Path.GetFileName(FileName);
+            if (!files.TryAdd(name, bytes))
+                files.Add(group + "/" + name, bytes);
+            using var stream = new MemoryStream(bytes, false);
             using var file = JsonDocument.Parse(stream, new JsonDocumentOptions
             {
                 CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true
@@ -207,10 +211,10 @@ public static partial class AppConfigLoader
     private static AppSettings LoadProfiles(AppSettings app, JsonElement root, string configPath,
         IReadOnlyDictionary<string, TradeParams> tradeOverrides)
     {
-        var market = new ProfileFile(root.GetProperty("MarketConfig"), configPath, "Markets");
-        var strategy = new ProfileFile(root.GetProperty("StrategyConfig"), configPath, "Strategies");
+        var market = new ProfileFile(app.ConfigFiles, root.GetProperty("MarketConfig"), configPath, "Markets");
+        var strategy = new ProfileFile(app.ConfigFiles, root.GetProperty("StrategyConfig"), configPath, "Strategies");
         var chartLink = root.GetProperty("ChartConfig");
-        var chart = new ProfileFile(chartLink, configPath, "Charts");
+        var chart = new ProfileFile(app.ConfigFiles, chartLink, configPath, "Charts");
         int enabled = chartLink.GetProperty("Enabled").GetInt32();
 
         var read = app.ReadData;

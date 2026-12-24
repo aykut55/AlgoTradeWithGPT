@@ -242,7 +242,7 @@ internal sealed partial class SingleTraderReport
     private double SonAFiyat => Price(buy);
     private double SonSFiyat => Price(sell);
     private double SonFFiyat => Price(flat);
-    private double SonPFiyat => Trader.CurrentBar.Close;
+    private double SonPFiyat => Data.Bars[Last].Close;
     private double PrevFiyat => Price(previous);
 
     private int SonBarNo => latest;
@@ -852,7 +852,7 @@ internal sealed partial class SingleTraderReport
         StatisticsMap["Currency"] = Trader.TradeParams.Currency;
         StatisticsMap["ExecutionMode"] = Trader.TradeParams.ExecutionMode.ToString();
         StatisticsMap["Unit"] = Trader.Unit.ToString();
-        StatisticsMap["OpenPositions"] = Trader.Position.IsOpen ? "1" : "0";
+        StatisticsMap["OpenPositions"] = Trader.IsOpen ? "1" : "0";
         StatisticsMap["ClosedTrades"] = Trader.TradeHistory.Count.ToString(CultureInfo.InvariantCulture);
         StatisticsMap["GrossMaxDrawdownAmount"] = F(Lists.MaxDrawdownAmount, "0.##########");
         StatisticsMap["GrossMaxDrawdownPercent"] = F(Lists.MaxDrawdownPercent, "0.##########");

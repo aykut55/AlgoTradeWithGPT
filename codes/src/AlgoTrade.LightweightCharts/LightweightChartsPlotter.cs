@@ -13,6 +13,8 @@ using System.Text.Json;
 
 namespace AlgoTrade.LightweightCharts;
 
+public sealed record PeriodAnalysis(TraderLists Lists, int Closed, double NetProfit);
+
 public sealed class LightweightChartsPlotter
 {
     private readonly Dictionary<(string Symbol, string Period), LoadedStockData> series = new();
@@ -20,12 +22,18 @@ public sealed class LightweightChartsPlotter
 
     private readonly LightweightChartsSettings settings;
     private string defaultPeriod = "";
+    public Func<string, Task<PeriodAnalysis?>>? WaitForPeriod { get; set; }
+    public string ArchiveDirectory { get; set; } = "";
+    public string OutputDirectory { get; set; } = "";
+    public string ReportDirectory { get; set; } = "";
+    private Task pendingReports = Task.CompletedTask;
 
     private readonly AlgoTrader? source;
     private readonly SemaphoreSlim executionGate = new(1, 1);
 
     private bool HasPeriodStrategy(string symbol) =>
-        source != null && defaultPeriod.Length > 0 && source.Settings.ReadData.ReadMode == ReadMode.SingleSymbolMultiPeriod &&
+        source != null && defaultPeriod.Length > 0 &&
+        source.Settings.ReadData.ReadMode is ReadMode.SingleSymbolMultiPeriod or ReadMode.MultiSymbolMultiPeriod &&
         series.TryGetValue((symbol, defaultPeriod), out var primary) && analyses.ContainsKey(primary);
 
     public LightweightChartsPlotter(LightweightChartsSettings settings, AlgoTrader? source = null)
@@ -184,6 +192,7 @@ public sealed class LightweightChartsPlotter
         {
             //Aykut Boorkmark 131 - Enter sonrasında sunucuyu durdur.
             await server.StopAsync();
+            await pendingReports;
         }
     }
 
@@ -245,37 +254,77 @@ public sealed class LightweightChartsPlotter
                 {
                     // Yalnızca stratejinin bildirdiği alanları bu koşumun kopyasında değiştir.
                     var profile = source.Settings.ForSymbol(key.Item1);
-                    var args = profile.StrategyArgs.ValueKind == JsonValueKind.Object
-                        ? profile.StrategyArgs.Deserialize<Dictionary<string, JsonElement>>()!
-                        : new Dictionary<string, JsonElement>();
-                    foreach (var parameter in parameters)
-                        args[parameter.Key] = selection[parameter.Key];
-                    var strategy = source.StrategyManager.Load(profile.StrategyFile, JsonSerializer.SerializeToElement(args))();
-                    if (!strategy.IsValidParameterCombination())
-                        throw new ArgumentException("Geçersiz strateji parametreleri.");
-
-                    using var engine = new AlgoTrader();
-                    engine.SetData(data);
-                    var trader = engine.TraderManager.CreateSingleTrader();
-                    engine.Configure((bars, _) =>
+                    // Yalnız varsayılan parametrelerle periyot seçimi arşivi kullanır.
+                    // Açıkça yeniden hesapla denildiğinde her zaman stratejiye git.
+                    var prepared = defaults && WaitForPeriod != null
+                        ? await WaitForPeriod(key.Item2).WaitAsync(context.RequestAborted) : null;
+                    var saved = defaults && prepared == null ? RunCache.Find(ArchiveDirectory, data, profile) : null;
+                    if (prepared != null)
                     {
-                        trader.SetData(bars);
-                        trader.SetTradeParams(profile.TradeParams.Copy());
-                        trader.SetStrategy(strategy);
-                    });
-                    engine.Reset();
-                    engine.Init();
-                    engine.Run(context.RequestAborted);
-                    engine.Terminate();
-                    context.RequestAborted.ThrowIfCancellationRequested();
-                    if (!trader.AnalysisCompleted || trader.Lists.PlotIndicators.Count != original.PlotIndicators.Count ||
-                        (defaults && !trader.Lists.PlotIndicators.Keys.SequenceEqual(original.PlotIndicators.Keys)) ||
-                        !trader.Lists.PlotSeries.Select(p => (p.Panel, p.Name, p.IsSignal))
+                        response.Headers["X-Run-Source"] = "memory";
+                        response.Headers["X-Closed"] = prepared.Closed.ToString();
+                        response.Headers["X-Net-Profit"] = prepared.NetProfit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        await ChartFrame.WriteAsync(context, data.Bars, 2, prepared.Lists, analysisOnly: true);
+                    }
+                    else if (saved != null && saved.Lists.BarCount == data.Bars.Count &&
+                        saved.Lists.PlotIndicators.Keys.SequenceEqual(original.PlotIndicators.Keys) &&
+                        saved.Lists.PlotSeries.Select(p => (p.Panel, p.Name, p.IsSignal))
                             .SequenceEqual(original.PlotSeries.Select(p => (p.Panel, p.Name, p.IsSignal))))
-                        throw new InvalidOperationException("Koşumun grafik serileri değişti. Grafiği yeniden açın.");
-                    response.Headers["X-Closed"] = trader.TradeHistory.Count.ToString();
-                    response.Headers["X-Net-Profit"] = trader.Metrics.NetProfit.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                    await ChartFrame.WriteAsync(context, data.Bars, 2, trader.Lists, analysisOnly: true);
+                    {
+                        response.Headers["X-Run-Source"] = "archive";
+                        response.Headers["X-Closed"] = saved.Results.GetProperty("Statistics").GetProperty("All")
+                            .GetProperty("TotalTrades").GetRawText();
+                        response.Headers["X-Net-Profit"] = saved.Results.GetProperty("Metrics").GetProperty("NetProfit").GetRawText();
+                        await ChartFrame.WriteAsync(context, data.Bars, 2, saved.Lists, analysisOnly: true);
+                    }
+                    else
+                    {
+                        response.Headers["X-Run-Source"] = "strategy";
+                        var args = profile.StrategyArgs.ValueKind == JsonValueKind.Object
+                            ? profile.StrategyArgs.Deserialize<Dictionary<string, JsonElement>>()!
+                            : new Dictionary<string, JsonElement>();
+                        foreach (var parameter in parameters)
+                            args[parameter.Key] = selection[parameter.Key];
+                        // Özel parametreler yalnızca bu koşuma ve onun arşivine aittir.
+                        if (!defaults)
+                            profile = profile with { StrategyArgs = JsonSerializer.SerializeToElement(args) };
+                        var strategy = source.StrategyManager.Load(profile.StrategyFile, profile.StrategyArgs)();
+                        if (!strategy.IsValidParameterCombination())
+                            throw new ArgumentException("Geçersiz strateji parametreleri.");
+
+                        using var engine = new AlgoTrader();
+                        engine.SetData(data);
+                        var trader = engine.TraderManager.CreateSingleTrader();
+                        engine.Configure((bars, _) =>
+                        {
+                            trader.SetData(bars);
+                            trader.SetTradeParams(profile.TradeParams.Copy());
+                            trader.SetStrategy(strategy);
+                        });
+                        engine.Reset();
+                        engine.Init();
+                        engine.Run(context.RequestAborted);
+                        // Terminate öncesinde veri ve strateji bağlantıları hâlâ geçerli.
+                        var output = PrepareChartOutput(trader, profile, key.Item1, key.Item2, defaults);
+                        engine.Terminate();
+                        context.RequestAborted.ThrowIfCancellationRequested();
+                        if (!trader.AnalysisCompleted || trader.Lists.PlotIndicators.Count != original.PlotIndicators.Count ||
+                            (defaults && !trader.Lists.PlotIndicators.Keys.SequenceEqual(original.PlotIndicators.Keys)) ||
+                            !trader.Lists.PlotSeries.Select(p => (p.Panel, p.Name, p.IsSignal))
+                                .SequenceEqual(original.PlotSeries.Select(p => (p.Panel, p.Name, p.IsSignal))))
+                            throw new InvalidOperationException("Koşumun grafik serileri değişti. Grafiği yeniden açın.");
+                        if (output != null)
+                        {
+                            await pendingReports;
+                            context.RequestAborted.ThrowIfCancellationRequested();
+                            output.Save();
+                            if (output.Reports != null)
+                                pendingReports = Task.Run(output.WriteReports);
+                        }
+                        response.Headers["X-Closed"] = trader.TradeHistory.Count.ToString();
+                        response.Headers["X-Net-Profit"] = trader.Metrics.NetProfit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        await ChartFrame.WriteAsync(context, data.Bars, 2, trader.Lists, analysisOnly: true);
+                    }
                 }
             }
             catch (Exception ex) when (!response.HasStarted && !context.RequestAborted.IsCancellationRequested)
@@ -289,6 +338,59 @@ public sealed class LightweightChartsPlotter
                 executionGate.Release();
             }
         }
+    }
+
+    private sealed record ChartOutput(Action Save, Action? Reports)
+    {
+        public void WriteReports()
+        {
+            try
+            {
+                if (Reports != null)
+                    Reports();
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"Grafik raporu yazılamadı: {ex.Message}");
+            }
+        }
+    }
+
+    private ChartOutput? PrepareChartOutput(SingleTrader trader, AppSettings profile, string symbol, string period, bool defaults)
+    {
+        var options = settings.StrategyExecution;
+        var reports = profile.Reports;
+        bool save = options.SaveBinary && reports.SaveBinary && OutputDirectory.Length > 0 && ArchiveDirectory.Length > 0;
+        bool write = options.WriteReports && reports.HasReports && ReportDirectory.Length > 0;
+        ChartOutput output = null!;
+        if (save || write)
+        {
+            // Yollar yalnızca katalogda bulunan, güvenli sembol ve periyot adlarından oluşur.
+            foreach (var name in new[] { symbol, period })
+                if (name.TrimEnd(' ', '.').Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                    throw new InvalidDataException("Geçersiz grafik dosya adı.");
+
+            string kind = defaults ? "Chart" : "ChartCustom";
+            string file = $"{Path.GetFileNameWithoutExtension(reports.BinaryFileName)}_{kind}_{symbol}_{period}.stb";
+            string input = Path.Combine(ArchiveDirectory, file);
+            string directory = Path.Combine(ReportDirectory, symbol, period, kind);
+            Action persist = () => { };
+            if (save)
+            {
+                var snapshot = new SingleTraderBinary(trader, profile);
+                persist = () => snapshot.SaveBinary(Path.Combine(OutputDirectory, file), input);
+            }
+            Action export = null!;
+            if (write)
+            {
+                if (save && reports.LoadBinary)
+                    export = () => SingleTraderBinary.LoadBinary(input).WriteReports(directory, reports);
+                else
+                    export = trader.PrepareLogExport(directory, reports);
+            }
+            output = new ChartOutput(persist, export);
+        }
+        return output;
     }
 
     private IResult Watch(HttpRequest request)

@@ -76,22 +76,30 @@ public class SingleTrader : Trader
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         if (values.Count != Data.Bars.Count)
             throw new ArgumentException("Indicator length must match bar count.", nameof(values));
-        if (Reports.Files.ContainsKey("Bundle.npz") || Reports.Files.ContainsKey("Bundle.view.json"))
+        if (Reports.SaveBinary || Reports.Files.ContainsKey("Bundle.npz") || Reports.Files.ContainsKey("Bundle.view.json"))
             ReportIndicators[name] = values;
     }
 
     // Veri bağlantısı Terminate sonunda bırakılır. Rapor aynı koşumun listelerini
     // okuduğundan, yeni Reset/Init öncesinde yazma işlemi tamamlanmalıdır.
-    public Action PrepareLogExport(string outputDirectory)
+    public Action PrepareLogExport(string outputDirectory) => PrepareLogExport(outputDirectory, Reports);
+
+    public Action PrepareLogExport(string outputDirectory, ReportSettings reports)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(outputDirectory);
-        var report = new AlgoTrade.Core.Trading.Reports.SingleTraderReport(this, outputDirectory);
+        var data = Data;
+        var start = RunStart;
         return () =>
         {
             try
             {
-                if (Reports.Enabled)
-                    report.Save();
+                if (reports.HasReports)
+                {
+                    if (!AnalysisCompleted || RunStart != start)
+                        throw new InvalidOperationException("Rapor için özgün koşum tamamlanmış olmalı.");
+                    var run = ReportRun.FromTrader(this, data, reports);
+                    new AlgoTrade.Core.Trading.Reports.SingleTraderReport(run, outputDirectory).Save();
+                }
             }
             finally
             {

@@ -8,7 +8,7 @@ public sealed class Statistics
 
     internal Statistics() { }
 
-    internal Statistics(TradeHistory history)
+    internal Statistics(IEnumerable<TradeRecord> history)
     {
         foreach (var trade in history)
         {

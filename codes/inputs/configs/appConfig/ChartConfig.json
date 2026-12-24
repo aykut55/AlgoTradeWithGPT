@@ -17,9 +17,11 @@
       },
 
       "StrategyExecution": {
-        "Mode": "DefaultOnly",
+        "Mode": "OnDemand",
         "CacheResults": true,
-        "ShowPeriodStatus": true
+        "ShowPeriodStatus": true,
+        "SaveBinary": true,
+        "WriteReports": false
       },
 
       "PanStep": {

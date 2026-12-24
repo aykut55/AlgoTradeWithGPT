@@ -2,30 +2,31 @@ namespace AlgoTrade.Core.Trading.Traders;
 
 public sealed class Metrics
 {
-    public TradeSummary Trades { get; } = new();
-    public double InitialCapital { get; }
-    public double FinalCapital { get; }
+    public TradeSummary Trades { get; internal set; } = new();
+    [System.Text.Json.Serialization.JsonInclude] public double InitialCapital { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public double FinalCapital { get; private init; }
     public double NetProfit => FinalCapital - InitialCapital;
     public double TotalReturnPercent => InitialCapital > 0 ? 100 * NetProfit / InitialCapital : 0;
-    public double TotalCommission { get; }
-    public double TotalSlippage { get; }
-    public double? BuyAndHoldReturnPercent { get; }
-    public double MarketExposurePercent { get; }
-    public double MaximumDrawdown { get; }
-    public double MaximumDrawdownPercent { get; }
-    public DateTime? PeakTime { get; }
-    public DateTime? TroughTime { get; }
-    public DateTime? RecoveredAt { get; }
+    [System.Text.Json.Serialization.JsonInclude] public double TotalCommission { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public double TotalSlippage { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public double? BuyAndHoldReturnPercent { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public double MarketExposurePercent { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public double MaximumDrawdown { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public double MaximumDrawdownPercent { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public DateTime? PeakTime { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public DateTime? TroughTime { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public DateTime? RecoveredAt { get; private init; }
     public TimeSpan? RecoveryTime => RecoveredAt - TroughTime;
     public TimeSpan? UnderwaterDuration => RecoveredAt - PeakTime;
-    public double UlcerIndex { get; }
-    public double? CagrPercent { get; }
-    public double? SharpeRatio { get; }
-    public double? SortinoRatio { get; }
+    [System.Text.Json.Serialization.JsonInclude] public double UlcerIndex { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public double? CagrPercent { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public double? SharpeRatio { get; private init; }
+    [System.Text.Json.Serialization.JsonInclude] public double? SortinoRatio { get; private init; }
     public double? CalmarRatio => MaximumDrawdownPercent > 0 ? CagrPercent / MaximumDrawdownPercent : null;
     public double? RecoveryFactor => MaximumDrawdown > 0 ? NetProfit / MaximumDrawdown : null;
     public double? Sqn => Trades.Net.Sqn;
 
+    [System.Text.Json.Serialization.JsonConstructor]
     internal Metrics() { }
 
     internal Metrics(SingleTrader trader)

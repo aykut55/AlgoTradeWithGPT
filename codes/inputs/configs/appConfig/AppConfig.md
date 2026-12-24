@@ -1,0 +1,49 @@
+# AppConfig.json ayarları
+
+[AppConfig.json](AppConfig.json) uygulamanın başlangıç ayarlarını ve diğer dosyalardan hangi profillerin kullanılacağını belirler. Tüm alanlar `AppSettings` altındadır.
+
+## Hangi ayar nerede?
+
+| Değiştirmek istediğim ayar | Rehber |
+|---|---|
+| Strateji ve gösterge parametreleri | [StrategyConfig](StrategyConfig.md) |
+| Sermaye, sinyal izinleri, filtreler, kâr al ve zarar kes | [TradeParamsConfig](TradeParamsConfig.md) |
+| Piyasa, miktar, çarpan ve komisyon | [MarketConfig](MarketConfig.md) |
+| Periyotların çalıştırılması, görünüm ve paneller | [ChartConfig](ChartConfig.md) |
+| Raporlar ve STB arşivleri | [ReportConfig](ReportConfig.md) |
+
+`File` dosyayı, `Id` seçimi belirtir. `Args` ile desteklenen profil değerlerini bu koşum için değiştirebilirsin. Profildeki ayarları kullanmak için `Args` alanını `{}` bırak.
+
+## ReadData.ReadMode
+
+| Değer | Okunan bölüm | İlk açılacak veri |
+|---|---|---|
+| `SingleData` | ReadSingleData.SingleData | `StockDataFile` yolundaki CSV |
+| `SingleSymbolSinglePeriod` | ReadSingleData.SingleSymbolSinglePeriod | `Symbol` ve `Period` |
+| `SingleSymbolMultiPeriod` | ReadMultipleData.SingleSymbolMultiPeriod | Tek sembolün `DefaultPeriod` periyodu |
+| `MultiSymbolSinglePeriod` | ReadMultipleData.MultiSymbolSinglePeriod | `DefaultSymbol` ve `Period` |
+| `MultiSymbolMultiPeriod` | ReadMultipleData.MultiSymbolMultiPeriod | `DefaultSymbol` ve `DefaultPeriod` |
+
+`StockDataFile1` gibi numaralı yollar alternatif örneklerdir. Kullanmak istediğin yolu `StockDataFile` alanına yaz. Tek periyotta `Period` bir metindir. Çoklu periyotta `Periods` listedir. Örneğin `"05"` değerindeki baştaki sıfırı koru.
+
+## Çoklu periyotlarda koşum seçimi
+
+`AppSettings → ReadData → ReadMultipleData` içinde hem `SingleSymbolMultiPeriod` hem de `MultiSymbolMultiPeriod` kendi `UseDefaultPeriod` ayarını kullanır. Çoklu sembolde koşum `DefaultSymbol` ile sınırlıdır. [2] okunan veriyi kullanır. [5] önce veriyi okur.
+
+| UseDefaultPeriod | Konsolda çalıştırılan periyotlar |
+|---|---|
+| `true` | Yalnızca `DefaultPeriod`. Alan yoksa bu seçenek kullanılır. |
+| `false` | Önce `DefaultPeriod`, ardından `Periods` listesindeki diğer periyotlar. Her periyot için etkin raporlar üretilir. |
+
+Örneğin `MultiSymbolMultiPeriod` için `DefaultSymbol` değeri `VIP-X030-T` ve `DefaultPeriod` değeri `"05"` ise ilk sonuç VIP-X030-T 5 dakikadır. `UseDefaultPeriod=false` aynı sembolün diğer periyotlarını da çalıştırır. İki seçenekte de grafikten diğer periyotlara geçebilmek için listedeki veriler okunur. Grafik açıldıktan sonraki davranış [ChartConfig](ChartConfig.md) içindeki `StrategyExecution.Mode` ile belirlenir.
+
+## ReadData.DefaultFilter.FilterMode
+
+- `All` tüm barları okur.
+- `FirstN` ve `LastN` baştan veya sondan `N1` bar seçer.
+- `IndexRange` için `N1` ve `N2` kullanılır.
+- Tarih seçenekleri `AfterDateTime`, `BeforeDateTime` ve `DateTimeRange` değerleridir. Tarih biçimi `yyyy.MM.dd HH:mm:ss` şeklindedir.
+
+## Başlangıç
+
+`RunMode` için `Interactive` menüyü açar, `Automatic` kullanıcı seçimi beklemeden otomatik akışı başlatır. `MenuTimeoutSeconds` menünün bekleme süresini, `SingleTraderCount` trader sayısını belirler. Grafik açılışını ayrıca `ChartConfig.Enabled` ile yönetebilirsin.

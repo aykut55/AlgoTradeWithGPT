@@ -7,23 +7,21 @@ namespace AlgoTrade.Core.Trading.Reports;
 
 internal sealed partial class SingleTraderReport
 {
-    private readonly SingleTrader Trader;
+    private readonly ReportRun Trader;
     private readonly string directory;
     private readonly LoadedStockData Data;
     private readonly string StrategyName;
-    private readonly DateTime runStart;
     private readonly LogManager logger = LogManager.GetInstance();
     private TraderLists Lists => Trader.Lists;
     private int Last => Lists.LastBarIndex;
     private int latest = -1, previous = -1, buy = -1, sell = -1, flat = -1;
 
-    internal SingleTraderReport(SingleTrader trader, string outputDirectory)
+    internal SingleTraderReport(ReportRun trader, string outputDirectory)
     {
         Trader = trader;
         directory = outputDirectory;
         Data = trader.Data;
-        StrategyName = trader.Strategy.GetType().Name;
-        runStart = trader.RunStart;
+        StrategyName = trader.Lists.StrategyName;
     }
 
     private void FindLastExecutions()
@@ -57,7 +55,7 @@ internal sealed partial class SingleTraderReport
 
     internal void Save()
     {
-        if (!Trader.AnalysisCompleted || Lists.BarCount == 0 || Trader.RunStart != runStart || Data.Bars.Count == 0)
+        if (!Lists.IsFinalized || Lists.BarCount == 0 || Data.Bars.Count != Lists.DataCount)
             throw new InvalidOperationException("Export requires the completed run and its original data.");
 
         var target = new DirectoryInfo(Path.GetFullPath(directory));

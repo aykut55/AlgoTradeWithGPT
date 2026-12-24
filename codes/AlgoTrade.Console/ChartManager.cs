@@ -15,24 +15,28 @@ internal sealed class ChartManager
     private TraderLists analysisLists;
 #nullable restore
 
-    private string archivePath = "";
+    private Lazy<SavedRun>? archive;
+    private readonly Func<bool, string> binaryDirectory;
+    private readonly string chartLogs;
 
-    public void SetAnalysis(LoadedStockData data, TraderLists lists, string inputFile)
+    public void SetAnalysis(LoadedStockData data, TraderLists lists, Lazy<SavedRun>? saved)
     {
         analysisData = new WeakReference<LoadedStockData>(data);
         analysisLists = lists;
-        archivePath = inputFile;
+        archive = Enabled ? saved : null;
     }
 
     //Aykut Boorkmark 018 - Grafik etkinliğini JSON ayarından al.
-    public ChartManager(AlgoTrader trader)
+    public ChartManager(AlgoTrader trader, Func<bool, string> binaryDirectory, string chartLogs)
     {
+        this.binaryDirectory = binaryDirectory;
+        this.chartLogs = chartLogs;
         this.trader = trader;
         Enabled = trader.Settings.ChartSettings.Enabled == 1;
     }
 
     //Aykut Boorkmark 117 - Veriyi ve grafik sağlayıcısını kontrol et.
-    public void Show(Action? onStarted = null)
+    public void Show(Action? onStarted = null, Func<string, Task<PeriodAnalysis?>>? waitForPeriod = null)
     {
         if (!Enabled)
         {
@@ -51,7 +55,7 @@ internal sealed class ChartManager
         {
             case "LightweightCharts":
                 //Aykut Boorkmark 118 - LightweightCharts sağlayıcısını çalıştır.
-                ShowLightweightCharts(settings.Charts.LightweightCharts, onStarted);
+                ShowLightweightCharts(settings.Charts.LightweightCharts, onStarted, waitForPeriod);
                 break;
             default:
                 throw new NotSupportedException($"Unsupported chart provider: {settings.Provider}");
@@ -59,18 +63,24 @@ internal sealed class ChartManager
     }
 
     //Aykut Boorkmark 119 - Grafik nesnesini oluştur.
-    private void ShowLightweightCharts(LightweightChartsSettings settings, Action? onStarted)
+    private void ShowLightweightCharts(LightweightChartsSettings settings, Action? onStarted, Func<string, Task<PeriodAnalysis?>>? waitForPeriod)
     {
-        var chart = new LightweightChartsPlotter(settings, trader);
+        var chart = new LightweightChartsPlotter(settings, trader) { WaitForPeriod = waitForPeriod };
         var mode = trader.Settings.ReadData.ReadMode;
         var primary = trader.GetData();
         if (analysisData != null && analysisData.TryGetTarget(out var data) && ReferenceEquals(data, primary))
         {
             var lists = analysisLists;
-            if (archivePath.Length > 0)
+            var reports = trader.Settings.Reports;
+            bool save = settings.StrategyExecution.SaveBinary && reports.SaveBinary;
+            if (reports.LoadBinary || save)
+                chart.ArchiveDirectory = binaryDirectory(true);
+            if (save)
+                chart.OutputDirectory = binaryDirectory(false);
+            chart.ReportDirectory = chartLogs;
+            if (archive != null)
             {
-                Console.WriteLine($"Loading binary: {archivePath}");
-                var run = SingleTraderBinary.LoadBinary(archivePath);
+                var run = archive.Value;
                 primary = run.Data;
                 lists = run.Lists;
             }

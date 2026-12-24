@@ -9,11 +9,23 @@ namespace AlgoTrade.Core.Trading.Traders;
 
 // Arşivden açılan grafik bir strateji veya çalışan işlem motoru gerektirmez.
 public sealed record SavedRun(LoadedStockData Data, TraderLists Lists, ChartSettings ChartSettings,
-    JsonElement Results);
+    JsonElement Results)
+{
+    internal Dictionary<string, IReadOnlyList<double>> ReportIndicators { get; } = new();
+
+    public void WriteReports(string directory, ReportSettings reports)
+    {
+        if (reports.Enabled && reports.HasReports)
+        {
+            var run = ReportRun.FromArchive(this, reports, SingleTraderBinary.Json);
+            new Reports.SingleTraderReport(run, directory).Save();
+        }
+    }
+}
 
 public sealed class SingleTraderBinary
 {
-    private const int Version = 1;
+    private const int Version = 2;
     private sealed record Plot(string Panel, string Name, bool IsSignal);
     // JSON sayısında 3 ve 3.0 ayrımı kaybolabilir. Form ve doğrulama için özgün türü sakla.
     private sealed record Parameter(string Key, string Label, JsonElement Value, double? Min, double? Max,
@@ -40,9 +52,10 @@ public sealed class SingleTraderBinary
     }
 
     private sealed record Header(int Version, int Count, double Capital, Dictionary<string, string> Metadata,
-        string Strategy, Parameter[] Parameters, string[] Indicators, Plot[] Plots, ChartSettings Chart);
+        string Strategy, Parameter[] Parameters, string[] Indicators, Plot[] Plots, ChartSettings Chart, string[]? ReportNames = null, string CacheKey = "",
+        string[]? ExtraIndicators = null);
 
-    private static readonly JsonSerializerOptions Json = new()
+    internal static readonly JsonSerializerOptions Json = new()
     {
         NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
         Converters = { new JsonStringEnumConverter() }
@@ -52,6 +65,7 @@ public sealed class SingleTraderBinary
     private readonly LoadedStockData data;
     private readonly AppSettings settings;
     private readonly DateTime started;
+    private readonly string script;
 
     // Terminate veri bağlantısını bırakmadan önce alınır. Yazma analiz tamamlandıktan sonra yapılır.
     public SingleTraderBinary(SingleTrader trader, AppSettings settings)
@@ -60,6 +74,7 @@ public sealed class SingleTraderBinary
         this.settings = settings;
         data = trader.Data;
         started = trader.RunStart;
+        script = trader.Strategy is StrategyBase strategy ? strategy.ScriptSource : "";
     }
 
     public void SaveBinary(string filePath) => SaveBinary(filePath, "");
@@ -85,26 +100,36 @@ public sealed class SingleTraderBinary
                 Stream Entry(string key) => archive.CreateEntry(key, CompressionLevel.Fastest).Open();
                 var header = new Header(Version, data.Bars.Count, lists.InitialCapital, new(data.Metadata),
                     lists.StrategyName, lists.StrategyParameters.Select(Parameter.From).ToArray(), lists.PlotIndicators.Keys.ToArray(),
-                    lists.PlotSeries.Select(p => new Plot(p.Panel, p.Name, p.IsSignal)).ToArray(), settings.ChartSettings);
+                    lists.PlotSeries.Select(p => new Plot(p.Panel, p.Name, p.IsSignal)).ToArray(), settings.ChartSettings,
+                    trader.ReportIndicators.Keys.ToArray(), RunCache.Key(data, settings, script));
+                foreach (var (name, bytes) in settings.ConfigFiles)
+                {
+                    using var config = Entry("configs/" + name);
+                    config.Write(bytes);
+                }
+                if (script.Length > 0)
+                {
+                    using var source = new StreamWriter(Entry("strategy/" + Path.GetFileName(settings.StrategyFile)));
+                    source.Write(script);
+                }
+                // Grafik ve raporda aynı gösterge dizisini iki kez saklama.
+                var extra = trader.ReportIndicators.Where(pair =>
+                    !lists.PlotIndicators.TryGetValue(pair.Key, out var values) || !ReferenceEquals(values, pair.Value)).ToArray();
+                if (extra.Length > 0)
+                {
+                    using var output = new BinaryWriter(new BufferedStream(Entry("indicators.bin"), 65536));
+                    foreach (var (_, values) in extra)
+                        foreach (double value in values)
+                            output.Write(value);
+                }
+                header = header with { ExtraIndicators = extra.Select(p => p.Key).ToArray() };
                 using (var stream = Entry("manifest.json"))
                     JsonSerializer.Serialize(stream, header, Json);
                 using (var stream = Entry("executions.json"))
                     lists.WriteExecutions(stream);
                 using (var writer = new BinaryWriter(new BufferedStream(Entry("data.bin"), 65536)))
                 {
-                    foreach (var bar in data.Bars)
-                    {
-                        writer.Write(bar.Id);
-                        writer.Write(bar.DateTime.ToBinary());
-                        writer.Write(bar.Date.ToBinary());
-                        writer.Write(bar.Time.Ticks);
-                        writer.Write(bar.Open);
-                        writer.Write(bar.High);
-                        writer.Write(bar.Low);
-                        writer.Write(bar.Close);
-                        writer.Write(bar.Volume);
-                        writer.Write(bar.Size);
-                    }
+                    RunCache.WriteBars(writer, data);
                     foreach (var values in lists.PlotIndicators.Values.Concat(lists.PlotSeries.Select(p => p.Values)))
                         foreach (double value in values)
                             writer.Write(value);
@@ -114,7 +139,7 @@ public sealed class SingleTraderBinary
                 using (var stream = Entry("results.json"))
                     JsonSerializer.Serialize(stream, new
                     {
-                        trader.Id, trader.RunStart, trader.RunEnd, trader.ProcessedBarCount,
+                        trader.Id, trader.RunStart, trader.RunEnd, trader.ResetTime, trader.LastSignal, trader.ProcessedBarCount,
                         settings.StrategyId, settings.MarketId, settings.ReadData,
                         StrategyArgs = settings.StrategyArgs.ValueKind == JsonValueKind.Undefined
                             ? JsonSerializer.SerializeToElement(new { }) : settings.StrategyArgs,
@@ -144,7 +169,10 @@ public sealed class SingleTraderBinary
         string symbol = AppSettings.SymbolKey(data.Metadata["GrafikSembol"]);
         string period = StockPeriod.Normalize(data.Metadata["GrafikPeriyot"].Trim());
         string stamp = started.ToString("yyyyMMdd_HHmmss", System.Globalization.CultureInfo.InvariantCulture);
-        string prefix = $"{Path.GetFileNameWithoutExtension(target)}_{symbol}_{period}_{stamp}";
+        string stem = Path.GetFileNameWithoutExtension(target);
+        string suffixName = $"_{symbol}_{period}";
+        string prefix = stem.EndsWith(suffixName, StringComparison.OrdinalIgnoreCase)
+            ? $"{stem}_{stamp}" : $"{stem}{suffixName}_{stamp}";
         foreach (char invalid in Path.GetInvalidFileNameChars())
             prefix = prefix.Replace(invalid, '_');
         string folder = Path.GetDirectoryName(target)!;
@@ -186,7 +214,7 @@ public sealed class SingleTraderBinary
         Header header;
         using (var stream = Entry("manifest.json", 4 * 1024 * 1024).Open())
             header = JsonSerializer.Deserialize<Header>(stream, Json) ?? throw new InvalidDataException("Boş kayıt.");
-        if (header.Version != Version || header.Count <= 0 || header.Metadata == null ||
+        if (header.Version is < 1 or > Version || header.Count <= 0 || header.Metadata == null ||
             !header.Metadata.ContainsKey("GrafikSembol") || !header.Metadata.ContainsKey("GrafikPeriyot") ||
             header.Indicators == null || header.Plots == null || header.Parameters == null || header.Chart == null)
             throw new InvalidDataException("Geçersiz veya desteklenmeyen STB kaydı.");
@@ -228,8 +256,34 @@ public sealed class SingleTraderBinary
                 throw new InvalidDataException("Beklenmeyen ek STB verisi.");
         }
         using var results = Entry("results.json", int.MaxValue).Open();
-        return new SavedRun(new LoadedStockData(bars, header.Metadata), lists, header.Chart,
+        var run = new SavedRun(new LoadedStockData(bars, header.Metadata), lists, header.Chart,
             JsonSerializer.Deserialize<JsonElement>(results, Json));
+        var extra = new Dictionary<string, IReadOnlyList<double>>();
+        if (header.ExtraIndicators is { Length: > 0 } names)
+        {
+            long length = checked(8L * count * names.Length);
+            var entry = Entry("indicators.bin", length);
+            if (length != entry.Length || length > GC.GetGCMemoryInfo().TotalAvailableMemoryBytes)
+                throw new InvalidDataException("Rapor göstergelerinin uzunluğu geçersiz.");
+            using var input = new BinaryReader(new BufferedStream(entry.Open(), 65536));
+            foreach (string name in names)
+            {
+                var values = new double[count];
+                for (int i = 0; i < count; i++)
+                    values[i] = input.ReadDouble();
+                extra.Add(name, values);
+            }
+        }
+        foreach (string name in header.ReportNames ?? [])
+        {
+            if (extra.TryGetValue(name, out var values))
+                run.ReportIndicators.Add(name, values);
+            else if (lists.PlotIndicators.TryGetValue(name, out var plotted))
+                run.ReportIndicators.Add(name, plotted);
+            else
+                throw new InvalidDataException($"Eksik rapor göstergesi: {name}");
+        }
+        return run;
     }
 
     private static string BinaryPath(string filePath)

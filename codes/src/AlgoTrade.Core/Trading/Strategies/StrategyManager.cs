@@ -44,11 +44,15 @@ public sealed class StrategyManager
 
             // Yalnızca derlenmiş kod önbellektedir. Argümanlar çağrıya aittir.
             var factory = _factory;
+            string script = _source;
             return () =>
             {
                 var instance = factory();
                 if (instance is StrategyBase strategy)
+                {
                     strategy.Arguments = arguments;
+                    strategy.ScriptSource = script;
+                }
                 else if (arguments.ValueKind == System.Text.Json.JsonValueKind.Object && arguments.EnumerateObject().Any())
                     throw new InvalidDataException($"Strategy must derive from StrategyBase to use Args: {scriptPath}");
                 return instance;

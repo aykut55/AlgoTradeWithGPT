@@ -15,6 +15,7 @@ public sealed record AppSettings(
     int SingleTraderCount = 1,
     string StrategyFile = "")
 {
+    internal Dictionary<string, byte[]> ConfigFiles { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     public IReadOnlyDictionary<string, JsonElement> ConfigLinks { get; init; } = new Dictionary<string, JsonElement>();
     public string OverrideGroup { get; init; } = "";
     public string MarketId { get; init; } = "";
@@ -153,6 +154,8 @@ public sealed record StrategyExecutionSettings
     public string Mode { get; init; } = "DefaultOnly";
     public bool CacheResults { get; init; } = true;
     public bool ShowPeriodStatus { get; init; } = true;
+    public bool SaveBinary { get; init; }
+    public bool WriteReports { get; init; }
 }
 
 public sealed record PanStepSettings

@@ -57,6 +57,8 @@ Ortak portföy aşamasında sermaye ve VİOP teminat kontrolü değerlendirilebi
 
 ## Loglama
 
+- [ ] SingleTrader liste raporlarının yazımını hızlandır. VIP-X030-T 01 verisinde (2.040.966 bar) özellikle `SingleTraderLists.txt` için yazım süresini ve dosya boyutunu ölç. İçeriği ve sütun hizalarını koruyarak sonraki periyotların rapor kuyruğunda bekleme süresini azalt. Önceki ve sonraki süreleri karşılaştır.
+
 - [ ] Logları sabit genişlikli, hizalı sütunlar halinde göster.
 
 Alanları `;` ile ayır. Sırasıyla zaman, log seviyesi, thread ID, satır numarası, `Sınıf::Metot` ve mesaj yer alsın. Satır numarasını soldan sıfırla doldurarak en az beş hane göster. Dosya adını gösterme. Mesajlar aynı sütundan başlasın.
