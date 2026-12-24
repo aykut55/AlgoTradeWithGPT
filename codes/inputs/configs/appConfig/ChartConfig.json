@@ -16,6 +16,12 @@
         "RangeCount": 0
       },
 
+      "StrategyExecution": {
+        "Mode": "DefaultOnly",
+        "CacheResults": true,
+        "ShowPeriodStatus": true
+      },
+
       "PanStep": {
         "Mode": "VisibleScreenWidth",
         "UserDefined": 100

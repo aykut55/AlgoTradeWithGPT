@@ -22,7 +22,11 @@ public sealed class LightweightChartsPlotter
     private string defaultPeriod = "";
 
     private readonly AlgoTrader? source;
-    private int running;
+    private readonly SemaphoreSlim executionGate = new(1, 1);
+
+    private bool HasPeriodStrategy(string symbol) =>
+        source != null && defaultPeriod.Length > 0 && source.Settings.ReadData.ReadMode == ReadMode.SingleSymbolMultiPeriod &&
+        series.TryGetValue((symbol, defaultPeriod), out var primary) && analyses.ContainsKey(primary);
 
     public LightweightChartsPlotter(LightweightChartsSettings settings, AlgoTrader? source = null)
     {
@@ -56,15 +60,21 @@ public sealed class LightweightChartsPlotter
             analyses[data] = lists;
     }
 
-    public void AddMultiple(AlgoTrader trader)
+    public void AddMultiple(AlgoTrader trader) => AddMultiple(trader, trader.GetData());
+
+    public void AddMultiple(AlgoTrader trader, LoadedStockData primary)
     {
+        var original = trader.GetData();
         var settings = trader.Settings.ReadData.ReadMultipleData;
         defaultPeriod = settings.DefaultPeriod;
         // Grafik ilk katalog kaydıyla açılır.
         foreach (var symbol in settings.Symbols.OrderByDescending(s => s == settings.DefaultSymbol))
         {
             foreach (var period in settings.Periods)
-                Add(trader.GetData(symbol, period));
+            {
+                var data = trader.GetData(symbol, period);
+                Add(ReferenceEquals(data, original) ? primary : data);
+            }
         }
     }
 
@@ -105,6 +115,7 @@ public sealed class LightweightChartsPlotter
             market = pair.Value,
             defaultPeriod,
             hasAnalysis = analyses.Count > 0,
+            periodStrategy = HasPeriodStrategy(pair.Key),
             indicators = series.Where(item => item.Key.Symbol == pair.Key && analyses.ContainsKey(item.Value))
                 .ToDictionary(item => item.Key.Period, item => new
                 {
@@ -210,17 +221,20 @@ public sealed class LightweightChartsPlotter
         if (source == null || request.Headers.Origin != "http://" + request.Host ||
             !request.HasJsonContentType() || request.ContentLength is null or > 2048)
             response.StatusCode = 403;
-        else if (!series.TryGetValue(key, out var data) || !analyses.TryGetValue(data, out var original) ||
-                 original.StrategyParameters.Count == 0)
+        else if (!series.TryGetValue(key, out var data) ||
+                 (!analyses.TryGetValue(data, out var original) &&
+                  (!HasPeriodStrategy(key.Item1) || !analyses.TryGetValue(series[(key.Item1, defaultPeriod)], out original))))
             response.StatusCode = 404;
-        else if (Interlocked.Exchange(ref running, 1) != 0)
-            response.StatusCode = 409;
         else
         {
+            await executionGate.WaitAsync(context.RequestAborted);
             try
             {
                 var selection = await request.ReadFromJsonAsync<Dictionary<string, JsonElement>>();
                 var parameters = original.StrategyParameters;
+                bool defaults = request.Query["defaults"] == "1" && HasPeriodStrategy(key.Item1);
+                if (defaults)
+                    selection = parameters.ToDictionary(p => p.Key, p => JsonSerializer.SerializeToElement(p.Value));
                 if (selection == null || selection.Count != parameters.Count ||
                     parameters.Any(p => !selection.TryGetValue(p.Key, out var value) || !p.Accepts(value)))
                 {
@@ -255,6 +269,7 @@ public sealed class LightweightChartsPlotter
                     engine.Terminate();
                     context.RequestAborted.ThrowIfCancellationRequested();
                     if (!trader.AnalysisCompleted || trader.Lists.PlotIndicators.Count != original.PlotIndicators.Count ||
+                        (defaults && !trader.Lists.PlotIndicators.Keys.SequenceEqual(original.PlotIndicators.Keys)) ||
                         !trader.Lists.PlotSeries.Select(p => (p.Panel, p.Name, p.IsSignal))
                             .SequenceEqual(original.PlotSeries.Select(p => (p.Panel, p.Name, p.IsSignal))))
                         throw new InvalidOperationException("Koşumun grafik serileri değişti. Grafiği yeniden açın.");
@@ -271,7 +286,7 @@ public sealed class LightweightChartsPlotter
             }
             finally
             {
-                Interlocked.Exchange(ref running, 0);
+                executionGate.Release();
             }
         }
     }

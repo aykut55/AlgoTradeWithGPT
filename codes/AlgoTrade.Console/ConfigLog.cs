@@ -67,7 +67,11 @@ internal static class ConfigLog
             yield return Row(name, link.GetProperty("File"), 0);
             yield return Row("Id", link.GetProperty("Id"));
             if (name == "ReportConfig")
+            {
                 yield return Row("Active Files", app.Reports.EnabledCount);
+                yield return Row("Save Binary", app.Reports.SaveBinary);
+                yield return Row("Load Binary", app.Reports.LoadBinary);
+            }
             if (link.TryGetProperty("Args", out var args))
                 foreach (var line in Arguments(args))
                     yield return line;
@@ -177,6 +181,7 @@ internal static class ConfigLog
             yield return Row("Pan Step", options.PanStep.Mode);
             if (options.PanStep.Mode == "UserDefined")
                 yield return Row("Pan Bars", options.PanStep.UserDefined);
+                yield return Row("Strategy Mode", options.StrategyExecution.Mode);
         }
         yield return "";
     }

@@ -70,7 +70,15 @@ public sealed class ReportSettings
         Formats.Values.ToDictionary(key => key, key => "SingleTrader" + key));
 
     internal IReadOnlyDictionary<string, string> Files { get; }
-    public int EnabledCount => Files.Count;
+    public bool HasReports => Files.Count > 0;
+    public bool SaveBinary { get; init; }
+    public bool KeepHistory { get; init; }
+    public bool LoadBinary { get; init; }
+    public string BinaryDirectory { get; init; } = "outputs/binaries";
+    public string BinaryFileName { get; init; } = "SingleTrader.stb";
+    public string BinaryInputDirectory { get; init; } = "inputs/binaries";
+    public string BinaryFilePath { get; init; } = "";
+    public int EnabledCount => Files.Count + (SaveBinary ? (KeepHistory ? 2 : 1) : 0);
     public bool Enabled => EnabledCount > 0;
 
     internal ReportSettings(Dictionary<string, string> files) => Files = files.AsReadOnly();
@@ -101,6 +109,7 @@ public sealed record LightweightChartsSettings
     public int OpenBrowser { get; init; } = 1;
     public int ShowWatermark { get; init; }
     public ViewRangeSettings ViewRange { get; init; } = new();
+    public StrategyExecutionSettings StrategyExecution { get; init; } = new();
     public PanStepSettings PanStep { get; init; } = new();
     public PanelLayoutSettings PanelLayout { get; init; } = new();
 }
@@ -137,6 +146,13 @@ public sealed record PanelOverride
     public double? HeightWeight { get; init; }
     public int? MinHeight { get; init; }
     public bool? Visible { get; init; }
+}
+
+public sealed record StrategyExecutionSettings
+{
+    public string Mode { get; init; } = "DefaultOnly";
+    public bool CacheResults { get; init; } = true;
+    public bool ShowPeriodStatus { get; init; } = true;
 }
 
 public sealed record PanStepSettings

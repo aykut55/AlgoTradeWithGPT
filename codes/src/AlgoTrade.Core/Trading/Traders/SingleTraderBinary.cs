@@ -1,0 +1,241 @@
+using System.IO.Compression;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using AlgoTrade.Core.Configuration;
+using AlgoTrade.Core.Data;
+using AlgoTrade.Core.Trading.Strategies;
+
+namespace AlgoTrade.Core.Trading.Traders;
+
+// Arşivden açılan grafik bir strateji veya çalışan işlem motoru gerektirmez.
+public sealed record SavedRun(LoadedStockData Data, TraderLists Lists, ChartSettings ChartSettings,
+    JsonElement Results);
+
+public sealed class SingleTraderBinary
+{
+    private const int Version = 1;
+    private sealed record Plot(string Panel, string Name, bool IsSignal);
+    // JSON sayısında 3 ve 3.0 ayrımı kaybolabilir. Form ve doğrulama için özgün türü sakla.
+    private sealed record Parameter(string Key, string Label, JsonElement Value, double? Min, double? Max,
+        string[]? Choices, int? AverageIndex, bool? Integer)
+    {
+        public static Parameter From(StrategyParameter p) =>
+            new(p.Key, p.Label, JsonSerializer.SerializeToElement(p.Value), p.Min, p.Max,
+                p.Choices, p.AverageIndex, p.Value is int);
+
+        public StrategyParameter Restore()
+        {
+            // Eski STB dosyalarında Integer yoktur. Kesirli sınırlar ondalık parametreyi belirtir.
+            bool integer = Integer ?? (Min.GetValueOrDefault() % 1 == 0 && Max.GetValueOrDefault() % 1 == 0);
+            object value = Value.ValueKind switch
+            {
+                JsonValueKind.String => Value.GetString()!,
+                JsonValueKind.True or JsonValueKind.False => Value.GetBoolean(),
+                JsonValueKind.Number when integer && Value.TryGetInt32(out int number) => number,
+                JsonValueKind.Number => Value.GetDouble(),
+                _ => throw new InvalidDataException($"Geçersiz strateji parametresi: {Key}")
+            };
+            return new StrategyParameter(Key, Label, value, Min, Max, Choices, AverageIndex);
+        }
+    }
+
+    private sealed record Header(int Version, int Count, double Capital, Dictionary<string, string> Metadata,
+        string Strategy, Parameter[] Parameters, string[] Indicators, Plot[] Plots, ChartSettings Chart);
+
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    private readonly SingleTrader trader;
+    private readonly LoadedStockData data;
+    private readonly AppSettings settings;
+    private readonly DateTime started;
+
+    // Terminate veri bağlantısını bırakmadan önce alınır. Yazma analiz tamamlandıktan sonra yapılır.
+    public SingleTraderBinary(SingleTrader trader, AppSettings settings)
+    {
+        this.trader = trader;
+        this.settings = settings;
+        data = trader.Data;
+        started = trader.RunStart;
+    }
+
+    public void SaveBinary(string filePath) => SaveBinary(filePath, "");
+
+    public void SaveBinary(string filePath, string inputCopy)
+    {
+        var lists = trader.Lists;
+        if (!trader.AnalysisCompleted || !lists.IsFinalized || started != trader.RunStart ||
+            data.Bars.Count == 0 || lists.DataCount != data.Bars.Count)
+            throw new InvalidOperationException("Arşiv için tamamlanmış koşum gerekli.");
+
+        string target = BinaryPath(filePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        string suffix = "." + Guid.NewGuid().ToString("N") + ".tmp";
+        string temp = target + suffix;
+        string copy = string.IsNullOrWhiteSpace(inputCopy) ? "" : BinaryPath(inputCopy);
+        if (copy.Length > 0)
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+        try
+        {
+            using (var archive = ZipFile.Open(temp, ZipArchiveMode.Create))
+            {
+                Stream Entry(string key) => archive.CreateEntry(key, CompressionLevel.Fastest).Open();
+                var header = new Header(Version, data.Bars.Count, lists.InitialCapital, new(data.Metadata),
+                    lists.StrategyName, lists.StrategyParameters.Select(Parameter.From).ToArray(), lists.PlotIndicators.Keys.ToArray(),
+                    lists.PlotSeries.Select(p => new Plot(p.Panel, p.Name, p.IsSignal)).ToArray(), settings.ChartSettings);
+                using (var stream = Entry("manifest.json"))
+                    JsonSerializer.Serialize(stream, header, Json);
+                using (var stream = Entry("executions.json"))
+                    lists.WriteExecutions(stream);
+                using (var writer = new BinaryWriter(new BufferedStream(Entry("data.bin"), 65536)))
+                {
+                    foreach (var bar in data.Bars)
+                    {
+                        writer.Write(bar.Id);
+                        writer.Write(bar.DateTime.ToBinary());
+                        writer.Write(bar.Date.ToBinary());
+                        writer.Write(bar.Time.Ticks);
+                        writer.Write(bar.Open);
+                        writer.Write(bar.High);
+                        writer.Write(bar.Low);
+                        writer.Write(bar.Close);
+                        writer.Write(bar.Volume);
+                        writer.Write(bar.Size);
+                    }
+                    foreach (var values in lists.PlotIndicators.Values.Concat(lists.PlotSeries.Select(p => p.Values)))
+                        foreach (double value in values)
+                            writer.Write(value);
+                    lists.WriteBars(writer);
+                }
+                // Performances.Rows.Trade kapalı işlemleri ve varsa açık işlemi bir kez saklar.
+                using (var stream = Entry("results.json"))
+                    JsonSerializer.Serialize(stream, new
+                    {
+                        trader.Id, trader.RunStart, trader.RunEnd, trader.ProcessedBarCount,
+                        settings.StrategyId, settings.MarketId, settings.ReadData,
+                        StrategyArgs = settings.StrategyArgs.ValueKind == JsonValueKind.Undefined
+                            ? JsonSerializer.SerializeToElement(new { }) : settings.StrategyArgs,
+                        trader.TradeParams, trader.Position, trader.Statistics, trader.Metrics, trader.Performances,
+                        trader.TradeHistory.ClosedNetProfit,
+                        SignalCounts = Enum.GetValues<TradeSignals>().ToDictionary(s => s.ToString(), trader.GetSignalCount)
+                    }, Json);
+            }
+            // Sıkıştırmayı bir kez yap. Her iki klasörde de yalnızca tamamlanan dosyayı yayımla.
+            if (copy.Length > 0)
+                File.Copy(temp, copy + suffix);
+            if (settings.Reports.KeepHistory)
+                SaveHistory(temp, target, copy);
+            File.Move(temp, target, true);
+            if (copy.Length > 0)
+                File.Move(copy + suffix, copy, true);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+            if (copy.Length > 0 && File.Exists(copy + suffix)) File.Delete(copy + suffix);
+        }
+    }
+
+    private void SaveHistory(string source, string target, string copy)
+    {
+        string symbol = AppSettings.SymbolKey(data.Metadata["GrafikSembol"]);
+        string period = StockPeriod.Normalize(data.Metadata["GrafikPeriyot"].Trim());
+        string stamp = started.ToString("yyyyMMdd_HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+        string prefix = $"{Path.GetFileNameWithoutExtension(target)}_{symbol}_{period}_{stamp}";
+        foreach (char invalid in Path.GetInvalidFileNameChars())
+            prefix = prefix.Replace(invalid, '_');
+        string folder = Path.GetDirectoryName(target)!;
+        string input = copy.Length > 0 ? Path.GetDirectoryName(copy)! : "";
+        string name = prefix + ".stb";
+        int suffix = 0;
+        while (File.Exists(Path.Combine(folder, name)) || (input.Length > 0 && File.Exists(Path.Combine(input, name))))
+            name = prefix + "_" + (++suffix).ToString(System.Globalization.CultureInfo.InvariantCulture) + ".stb";
+
+        void Publish(string directory)
+        {
+            string path = Path.Combine(directory, name);
+            string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.Copy(source, temp);
+                File.Move(temp, path);
+            }
+            finally
+            {
+                if (File.Exists(temp)) File.Delete(temp);
+            }
+        }
+        Publish(folder);
+        if (input.Length > 0) Publish(input);
+    }
+
+    public static SavedRun LoadBinary(string filePath)
+    {
+        using var archive = ZipFile.OpenRead(BinaryPath(filePath));
+        ZipArchiveEntry Entry(string name, long limit)
+        {
+            var entry = archive.GetEntry(name);
+            if (entry == null || entry.Length < 1 || entry.Length > limit)
+                throw new InvalidDataException($"Eksik veya geçersiz arşiv bölümü: {name}");
+            return entry;
+        }
+
+        Header header;
+        using (var stream = Entry("manifest.json", 4 * 1024 * 1024).Open())
+            header = JsonSerializer.Deserialize<Header>(stream, Json) ?? throw new InvalidDataException("Boş kayıt.");
+        if (header.Version != Version || header.Count <= 0 || header.Metadata == null ||
+            !header.Metadata.ContainsKey("GrafikSembol") || !header.Metadata.ContainsKey("GrafikPeriyot") ||
+            header.Indicators == null || header.Plots == null || header.Parameters == null || header.Chart == null)
+            throw new InvalidDataException("Geçersiz veya desteklenmeyen STB kaydı.");
+
+        int count = header.Count;
+        long fixedBytes = count * (76L + 8L * (header.Indicators.Length + header.Plots.Length));
+        var payload = Entry("data.bin", fixedBytes + count * 62L + 12);
+        if (payload.Length < fixedBytes + 12 || payload.Length > GC.GetGCMemoryInfo().TotalAvailableMemoryBytes)
+            throw new InvalidDataException("STB veri boyutu geçersiz veya kullanılabilir belleği aşıyor.");
+
+        var lists = new TraderLists();
+        lists.Init(count, header.Capital);
+        lists.StrategyName = header.Strategy;
+        lists.StrategyParameters = header.Parameters.Select(p => p.Restore()).ToArray();
+        using (var stream = Entry("executions.json", 4096L * (count + 1L)).Open())
+            lists.ReadExecutions(stream);
+        var bars = new List<StockData>(count);
+        using (var reader = new BinaryReader(new BufferedStream(payload.Open(), 65536)))
+        {
+            for (int i = 0; i < count; i++)
+                bars.Add(new StockData
+                {
+                    Id = reader.ReadInt32(), DateTime = DateTime.FromBinary(reader.ReadInt64()),
+                    Date = DateTime.FromBinary(reader.ReadInt64()), Time = TimeSpan.FromTicks(reader.ReadInt64()),
+                    Open = reader.ReadDouble(), High = reader.ReadDouble(), Low = reader.ReadDouble(),
+                    Close = reader.ReadDouble(), Volume = reader.ReadInt64(), Size = reader.ReadInt64()
+                });
+
+            double[] ReadSeries()
+            {
+                var values = new double[count];
+                for (int i = 0; i < count; i++) values[i] = reader.ReadDouble();
+                return values;
+            }
+            lists.PlotIndicators = header.Indicators.ToDictionary(name => name, _ => ReadSeries());
+            lists.PlotSeries = header.Plots.Select(p => new StrategyPlot(p.Panel, p.Name, ReadSeries(), p.IsSignal)).ToArray();
+            lists.ReadBars(reader);
+            if (reader.BaseStream.ReadByte() != -1)
+                throw new InvalidDataException("Beklenmeyen ek STB verisi.");
+        }
+        using var results = Entry("results.json", int.MaxValue).Open();
+        return new SavedRun(new LoadedStockData(bars, header.Metadata), lists, header.Chart,
+            JsonSerializer.Deserialize<JsonElement>(results, Json));
+    }
+
+    private static string BinaryPath(string filePath)
+    {
+        if (!Path.GetExtension(filePath).Equals(".stb", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Dosya uzantısı .stb olmalı.", nameof(filePath));
+        return Path.GetFullPath(filePath);
+    }
+}

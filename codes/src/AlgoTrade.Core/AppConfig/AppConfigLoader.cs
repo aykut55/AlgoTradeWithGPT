@@ -98,7 +98,12 @@ public static partial class AppConfigLoader
         }
 
         var files = new Dictionary<string, string>();
-        if (Enabled(profile, "Reports"))
+        bool writeReports = Enabled(profile, "Reports");
+        var defaults = ReportSettings.Default;
+        bool save = false, load = false, keepHistory = false;
+        string inputDirectory = defaults.BinaryInputDirectory;
+        string directory = defaults.BinaryDirectory, fileName = defaults.BinaryFileName, filePath = "";
+        if (writeReports || profile.TryGetProperty("SingleTrader", out _))
         {
             if (!profile.TryGetProperty("SingleTrader", out var reports) || reports.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException("ReportConfig requires a SingleTrader object.");
@@ -107,7 +112,35 @@ public static partial class AppConfigLoader
             var keys = new HashSet<string>();
             foreach (var item in reports.EnumerateObject())
             {
-                if (!ReportSettings.Formats.TryGetValue(item.Name, out var format) || !keys.Add(item.Name))
+                if (!keys.Add(item.Name))
+                    throw new InvalidDataException($"Duplicate SingleTrader report: {item.Name}.");
+                if (item.Name == "SaveBinary")
+                {
+                    save = writeReports && Enabled(item.Value, item.Name);
+                    if (item.Value.TryGetProperty("KeepHistory", out var keep))
+                        keepHistory = keep.GetBoolean();
+                    if (item.Value.TryGetProperty("Directory", out _))
+                        directory = Required(item.Value, "Directory");
+                    if (item.Value.TryGetProperty("FileName", out _))
+                        fileName = Required(item.Value, "FileName");
+                    if (fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                        !Path.GetExtension(fileName).Equals(".stb", StringComparison.OrdinalIgnoreCase) ||
+                        string.IsNullOrWhiteSpace(Path.GetFileNameWithoutExtension(fileName)))
+                        throw new InvalidDataException("Invalid SaveBinary.FileName.");
+                    continue;
+                }
+                if (item.Name == "LoadBinary")
+                {
+                    load = Enabled(item.Value, item.Name);
+                    if (item.Value.TryGetProperty("Directory", out _))
+                        inputDirectory = Required(item.Value, "Directory");
+                    if (item.Value.TryGetProperty("FilePath", out var path))
+                        filePath = path.GetString() ?? "";
+                    continue;
+                }
+                if (!writeReports)
+                    continue;
+                if (!ReportSettings.Formats.TryGetValue(item.Name, out var format))
                     throw new InvalidDataException($"Unknown or duplicate SingleTrader report: {item.Name}.");
 
                 if (Enabled(item.Value, item.Name))
@@ -123,7 +156,11 @@ public static partial class AppConfigLoader
                 }
             }
         }
-        return new ReportSettings(files);
+        return new ReportSettings(files)
+        {
+            SaveBinary = save, KeepHistory = keepHistory, LoadBinary = load, BinaryDirectory = directory,
+            BinaryFileName = fileName, BinaryInputDirectory = inputDirectory, BinaryFilePath = filePath
+        };
     }
 
     private static TradeParams ReadTradeParams(JsonElement settings, string configPath,
@@ -219,6 +256,10 @@ public static partial class AppConfigLoader
         foreach (double width in new[] { view.NormalBarWidth, view.WideBarWidth, view.UltraBarWidth })
             if (!double.IsFinite(width) || width <= 0)
                 throw new InvalidDataException("ViewRange: FitToScreen bar widths must be positive.");
+
+        var execution = options.Charts.LightweightCharts.StrategyExecution;
+        if (execution == null || execution.Mode is not ("DefaultOnly" or "OnDemand" or "Manual" or "SelectedPeriods" or "AllPeriods"))
+            throw new InvalidDataException("ChartConfig.json: Invalid StrategyExecution.Mode.");
 
         var pan = options.Charts.LightweightCharts.PanStep;
         if (pan == null || pan.Mode is not ("VisibleScreenWidth" or "10 Bar" or "50 Bar" or "100 Bar" or

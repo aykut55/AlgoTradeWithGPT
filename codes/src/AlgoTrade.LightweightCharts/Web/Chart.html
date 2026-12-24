@@ -8,6 +8,7 @@
 </head>
 <body>
 <div id="container"><div id="chartSurface"></div></div>
+<time id="lastUpdate" hidden></time>
 <nav id="drawingRail" class="toolbox leftTools"></nav>
 <input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
 <script id="chartSettings" type="application/json">__CHART_SETTINGS__</script>
@@ -184,7 +185,27 @@
 <button id="erase" disabled title="Seçilen çizimi sil (Delete)">Sil</button>
 <button id="clear" disabled title="Bu sembol ve periyottaki tüm çizimleri sil">Tümünü sil</button>
 <div id="panControls">
- <button id="panelButton" popovertarget="panelMenu" title="OHLC altında gösterilecek paneller">Paneller ▾</button>
+ <button id="executionButton" popovertarget="executionMenu" title="Strategy Mode" hidden>Strategy Mode ▾</button>
+ <div id="executionMenu" class="menu" popover aria-label="Strategy Mode">
+  <strong>Strategy Mode</strong>
+  <label><input type="radio" name="execution" value="DefaultOnly">Default Only</label>
+  <label><input type="radio" name="execution" value="OnDemand">On Demand</label>
+  <label><input type="radio" name="execution" value="Manual">Manual</label>
+  <label><input type="radio" name="execution" value="SelectedPeriods">Selected Periods</label>
+  <div id="executionSelection" hidden>
+   <div id="periodChecks"></div>
+   <button id="runSelection">Seçilenleri çalıştır</button>
+  </div>
+  <label><input type="radio" name="execution" value="AllPeriods">All Periods</label>
+  <hr>
+  <label><input id="cacheResults" type="checkbox">Cache Results</label>
+  <button id="runCurrent">▶ Bu periyodu çalıştır</button>
+  <button id="recalculate">↻ Yeniden hesapla</button>
+  <button id="clearResults">Önbelleği temizle</button>
+  <output id="executionProgress" aria-live="polite"></output>
+ </div>
+ <span id="executionNote" role="status" hidden></span>
+ <button id="panelButton" popovertarget="panelMenu" title="OHLC altında gösterilecek paneller">Panels ▾</button>
  <div id="panelMenu" role="group" class="menu" popover aria-label="OHLC altındaki paneller">
   <strong>OHLC altındaki paneller</strong>
   <button type="button" id="panelParameters" hidden>Strateji parametreleri</button>

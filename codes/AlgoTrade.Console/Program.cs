@@ -114,6 +114,10 @@ internal static partial class Program
                                 chartManager.Show();
                         }
                         break;
+                    case "9d":
+                    case "9e":
+                        ShowSavedRun(selection == "9d", chartManager);
+                        break;
                     case "9c":
                         chartManager.Show();
                         break;
@@ -155,14 +159,14 @@ internal static partial class Program
             //Aykut Boorkmark 076 - Göstergeleri, stratejileri ve SingleTrader grubunu sırayla hazırla.
             algoTrader.ConfigureSingleTraders(targetCount);
 
-            var exports = RunTraders("SingleTrader");
+            var exports = RunTraders("SingleTrader", out string inputFile);
             elapsed.Stop();
             logger.WriteDetail($"RunSingleTrader elapsed time: {elapsed.ElapsedMilliseconds} msec.");
 
             // İlk trader'ın son işlenen barını incele.
             var firstTrader = manager.GetSingleTrader(0);
             var lists = firstTrader.GetLists();
-            chartManager.SetAnalysis(algoTrader.GetData(), lists);
+            chartManager.SetAnalysis(algoTrader.GetData(), lists, inputFile);
 
             if (lists.BarCount > 0)
             {
@@ -261,13 +265,15 @@ internal static partial class Program
         var manager = algoTrader.TraderManager;
         manager.CreateMultipleTrader();
         algoTrader.Configure();
-        foreach (var export in RunTraders("MultipleTrader"))
+        foreach (var export in RunTraders("MultipleTrader", out _))
             export();
         Console.WriteLine($"MultipleTrader created. Traders: {manager.Count}. MultipleTrader consensus is not implemented yet.");
     }
 
-    private static List<Action> RunTraders(string runName)
+    private static List<Action> RunTraders(string runName, out string inputFile)
     {
+        inputFile = "";
+        var binaries = new List<Action>();
         var exports = new List<Action>();
         try
         {
@@ -292,7 +298,28 @@ internal static partial class Program
                 if (!seen.Add(directory))
                     directory = Path.Combine(directory, $"Trader-{trader.Id}");
                 if (trader.Reports.Enabled && trader.Lists.BarCount > 0 && trader.Lists.IsFinalized)
-                    exports.Add(trader.PrepareLogExport(directory));
+                {
+                    if (trader.Reports.SaveBinary)
+                    {
+                        var snapshot = new SingleTraderBinary(trader, algoTrader.Settings.ForSymbol(symbol));
+                        var options = trader.Reports;
+                        string fileName = options.BinaryFileName;
+                        if (binaries.Count > 0)
+                            fileName = $"{Path.GetFileNameWithoutExtension(fileName)}_Trader{binaries.Count + 1}.stb";
+                        string path = Path.Combine(BinaryDirectory(options, false), fileName);
+                        string copy = Path.Combine(BinaryDirectory(options, true), fileName);
+                        if (options.LoadBinary && binaries.Count == 0)
+                            inputFile = copy;
+                        binaries.Add(() =>
+                        {
+                            logger.WriteLine($"        Saving binary    : {path}");
+                            snapshot.SaveBinary(path, copy);
+                            logger.WriteLine($"        Input copy       : {copy}");
+                        });
+                    }
+                    if (trader.Reports.HasReports)
+                        exports.Add(trader.PrepareLogExport(directory));
+                }
             }
         }
         finally
@@ -301,6 +328,9 @@ internal static partial class Program
             algoTrader.Terminate();
         }
 
+        // Grafik ilk trader'ın güncel girdi kopyasını açmadan önce iki kayıt da hazır olmalı.
+        foreach (var save in binaries)
+            save();
         return exports;
 
         static string FolderName(string value)
@@ -309,6 +339,69 @@ internal static partial class Program
             if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
                 throw new InvalidDataException($"Invalid report directory name: {value}");
             return name;
+        }
+    }
+
+    private static string BinaryDirectory(ReportSettings settings, bool input)
+    {
+        string path = Path.GetFullPath(input ? settings.BinaryInputDirectory : settings.BinaryDirectory, rootDirectory);
+        string root = Path.Combine(rootDirectory, input ? "inputs" : "outputs", "binaries");
+        if (!Path.TrimEndingDirectorySeparator(path).Equals(root, StringComparison.OrdinalIgnoreCase) &&
+            !path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"STB klasörü {root} altında olmalı.");
+        return path;
+    }
+
+    private static void ShowSavedRun(bool latest, ChartManager chartManager)
+    {
+        var settings = algoTrader.Settings.Reports;
+        if (!settings.LoadBinary)
+            Console.WriteLine("ReportConfig.json içinde LoadBinary.Enabled kapalı.");
+        else if (!chartManager.Enabled)
+            Console.WriteLine("Charts are disabled.");
+        else
+        {
+            string root = BinaryDirectory(settings, true);
+            string path = settings.BinaryFilePath;
+            if (latest || string.IsNullOrWhiteSpace(path))
+            {
+                var files = Directory.Exists(root)
+                    ? new DirectoryInfo(root).EnumerateFiles(latest ? settings.BinaryFileName : "*.stb", new EnumerationOptions
+                      {
+                          RecurseSubdirectories = !latest, AttributesToSkip = FileAttributes.ReparsePoint
+                      }).OrderByDescending(f => f.LastWriteTimeUtc).ToArray()
+                    : [];
+                if (latest)
+                    path = files.Length == 0 ? "" : files[0].FullName;
+                else
+                {
+                    for (int i = 0; i < files.Length; i++)
+                        Console.WriteLine($"[{i + 1}] {Path.GetRelativePath(root, files[i].FullName)}  {files[i].LastWriteTime:yyyy-MM-dd HH:mm:ss}");
+                    Console.Write("Dosya numarası veya .stb yolu (Enter iptal): ");
+                    path = (Console.ReadLine() ?? "").Trim().Trim('"');
+                    if (int.TryParse(path, out int index))
+                        path = index >= 1 && index <= files.Length ? files[index - 1].FullName : "";
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                if (latest) Console.WriteLine("Kayıtlı SingleTrader koşumu bulunamadı.");
+            }
+            else
+            {
+                path = Path.GetFullPath(path, root);
+                if (!path.StartsWith(Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException($"STB dosyası {root} altında olmalı.");
+                Console.WriteLine($"Loading binary: {path}");
+                var run = SingleTraderBinary.LoadBinary(path);
+                Console.WriteLine($"{run.Lists.StrategyName} | {run.Data.Metadata["GrafikSembol"]} | {run.Lists.BarCount} bars");
+                var chart = new AlgoTrade.LightweightCharts.LightweightChartsPlotter(run.ChartSettings.Charts.LightweightCharts);
+                chart.Add(run.Data);
+                chart.SetAnalysis(run.Data, run.Lists);
+                chart.ShowAsync(algoTrader.Settings.ChartSettings.Charts.LightweightCharts.OpenBrowser == 1)
+                    .GetAwaiter().GetResult();
+            }
         }
     }
 

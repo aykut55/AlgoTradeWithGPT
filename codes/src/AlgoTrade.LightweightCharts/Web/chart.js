@@ -17,7 +17,7 @@ fitPanels.onchange=()=>{
  div.scrollTop=0;
  resize(true);
 };
-div.append($('priceOverlay'));
+div.append($('priceOverlay'),$('lastUpdate'));
 const c=L.createChart(surface,{layout:{background:{color:'#0c1420'},textColor:'#93a4b9'}}),ts=c.timeScale();
 const h={div,wrapper:div,series:c.addSeries(L.CandlestickSeries,{upColor:'#23c6a4',downColor:'#fa6578',borderVisible:false,wickUpColor:'#23c6a4',wickDownColor:'#fa6578'}),
  volumeSeries:c.addSeries(L.HistogramSeries,{priceScaleId:'volume',priceFormat:{type:'volume'},lastValueVisible:false,priceLineVisible:false})};
@@ -410,7 +410,26 @@ function togglePane(index){
  div.scrollTop=0;resize();
  requestAnimationFrame(positionTags);
 }
+function positionLastUpdate(){
+ const stamp=$('lastUpdate');
+ const pane=c.panes()[priceIndex]?.getHTMLElement()?.getBoundingClientRect();
+ stamp.hidden=!stamp.dateTime||!pane||pane.height<36||!!maximized&&maximized.index!==priceIndex;
+ if(!stamp.hidden){
+  const origin=div.getBoundingClientRect().top-div.scrollTop;
+  stamp.style.top=(pane.bottom-origin-6)+'px';
+  stamp.style.right=(div.clientWidth-ts.width()+8)+'px';
+ }
+}
+function markLastUpdate(){
+ const now=new Date(),stamp=$('lastUpdate');
+ stamp.dateTime=now.toISOString();
+ stamp.textContent='Last Update: '+now.toLocaleDateString('tr-TR',{day:'2-digit',month:'2-digit',year:'numeric'})+
+  ' '+now.toLocaleTimeString('tr-TR',{hour12:false});
+ positionLastUpdate();
+}
+ts.subscribeSizeChange(positionLastUpdate);
 function positionTags(){
+ positionLastUpdate();
  const origin=div.getBoundingClientRect().top-div.scrollTop;
  const panes=c.panes();
  const main=panes[priceIndex]?.getHTMLElement();
@@ -2720,7 +2739,6 @@ function strategyArguments(){
 function openStrategyDialog(panel){
  if(!analysis?.canRun||data!==sourceData||busy||panel.run.disabled)return;
  const dialog=$('strategyDialog'),form=dialog.querySelector('form'),hint=$('strategyHint');
- const group=catalog.find(row=>row.symbol===sym).indicators[tf];
  $('strategyTitle').textContent=analysis.strategyName+' · Parametreler';
  $('strategyContext').textContent=sym+' · '+tf+' · '+int(N)+' bar';
  hint.classList.remove('error');
@@ -2789,7 +2807,7 @@ async function rerunStrategy(panel,args=strategyArguments()){
   const raw=new Float64Array(await response.arrayBuffer());
   if(seq!==token||data!==sourceData)return;
   if(before!==JSON.stringify(strategyMAParameters()))throw Error('Ayarlar değişti. Tekrar çalıştırın.');
-  const group=catalog.find(row=>row.symbol===sym).indicators[tf];
+  const group=periodGroup(currentRow(),tf);
   const next=readAnalysis(response,raw,N,group);
   next.args=args;
   const params=strategyMAParameters();
@@ -2801,6 +2819,10 @@ async function rerunStrategy(panel,args=strategyArguments()){
   next.summary=int(Number(response.headers.get('X-Closed')))+' işlem · Net '+num(Number(response.headers.get('X-Net-Profit')));
   const range=ts.getVisibleLogicalRange();
   analysis=next;
+  if(currentRow().periodStrategy&&cacheResults.checked){
+   periodResults.set(periodKey(sym,tf),next);
+   updateExecution();
+  }
   for(const {source,method,period} of params){
    const j=indicatorNames.indexOf(source);
    panel.style['method'+j]=method;
@@ -2814,6 +2836,7 @@ async function rerunStrategy(panel,args=strategyArguments()){
   label(lastVisible);
   manager.redraw();
   updateLayoutStatus();
+  markLastUpdate();
   return true;
  }catch(error){
   if(seq===token)panel.result.textContent=error.message;
@@ -2822,6 +2845,162 @@ async function rerunStrategy(panel,args=strategyArguments()){
   panel.run.textContent='▶ Çalıştır';
  }
 }
+// Grafik oturumuna ait sonuçlar. İlk koşum /bars üzerinden gelir ve bu kuyrukta yeniden üretilmez.
+const executionConfig=chartSettings.StrategyExecution;
+const executionMenu=$('executionMenu'),executionButton=$('executionButton'),cacheResults=$('cacheResults');
+const periodResults=new Map(),periodStates=new Map(),periodJobs=new Map();
+let executionMode=executionConfig.Mode,executionQueue=Promise.resolve(),noteTimer;
+const periodKey=(symbol,period)=>JSON.stringify([symbol,period]);
+const currentRow=()=>catalog.find(row=>row.symbol===sym);
+const periodGroup=(row,period)=>row.indicators[period]??(row.periodStrategy?row.indicators[row.defaultPeriod]:null);
+const stateLabels={idle:'Hesaplanmadı',queued:'Sırada',running:'Hesaplanıyor',done:'Hazır',failed:'Hesaplama hatası'};
+cacheResults.checked=executionConfig.CacheResults;
+function notifyPeriod(message){
+ clearTimeout(noteTimer);
+ const note=$('executionNote');
+ note.textContent=message;note.hidden=!message;
+ if(message)noteTimer=setTimeout(()=>note.hidden=true,3500);
+}
+function updateExecution(){
+ const row=currentRow();
+ executionButton.hidden=!row.periodStrategy;
+ if(!row.periodStrategy)return;
+ const batch=executionMode==='AllPeriods'||executionMode==='SelectedPeriods';
+ const pending=periodJobs.size;
+ $('executionSelection').hidden=executionMode!=='SelectedPeriods';
+ cacheResults.disabled=batch;
+ cacheResults.checked=batch||executionConfig.CacheResults;
+ $('runSelection').disabled=!$('periodChecks').querySelector('input:checked');
+ const current=periodKey(sym,tf);
+ $('runCurrent').disabled=busy||!!analysis||periodJobs.has(current)||tf===row.defaultPeriod;
+ $('recalculate').disabled=busy||periodJobs.has(current)||!analysis||!analysis.canRun;
+ $('clearResults').disabled=!periodResults.size&&!pending;
+ $('executionProgress').textContent=pending?'Bekleyen ve çalışan: '+pending:'Önbellek: '+periodResults.size+' periyot';
+ for(const button of $('period').querySelectorAll('button:not(:disabled)')){
+  const period=button.dataset.k,id=periodKey(sym,period);
+  const state=periodStates.get(id)??(period===row.defaultPeriod||periodResults.has(id)||period===tf&&analysis?'done':'idle');
+  if(executionConfig.ShowPeriodStatus){
+   button.dataset.state=state;
+   button.title=button.title.split(' · ')[0]+' · '+stateLabels[state];
+  }
+ }
+}
+function setPeriodAnalysis(next){
+ analysis=next;
+ const style=styles.pane14;
+ if(style){
+  for(const [j,name] of indicatorNames.entries()){
+   const ma=next?.applied?.get(name);
+   if(studyDefaults.pane14['method'+j]){
+    style['method'+j]=ma?.method??studyDefaults.pane14['method'+j];
+    style['period'+j]=ma?.period??studyDefaults.pane14['period'+j];
+   }
+  }
+ }
+}
+function displayPeriod(next){
+ const range=ts.getVisibleLogicalRange();
+ setPeriodAnalysis(next);
+ refreshStrategyIndicators();
+ syncAnalysisPanels();
+ if(indicatorNames.length)syncStudyRow('pane14');
+ updatePriceData();
+ panels.filter(p=>p.enabled).forEach(plotPanel);
+ if(range)ts.setVisibleLogicalRange(range);
+ label(lastVisible);manager.redraw();updateLayoutStatus();
+ if(next)markLastUpdate();
+}
+function queuePeriod(period){
+ const row=currentRow(),symbol=row.symbol,id=periodKey(symbol,period);
+ if(!row.periodStrategy||period===row.defaultPeriod||periodJobs.has(id))return;
+ if(periodResults.has(id)){
+  if(period===tf&&!analysis)displayPeriod(periodResults.get(id));
+  return;
+ }
+ const job=new AbortController();
+ periodJobs.set(id,job);periodStates.set(id,'queued');updateExecution();
+ executionQueue=executionQueue.then(async()=>{
+  if(job.signal.aborted)return;
+  const group=periodGroup(row,period);
+  const caption=group.strategyName+' · '+symbol+' · '+period;
+  try{
+   periodStates.set(id,'running');updateExecution();
+   notifyPeriod(caption+' · Hesaplanıyor…');
+   const started=performance.now();
+   const response=await fetch('/rerun?'+new URLSearchParams({symbol,tf:period,defaults:'1'}),{
+    method:'POST',signal:job.signal,headers:{'Content-Type':'application/json'},body:'{}'
+   });
+   if(!response.ok)throw Error(await response.text()||'Koşum başarısız.');
+   const raw=new Float64Array(await response.arrayBuffer());
+   if(job.signal.aborted)return;
+   const count=raw.length/(11+group.names.length+group.plots.length);
+   if(!Number.isInteger(count)||count<1)throw Error('Geçersiz analiz boyutu.');
+   const result=readAnalysis(response,raw,count,group);
+   result.summary=int(Number(response.headers.get('X-Closed')))+' işlem · Net '+num(Number(response.headers.get('X-Net-Profit')));
+   const current=loaded&&symbol===sym&&period===tf;
+   if(current&&count!==N)throw Error('Bar sayısı uyuşmuyor.');
+   if(cacheResults.checked)periodResults.set(id,result);
+   if(current)displayPeriod(result);
+   periodStates.delete(id);
+   notifyPeriod(caption+' · '+Math.round(performance.now()-started)+' ms ✓');
+  }catch(error){
+   if(!job.signal.aborted){
+    periodStates.set(id,'failed');
+    notifyPeriod(caption+' · '+error.message);
+   }
+  }finally{
+   if(periodJobs.get(id)===job)periodJobs.delete(id);
+   updateExecution();
+  }
+ });
+}
+function cancelPeriodJobs(){
+ for(const job of periodJobs.values())job.abort();
+ periodJobs.clear();periodStates.clear();notifyPeriod('');
+}
+function runPeriodMode(){
+ const row=currentRow();
+ if(!row.periodStrategy||!loaded)return;
+ if(executionMode==='AllPeriods')row.periods.forEach(queuePeriod);
+ else if(executionMode==='OnDemand'&&!analysis)queuePeriod(tf);
+}
+for(const input of executionMenu.querySelectorAll('[name=execution]')){
+ input.checked=input.value===executionMode;
+ input.onchange=()=>{
+  cancelPeriodJobs();
+  executionMode=input.value;
+  updateExecution();
+  if(!cacheResults.checked)periodResults.clear();
+  if(loaded&&tf!==currentRow().defaultPeriod)
+   displayPeriod(executionMode==='DefaultOnly'?null:periodResults.get(periodKey(sym,tf))??null);
+  runPeriodMode();updateExecution();
+ };
+}
+for(const period of catalog[0].periods){
+ if(period===catalog[0].defaultPeriod)continue;
+ const label=document.createElement('label'),input=document.createElement('input');
+ input.type='checkbox';input.value=period;input.onchange=updateExecution;
+ label.append(input,period);$('periodChecks').append(label);
+}
+executionMenu.onbeforetoggle=updateExecution;
+$('runSelection').onclick=()=>{
+ for(const input of $('periodChecks').querySelectorAll('input:checked'))queuePeriod(input.value);
+};
+$('runCurrent').onclick=()=>{
+ if(executionMode==='DefaultOnly')executionMenu.querySelector('[value=Manual]').click();
+ queuePeriod(tf);
+};
+$('recalculate').onclick=()=>rerunStrategy(analysis.indicators.size?panelById.pane14:standaloneControls);
+cacheResults.onchange=()=>{
+ executionConfig.CacheResults=cacheResults.checked;
+ if(!cacheResults.checked)periodResults.clear();
+ updateExecution();
+};
+$('clearResults').onclick=()=>{
+ cancelPeriodJobs();periodResults.clear();
+ if(loaded&&tf!==currentRow().defaultPeriod)displayPeriod(null);
+ updateExecution();
+};
 let controller,turnoverData=null;
 async function readBars(symbol,period,signal){
 
@@ -2868,7 +3047,12 @@ async function load(symbol,period){
  showPeriods();
  updateInstrument();
  resetTool();
- manager.clear();sourceData=data=result.values;turnoverData=result.turnover;analysis=result.trades;
+ manager.clear();sourceData=data=result.values;turnoverData=result.turnover;
+ const row=currentRow();
+ const cached=row.periodStrategy&&executionMode!=='DefaultOnly'?periodResults.get(periodKey(sym,tf)):null;
+ if(row.periodStrategy)setPeriodAnalysis(cached??result.trades);
+ else analysis=result.trades;
+ if(cached)notifyPeriod(cached.strategyName+' · '+sym+' · '+tf+' · Önbellekten ✓');
  const precision=result.precision;
  fmt=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:precision});
  for(const s of [h.series,alternate])s?.applyOptions({priceFormat:{type:'price',precision,minMove:10**-precision}});
@@ -2886,6 +3070,8 @@ async function load(symbol,period){
  $('busy').textContent='';restoreDrawings();
  drawingState=manager.exportJSON();
  loaded=true;syncHistory();
+ markLastUpdate();
+ updateExecution();runPeriodMode();
 
  if(!$('watchPanel').hidden){drawWatch();if(!watchQuotes.has(sym))refreshWatch()}
  if(!layoutReady){savedState=layoutState();layoutReady=true}

@@ -22,6 +22,17 @@
         "ListsTxt": { "Enabled": true, "FileName": "SingleTraderLists.txt" },
         "ListsMinimalCsv": { "Enabled": true, "FileName": "SingleTraderListsMinimal.csv" },
         "ListsMinimalTxt": { "Enabled": true, "FileName": "SingleTraderListsMinimal.txt" },
+        "SaveBinary": {
+          "Enabled": true,
+          "Directory": "outputs/binaries",
+          "FileName": "SingleTrader.stb",
+          "KeepHistory": true
+        },
+        "LoadBinary": {
+          "Enabled": true,
+          "Directory": "inputs/binaries",
+          "FilePath": ""
+        },
         "BundleNpz": { "Enabled": true, "FileName": "SingleTraderBundle.npz" },
         "BundleViewJson": { "Enabled": true, "FileName": "SingleTraderBundle.view.json" },
         "BundleReportsJson": { "Enabled": true, "FileName": "SingleTraderBundle.reports.json" }
