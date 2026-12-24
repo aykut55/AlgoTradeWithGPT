@@ -159,6 +159,21 @@ public class SingleTrader : Trader
         Lists.StrategyName = Strategy.GetType().Name;
         Lists.PlotIndicators = indicators;
 
+        // Seri dizileri Run sırasında da doldurulabilir. Yalnızca tanımların sırasını sabitle.
+        var plots = Strategy.GetPlotSeries().ToArray();
+        var keys = new HashSet<(string Panel, string Name)>();
+        foreach (var plot in plots)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(plot.Panel);
+            ArgumentException.ThrowIfNullOrWhiteSpace(plot.Name);
+            if (!keys.Add((plot.Panel, plot.Name)))
+                throw new ArgumentException($"Tekrarlanan grafik serisi: {plot.Panel} / {plot.Name}");
+            if (plot.Values == null || plot.Values.Length != Data.Bars.Count)
+                throw new ArgumentException($"Grafik serisinin uzunluğu bar sayısıyla eşleşmeli: {plot.Panel} / {plot.Name}");
+        }
+        Lists.PlotSeries = plots;
+        Lists.StrategyParameters = Strategy.GetParameters().ToArray();
+
         var symbol = Data.Metadata.GetValueOrDefault("GrafikSembol", "N/A");
         var period = Data.Metadata.GetValueOrDefault("GrafikPeriyot", "N/A");
         _logger.WriteDetail($"SingleTrader #{Id} | Init | Strategy={Strategy.GetType().Name} | Symbol={symbol} | Period={period} | Bars={Data.Bars.Count}");

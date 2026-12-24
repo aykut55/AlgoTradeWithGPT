@@ -18,7 +18,8 @@ internal static class ChartFrame
 
         var response = context.Response;
         response.ContentType = "application/octet-stream";
-        var indicators = lists == null ? Array.Empty<double[]>() : lists.PlotIndicators.Values.ToArray();
+        var indicators = lists == null ? Array.Empty<double[]>() :
+            lists.PlotIndicators.Values.Concat(lists.PlotSeries.Select(plot => plot.Values)).ToArray();
         int columns = lists == null ? 10 : 21 + indicators.Length;
         int firstColumn = analysisOnly ? 10 : 0;
         response.Headers["X-Columns"] = (columns - firstColumn).ToString();

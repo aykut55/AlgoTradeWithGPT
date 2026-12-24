@@ -109,9 +109,19 @@ public sealed class LightweightChartsPlotter
                 .ToDictionary(item => item.Key.Period, item => new
                 {
                     strategyName = analyses[item.Value].StrategyName,
-                    canRun = source != null && analyses[item.Value].StrategyName == "SimpleStrategy",
-                    firstSignalBarIndex = FirstSignalBar(pair.Key),
-                    names = analyses[item.Value].PlotIndicators.Keys.ToArray()
+                    canRun = source != null && analyses[item.Value].StrategyParameters.Count > 0,
+                    parameters = analyses[item.Value].StrategyParameters.Select(p => new
+                    {
+                        p.Key, p.Label, p.Value, p.Min, p.Max, p.Choices, p.AverageIndex,
+                        Integer = p.Value is int
+                    }).ToArray(),
+                    names = analyses[item.Value].PlotIndicators.Keys.ToArray(),
+                    plots = analyses[item.Value].PlotSeries.Select(plot => new
+                    {
+                        panel = plot.Panel,
+                        name = plot.Name,
+                        signal = plot.IsSignal
+                    }).ToArray()
                 }),
             periods = series.Keys.Where(k => k.Symbol == pair.Key).Select(k => k.Period)
         });
@@ -192,23 +202,6 @@ public sealed class LightweightChartsPlotter
         await ChartFrame.WriteAsync(context, data.Bars, markets[key.Item1] == "CRP" ? 8 : 2, lists);
     }
 
-    private int FirstSignalBar(string symbol)
-    {
-        int index = 0;
-        if (source != null)
-        {
-            var args = source.Settings.ForSymbol(symbol).StrategyArgs;
-            if (args.ValueKind == JsonValueKind.Object && args.TryGetProperty("FirstSignalBarIndex", out var value))
-                index = value.GetInt32();
-        }
-        return index;
-    }
-
-    private sealed record Selection(string Method, int Period)
-    {
-        public bool Valid => Method is "EMA" or "SMA" or "WMA" && Period is >= 1 and <= 10000;
-    }
-
     private async Task RerunAsync(HttpContext context)
     {
         var request = context.Request;
@@ -218,7 +211,7 @@ public sealed class LightweightChartsPlotter
             !request.HasJsonContentType() || request.ContentLength is null or > 2048)
             response.StatusCode = 403;
         else if (!series.TryGetValue(key, out var data) || !analyses.TryGetValue(data, out var original) ||
-                 original.StrategyName != "SimpleStrategy")
+                 original.StrategyParameters.Count == 0)
             response.StatusCode = 404;
         else if (Interlocked.Exchange(ref running, 1) != 0)
             response.StatusCode = 409;
@@ -226,31 +219,23 @@ public sealed class LightweightChartsPlotter
         {
             try
             {
-                var selection = await request.ReadFromJsonAsync<Selection[]>();
-                int firstBar = FirstSignalBar(key.Item1);
-                if (request.Query.TryGetValue("firstSignalBarIndex", out var input) &&
-                    (!int.TryParse(input.ToString(), out firstBar) || firstBar < 0))
+                var selection = await request.ReadFromJsonAsync<Dictionary<string, JsonElement>>();
+                var parameters = original.StrategyParameters;
+                if (selection == null || selection.Count != parameters.Count ||
+                    parameters.Any(p => !selection.TryGetValue(p.Key, out var value) || !p.Accepts(value)))
                 {
                     response.StatusCode = 400;
-                    await response.WriteAsync("İlk sinyal barı sıfır veya pozitif bir tam sayı olmalı.");
-                }
-                else if (selection is not [{ Valid: true } fast, { Valid: true } slow] || fast.Period >= slow.Period)
-                {
-                    response.StatusCode = 400;
-                    await response.WriteAsync("Geçerli iki ortalama seçin. Hızlı periyot yavaş periyottan küçük olmalı.");
+                    await response.WriteAsync("Strateji parametreleri eksik veya geçersiz.");
                 }
                 else
                 {
-                    // İlk koşumun listeleri ve arka planda yazılan raporlar korunur.
+                    // Yalnızca stratejinin bildirdiği alanları bu koşumun kopyasında değiştir.
                     var profile = source.Settings.ForSymbol(key.Item1);
                     var args = profile.StrategyArgs.ValueKind == JsonValueKind.Object
                         ? profile.StrategyArgs.Deserialize<Dictionary<string, JsonElement>>()!
                         : new Dictionary<string, JsonElement>();
-                    args["FirstSignalBarIndex"] = JsonSerializer.SerializeToElement(firstBar);
-                    args["FastMaType"] = JsonSerializer.SerializeToElement(fast.Method);
-                    args["SlowMaType"] = JsonSerializer.SerializeToElement(slow.Method);
-                    args["FastEmaPeriod"] = JsonSerializer.SerializeToElement(fast.Period);
-                    args["SlowEmaPeriod"] = JsonSerializer.SerializeToElement(slow.Period);
+                    foreach (var parameter in parameters)
+                        args[parameter.Key] = selection[parameter.Key];
                     var strategy = source.StrategyManager.Load(profile.StrategyFile, JsonSerializer.SerializeToElement(args))();
                     if (!strategy.IsValidParameterCombination())
                         throw new ArgumentException("Geçersiz strateji parametreleri.");
@@ -269,8 +254,10 @@ public sealed class LightweightChartsPlotter
                     engine.Run(context.RequestAborted);
                     engine.Terminate();
                     context.RequestAborted.ThrowIfCancellationRequested();
-                    if (!trader.AnalysisCompleted || trader.Lists.PlotIndicators.Count != 2)
-                        throw new InvalidOperationException("Eksik analiz.");
+                    if (!trader.AnalysisCompleted || trader.Lists.PlotIndicators.Count != original.PlotIndicators.Count ||
+                        !trader.Lists.PlotSeries.Select(p => (p.Panel, p.Name, p.IsSignal))
+                            .SequenceEqual(original.PlotSeries.Select(p => (p.Panel, p.Name, p.IsSignal))))
+                        throw new InvalidOperationException("Koşumun grafik serileri değişti. Grafiği yeniden açın.");
                     response.Headers["X-Closed"] = trader.TradeHistory.Count.ToString();
                     response.Headers["X-Net-Profit"] = trader.Metrics.NetProfit.ToString(System.Globalization.CultureInfo.InvariantCulture);
                     await ChartFrame.WriteAsync(context, data.Bars, 2, trader.Lists, analysisOnly: true);

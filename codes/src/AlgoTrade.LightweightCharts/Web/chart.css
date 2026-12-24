@@ -53,6 +53,7 @@ button:hover{background:#253957}button.on{background:#1c4156;color:#78e3ff;borde
 #panelMenu label{padding:5px 8px}
 #panelMenu label:has(:checked){color:#90dcff}
 #panelMenu label:has(:disabled){opacity:.45;cursor:default}
+#panelChoices label[hidden],#studies label[hidden]{display:none}
 #panelChoices{overflow:auto;overscroll-behavior:contain;border-block:1px solid #35465e}
 #panelMenu select{width:100%;flex:none}
 #panelPreset,#panMode{background:#142235;color:inherit;border:1px solid #304056;border-radius:5px;padding:4px 6px;font:inherit;cursor:pointer}
@@ -333,7 +334,8 @@ body.studiesFolded #verticalInfo,body.studiesFolded #priceOverlay > #ohlc{displa
 #strategyDialog label,#strategyDialog .strategyAverage{display:flex;align-items:center;gap:10px;margin:12px 0}
 #strategyDialog .strategyAverage>span{flex:1}
 #strategyDialog select,#strategyDialog input{box-sizing:border-box;width:90px;font:inherit;padding:7px 8px;background:#0d1625;border:1px solid #40516a;border-radius:5px;color:inherit}
-#strategyDialog #firstSignalBar{margin-left:auto}
+#strategyFields :is(input,select){margin-left:auto}
+#panelParameters:not([hidden]){width:100%}
 #strategyDialog #strategyHint{min-height:18px}
 #strategyDialog #strategyHint.error{color:#ff9b94}
 .strategyButtons{display:flex;gap:8px;flex-wrap:wrap;padding-top:14px;border-top:1px solid #304056}

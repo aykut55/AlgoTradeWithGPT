@@ -3,10 +3,35 @@ using AlgoTrade.Core.Trading.Traders;
 
 namespace AlgoTrade.Core.Trading.Strategies;
 
+// Aynı panel adını taşıyan seriler ortak eksende çizilir. Sinyal çizimi emir üretmez.
+public sealed record StrategyPlot(string Panel, string Name, double[] Values, bool IsSignal = false);
+
+// Value ilk koşumdaki değerdir. Türü grafik formunun giriş türünü belirler.
+public sealed record StrategyParameter(string Key, string Label, object Value,
+    double? Min = null, double? Max = null, string[]? Choices = null, int? AverageIndex = null)
+{
+    public bool Accepts(System.Text.Json.JsonElement input)
+    {
+        bool valid = Value switch
+        {
+            int => input.ValueKind == System.Text.Json.JsonValueKind.Number && input.TryGetInt32(out int i)
+                && i >= (Min ?? int.MinValue) && i <= (Max ?? int.MaxValue),
+            double => input.ValueKind == System.Text.Json.JsonValueKind.Number && input.TryGetDouble(out double d)
+                && double.IsFinite(d) && d >= (Min ?? double.MinValue) && d <= (Max ?? double.MaxValue),
+            bool => input.ValueKind is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False,
+            string => input.ValueKind == System.Text.Json.JsonValueKind.String && Choices != null && Choices.Contains(input.GetString()),
+            _ => false
+        };
+        return valid;
+    }
+}
+
 public interface IStrategy
 {
     bool IsValidParameterCombination() => true;
     Dictionary<string, double[]> GetPlotIndicators() => new();
+    IReadOnlyList<StrategyPlot> GetPlotSeries() => [];
+    IReadOnlyList<StrategyParameter> GetParameters() => [];
     void Reset();
     void Init(IReadOnlyList<StockData> bars);
     TradeSignals Run(int barIndex, bool isFirstBar, bool isLastBar);
@@ -89,6 +114,8 @@ public abstract class StrategyBase : IStrategy
     // Optimizasyon, Init çağırmadan önce parametreleri sınayabilir.
     public virtual bool IsValidParameterCombination() => true;
     public virtual Dictionary<string, double[]> GetPlotIndicators() => new();
+    public virtual IReadOnlyList<StrategyPlot> GetPlotSeries() => [];
+    public virtual IReadOnlyList<StrategyParameter> GetParameters() => [];
 
     public abstract void Reset();
     public abstract void Init(IReadOnlyList<StockData> bars);

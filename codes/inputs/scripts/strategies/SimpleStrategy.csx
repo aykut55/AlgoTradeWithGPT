@@ -16,6 +16,19 @@ public sealed class SimpleStrategy : StrategyBase
     public int SlowPeriod => GetArgument("SlowEmaPeriod", 50);
     public int FirstSignalBarIndex => GetArgument("FirstSignalBarIndex", 0);
 
+    public override IReadOnlyList<StrategyParameter> GetParameters()
+    {
+        string[] methods = { "EMA", "SMA", "WMA" };
+        return new StrategyParameter[]
+        {
+            new("FastMaType", "Hızlı ortalama", FastMaType, Choices: methods, AverageIndex: 0),
+            new("FastEmaPeriod", "Hızlı periyot", FastPeriod, 1, 10000, AverageIndex: 0),
+            new("SlowMaType", "Yavaş ortalama", SlowMaType, Choices: methods, AverageIndex: 1),
+            new("SlowEmaPeriod", "Yavaş periyot", SlowPeriod, 1, 10000, AverageIndex: 1),
+            new("FirstSignalBarIndex", "İlk sinyal barı", FirstSignalBarIndex, 0, int.MaxValue)
+        };
+    }
+
     public override bool IsValidParameterCombination()
     {
         return FastMaType is "EMA" or "SMA" or "WMA" &&

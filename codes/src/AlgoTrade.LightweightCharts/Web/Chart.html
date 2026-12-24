@@ -187,6 +187,7 @@
  <button id="panelButton" popovertarget="panelMenu" title="OHLC altında gösterilecek paneller">Paneller ▾</button>
  <div id="panelMenu" role="group" class="menu" popover aria-label="OHLC altındaki paneller">
   <strong>OHLC altındaki paneller</strong>
+  <button type="button" id="panelParameters" hidden>Strateji parametreleri</button>
   <select id="panelPreset" aria-label="Panel seçimi">
    <option value="default">Default</option>
    <option value="price">Yalnız OHLC</option>
@@ -370,8 +371,7 @@
  <form>
   <h2 id="strategyTitle"></h2>
   <p id="strategyContext"></p>
-  <div id="strategyAverages"></div>
-  <label>İlk sinyal barı <input id="firstSignalBar" type="number" min="0" max="2147483647" required></label>
+  <div id="strategyFields"></div>
   <p id="strategyHint" role="status"></p>
   <div class="strategyButtons">
    <button type="button" id="strategyReset">Varsayılana dön</button>

@@ -65,6 +65,8 @@ public sealed partial class TraderLists
     internal void Reset(int dataCount, double initialCapital)
     {
         StrategyName = string.Empty;
+        StrategyParameters = [];
+        PlotSeries = [];
         PlotIndicators = new Dictionary<string, double[]>();
         DataCount = dataCount;
         _bars.Clear();

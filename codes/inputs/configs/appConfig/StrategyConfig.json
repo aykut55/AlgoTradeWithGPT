@@ -9,6 +9,14 @@
         "SlowEmaPeriod": 50,
         "FirstSignalBarIndex": 0
       }
+    },
+    {
+      "Id": "SuperTrendStrategy",
+      "File": "../../scripts/strategies/SuperTrendStrategy.csx",
+      "Args": {
+        "Period": 10,
+        "Multiplier": 3.0
+      }
     }
   ]
 }
