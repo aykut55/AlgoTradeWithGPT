@@ -145,6 +145,8 @@ public class SingleTrader : Trader
         LastSignal = TradeSignals.None;
         CurrentBarIndex = -1;
         CurrentBar = default;
+        if (Strategy is StrategyBase strategy)
+            strategy.ResetRunContext();
         ProcessedBarCount = 0;
     }
 

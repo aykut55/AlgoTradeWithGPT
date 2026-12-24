@@ -113,6 +113,8 @@ Numaralar refProje kaynak satırlarıdır. İmzalarda gövde ve alan değerleri 
 <a id="cs50"></a>
 ## KarAlZararKes.cs
 
+refProje kademeli hesaplarında son kademe hariçtir. Tutar için KarZararFiyatList aşağı kesişi, yüzdede Long için kapanışın aşağı, Short için yukarı kesişi aranır. Tek tutarda kâr al yukarı, zarar kes aşağı kesiş ister. Tek fiyat yüzdesinde eşitlik tetiklemez. Anlık pozisyon tutarı ve yüzdesi eşitlikte de tetikler. refProje SimpleMAStrategy içindeki 0–5 yöntemleri AlgoTradeWithGPT SimpleStrategy içinde 1–6 olarak sıralanır.
+
 [src/AlgoTrade.Core/Trading/Core/KarAlZararKes.cs](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Core/KarAlZararKes.cs) · 560 kaynak satırı
 
 <a id="cs50-12"></a>

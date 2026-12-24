@@ -974,6 +974,10 @@ Numaralar refProje kaynak satırlarıdır. İmzalarda gövde ve alan değerleri 
 <a id="cs141"></a>
 ## SimpleMAStrategy.cs
 
+refProje kurucusu varsayılan olarak SIMPLE 10/20 kullanır. Parameters sözlüğüne yöntemleri, çıkış eşiklerini ve zaman ayarlarını da yazar. RuleModeIndex saklanır ancak OnStep içinde kullanılmaz. Flat ve Skip için 0 numaralı dallar false atar. AlgoTradeWithGPT SimpleStrategy varsayılanı EMA 20/50’dir. GetParameters iki ortalamanın türlerini ve periyotlarını, fiyat kaynağını ve ilk sinyal indeksini döndürür. Strateji yönetiminde Flat 0 açık pozisyonda kapanış iki ortalama arasındaysa, Skip 0 ise ısınma sonrasında ilk sinyal indeksine henüz ulaşılmamışsa veya ortalamalar sonlu değilse aday üretir.
+
+refProje OnStep içinde seçilen fiyat serisi ve iki ortalamanın güncel ve önceki değerlerini yerel değişkenlere alır. Alış ve satış izinlerini yöntemlerden önce denetler. İki yön için 0–7 yöntemleri vardır. Etkin saat veya tarih aralığının dışında girişleri iptal eder ve Flat adayı üretir. AlgoTradeWithGPT SimpleStrategy içinde OnStep ısınma süresini, EvaluateSignals alış ve satış için 0–7 yöntemlerini denetler. Aralık dışında girişler engellenir ve Flat adayı Signals.FlatEnabled iznine bağlıdır.
+
 [src/AlgoTrade.Core/Trading/Strategies/SimpleStrategies/SimpleMAStrategy.cs](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Strategies/SimpleStrategies/SimpleMAStrategy.cs) · 651 kaynak satırı
 
 <a id="cs141-60"></a>
@@ -1556,6 +1560,10 @@ Numaralar refProje kaynak satırlarıdır. İmzalarda gövde ve alan değerleri 
 
 <a id="cs156"></a>
 ## BaseStrategy.cs
+
+refProje içinde Initialize, Data ve Indicators atandıktan sonra IsInitialized değerini true yapar. Ardından LoadCommonSeries ve OnInit çağrılır. Reset bayrağı kapatır. SimpleMAStrategy.OnInit girişindeki kontrol, Initialize öncesinde veya Reset sonrasında doğrudan çağrıyı engeller. Bayrak OnInit işleminin başarıyla bittiğini göstermez. AlgoTradeWithGPT içinde StrategyBase.Init, korumalı OnInit başarıyla döndükten sonra IsInitialized değerini true yapar. Bu yüzden OnInit başında bayrak kontrolü yapılmaz.
+
+refProje içinde ResolveRunContext çağrısını strateji yapar. Gün, hafta, ay ve SonYon bilgilerini her barda, periyot ve optimizasyon bilgisini koşumda bir kez çözer. AlgoTradeWithGPT içinde çağrıyı StrategyBase.Run yapar. Yön güncel pozisyondan gelir ve optimizasyon bayrağı eklenmemiştir.
 
 [src/AlgoTrade.Core/Trading/Strategy/BaseStrategy.cs](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Strategy/BaseStrategy.cs) · 402 kaynak satırı
 

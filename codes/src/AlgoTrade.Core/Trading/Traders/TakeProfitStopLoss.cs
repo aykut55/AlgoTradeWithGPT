@@ -80,6 +80,25 @@ public sealed class TakeProfitStopLoss
         _ => null
     };
 
+    // CSX'in kapanışta ürettiği karar da standart gerçekleşme ve raporlama yolunu izler.
+    internal bool RecordCloseDecision(TradeSignals signal, Position position, int barIndex, double close,
+        ExitMode mode, double threshold, bool hit)
+    {
+        ExitDecision? decision = null;
+        if (hit)
+        {
+            double level = position.EntryPrice + (int)position.Type * threshold * Unit(position, mode);
+            var kind = signal == TradeSignals.TakeProfit ? ExitKind.TakeProfit : ExitKind.StopLoss;
+            decision = new(signal, level, close, mode, ProfitBasis.Gross, Math.Abs(threshold),
+                ExitTriggerMode.Close, barIndex, kind);
+        }
+        if (signal == TradeSignals.TakeProfit)
+            _takeProfitDecision = decision;
+        else
+            _stopLossDecision = decision;
+        return hit;
+    }
+
     internal void Reset()
     {
         StopLossLevel = null;

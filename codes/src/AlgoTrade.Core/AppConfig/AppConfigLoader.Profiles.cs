@@ -34,6 +34,40 @@ public static partial class AppConfigLoader
 
         internal string FileName { get; }
         internal JsonElement Args { get; }
+        private readonly JsonElement _strategyDefaults;
+
+        internal JsonElement ResolveStrategyArgs()
+        {
+            var result = JsonSerializer.SerializeToElement(new { });
+            void Apply(JsonElement layer)
+            {
+                if (layer.ValueKind != JsonValueKind.Undefined)
+                {
+                    if (layer.ValueKind != JsonValueKind.Object)
+                        throw new InvalidDataException("Strategy Args and Overrides must be objects.");
+                    // Eski anahtarları katmanlar birleşmeden önce çevir.
+                    var fields = layer.EnumerateObject().ToDictionary(p => p.Name, p => p.Value);
+                    void Rename(string oldKey, string key)
+                    {
+                        if (fields.Remove(oldKey, out var value))
+                            fields.TryAdd(key, value);
+                    }
+                    Rename("KarAlFiyatSeviyesi", "TakeProfitPnlAmount");
+                    Rename("KarAlYuzdesi", "TakeProfitPnlPercent");
+                    Rename("ZararKesFiyatSeviyesi", "StopLossPnlAmount");
+                    Rename("ZararKesYuzdesi", "StopLossPnlPercent");
+                    result = Overlay(result, JsonSerializer.SerializeToElement(fields), recursive: true);
+                }
+            }
+
+            Apply(_strategyDefaults);
+            if (Selected.TryGetProperty("Args", out var declared))
+                Apply(declared);
+            if (Selected.TryGetProperty("Overrides", out var changes))
+                Apply(changes);
+            Apply(Args);
+            return result;
+        }
 
         internal ProfileFile(Dictionary<string, byte[]> files, JsonElement link, string configPath, string group)
         {
@@ -71,6 +105,13 @@ public static partial class AppConfigLoader
                 CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true
             });
             var root = file.RootElement;
+            if (group == "Strategies" && root.TryGetProperty("Default", out var common))
+            {
+                if (common.ValueKind != JsonValueKind.Object || !common.TryGetProperty("Args", out var shared) ||
+                    shared.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException($"Expected Default.Args in {FileName}.");
+                _strategyDefaults = shared.Clone();
+            }
             string listName = group;
             if (group == "TradeParams")
             {
@@ -213,6 +254,7 @@ public static partial class AppConfigLoader
     {
         var market = new ProfileFile(app.ConfigFiles, root.GetProperty("MarketConfig"), configPath, "Markets");
         var strategy = new ProfileFile(app.ConfigFiles, root.GetProperty("StrategyConfig"), configPath, "Strategies");
+        var strategyArgs = strategy.ResolveStrategyArgs();
         var chartLink = root.GetProperty("ChartConfig");
         var chart = new ProfileFile(app.ConfigFiles, chartLink, configPath, "Charts");
         int enabled = chartLink.GetProperty("Enabled").GetInt32();
@@ -268,13 +310,23 @@ public static partial class AppConfigLoader
             parameters.MarketType = marketId;
             parameters.Currency = "TRY";
             string overrideGroup = market.SettingsFor(marketId).Apply(marketId, symbol, parameters, market.Args);
+            if (strategyArgs.TryGetProperty("TradeFilter", out var filter))
+            {
+                if (filter.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException("Strategy TradeFilter must be an object.");
+                if (filter.EnumerateObject().Any())
+                {
+                    var inherited = JsonSerializer.SerializeToElement(parameters.TradeFilter, TradeOptions);
+                    parameters.TradeFilter = Overlay(inherited, filter).Deserialize<TradeFilter>(TradeOptions)
+                        ?? throw new InvalidDataException("Invalid strategy TradeFilter.");
+                }
+            }
             parameters.Validate();
 
             var script = strategy.Selected;
             string scriptPath = Path.GetFullPath(Required(script, "File"), Path.GetDirectoryName(strategy.FileName)!);
             if (!scriptPath.EndsWith(".csx", StringComparison.OrdinalIgnoreCase) || !File.Exists(scriptPath))
                 throw new InvalidDataException($"Invalid strategy file for '{symbol}': {scriptPath}");
-            var args = script.TryGetProperty("Args", out var declared) ? declared : JsonSerializer.SerializeToElement(new { });
             var chartItem = chart.Selected;
             var provider = chartItem.TryGetProperty("Provider", out var name)
                 ? name.GetString()! : Required(chartItem, "Id");
@@ -289,7 +341,7 @@ public static partial class AppConfigLoader
                 TradeParams = parameters,
                 StrategyId = Required(script, "Id"),
                 StrategyFile = scriptPath,
-                StrategyArgs = Overlay(args, strategy.Args),
+                StrategyArgs = strategyArgs,
                 ChartId = Required(chartItem, "Id"),
                 ChartSettings = ValidateChart(new ChartSettings
                 {

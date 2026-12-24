@@ -39,11 +39,23 @@ public interface IStrategy
 }
 
 // CSX stratejileri sahiplik ve bağlantı temizliğini tekrar yazmadan Trader'a erişir.
-public abstract class StrategyBase : IStrategy
+public abstract partial class StrategyBase : IStrategy
 {
     private Trader _owner = null!;
+    public virtual string Name => GetType().Name;
+    public virtual string Version => "1.0.0";
+    public virtual string VersionDate => string.Empty;
     internal string ScriptSource { get; set; } = "";
-    internal System.Text.Json.JsonElement Arguments { get; set; }
+    private System.Text.Json.JsonElement _arguments;
+    internal System.Text.Json.JsonElement Arguments
+    {
+        get => _arguments;
+        set
+        {
+            _arguments = value;
+            _profit = _loss = null!;
+        }
+    }
 
     protected int buyModeIndex => Trader.Signals.BuyModeIndex;
     protected int sellModeIndex => Trader.Signals.SellModeIndex;
@@ -105,23 +117,73 @@ public abstract class StrategyBase : IStrategy
 
     internal void Detach()
     {
+        ResetRunContext();
         _owner = null!;
     }
 
-    // Yalnızca yeni girişte çağrılır. Ters işlemde mevcut pozisyonun kapanmasını engellemez.
-    public virtual bool AllowEntry(PositionType direction, DateTime executionTime) => true;
-    public virtual bool ShouldCloseSession(DateTime barOpen, DateTime barClose) => false;
+    protected bool HasTrader => _owner is SingleTrader;
 
-    // Optimizasyon, Init çağırmadan önce parametreleri sınayabilir.
-    public virtual bool IsValidParameterCombination() => true;
+    protected virtual bool IsTradingDay(DateTime time) =>
+        !Trader.Signals.DayFilterEnabled || dayFilterModeIndex != 0 || TradeFilter.IsDayAllowed(time);
+
+    protected virtual bool IsTradingTime(DateTime time) =>
+        !Trader.Signals.TimeFilterEnabled || timeFilterModeIndex != 0 || TradeFilter.IsTimeAllowed(time);
+
+    // Yalnızca yeni girişte çağrılır. Ters işlemde mevcut pozisyonun kapanmasını engellemez.
+    public virtual bool AllowEntry(PositionType direction, DateTime executionTime) =>
+        IsTradingDay(executionTime) && IsTradingTime(executionTime);
+
+    public virtual bool ShouldCloseSession(DateTime barOpen, DateTime barClose) =>
+        TradeFilter.IsSessionEnd(barOpen, barClose);
+
     public virtual Dictionary<string, double[]> GetPlotIndicators() => new();
     public virtual IReadOnlyList<StrategyPlot> GetPlotSeries() => [];
-    public virtual IReadOnlyList<StrategyParameter> GetParameters() => [];
 
-    public abstract void Reset();
-    public abstract void Init(IReadOnlyList<StockData> bars);
-    public abstract TradeSignals Run(int barIndex, bool isFirstBar, bool isLastBar);
-    public abstract void Terminate();
+    public bool IsInitialized { get; private set; }
+
+    public void Reset()
+    {
+        ResetRunContext();
+        OnReset();
+    }
+
+    public void Init(IReadOnlyList<StockData> bars)
+    {
+        ResetRunContext();
+        ArgumentNullException.ThrowIfNull(bars);
+        InitRunContext(Trader.Data.Metadata.GetValueOrDefault("GrafikPeriyot", ""));
+        OnInit(bars);
+        IsInitialized = true;
+    }
+
+    public TradeSignals Run(int barIndex, bool isFirstBar, bool isLastBar)
+    {
+        TradeSignals signal = TradeSignals.None;
+        if (IsInitialized)
+        {
+            ResolveRunContext(barIndex);
+            signal = OnStep(barIndex, isFirstBar, isLastBar);
+        }
+        return signal;
+    }
+
+    public void Terminate()
+    {
+        IsInitialized = false;
+        try
+        {
+            OnTerminate();
+        }
+        finally
+        {
+            ResetRunContext();
+        }
+    }
+
+    protected abstract void OnReset();
+    protected abstract void OnInit(IReadOnlyList<StockData> bars);
+    protected abstract TradeSignals OnStep(int barIndex, bool isFirstBar, bool isLastBar);
+    protected abstract void OnTerminate();
 }
 
 internal sealed class EmptyStrategy : IStrategy

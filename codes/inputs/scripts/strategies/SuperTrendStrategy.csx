@@ -2,51 +2,62 @@ using AlgoTrade.Core.Trading.Traders;
 
 public sealed class SuperTrendStrategy : StrategyBase
 {
+    #region Identity
+
+    public override string Name => "SuperTrendStrategy";
+    public override string Version => "1.0.0";
+    public override string VersionDate => "2026.12.24 22:39:30";
+
+    #endregion
+
+    #region Fields
+
+    private int _period;
     private double[] _trend = Array.Empty<double>();
     private double[] _direction = Array.Empty<double>();
 
-    public int Period => GetArgument("Period", 10);
-    public double Multiplier => GetArgument("Multiplier", 3.0);
+    #endregion
 
-    public override IReadOnlyList<StrategyParameter> GetParameters() => new StrategyParameter[]
+    #region Lifecycle
+
+    protected override void OnReset()
     {
-        new("Period", "Periyot", Period, 1, 10000),
-        new("Multiplier", "Çarpan", Multiplier, 0.001, 1000)
-    };
-
-    public override bool IsValidParameterCombination() =>
-        Period is >= 1 and <= 10000 && Multiplier is >= 0.001 and <= 1000;
-
-    public override Dictionary<string, double[]> GetPlotIndicators() =>
-        new() { ["SuperTrend"] = _trend };
-
-    public override IReadOnlyList<StrategyPlot> GetPlotSeries() =>
-        new StrategyPlot[] { new("SuperTrend yönü", "Yön", _direction, IsSignal: true) };
-
-    public override void Reset()
-    {
+        _period = 0;
         _trend = Array.Empty<double>();
         _direction = Array.Empty<double>();
     }
 
-    public override void Init(IReadOnlyList<StockData> bars)
+    protected override void OnInit(IReadOnlyList<StockData> bars)
     {
-        var result = Indicators.Trend.SuperTrend(Period, Multiplier);
+        _period = Period;
+        var result = Indicators.Trend.SuperTrend(_period, Multiplier);
+        if (result.SuperTrend.Length != bars.Count || result.Direction.Length != bars.Count)
+            throw new InvalidOperationException($"SuperTrend seri uzunlukları uyuşmuyor (barCount={bars.Count}, trend={result.SuperTrend.Length}, direction={result.Direction.Length}).");
         _trend = result.SuperTrend;
         _direction = Array.ConvertAll(result.Direction, value => (double)value);
     }
 
-    public override bool AllowEntry(PositionType direction, DateTime executionTime) =>
-        (!Trader.Signals.DayFilterEnabled || dayFilterModeIndex != 0 || TradeFilter.IsDayAllowed(executionTime)) &&
-        (!Trader.Signals.TimeFilterEnabled || timeFilterModeIndex != 0 || TradeFilter.IsTimeAllowed(executionTime));
+    protected override TradeSignals OnStep(int barIndex, bool isFirstBar, bool isLastBar)
+    {
+        return EvaluateSignals(barIndex);
+    }
 
-    public override bool ShouldCloseSession(DateTime barOpen, DateTime barClose) =>
-        TradeFilter.IsSessionEnd(barOpen, barClose);
+    protected override void OnTerminate() => OnReset();
 
-    public override TradeSignals Run(int barIndex, bool isFirstBar, bool isLastBar)
+    #endregion
+
+    #region Filters
+
+    // Gün, saat ve seans kuralları StrategyBase'ten gelir. Özel kurallar burada override edilebilir.
+
+    #endregion
+
+    #region Signal Logic
+
+    private TradeSignals EvaluateSignals(int barIndex)
     {
         var signals = Trader.Signals;
-        bool ready = barIndex >= Period;
+        bool ready = barIndex >= _period;
         bool buy = ready && buyModeIndex == 0 && signals.BuyEnabled &&
                    _direction[barIndex - 1] < 0 && _direction[barIndex] > 0;
         bool sell = ready && sellModeIndex == 0 && signals.SellEnabled &&
@@ -55,19 +66,15 @@ public sealed class SuperTrendStrategy : StrategyBase
         TradeSignals exit = TradeSignals.None;
         if (IsExitManagedByStrategy && Position.IsOpen)
         {
-            var decision = TakeProfitStopLoss.Evaluate(Position.Type, CurrentBar, barIndex, TradeParams,
-                checkTakeProfit: signals.TakeProfitEnabled && takeProfitModeIndex == 0,
-                checkStopLoss: signals.StopLossEnabled && stopLossModeIndex == 0);
-            if (decision.HasValue)
-                exit = decision.Value.Signal;
+            exit = EvaluateConfiguredExit(barIndex);
         }
 
         bool flat = false;
         if (IsFilterManagedByStrategy)
         {
             bool session = signals.SessionEndFilterEnabled && sessionEndFilterModeIndex == 0 && Trader.SessionEnded;
-            bool day = signals.DayFilterEnabled && dayFilterModeIndex == 0 && !TradeFilter.IsDayAllowed(Trader.BarCloseTime);
-            bool time = signals.TimeFilterEnabled && timeFilterModeIndex == 0 && !TradeFilter.IsTimeAllowed(Trader.BarCloseTime);
+            bool day = !IsTradingDay(Trader.BarCloseTime);
+            bool time = !IsTradingTime(Trader.BarCloseTime);
             if (session || day || time)
             {
                 buy = sell = false;
@@ -103,7 +110,34 @@ public sealed class SuperTrendStrategy : StrategyBase
         return signal;
     }
 
-    public override void Terminate() => Reset();
+    #endregion
+
+    #region Parameters
+
+    public int Period => GetArgument("Period", 10);
+    public double Multiplier => GetArgument("Multiplier", 3.0);
+
+    public override IReadOnlyList<StrategyParameter> GetParameters() =>
+    [
+        new("Period", "Periyot", Period, 1, 10000),
+        new("Multiplier", "Çarpan", Multiplier, 0.001, 1000),
+        .. base.GetParameters()
+    ];
+
+    public override bool IsValidParameterCombination() =>
+        base.IsValidParameterCombination() && Period is >= 1 and <= 10000 && Multiplier is >= 0.001 and <= 1000;
+
+    #endregion
+
+    #region Indicators & Plots
+
+    public override Dictionary<string, double[]> GetPlotIndicators() =>
+        new() { ["SuperTrend"] = _trend };
+
+    public override IReadOnlyList<StrategyPlot> GetPlotSeries() =>
+        new StrategyPlot[] { new("SuperTrend yönü", "Yön", _direction, IsSignal: true) };
+
+    #endregion
 }
 
 return new SuperTrendStrategy();

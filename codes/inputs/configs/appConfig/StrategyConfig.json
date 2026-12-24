@@ -1,4 +1,31 @@
 {
+  "Default": {
+    "Args": {
+      "TakeProfitAmountStepStart": 5,
+      "TakeProfitAmountStepEnd": 50,
+      "TakeProfitAmountStepMultiplier": 1000.0,
+      "TakeProfitPercentStepStart": 2,
+      "TakeProfitPercentStepEnd": 10,
+      "TakeProfitPercentStepMultiplier": 0.01,
+      "TakeProfitAmountCross": 2000.0,
+      "TakeProfitPricePercent": 2.0,
+      "TakeProfitPnlAmount": 1000.0,
+      "TakeProfitPnlPercent": 3.0,
+
+      "StopLossAmountStepStart": -1,
+      "StopLossAmountStepEnd": -10,
+      "StopLossAmountStepMultiplier": 1000.0,
+      "StopLossPercentStepStart": -2,
+      "StopLossPercentStepEnd": -10,
+      "StopLossPercentStepMultiplier": 0.01,
+      "StopLossAmountCross": -1000.0,
+      "StopLossPricePercent": -1.0,
+      "StopLossPnlAmount": -500.0,
+      "StopLossPnlPercent": -2.0,
+
+      "TradeFilter": {}
+    }
+  },
   "Strategies": [
     {
       "Id": "SimpleStrategy",
@@ -7,8 +34,13 @@
         "MaType": "EMA",
         "FastEmaPeriod": 20,
         "SlowEmaPeriod": 50,
-        "FirstSignalBarIndex": 0
-      }
+        "FirstSignalBarIndex": 0,
+        "BandThreshold": 0.01,
+        "RetestLookback": 10,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3
+      },
+      "Overrides": {}
     },
     {
       "Id": "SuperTrendStrategy",
@@ -16,7 +48,8 @@
       "Args": {
         "Period": 10,
         "Multiplier": 3.0
-      }
+      },
+      "Overrides": {}
     }
   ]
 }

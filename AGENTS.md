@@ -20,6 +20,8 @@ C# kodunda erken return kullanmaktan kaçın. Alternatif çalışma yollarını 
 
 Başlangıçta null olan referans değişkenlerini türün sonuna `?` eklemeden açık türle tanımla. Örneğin `AlgoTrader algoTrader = null;` yaz. Kullanım yerinde `if (algoTrader != null)` ile açık kontrol yap. Bu değişkenlerde `?.` kullanma. Proje genelindeki nullable denetimini koru.
 
+Tüm CSX stratejilerinde aynı #region sırasını kullan. Identity, Fields, Lifecycle, Filters, Signal Logic, Parameters, Indicators & Plots. Lifecycle içinde OnReset, OnInit, OnStep ve OnTerminate arka arkaya bu sırada bulunur. Ortak filtreler StrategyBase sınıfından alınır. Özel filtre gerekiyorsa OnTerminate sonrasındaki Filters bölümünde override edilir. Parametre özellikleri, GetParameters ve IsValidParameterCombination, Parameters bölümünde yer alır. Gösterge erişim ve grafik serisi metotları son bölüme konur.
+
 ## SingleTrader yaşam döngüsü
 
 1. Reset() aynı SingleTrader nesnesini yeniden kullanılabilir hale getirmeli. Önceki koşumdan pozisyon, kâr/zarar, bar, sinyal, sayaç veya geçici strateji durumu kalmamalı.

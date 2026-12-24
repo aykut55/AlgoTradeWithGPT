@@ -190,19 +190,22 @@ public static partial class AppConfigLoader
         };
     }
 
+    private static readonly JsonSerializerOptions TradeOptions = new()
+    {
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
+    };
+
     private static TradeParams ReadTradeParams(Dictionary<string, byte[]> files, JsonElement settings, string configPath,
         out Dictionary<string, TradeParams> tradeOverrides)
     {
         var profiles = new ProfileFile(files, settings.GetProperty("TradeParamsConfig"), configPath, "TradeParams");
         var (defaults, groups) = profiles.ResolveTradeParams();
 
-        var options = new JsonSerializerOptions { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
-        options.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
-
         TradeParams Resolve(JsonElement section)
         {
             var merged = Overlay(section, profiles.Args, recursive: true);
-            var parameters = merged.Deserialize<TradeParams>(options)
+            var parameters = merged.Deserialize<TradeParams>(TradeOptions)
                 ?? throw new InvalidDataException("Trade parameters must be an object.");
             if (parameters.PositionSizing == null || parameters.Signals == null ||
                 parameters.TradeFilter == null || parameters.TradeFilter.Days == null ||
