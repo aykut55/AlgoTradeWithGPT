@@ -173,6 +173,10 @@ internal static class ConfigLog
             yield return Row("Enabled", chart.Enabled);
             yield return Row("Open Browser", options.OpenBrowser);
             yield return Row("Show Watermark", options.ShowWatermark);
+            yield return Row("View Range", options.ViewRange.Mode);
+            yield return Row("Pan Step", options.PanStep.Mode);
+            if (options.PanStep.Mode == "UserDefined")
+                yield return Row("Pan Bars", options.PanStep.UserDefined);
         }
         yield return "";
     }

@@ -110,6 +110,7 @@ public sealed class LightweightChartsPlotter
                 {
                     strategyName = analyses[item.Value].StrategyName,
                     canRun = source != null && analyses[item.Value].StrategyName == "SimpleStrategy",
+                    firstSignalBarIndex = FirstSignalBar(pair.Key),
                     names = analyses[item.Value].PlotIndicators.Keys.ToArray()
                 }),
             periods = series.Keys.Where(k => k.Symbol == pair.Key).Select(k => k.Period)
@@ -191,6 +192,18 @@ public sealed class LightweightChartsPlotter
         await ChartFrame.WriteAsync(context, data.Bars, markets[key.Item1] == "CRP" ? 8 : 2, lists);
     }
 
+    private int FirstSignalBar(string symbol)
+    {
+        int index = 0;
+        if (source != null)
+        {
+            var args = source.Settings.ForSymbol(symbol).StrategyArgs;
+            if (args.ValueKind == JsonValueKind.Object && args.TryGetProperty("FirstSignalBarIndex", out var value))
+                index = value.GetInt32();
+        }
+        return index;
+    }
+
     private sealed record Selection(string Method, int Period)
     {
         public bool Valid => Method is "EMA" or "SMA" or "WMA" && Period is >= 1 and <= 10000;
@@ -214,7 +227,14 @@ public sealed class LightweightChartsPlotter
             try
             {
                 var selection = await request.ReadFromJsonAsync<Selection[]>();
-                if (selection is not [{ Valid: true } fast, { Valid: true } slow] || fast.Period >= slow.Period)
+                int firstBar = FirstSignalBar(key.Item1);
+                if (request.Query.TryGetValue("firstSignalBarIndex", out var input) &&
+                    (!int.TryParse(input.ToString(), out firstBar) || firstBar < 0))
+                {
+                    response.StatusCode = 400;
+                    await response.WriteAsync("İlk sinyal barı sıfır veya pozitif bir tam sayı olmalı.");
+                }
+                else if (selection is not [{ Valid: true } fast, { Valid: true } slow] || fast.Period >= slow.Period)
                 {
                     response.StatusCode = 400;
                     await response.WriteAsync("Geçerli iki ortalama seçin. Hızlı periyot yavaş periyottan küçük olmalı.");
@@ -226,6 +246,7 @@ public sealed class LightweightChartsPlotter
                     var args = profile.StrategyArgs.ValueKind == JsonValueKind.Object
                         ? profile.StrategyArgs.Deserialize<Dictionary<string, JsonElement>>()!
                         : new Dictionary<string, JsonElement>();
+                    args["FirstSignalBarIndex"] = JsonSerializer.SerializeToElement(firstBar);
                     args["FastMaType"] = JsonSerializer.SerializeToElement(fast.Method);
                     args["SlowMaType"] = JsonSerializer.SerializeToElement(slow.Method);
                     args["FastEmaPeriod"] = JsonSerializer.SerializeToElement(fast.Period);

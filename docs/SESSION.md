@@ -1,10 +1,11 @@
 # Oturum notu — 24 Aralık 2026
 
-- Son çalışma grafikten SimpleStrategy koşumunu yenileme. Gösterge ayarları önizleme yapar. Çalıştır iki ortalamayı ayrı ayrı kullanır. Sonuç yalnız açık grafiktedir. Raporlar ve JSON otomatik değişmez. Menü 5 ve aktif VIP ayarı korundu. AppConfig içinde kullanıcı GLD ve SLV için StockDataFile5/6 ekledi.
-- Sabit lot yeterli. Pyramiding ve parçalı kapanış ileride ele alınabilir. Sermaye ve teminat ile risk bazlı miktar henüz kararlaştırılmadı. Strateji parametre menüsü ve koşum karşılaştırması ileride değerlendirilebilir.
+- Son çalışma SimpleStrategy için Parametreler penceresi. Türler, periyotlar ve ilk sinyal barı düzenlenir. API testi VIP 05 ilk 10.000 gerçek barda 8500 öncesinde pozisyon açılmadığını doğruladı. Geçici Chrome testinde kayıtlı yanıtlarla iptal, varsayılanlar, doğrulama, gönderim, yeniden açma ve zoom kontrol edildi. Önceki çalışmalar 8877d61 ve 985f903 ile commit edilmiş. Parametre menüsü commit edilmedi.
+- Önceki çalışma grafikten SimpleStrategy koşumunu yenileme. Gösterge ayarları önizleme yapar. Çalıştır iki ortalamayı ayrı ayrı kullanır. Sonuç yalnız açık grafiktedir. Raporlar ve JSON otomatik değişmez. Menü 5 ve aktif VIP ayarı korundu. AppConfig içinde kullanıcı GLD ve SLV için StockDataFile5/6 ekledi.
+- Sabit lot yeterli. Pyramiding ve parçalı kapanış ileride ele alınabilir. Sermaye ve teminat ile risk bazlı miktar henüz kararlaştırılmadı. Sonraki gündem koşum karşılaştırmasını değerlendirmek ve SingleTrader yaşam döngüsünü incelemek.
 - GLD ons altın ve SLV ons gümüş FxMetal grubuna alındı. Gerçek KIYM 05 verisinde 0,01 lot ve sıfır komisyonla GLD 513869 bar ve 10300 kapanış, SLV 508300 bar ve 10352 kapanış doğrulandı. GLD çarpanı kullanıcının fiyat hareketi örneğine göre 100 oldu. Short 3024,92 → 3034,92 net -10 USD. FxMetal XAGUSD ve SLV çarpanı kullanıcı örneklerine göre 5000 olarak ayarlandı. 0,01 lot masrafsız Short varsayımıyla 42,499 → 42,513 için -0,70 USD, 42,500 → 42,474 için +1,30 USD hesaplanır.
 - Release ve ayrı kopyada VIP 05 10000 bar ile /rerun doğrulandı. Aynı parametreler aynı sütunları üretti. SMA 7 ve WMA 18 ile sinyaller değişti. Geçersiz seçim reddedildi. Chrome kontrolünde kayıtlı sunucu yanıtlarıyla düğme ve zoom kontrol edildi. Tüm 2 milyon barla etkileşimli test yapılmadı.
-- Değişiklikler commit edilmedi. Ana proje AlgoTradeWithGPT, Fresh kullanılmayacak. Commit kullanıcıda.
+- Ana proje AlgoTradeWithGPT, Fresh kullanılmayacak. Commit kullanıcıda.
 
 ## Arşiv — 23 Aralık 2026
 

@@ -210,6 +210,42 @@ public static partial class AppConfigLoader
         if (options.Charts.LightweightCharts.OpenBrowser is not (0 or 1))
             throw new InvalidDataException("ChartSettings.Charts.LightweightCharts.OpenBrowser must be 0 or 1.");
 
+        var view = options.Charts.LightweightCharts.ViewRange;
+        if (view == null || view.Mode is not ("Default" or "FitToScreen (Normal)" or "FitToScreen (Wide)" or
+            "FitToScreen (Ultra)" or "Full Data" or "Last N Data" or "First N Data" or "Range"))
+            throw new InvalidDataException("ChartConfig.json: Invalid ViewRange.Mode.");
+        if (view.FirstN < 1 || view.LastN < 1 || view.RangeStart < 0 || view.RangeCount < 0)
+            throw new InvalidDataException("ViewRange: FirstN and LastN must be positive, RangeStart and RangeCount cannot be negative.");
+        foreach (double width in new[] { view.NormalBarWidth, view.WideBarWidth, view.UltraBarWidth })
+            if (!double.IsFinite(width) || width <= 0)
+                throw new InvalidDataException("ViewRange: FitToScreen bar widths must be positive.");
+
+        var pan = options.Charts.LightweightCharts.PanStep;
+        if (pan == null || pan.Mode is not ("VisibleScreenWidth" or "10 Bar" or "50 Bar" or "100 Bar" or
+            "500 Bar" or "1000 Bar" or "UserDefined"))
+            throw new InvalidDataException("ChartConfig.json: Invalid PanStep.Mode.");
+        if (pan.UserDefined < 1)
+            throw new InvalidDataException("PanStep.UserDefined must be positive.");
+
+        var layout = options.Charts.LightweightCharts.PanelLayout;
+        if (layout == null || layout.Default == null || layout.Overrides == null ||
+            !double.IsFinite(layout.Default.HeightWeight) || layout.Default.HeightWeight <= 0 || layout.Default.MinHeight <= 0)
+            throw new InvalidDataException("ChartConfig.json: Invalid PanelLayout.Default.");
+
+        var panels = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "OHLC", "RSI", "MACD", "Stochastic", "Momentum", "Signals", "PnL", "PnLPercent",
+            "RealizedPnL", "RealizedPnLPercent", "NetReturn", "NetReturnPercent", "GrossReturn",
+            "GrossReturnPercent", "TotalCommission", "StrategyIndicators"
+        };
+        foreach (var item in layout.Overrides)
+        {
+            if (item == null || !panels.Remove(item.Panel) || item.MinHeight is <= 0 ||
+                (item.HeightWeight is double weight && (!double.IsFinite(weight) || weight <= 0)) ||
+                (item.Panel == "OHLC" && item.Visible == false))
+                throw new InvalidDataException($"ChartConfig.json: Invalid or duplicate PanelLayout override '{item?.Panel}'.");
+        }
+
         return options;
     }
 

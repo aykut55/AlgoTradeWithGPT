@@ -10,7 +10,8 @@
 - [x] Hızlı ve yavaş türleri FastMaType ve SlowMaType ile ayrı aktar.
 - [x] IsValidParameterCombination ile doğrula. Geçersiz seçimde nedeni göster ve önceki sonuçları koru.
 - [x] Bellekteki verilerle SingleTrader'ı yeniden başlat. Sinyalleri, istatistikleri, performansı, metrikleri ve grafik panellerini güncelle. Yakınlaştırmayı, görünür aralığı ve panel düzenini koru. Açıkça kaydetme istenmedikçe JSON dosyalarını değiştirme.
-- [ ] İkinci aşamada stratejiye göre oluşan parametre menüsünü aynı çalıştırma akışına bağla.
+- [x] SimpleStrategy parametre menüsünü aynı çalıştırma akışına bağla. İki ortalama ve ilk sinyal barı destekleniyor.
+- [ ] Farklı stratejiler eklendiğinde parametre alanlarını stratejinin kendi tanımından üret.
 - [ ] İleride önceki koşumla yeni sonuçları yan yana karşılaştırmayı değerlendir.
 
 ## SingleTrader

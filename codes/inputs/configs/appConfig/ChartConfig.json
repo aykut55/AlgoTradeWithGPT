@@ -3,7 +3,32 @@
     {
       "Id": "LightweightCharts",
       "OpenBrowser": 1,
-      "ShowWatermark": 0
+      "ShowWatermark": 0,
+
+      "ViewRange": {
+        "Mode": "FitToScreen (Ultra)",
+        "NormalBarWidth": 4.0,
+        "WideBarWidth": 2.5,
+        "UltraBarWidth": 1.5,
+        "LastN": 1000,
+        "FirstN": 1000,
+        "RangeStart": 0,
+        "RangeCount": 0
+      },
+
+      "PanStep": {
+        "Mode": "VisibleScreenWidth",
+        "UserDefined": 100
+      },
+
+      "PanelLayout": {
+        "VerticalScrollEnabled": true,
+        "Default": { "HeightWeight": 1.0, "MinHeight": 100, "Visible": true },
+        "Overrides": [
+          { "Panel": "OHLC", "HeightWeight": 4.75, "MinHeight": 400 },
+          { "Panel": "StrategyIndicators", "HeightWeight": 1.65, "MinHeight": 150 }
+        ]
+      }
     },
     {
       "Id": "DearImGuiBundleDataPlotter"

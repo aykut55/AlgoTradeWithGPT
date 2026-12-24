@@ -45,13 +45,38 @@ button:hover{background:#253957}button.on{background:#1c4156;color:#78e3ff;borde
 #period button:disabled{opacity:.48;cursor:not-allowed;background:transparent}
 @media(max-width:1300px){#period button{padding:7px 3px;font-size:13px}}
 #period{border-left:1px solid #354355;padding-left:14px}
-#dateControl{margin-left:auto;display:flex;align-items:center;position:relative}
+#panControls{margin-left:auto;display:flex;align-items:center;gap:6px;color:#c5d3e7}
+#panelButton:has(+ :popover-open){background:#1c4156;color:#78e3ff}
+#panelMenu{width:245px}
+#panelMenu:popover-open{display:flex;flex-direction:column;gap:6px}
+#panelMenu strong{margin:0;padding:5px 8px 9px}
+#panelMenu label{padding:5px 8px}
+#panelMenu label:has(:checked){color:#90dcff}
+#panelMenu label:has(:disabled){opacity:.45;cursor:default}
+#panelChoices{overflow:auto;overscroll-behavior:contain;border-block:1px solid #35465e}
+#panelMenu select{width:100%;flex:none}
+#panelPreset,#panMode{background:#142235;color:inherit;border:1px solid #304056;border-radius:5px;padding:4px 6px;font:inherit;cursor:pointer}
+#panStep{box-sizing:border-box;width:84px;padding-inline:6px;cursor:text}
+#viewRangeButton:has(+ :popover-open){background:#1c4156;color:#78e3ff}
+#viewRange{width:250px;max-width:calc(100vw - 32px);overscroll-behavior:contain}
+#viewRange label{padding:6px 8px}
+#viewRange label[hidden]{display:none}
+#viewRange label:has(:checked){background:#203950;color:#90dcff}
+#viewFields{margin-top:5px;border-top:1px solid #35465e}
+#viewFields input{margin-left:auto;width:95px;padding:5px;cursor:text}
+.viewCountRow{display:flex;align-items:center}
+.viewCountRow label{flex:1}
+#viewCount{width:82px}
+.viewCountRow button{background:#176a93;color:white;padding:6px 8px}
+#viewFields input:invalid{border-color:#fa6578}
+#dateControl{display:flex;align-items:center;position:relative}
 #dateText{width:11ch;padding-right:30px;font-variant-numeric:tabular-nums;cursor:text}
 #dateControl svg{position:absolute;right:7px;pointer-events:none;color:#c5d3e7}
 #date{position:absolute;right:0;width:28px;height:100%;box-sizing:border-box;padding:0;opacity:0}
 #date::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
 #dateControl:has(#date:focus-visible){outline:1px solid #8cdcff;border-radius:5px}
-#container{position:fixed!important;left:51px!important;width:calc(100vw - 102px)!important;overflow:visible!important}
+#container{position:fixed!important;left:51px!important;width:calc(100vw - 102px)!important;overflow:hidden!important;scrollbar-gutter:stable}
+#container.scrollable{overflow-y:auto!important;overscroll-behavior:contain;scrollbar-color:#546982 #101b2a}
 #rightTools,.toolbox.leftTools{position:fixed;top:95px!important;bottom:0;width:50px;height:auto;box-sizing:border-box}
 #rightTools{right:0;border-left:1px solid #25374d}
 .toolbox{left:0!important;overflow-y:auto;border:0;border-right:1px solid #25374d;border-radius:0;scrollbar-width:thin}
@@ -107,8 +132,8 @@ footer{gap:9px;white-space:nowrap}
 #thumb #moveGrip:active{cursor:grabbing}
 #thumb button:hover,#thumb button:focus-visible{background:#b3f5ff;color:#15384d}
 #tip{position:absolute;bottom:37px;transform:translateX(-50%);background:#13283a;border:1px solid #427c93;border-radius:6px;color:#d9f6ff;padding:6px 10px;pointer-events:none}
-#status{min-width:150px;text-align:center}
-@media(max-width:850px){footer #start,footer #end{display:none}}
+#status{flex:none;text-align:center;font-variant-numeric:tabular-nums}
+@media(max-width:1100px){footer #start,footer #end{display:none}}
 #status{color:#8fd9ef}
 #stamp{color:#c5d3e7;flex:0 0 19ch;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 #busy{position:fixed;inset:40% 10% auto;z-index:500;text-align:center;color:#8cdcff;font-size:18px;pointer-events:none}
@@ -117,10 +142,11 @@ footer{gap:9px;white-space:nowrap}
 #errorDetails button{float:right;margin-left:6px;padding:3px 7px}
 #container{top:95px!important;bottom:45px!important;height:auto!important}
 #container .collapsedPane{display:none!important}
-.readout{position:fixed;left:55px;z-index:9;font-size:12px}
+.readout{position:absolute;left:4px;z-index:9;font-size:12px}
 .readout output span+span{margin-left:10px}
 @media(max-width:1050px){header,footer{gap:6px;padding:0 7px}button,input{padding:5px}#mode{display:none}}
-@media(max-width:780px){#status,#mode{display:none}header,footer{overflow:auto;white-space:nowrap}#symbols,#period{display:flex;gap:3px}}
+@media(max-width:850px){footer #stamp{display:none}}
+@media(max-width:780px){#mode{display:none}header,footer{overflow:auto;white-space:nowrap}#symbols,#period{display:flex;gap:3px}}
 header{overflow-x:auto;white-space:nowrap}header>*{flex-shrink:0}
 #drawList{width:148px;background:#142235;color:#c5d3e7;border:1px solid #304056;border-radius:5px;padding:7px}
 #erase,#clear{color:#ff94a0}button:disabled{opacity:.5;cursor:default}
@@ -271,7 +297,7 @@ header,#tools,header .actions.chartControls,.toolbox.leftTools,#rightTools,foote
 #savedLayouts input::before{content:"";display:block;border-radius:50%;width:14px;height:14px;background:#222;transition:transform .15s}
 #savedLayouts input:checked::before{transform:translateX(18px)}
 @media(max-width:1450px){#activeLayoutName{max-width:105px}header{gap:2px}#period button{padding-inline:2px}#openLibrary,#openReplay,#openTemplates{gap:4px;padding-inline:4px}}
-#priceOverlay{position:fixed;z-index:14;left:55px;top:98px;max-width:calc(100vw - 201px);pointer-events:none;font-size:13px}
+#priceOverlay{position:absolute;z-index:14;left:4px;top:3px;max-width:calc(100vw - 201px);pointer-events:none;font-size:13px}
 #priceOverlay button{pointer-events:auto;padding:0 5px;height:24px;display:flex;align-items:center;gap:5px;border:none;background:#101925dd;color:#dbe4ef;border-radius:4px}
 #priceOverlay button:hover{background:#253957}
 #legend{display:flex;align-items:flex-start;flex-wrap:wrap;gap:3px;white-space:nowrap;margin-bottom:2px}
@@ -298,6 +324,21 @@ body.studiesFolded #verticalInfo,body.studiesFolded #priceOverlay > #ohlc{displa
 .studyRow{display:grid;grid-template-columns:auto auto;align-items:center;width:max-content;height:25px;gap:5px;border-radius:4px;padding:0 5px;background:#0c1420b8;pointer-events:auto;color:#d3dfed}
 .strategyLegend>button{margin:0 6px;padding:2px 8px;border:1px solid #33665e;border-radius:4px;background:#123833;color:#71e6c3;font:600 12px "Segoe UI";cursor:pointer;pointer-events:auto}
 .strategyLegend>button:hover{background:#205448}
+.strategyLegend>button.strategySettings{background:#172439;border-color:#40516a;color:#dce6f4}
+.strategyLegend>button.strategySettings:hover{background:#253957}
+#strategyDialog{width:min(390px,calc(100vw - 64px));background:#111c2d;color:#e5eef8;border:1px solid #34455c;border-radius:12px;padding:22px;box-shadow:0 18px 55px #0008}
+#strategyDialog::backdrop{background:#040a14a6}
+#strategyDialog h2{margin:0;font-size:19px}
+#strategyDialog p{color:#aabbd0;font-size:13px;margin:6px 0 18px}
+#strategyDialog label,#strategyDialog .strategyAverage{display:flex;align-items:center;gap:10px;margin:12px 0}
+#strategyDialog .strategyAverage>span{flex:1}
+#strategyDialog select,#strategyDialog input{box-sizing:border-box;width:90px;font:inherit;padding:7px 8px;background:#0d1625;border:1px solid #40516a;border-radius:5px;color:inherit}
+#strategyDialog #firstSignalBar{margin-left:auto}
+#strategyDialog #strategyHint{min-height:18px}
+#strategyDialog #strategyHint.error{color:#ff9b94}
+.strategyButtons{display:flex;gap:8px;flex-wrap:wrap;padding-top:14px;border-top:1px solid #304056}
+#strategyReset{margin-right:auto}
+#strategyDialog button[type=submit]{background:#15745f;color:white;border-color:#23977d}
 .strategyLegend>button:disabled{opacity:.7;cursor:wait}
 .strategyLegend>span{color:#c5cbd5;background:#0c1420b8}
 .strategyLegend>strong{display:inline-block;padding:0 5px;line-height:19px;color:#c5cbd5;font-weight:600;pointer-events:none}
@@ -474,7 +515,7 @@ body.sideOpen #plotNav{left:calc((100% - var(--dock))/2)}
 #alarmQuery{width:100%;box-sizing:border-box;cursor:text}
 .sideNote{font-size:11px;color:#a1a6b2;padding:9px 14px}
 @media(max-width:1300px){body.sideOpen footer :is(#mode,#start,#end){display:none}}
-@media(max-width:970px){body.sideOpen footer #status{display:none}}
+@media(max-width:1150px){body.sideOpen footer #stamp{display:none}}
 @media(max-width:850px){
  body.sideOpen{--dock:min(90vw - 50px,400px)}
  body.sideOpen #container{width:calc(100vw - 102px)!important}

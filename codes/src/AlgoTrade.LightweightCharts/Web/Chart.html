@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/chart.css">
 </head>
 <body>
-<div id="container"></div>
+<div id="container"><div id="chartSurface"></div></div>
 <nav id="drawingRail" class="toolbox leftTools"></nav>
 <input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
 <script id="chartSettings" type="application/json">__CHART_SETTINGS__</script>
@@ -183,6 +183,56 @@
 <select id="drawList"  aria-label="Silinecek çizim" title="Çizimi buradan veya grafikten seç"><option>Çizim yok</option></select>
 <button id="erase" disabled title="Seçilen çizimi sil (Delete)">Sil</button>
 <button id="clear" disabled title="Bu sembol ve periyottaki tüm çizimleri sil">Tümünü sil</button>
+<div id="panControls">
+ <button id="panelButton" popovertarget="panelMenu" title="OHLC altında gösterilecek paneller">Paneller ▾</button>
+ <div id="panelMenu" role="group" class="menu" popover aria-label="OHLC altındaki paneller">
+  <strong>OHLC altındaki paneller</strong>
+  <select id="panelPreset" aria-label="Panel seçimi">
+   <option value="default">Default</option>
+   <option value="price">Yalnız OHLC</option>
+   <option value="Signals">Signals dahil</option>
+   <option value="PnL">PnL dahil</option>
+   <option value="RealizedPnL">Realized PnL dahil</option>
+   <option value="NetReturn">Net Return dahil</option>
+   <option value="GrossReturn">Gross Return dahil</option>
+   <option value="TotalCommission">Total Commission dahil</option>
+   <option value="full">Full</option>
+   <option value="custom">Özel seçim</option>
+  </select>
+  <label><input type="checkbox" id="allPanels">Tümünü seç</label>
+  <div id="panelChoices"></div>
+  <label><input type="checkbox" id="fitPanels">Ekrana sığdır</label>
+ </div>
+ <select id="panMode" aria-label="Pan Step" title="Pan Step">
+  <option value="screen" selected>VisibleScreenWidth</option>
+  <option value="10">10 Bar</option>
+  <option value="50">50 Bar</option>
+  <option value="100">100 Bar</option>
+  <option value="500">500 Bar</option>
+  <option value="1000">1000 Bar</option>
+  <option value="custom">UserDefined</option>
+ </select>
+ <input id="panStep" type="number" min="1" step="1" value="100" required hidden aria-label="Kaydırılacak bar sayısı">
+</div>
+<button id="viewRangeButton" popovertarget="viewRange" title="Grafikte gösterilecek bar aralığı">View / Range ▾</button>
+<form id="viewRange" class="menu" popover aria-label="View / Range">
+ <strong>View / Range</strong>
+ <label><input type="radio" name="mode" value="default" checked>Default</label>
+ <label><input type="radio" name="mode" value="normal">FitToScreen (Normal)</label>
+ <label><input type="radio" name="mode" value="wide">FitToScreen (Wide)</label>
+ <label><input type="radio" name="mode" value="ultra">FitToScreen (Ultra)</label>
+ <label><input type="radio" name="mode" value="full">Full Data</label>
+ <label><input type="radio" name="mode" value="last">Last N Data</label>
+ <label><input type="radio" name="mode" value="first">First N Data</label>
+ <label><input type="radio" name="mode" value="range">Range</label>
+ <div id="viewFields" hidden>
+  <label id="viewOffsetRow">Başlangıç indeksi<input id="viewOffset" type="number" min="0" step="1" required value="0"></label>
+  <div class="viewCountRow">
+   <label>Bar sayısı<input id="viewCount" type="number" min="1" step="1" required value="1000"></label>
+   <button type="submit">Uygula</button>
+  </div>
+ </div>
+</form>
 <div id="dateControl">
  <input id="dateText" type="text" maxlength="10" placeholder="GG.AA.YYYY" aria-label="Tarihe git (GG.AA.YYYY)" autocomplete="off">
  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="16" height="14" rx="2"/><path d="M2 9h16M6 2v5m8-5v5"/></svg>
@@ -316,6 +366,20 @@
  <label><input type="checkbox" id="showOhlc" checked>OHLC değerlerini göster</label>
 </div>
 <div popover class="menu" id="studyOptions"></div>
+<dialog id="strategyDialog" aria-labelledby="strategyTitle">
+ <form>
+  <h2 id="strategyTitle"></h2>
+  <p id="strategyContext"></p>
+  <div id="strategyAverages"></div>
+  <label>İlk sinyal barı <input id="firstSignalBar" type="number" min="0" max="2147483647" required></label>
+  <p id="strategyHint" role="status"></p>
+  <div class="strategyButtons">
+   <button type="button" id="strategyReset">Varsayılana dön</button>
+   <button type="button" id="strategyCancel">İptal</button>
+   <button type="submit">▶ Çalıştır</button>
+  </div>
+ </form>
+</dialog>
 
 <footer><span id="mode"><a href="https://www.tradingview.com/" target="_blank" rel="noopener" title="Lightweight Charts™ © TradingView, Inc.">TradingView</a></span><span id="status"></span><span id="start"></span>
 <div id="range" aria-label="Grafik zaman aralığı" role="group">

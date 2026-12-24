@@ -100,6 +100,49 @@ public sealed record LightweightChartsSettings
 {
     public int OpenBrowser { get; init; } = 1;
     public int ShowWatermark { get; init; }
+    public ViewRangeSettings ViewRange { get; init; } = new();
+    public PanStepSettings PanStep { get; init; } = new();
+    public PanelLayoutSettings PanelLayout { get; init; } = new();
+}
+
+public sealed record ViewRangeSettings
+{
+    public string Mode { get; init; } = "Default";
+    public double NormalBarWidth { get; init; } = 4;
+    public double WideBarWidth { get; init; } = 2.5;
+    public double UltraBarWidth { get; init; } = 1.5;
+    public int LastN { get; init; } = 1000;
+    public int FirstN { get; init; } = 1000;
+    public int RangeStart { get; init; }
+    public int RangeCount { get; init; }
+}
+
+public sealed record PanelLayoutSettings
+{
+    public bool VerticalScrollEnabled { get; init; } = true;
+    public PanelDefaults Default { get; init; } = new();
+    public PanelOverride[] Overrides { get; init; } = [];
+}
+
+public sealed record PanelDefaults
+{
+    public double HeightWeight { get; init; } = 1;
+    public int MinHeight { get; init; } = 100;
+    public bool Visible { get; init; } = true;
+}
+
+public sealed record PanelOverride
+{
+    public string Panel { get; init; } = "";
+    public double? HeightWeight { get; init; }
+    public int? MinHeight { get; init; }
+    public bool? Visible { get; init; }
+}
+
+public sealed record PanStepSettings
+{
+    public string Mode { get; init; } = "VisibleScreenWidth";
+    public int UserDefined { get; init; } = 100;
 }
 
 public sealed record DearImGuiBundleDataPlotterSettings;

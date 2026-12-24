@@ -83,6 +83,9 @@ ImGui komutları arasında `clear_panel`, `clear_all_panels`, `reload_current`, 
 | Veri seçimi, sembol tarama, veri havuzu | dataManager.py, poolDataManager.py, poolPanel.py |
 | Panel düzeni ve çizim | panelManager.py, panel.py, panelData.py, candleRenderer.py, tradeSignalRenderer.py |
 | Fare, aralık ve ölçüm | interactionManager.py, rangeSliderBar.py, rangeMeasureTool.py, measurePanel.py |
+| Pan durumu | guiManager.py içindeki _formatViewStatusText toplam / [ilk-son] / [ilerleme yüzdesi] / indeks farkı gösterir. Referansta son alan end − offset olarak hesaplanır. AlgoTradeWithGPT iki ucu da sayar. |
+| Pan Controls | guiManager.py içindeki PAN_MODES ve panelManager.py içindeki _panStepDelta ile panPanel. Referans VisibleScreenWidth, 1, 10, 100, 1000 bar ve UserDefined sunar. config/config.json içinde varsayılan adım ekran genişliği, özel değer 100 bardır. |
+| View / Range | guiManager.py içinde _onTopViewApply ve seedTopViewRangeInputs, panelManager.py içinde applyViewMode. Referans aktif paneli günceller. Normal, Wide, Ultra için config/config.json sırasıyla 4, 2,5 ve 1,5 piksel kullanır. First ve Last başlangıçta 1000 bar gösterir. Range sıfır tabanlı başlangıç ve bar sayısı alır. İki kenarda en az bir bar veya %1,5 pay bırakılır. |
 | Rapor | reportsWindow.py, report2Window.py, reportTableData.py, reportTableView.py, metricGrid.py |
 | Swing işaretleri | swingAnnotationController.py, swingAnnotationStore.py |
 | Betik ve haricî pencere | scriptRunner.py, externalIndicatorWindowManager.py, scripts/ dizini |
