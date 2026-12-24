@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SingleTrader · Report Viewer</title>
-<link rel="stylesheet" href="/viewer.css"><script defer src="/lightweight-charts.js"></script><script defer src="/viewer.js"></script>
+<link rel="stylesheet" href="/viewer.css"><script defer src="/lightweight-charts.js"></script><script defer src="/history.js"></script><script defer src="/viewer.js"></script>
 </head>
 <body>
 <header>
@@ -28,11 +28,13 @@
     <option value="each">Her grafikte altta · otomatik</option>
    </select>
   </label>
+  <details id="columnPrefs"><summary>İşlem Geçmişi Sütunları</summary><div id="historyChoices"></div></details>
   <h3>İşlem Dağılımı</h3>
   <p class="muted">Genel Bakış’ta gösterilecek ek sayaçları seçin.</p>
   <div id="counterChoices"></div>
   <div class="actions"><button type="button" id="cancelPrefs">Vazgeç</button><button type="submit">Uygula</button></div>
  </form>
 </dialog>
+<dialog id="tradeChart"><form method="dialog" class="row"><h2 id="chartTitle"></h2><button>Kapat ×</button></form><div id="tradePlot"></div></dialog>
 <dialog id="detail"><button id="close">Kapat ×</button><div id="body"></div></dialog>
 </body></html>

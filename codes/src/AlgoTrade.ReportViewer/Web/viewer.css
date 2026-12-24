@@ -29,6 +29,11 @@ h2{font-size:19px;font-weight:600}
 h3{font-size:16px;font-weight:600;margin:12px 0}
 .row{justify-content:space-between;flex-wrap:wrap}
 .actions{gap:7px;flex-wrap:wrap}
+#filters{margin-top:12px}
+#filters label{font-size:14px;color:var(--dim)}
+#filters input[type=number]{width:100px}
+#filters input[type=date]{cursor:pointer}
+#filters [hidden]{display:none}
 #heading{margin-bottom:20px}
 .muted,small,.hint{color:var(--dim);font-size:15px}
 .hint{margin-top:5px}
@@ -60,6 +65,7 @@ td:first-child,th:first-child{text-align:left}
 tr:last-child td{border-bottom:0}
 tbody tr:hover{background:#1e2a39}
 tr[data-id]{cursor:pointer}
+#rows th:empty:last-child,.tradeSpacer{width:32px;min-width:32px;padding:0}
 .link{border:0;background:none;color:var(--blue);padding:3px 0}
 .pager{margin-top:15px}
 pre{white-space:pre;overflow:auto;max-height:63vh;font-size:16px;tab-size:3;padding:14px;background:var(--bg);border-radius:7px}
@@ -184,3 +190,40 @@ button.recentRow:hover,button.recentRow:focus-visible{background:#213146}
 .runSummary .pair{padding:6px 0}
 #tradeMode,#riskMode,#balanceMode,#performanceMode{font-size:14px;padding:4px 9px}
 #performanceValues .comparison:last-child{border-bottom:0;padding-bottom:0}
+
+/* İşlem Geçmişi ve Performans New */
+main:has(.historyPanel){max-width:none}
+.historyPanel{min-width:0}
+.historyPanel input[name=search]{width:220px}
+.historyPanel .scroll{max-height:clamp(320px,calc(100dvh - 650px),75vh)}
+.historyPanel .historyTable th,.historyPanel .historyTable td{padding-inline:10px}
+.historyPanel .historyTable .tradeSpacer{padding:0}
+.historyTable .flat{color:white}
+.historyPanel .actions{gap:8px}
+.historyPanel select,.historyPanel input,.historyPanel button{font-size:14px}
+#reportPath{margin:10px 0 3px}
+#historyStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+#historyStats>div{display:grid;gap:3px;padding:10px 14px;background:#0f1721;border:1px solid var(--line);border-radius:8px}
+#historyStats strong{font-size:19px;overflow-wrap:anywhere}
+#historyStats small,.historyPanel .hint{font-size:13px}
+#moreFilters,#columnPrefs{margin-top:12px;border-block:1px solid var(--line);padding:9px 0}
+summary{cursor:pointer;color:var(--blue);font-size:15px}
+.filterGrid,#historyChoices{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));padding:12px 0}
+#historyChoices{grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
+.filterGrid label{display:grid;gap:5px;align-content:center}
+.filterGrid label span,#jump{display:flex;align-items:center;gap:6px}
+#filters .filterGrid input:not([type=checkbox]){width:100%}
+#filters .filterGrid input[type=checkbox]{cursor:pointer;accent-color:var(--up)}
+#jump input{width:82px}
+.historyTable th button{background:none;border:0;font:inherit;color:inherit;padding:0}
+.historyTable th button:hover,.historyTable th[aria-sort]:not([aria-sort=none]){color:var(--up)}
+.historyTable th{z-index:1}
+.historyTable .grip{position:absolute;right:0;top:0;height:100%;width:7px;cursor:col-resize;touch-action:none;border-right:1px solid #324053}
+.grip:hover{background:#5ce0bd55}
+.historyTable td:first-child,.historyTable th:first-child{position:sticky;left:0;background:var(--panel);z-index:1}
+.historyTable th:first-child{background:#18212e;z-index:2}
+.historyTable tr:hover td{background:#1e2a39}
+#tradeChart{width:min(1200px,95vw)}
+#tradePlot{height:min(62vh,630px);margin-top:12px}
+#tradePlot canvas{width:auto;height:auto}
+#tradePlot td{padding:0;border:none}

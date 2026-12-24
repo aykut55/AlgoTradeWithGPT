@@ -32,13 +32,20 @@ internal static class ReturnCurves
         }
     }
 
-    public static byte[] Build(string path)
+    // Arşiv bir kez açılır. İki hesap aynı salt okunur barları kullanır.
+    internal sealed record Details(Task<byte[]> Curves, Task<System.Text.Json.JsonElement> Risk, Task<Core.Data.LoadedStockData> Prices);
+
+    public static Details Start(string path)
     {
-        var saved = SingleTraderBinary.LoadBinary(path);
+        var archive = Task.Run(() => SingleTraderBinary.LoadBinary(path));
+        return new Details(Task.Run(async () => Build(await archive)),
+                Task.Run(async () => (await archive).GetRiskSummary()),
+                Task.Run(async () => (await archive).Data));
+    }
+
+    private static byte[] Build(SavedRun saved)
+    {
         var lists = saved.Lists;
-        // JSON uzunluğundan sonra risk özeti ve sekiz bayta hizalı sayısal veri gelir.
-        byte[] risk = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(saved.GetRiskSummary());
-        int offset = sizeof(long) + (risk.Length + 7) / 8 * 8;
         // MaxDD, dört serinin sınırları ve dip/zirve indeksleri, açık pozisyon K/Z uçları ve işlem sayaçları.
         const int headerSize = 4 + 4 * 4 + 4 + 8;
         // Sonra başlangıç sermayesi ve bar başına zaman, dört strateji getirisi ve al ve tut yüzdesi gelir.
@@ -51,16 +58,17 @@ internal static class ReturnCurves
         var grossEquity = new Range(lists.InitialCapital);
         int takeProfit = 0, stopLoss = 0;
         double netWin = 0, netWorst = 0, grossWin = 0, grossWorst = 0;
-        byte[] bytes = new byte[checked(offset + (headerSize + 1 + 6 * lists.BarCount) * sizeof(double))];
+        byte[] bytes = new byte[checked((headerSize + 1 + 6 * lists.BarCount) * sizeof(double))];
         using var writer = new BinaryWriter(new MemoryStream(bytes));
-        writer.Write((long)risk.Length);
-        writer.Write(risk);
-        writer.BaseStream.Position = offset + headerSize * sizeof(double);
+        writer.BaseStream.Position = headerSize * sizeof(double);
         writer.Write(lists.InitialCapital);
         for (int i = lists.FirstBarIndex; i <= lists.LastBarIndex; i++)
         {
             int index = i - lists.FirstBarIndex;
-            double equity = lists.NetEquityAmountList[i];
+            double capital = lists.InitialCapital;
+            double grossReturn = lists.GrossReturnAmountList[i];
+            double netReturn = grossReturn - lists.TotalCommissionAmountList[i];
+            double equity = capital + netReturn;
             if (lists.TakeProfitList[i])
                 takeProfit++;
             if (lists.StopLossList[i])
@@ -68,7 +76,7 @@ internal static class ReturnCurves
             netBalance.Update(lists.NetBalanceAmountList[i], index);
             grossBalance.Update(lists.GrossBalanceAmountList[i], index);
             netEquity.Update(equity, index);
-            grossEquity.Update(lists.GrossEquityAmountList[i], index);
+            grossEquity.Update(capital + grossReturn, index);
             double netOpen = lists.NetUnrealizedProfitAmountList[i];
             double grossOpen = lists.GrossUnrealizedProfitAmountList[i];
             netWin = Math.Max(netWin, netOpen);
@@ -94,13 +102,13 @@ internal static class ReturnCurves
             var bar = saved.Data.Bars[i];
             var time = bar.DateTime;
             writer.Write((double)((time.Ticks - DateTime.UnixEpoch.Ticks) / TimeSpan.TicksPerSecond));
-            writer.Write(lists.NetReturnAmountPercentList[i]);
-            writer.Write(lists.NetReturnAmountList[i]);
-            writer.Write(lists.GrossReturnAmountPercentList[i]);
-            writer.Write(lists.GrossReturnAmountList[i]);
+            writer.Write(capital == 0 ? 0 : 100 * netReturn / capital);
+            writer.Write(netReturn);
+            writer.Write(capital == 0 ? 0 : 100 * grossReturn / capital);
+            writer.Write(grossReturn);
             writer.Write(firstOpen > 0 ? 100 * (bar.Close - firstOpen) / firstOpen : double.NaN);
         }
-        writer.BaseStream.Position = offset;
+        writer.BaseStream.Position = 0;
         writer.Write(grossDrawdown);
         writer.Write(troughIndex);
         writer.Write(netLoss);

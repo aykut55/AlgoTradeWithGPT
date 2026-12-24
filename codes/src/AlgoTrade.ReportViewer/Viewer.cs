@@ -30,7 +30,7 @@ public static class Viewer
             }
         });
 
-        foreach (string file in new[] { "index.html", "viewer.css", "viewer.js", "lightweight-charts.js" })
+        foreach (string file in new[] { "index.html", "viewer.css", "viewer.js", "history.js", "lightweight-charts.js" })
         {
             string type = file.EndsWith(".js") ? "text/javascript" : file.EndsWith(".css") ? "text/css" : "text/html";
             app.MapGet(file == "index.html" ? "/" : "/" + file, () =>
@@ -39,10 +39,88 @@ public static class Viewer
 
         app.MapGet("/catalog", catalog.Scan);
         app.MapGet("/run/{id}", (string id) => cache.Read(catalog.Find(id, true)).Summary());
-        app.MapGet("/curves/{id}", (string id) => cache.Curves(catalog.Find(id, true)));
-        app.MapGet("/trades/{id}", (string id, int page, string side, string result, string search) =>
-            cache.Read(catalog.Find(id, true)).Trades(page, side, result, search));
+        app.MapGet("/curves/{id}", async (string id) =>
+            Results.Bytes(await cache.Details(catalog.Find(id, true)).Curves, "application/octet-stream"));
+        app.MapGet("/risk/{id}", (string id) => cache.Details(catalog.Find(id, true)).Risk);
+        app.MapGet("/performance-file/{id}", (string id) =>
+        {
+            var file = catalog.Find(id, false);
+            if (!file.Name.Equals("SingleTraderPerformans.txt", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Performans dosyası seçin.");
+            return Results.Stream(file.Open(FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete),
+                "text/plain; charset=utf-8");
+        });
+        app.MapGet("/history/{id}", (string id) => cache.Read(catalog.Find(id, true)).History());
+        app.MapGet("/ohlc/{id}", async (string id, int first, int last) =>
+        {
+            var bars = (await cache.Details(catalog.Find(id, true)).Prices).Bars;
+            if (first < 0 || last < first || last >= bars.Count)
+                throw new InvalidDataException("Geçersiz bar aralığı.");
+            int start = Math.Max(0, first - 60), end = Math.Min(bars.Count - 1, last + 60);
+            return Enumerable.Range(start, end - start + 1).Select(i =>
+            {
+                var b = bars[i];
+                return new { time = (b.DateTime.Ticks - DateTime.UnixEpoch.Ticks) / TimeSpan.TicksPerSecond,
+                    open = b.Open, high = b.High, low = b.Low, close = b.Close, index = i };
+            });
+        });
+        app.MapGet("/trades/{id}", (string id, int page, string side, string result, string search,
+            DateTime? start, DateTime? end, string subset = "all", int limit = 100) =>
+            cache.Read(catalog.Find(id, true)).Trades(page, side, result, search, start, end, subset, limit));
+        app.MapGet("/log/{id}/pages", (string id, CancellationToken token) => CountPages(catalog.Find(id, false), token));
         app.MapGet("/log/{id}", (string id, long offset) => Preview(catalog.Find(id, false), offset));
+    }
+
+    private const int PageBytes = 512 * 1024;
+    private const int PageLines = 100;
+
+    // Önizlemeyi bekletmeden aynı satır ve bayt sınırlarıyla sayfaları say.
+    private static async Task<long> CountPages(FileInfo file, CancellationToken token)
+    {
+        using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        byte[] buffer = new byte[PageBytes];
+        long remaining = stream.Length, pages = 0;
+        int bytes = 0, lines = 0, pending = 0;
+        void AddLine()
+        {
+            if (pending > PageBytes)
+                throw new InvalidDataException("Satır 512 KB sınırını aşıyor.");
+            if (lines == PageLines || bytes + pending > PageBytes)
+            {
+                pages++;
+                lines = 0;
+                bytes = 0;
+            }
+            lines++;
+            bytes += pending;
+            pending = 0;
+        }
+        while (remaining > 0)
+        {
+            token.ThrowIfCancellationRequested();
+            int size = (int)Math.Min(remaining, buffer.Length);
+            await stream.ReadExactlyAsync(buffer.AsMemory(0, size), token);
+            remaining -= size;
+            int start = 0;
+            while (start < size)
+            {
+                int next = Array.IndexOf(buffer, (byte)'\n', start, size - start);
+                if (next < 0)
+                {
+                    pending += size - start;
+                    if (pending > PageBytes)
+                        throw new InvalidDataException("Satır 512 KB sınırını aşıyor.");
+                    break;
+                }
+                pending += next + 1 - start;
+                AddLine();
+                start = next + 1;
+            }
+        }
+        if (pending > 0)
+            AddLine();
+        return pages + (lines > 0 ? 1 : 0);
     }
 
     // Bayt imleciyle ilerle. Çok büyük listelerde önceki sayfaları tarama.
@@ -52,10 +130,10 @@ public static class Viewer
         if (offset < 0 || offset > stream.Length)
             throw new InvalidDataException("Sayfa geçersiz.");
         stream.Position = offset;
-        byte[] buffer = new byte[512 * 1024];
+        byte[] buffer = new byte[PageBytes];
         int count = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
         int end = 0, lines = 0;
-        for (int i = 0; i < count && lines < 100; i++)
+        for (int i = 0; i < count && lines < PageLines; i++)
         {
             if (buffer[i] == '\n')
             {
@@ -63,7 +141,7 @@ public static class Viewer
                 end = i + 1;
             }
         }
-        if (lines < 100 && stream.Position == stream.Length)
+        if (lines < PageLines && stream.Position == stream.Length)
             end = count;
         if (end == 0 && count > 0)
             throw new InvalidDataException("Satır 512 KB sınırını aşıyor.");
@@ -188,15 +266,16 @@ internal sealed class RunCache
     }
 
 
-    private byte[]? curves;
+    private ReturnCurves.Details? details;
 
-    public IResult Curves(FileInfo file)
+    public ReturnCurves.Details Details(FileInfo file)
     {
         lock (gate)
         {
             Read(file);
-            curves ??= ReturnCurves.Build(file.FullName);
-            return Results.Bytes(curves, "application/octet-stream");
+            if (details == null || details.Curves.IsFaulted || details.Risk.IsFaulted)
+                details = ReturnCurves.Start(file.FullName);
+            return details;
         }
     }
 
@@ -219,7 +298,7 @@ internal sealed class RunCache
                 var header = ReadJson("manifest.json", 4 * 1024 * 1024);
                 if (header.GetProperty("Version").GetInt32() != 2)
                     throw new InvalidDataException("STB sürüm 2 gerekiyor.");
-                curves = null;
+                details = null;
                 current = new Analysis(key, header.GetProperty("Metadata"), ReadJson("results.json", 512L * 1024 * 1024), ReportNames(archive));
             }
             return current;
@@ -244,9 +323,39 @@ internal sealed class Analysis(string key, JsonElement metadata, JsonElement dat
         recent = Rows.EnumerateArray().TakeLast(5).Reverse().ToArray()
     };
 
-    public object Trades(int page, string side, string result, string search)
+    // Geçmiş sekmesi açıldığında yalnızca analiz ve dışa aktarım alanları gönderilir.
+    public IEnumerable<object> History()
+    {
+        double initial = data.GetProperty("Metrics").GetProperty("InitialCapital").GetDouble();
+        double grossTotal = 0;
+        foreach (var row in Rows.EnumerateArray())
+        {
+            var t = row.GetProperty("Trade");
+            double gross = row.GetProperty("GrossProfit").GetDouble();
+            grossTotal += gross;
+            double price = t.GetProperty("EntryPrice").GetDouble();
+            yield return new
+            {
+                id = t.GetProperty("TradeId"), side = t.GetProperty("Direction"), quantity = t.GetProperty("Quantity"),
+                first = t.GetProperty("EntryBarIndex"), entry = t.GetProperty("EntryTime"), price,
+                last = row.GetProperty("ValuationBar"), exit = row.GetProperty("ValuationTime"), close = row.GetProperty("Price"),
+                raw = row.GetProperty("RawChangePercent"), change = row.GetProperty("DirectionalChangePercent"),
+                gross, grossTotal, grossBalance = initial + grossTotal,
+                grossPercent = initial == 0 ? 0 : 100 * grossTotal / initial,
+                open = row.GetProperty("IsOpen"), bars = t.GetProperty("BarsInPosition"),
+                commission = t.GetProperty("Commission"), net = row.GetProperty("NetProfit"),
+                netPercent = price == 0 ? 0 : 100 * row.GetProperty("NetPoints").GetDouble() / price,
+                mae = t.GetProperty("MaePercent"), mfe = t.GetProperty("MfePercent"), reason = t.GetProperty("ExitReason"),
+                equity = row.GetProperty("Equity"), netTotal = row.GetProperty("Equity").GetDouble() - initial
+            };
+        }
+    }
+
+    public object Trades(int page, string side, string result, string search, DateTime? start, DateTime? end, string subset, int limit)
     {
         const int size = 50;
+        if (start > end || limit < 1 || subset is not ("all" or "first" or "last"))
+            throw new InvalidDataException("İşlem filtresi geçersiz.");
         var matches = Rows.EnumerateArray().Where(row =>
         {
             var t = row.GetProperty("Trade");
@@ -257,11 +366,19 @@ internal sealed class Analysis(string key, JsonElement metadata, JsonElement dat
                 "win" => !open && profit > 0, "loss" => !open && profit < 0,
                 "flat" => !open && profit == 0, "open" => open, _ => true
             };
-            return status && (side == "all" || t.GetProperty("Direction").GetString() == side) &&
+            bool inRange = true;
+            if (start.HasValue || end.HasValue)
+            {
+                DateTime entry = t.GetProperty("EntryTime").GetDateTime();
+                inRange = !(entry < start || entry > end);
+            }
+            return inRange && status && (side == "all" || t.GetProperty("Direction").GetString() == side) &&
                 (search.Length == 0 || t.GetProperty("TradeId").ToString() == search ||
                 t.GetProperty("EntryTime").ToString().StartsWith(search, StringComparison.Ordinal));
         }).ToArray();
-        int index = Math.Clamp(page, 0, Math.Max(0, (matches.Length - 1) / size));
-        return new { total = matches.Length, page = index, size, rows = matches.Reverse().Skip(index * size).Take(size).ToArray() };
+        int total = subset == "all" ? matches.Length : Math.Min(limit, matches.Length);
+        int index = Math.Clamp(page, 0, Math.Max(0, (total - 1) / size));
+        IEnumerable<JsonElement> ordered = subset == "first" ? matches : matches.Reverse();
+        return new { total, page = index, size, rows = ordered.Take(total).Skip(index * size).Take(size).ToArray() };
     }
 }
