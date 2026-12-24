@@ -14,6 +14,12 @@ public sealed record SavedRun(LoadedStockData Data, TraderLists Lists, ChartSett
     public string ArchivePath { get; internal init; } = "";
     internal Dictionary<string, IReadOnlyList<double>> ReportIndicators { get; } = new();
 
+    public JsonElement GetRiskSummary()
+    {
+        var run = ReportRun.FromArchive(this, new ReportSettings(new Dictionary<string, string>()), SingleTraderBinary.Json);
+        return new Reports.SingleTraderReport(run, string.Empty).RiskSummary();
+    }
+
     public void WriteReports(string directory, ReportSettings reports)
     {
         if (reports.Enabled && reports.HasReports)

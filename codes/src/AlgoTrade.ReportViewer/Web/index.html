@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SingleTrader · Report Viewer</title>
-<link rel="stylesheet" href="/viewer.css"><script defer src="/viewer.js"></script>
+<link rel="stylesheet" href="/viewer.css"><script defer src="/lightweight-charts.js"></script><script defer src="/viewer.js"></script>
 </head>
 <body>
 <header>
  <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#5ce0bd"/><path d="M7 22V15M13 22V10M19 22v-6M25 22V7" stroke="#0c2522" stroke-width="3"/></svg><div>AlgoTrade<small>REPORT VIEWER</small></div></div>
- <div class="picker"><label for="archive">Koşum</label><select id="archive"></select><button id="refresh" title="Dosya listesini yenile">↻ Yenile</button></div>
+ <div class="picker"><label for="archive">Koşum</label><select id="archive"></select><button id="refresh" title="Dosya listesini yenile">↻ Yenile</button><button id="preferences" aria-haspopup="dialog">⚙ Ayarlar</button></div>
 </header>
 <div class="layout">
  <aside><div class="eyebrow">SINGLETRADER</div>
@@ -16,5 +16,23 @@
  <div class="local"><i></i> Yerel arşiv<br><small>Salt okunur</small></div></aside>
  <main><section id="heading"></section><div id="error" role="alert" hidden></div><div id="view" aria-live="polite"></div></main>
 </div>
+<dialog id="preferencesDialog" aria-labelledby="preferencesTitle">
+ <form id="preferencesForm">
+  <div class="row"><h2 id="preferencesTitle">Görünüm Ayarları</h2><button type="button" id="dismissPrefs" aria-label="Kapat">×</button></div>
+  <label><input type="checkbox" name="group"> Binlik ayırıcı <small id="numberPreview"></small></label>
+  <label><input type="checkbox" name="tips"> Fare ucunda göster</label>
+  <label class="navigationChoice">Grafik navigasyonu
+   <select name="navigation">
+    <option value="top">İlk grafikte sağ üstte · sabit</option>
+    <option value="last" selected>Son grafikte altta · otomatik</option>
+    <option value="each">Her grafikte altta · otomatik</option>
+   </select>
+  </label>
+  <h3>İşlem Dağılımı</h3>
+  <p class="muted">Genel Bakış’ta gösterilecek ek sayaçları seçin.</p>
+  <div id="counterChoices"></div>
+  <div class="actions"><button type="button" id="cancelPrefs">Vazgeç</button><button type="submit">Uygula</button></div>
+ </form>
+</dialog>
 <dialog id="detail"><button id="close">Kapat ×</button><div id="body"></div></dialog>
 </body></html>

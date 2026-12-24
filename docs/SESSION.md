@@ -1,4 +1,49 @@
-# Oturum notu — 24 Aralık 2026
+# Oturum notu — 24 Aralık 2026 akşamı
+
+## 24 Aralık 2026 — son çalışma, SingleTrader ReportViewer
+
+Güncel çalışma noktası aşağıdaki önceki notların önündedir. Bu oturumdaki değişiklikler kullanıcı tarafından commit edilmek üzere hazırlandı. Ana uygulama çalıştırılmadı. AppConfig.json değişmedi. RunMode Interactive, ChartSettings.Enabled 1, VIP-X030-T 01, SimpleStrategy. Son arşiv SingleTrader_VIP-X030-T_01_20261224_192837.stb, 2.040.966 bar.
+
+- Genel Bakış yenilendi. Eski GenelBakış2 referans için korunuyor, kullanıcı istemeden silme. Dört senkron grafik, İngilizce başlıklar, Buy & Hold, pan, zoom, imleç, kartlar ve görünüm menüleri eklendi. Grafik yüksekliği son adımda 12 piksel artırıldı. Piyasa ve para birimi strateji yanında, koşum zamanı bar sayısı yanında.
+- İşlem Dağılımı kartların hemen altında, Bakiye solda, Risk sağda. Performans en altta ve Bakiye ile aynı genişlikte. Sağında Son İşlemler son beş kaydın ID, giriş zamanı, yön ve net K/Z bilgilerini gösterir. Long yeşil, Short kırmızı, Flat beyazdır. Satır seçilince işlem ayrıntıları açılır. Ayarlar içindeki Grafik navigasyonu varsayılan olarak son grafiğin alt ortasında otomatik görünür. İlk grafikte sabit ve her grafikte otomatik seçenekleri de var.
+- Yenile yanındaki Ayarlar binlik virgülü, fare ucunu ve sayaçları yönetiyor. Tercihler sayfa ömrüyle sınırlı. Ondalık nokta kullanılıyor. Net Kar/Zarar kartı yüzdesi kullanıcının örneği gibi mutlak, tutar işaretli. Bakiye varsayılan olarak özsermaye gösteriyor. İşlem dağılımında Long / Short brüt sonuçlardır.
+- ReportViewer Core bağımlılığı ve geçici çalıştırma kopyası, Viewer.cs, yeni ReturnCurves.cs, Web dosyaları, Core SingleTraderBinary ve SingleTraderReport.Stats, docs/design/README.md ve refProje/Python.md değişiklikleri commit edilmedi. Önceden değişmiş SESSION.md korundu. 11111.jpg kullanıcı dosyası.
+- ReportViewer Debug ve Core derlendi, hata veya uyarı yok. JS sözdizimi, sayı formatı, ayarların Uygula/Vazgeç davranışı ayrı JS denemesiyle kontrol edildi. Son Viewer geçici kopyadan 56396 portunda açıldı. Son İşlemler sütunları tarayıcıda kontrol edildi. Yön renkleri için Long ve Short arşivle, Flat örnek satırla doğrulandı. Son arşiv HTTP verileriyle dört risk görünümü JS üzerinden doğrulandı. İşlem içi eşik sayıları 197 ve 55, en kötü gün net -10250 ve brüt -9290, en uzun DD 4897 ve 201 gün. Logla eşleşti. Tam tarayıcı etkileşim testi ve yeni strateji koşumu yapılmadı. Çok sayıda geçici Viewer süreci açık olabilir, kullanıcının görüntülediği süreçleri izinsiz kapatma.
+- Profit Factor ve net skor ayrımı ertelendi. Viewer kapalı işlem kâr faktörünü, log üst satırları bar bazlı değeri veriyor. Viewer net skorunda brüt MaxDD paydasıyla -154.24, Statistics net MaxDD ile -1.00. Kullanıcı karar verene kadar değiştirme. Grafikler tüm aralığı örnekleyerek gösteriyor, yakınlaştırmada tekrar örnekleme yok.
+
+## Önceki oturum notları
+
+Aykut kaldığımız yeri yeniden anlatmak istemiyor. Ana proje yalnızca D:\Aykut\Projects\AlgoTradeWithGPT. Çalışma alanı Fresh olarak açılsa bile Fresh üzerinde çalışma. Ana dizindeki AGENTS.md, bu not, docs/design/README.md ve docs/design/Trader.md ile güncel Git durumunu ve ayarları karşılaştır. Aşağıdaki arşivdeki eski “sonraki oturum” başlıkları güncel plan değil.
+
+SingleTrader V1 uçtan uca çalışıyor. Son konu bağımsız Web Report Viewer, grafikten asenkron açılış, bar listesi yazım ilerlemesi ve konsol tuşlarıydı. Kullanıcı mevcut esnekliği beğendi. İleride Viewer tasarımını birlikte gözden geçirmek istiyor. Mimarinin kolay izlenmesini, adım adım ilerlemeyi ve mevcut esnekliğin korunmasını önemsiyor.
+
+Kullanıcı sadece “devam” derse ilk iş son entegrasyonun kod incelemesi. Özellikle aşağıdaki doğrulanmamış maddeleri ve büyük dosya yazımını ele al. Yeni ana geliştirme olarak SingleTraderOptimizer önerildi, henüz başlama kararı verilmedi. Yeni bir öncelik bildirirse onu izle.
+
+## Git ve çalışma kuralları
+
+- main dalında son commit a65f562 ile Report Viewer ve grafik entegrasyonu, önceki 6d90369 ile rapor profilleri ve çıktı yönetimi kaydedildi. Kapanış notu öncesi çalışma ağacı temizdi. Yerel origin/main referansıyla fark görünmedi, uzaktan fetch yapılmadı. Bu not tek yeni değişiklik, stage edilmedi.
+- Commit ve push kullanıcıya ait. İstendiğinde ilgili dosyaları stage et ve edilgen Türkçe commit açıklaması ver. UTF-8 BOM durumunu ve CRLF satır sonlarını koru.
+- Uygulamayı açıkça istenmeden başlatma. Derleme yapılabilir. Testleri gerçek verinin ve ayarların ayrı kopyasıyla yap. Sentetik piyasa verisi üretme. Çözüm codes/AlgoTrade.sln, .NET 10. Visual Studio 2022 NETSDK1233 uyarısı veriyor. VS Enterprise 2026 da kurulu.
+
+## Güncel ayarlar ve çalışma akışı
+
+- codes/inputs/configs/appConfig altında AppConfig.json ve ilgili JSON dosyaları ile yanlarındaki Markdown kılavuzlarını kullan. Interactive, SingleData, All, C:\data\csvFiles\VIP\01\VIP-X030-T.csv. Çoklu periyot bölümlerinde UseDefaultPeriod true. SimpleStrategy.csx, EMA 20/50, FirstSignalBarIndex 0. TradeParams ID 1 OnlyBuySell, NextBarOpen, Market Auto. ReportConfig ID 0.
+- LightweightCharts etkin, OpenBrowser 1, FitToScreen (Ultra). StrategyExecution OnDemand, CacheResults, ShowPeriodStatus, SaveBinary ve WriteReports açık. ReportProfileId 1 Standard. Grafik profilleri Minimal 2, Standard 1, Full 0 ve Custom. Reports → Uygula mevcut sembol ve periyot için yeniden strateji koşturmadan rapor üretir. STB kutusu kaldırıldı. STB kaydını JSON yönetir.
+- [5] veriyi okur ve SingleTrader çalıştırır. [2] yüklenmiş veriyi kullanır. Normal koşumda etkin raporlar ve STB üretilir. Sabit ve tarihli STB çıktıları outputs/binaries/singleTrader altına yazılır, inputs/binaries altına kopyalanır. [9d] son STB, [9e] seçilen STB grafiği, [9f] STB üzerinden rapor üretimi, [9g] bağımsız Report Viewer.
+- Açılışta outputs/logs ve outputs/binaries/singleTrader temizlenir. Aynı oturumda [1], [2], [3], [5], [6], [9c]–[9f] yalnızca outputs/logs/singleTrader ve outputs/binaries/singleTrader içeriğini temizler. Uygulama loglarına eklenir. [9g] ve grafik işlemleri temizlik yapmaz. inputs/binaries arşivi korunur.
+- codes/AlgoTrade.Console/Program.cs, ChartManager.cs ve MenuManager.cs menüyü ve başlatmayı yönetir. [9g] geçici kopyadan açılır, böylece çalışan Viewer derleme DLL dosyasını kilitlemez. Konsol önce kapanırsa geçici kopya kalabilir.
+- codes/src/AlgoTrade.LightweightCharts içinde LightweightChartsPlotter.cs ve Web/chart.js üzerinden Report Viewer düğmesi /viewer isteği gönderir. Seçili analiz için inputs/binaries içindeki STB, geçici .selection dosyası üzerinden yeni Viewer sürecine bildirilir. Ana grafik açık kalır, TXT ve CSV kuyruğu beklenmez. STB yoksa uyarı verilir. Reports düğmesi ayrı bir işlemdir.
+- codes/src/AlgoTrade.ReportViewer bağımsız C# yerel web uygulamasıdır. Viewer.cs STB v2 manifest.json ve results.json bölümlerini okur. Web/viewer.js ve viewer.css içinde yedi ekran, işlem detayları, filtreler, ilgili rapor adları ve büyütülmüş fontlar var. TXT ve CSV sekmesi güncel outputs/logs dosyalarını arşivden bağımsız listeler, üç saniyede bir yeniler. TXT/CSV üretimi şimdilik korunacak.
+- SingleTraderReport.Tables.cs içindeki SaveBars yaklaşık 10 saniyede bir bar sayısı, yüzde ve süreyi raporlar. Dört dosya tek döngüde yazılır. Ardından NPZ ve rapor dizini gelebilir. Grafik açıksa tamamlanma mesajından sonra konsolda ESC uygulamadan çıkış, ENTER menüye dönüş hatırlatılır. Bekleyen yazımların bitmesi beklenir.
+
+## Doğrulama ve açık işler
+
+- Release çözüm derlemesi ve JS sözdizimi kontrolleri geçti. Geçici testlerde gerçek VIP-X030-T 01 arşivinde 2.040.966 bar, 40.357 kapalı işlem, Viewer yedi sekme, işlem filtreleri, ilgili rapor adları, 390/1024/1440 ekran genişlikleri doğrulandı. Geçici DLL ve EXE kilitliyken ayrı Debug derlemesi ve geçici kopya temizliği geçti.
+- Son testte /viewer istek işleyicisi doğru arşivi seçti, eski koşum kimliği ve yanlış periyot reddedildi. Chrome testinde arşiv seçimi ve dosya listesi yenilenirken ikinci sayfanın korunması geçti. Bu kontroller ayrı test düzeneğindeydi. Gerçek [5] → grafik düğmesi → dış EXE zinciri, son ESC/ENTER davranışı ve yeni 10 saniyelik ilerleme mesajları gerçek konsolda uçtan uca denenmedi. Kullanıcının önceki [5] koşumunda dört bar dosyasının ve NPZ'nin tamamlandığı app.log üzerinden doğrulandı.
+- Öncelikli inceleme adayları SingleTrader genel sadeleştirme, çok büyük TXT/CSV bar dosyalarının yazım hızı, Viewer tasarımının birlikte değerlendirilmesi. Yazım ilerleme mesajı eklendi, hız optimizasyonu yapılmadı. Viewer'da yazım durumu dosya boyutundan tahmin ediliyor. Sabit STB adı üzerine yeni koşum yazılırsa arşiv eşleşmesini tekrar kontrol et.
+- Sonraki büyük adaylar SingleTraderOptimizer ve MultipleTrader. Henüz uygulanmadı. Pyramiding, parçalı kapatma, sermaye/teminat kontrolü ve risk bazlı miktar ertelendi. Kullanıcı için sabit lot yeterli. Diğer işler docs/design/TODO.md içinde.
+
+## Arşiv — 24 Aralık 2026 önceki notlar
 
 - Son çalışma SimpleStrategy için Parametreler penceresi. Türler, periyotlar ve ilk sinyal barı düzenlenir. API testi VIP 05 ilk 10.000 gerçek barda 8500 öncesinde pozisyon açılmadığını doğruladı. Geçici Chrome testinde kayıtlı yanıtlarla iptal, varsayılanlar, doğrulama, gönderim, yeniden açma ve zoom kontrol edildi. Önceki çalışmalar 8877d61 ve 985f903 ile commit edilmiş. Parametre menüsü commit edilmedi.
 - Önceki çalışma grafikten SimpleStrategy koşumunu yenileme. Gösterge ayarları önizleme yapar. Çalıştır iki ortalamayı ayrı ayrı kullanır. Sonuç yalnız açık grafiktedir. Raporlar ve JSON otomatik değişmez. Menü 5 ve aktif VIP ayarı korundu. AppConfig içinde kullanıcı GLD ve SLV için StockDataFile5/6 ekledi.

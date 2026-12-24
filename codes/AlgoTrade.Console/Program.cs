@@ -179,6 +179,7 @@ internal static partial class Program
         string target = Path.Combine(folder.FullName, name);
         try
         {
+            File.Copy(Path.Combine(source, "AlgoTrade.Core.dll"), Path.Combine(folder.FullName, "AlgoTrade.Core.dll"));
             foreach (string extension in ViewerExtensions)
                 File.Copy(Path.Combine(source, name + extension), target + extension);
         }
@@ -216,6 +217,7 @@ internal static partial class Program
                 foreach (string extension in ViewerExtensions)
                     File.Delete(Path.Combine(folder.FullName, "AlgoTrade.ReportViewer" + extension));
                 File.Delete(Path.ChangeExtension(executable, ".selection"));
+                File.Delete(Path.Combine(folder.FullName, "AlgoTrade.Core.dll"));
                 folder.Delete();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

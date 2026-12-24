@@ -30,7 +30,7 @@ public static class Viewer
             }
         });
 
-        foreach (string file in new[] { "index.html", "viewer.css", "viewer.js" })
+        foreach (string file in new[] { "index.html", "viewer.css", "viewer.js", "lightweight-charts.js" })
         {
             string type = file.EndsWith(".js") ? "text/javascript" : file.EndsWith(".css") ? "text/css" : "text/html";
             app.MapGet(file == "index.html" ? "/" : "/" + file, () =>
@@ -39,6 +39,7 @@ public static class Viewer
 
         app.MapGet("/catalog", catalog.Scan);
         app.MapGet("/run/{id}", (string id) => cache.Read(catalog.Find(id, true)).Summary());
+        app.MapGet("/curves/{id}", (string id) => cache.Curves(catalog.Find(id, true)));
         app.MapGet("/trades/{id}", (string id, int page, string side, string result, string search) =>
             cache.Read(catalog.Find(id, true)).Trades(page, side, result, search));
         app.MapGet("/log/{id}", (string id, long offset) => Preview(catalog.Find(id, false), offset));
@@ -132,7 +133,7 @@ internal sealed class Catalog(string home)
     }
 }
 
-// STB v2 içindeki hazır analiz yeterli. data.bin ve işlemlerin ham bar dizileri açılmaz.
+// Özet ve bar grafikleri ayrı isteklerle yüklenir.
 internal sealed class RunCache
 {
     private readonly Lock gate = new();
@@ -186,6 +187,19 @@ internal sealed class RunCache
         return names;
     }
 
+
+    private byte[]? curves;
+
+    public IResult Curves(FileInfo file)
+    {
+        lock (gate)
+        {
+            Read(file);
+            curves ??= ReturnCurves.Build(file.FullName);
+            return Results.Bytes(curves, "application/octet-stream");
+        }
+    }
+
     public Analysis Read(FileInfo file)
     {
         lock (gate)
@@ -205,6 +219,7 @@ internal sealed class RunCache
                 var header = ReadJson("manifest.json", 4 * 1024 * 1024);
                 if (header.GetProperty("Version").GetInt32() != 2)
                     throw new InvalidDataException("STB sürüm 2 gerekiyor.");
+                curves = null;
                 current = new Analysis(key, header.GetProperty("Metadata"), ReadJson("results.json", 512L * 1024 * 1024), ReportNames(archive));
             }
             return current;

@@ -91,6 +91,22 @@ ImGui komutları arasında `clear_panel`, `clear_all_panels`, `reload_current`, 
 | Betik ve haricî pencere | scriptRunner.py, externalIndicatorWindowManager.py, scripts/ dizini |
 | Python içinden veri okuma ve gösterge | src/trading/stockDataReader.py, stockData.py, indicatorManager.py, indicators.py |
 
+### OHLC üzerindeki koşum istatistikleri
+
+[TradeDataBundleConverter.cs](../../../../AlgoTrade/src/AlgoTrade.Core/Python/DearPyGuiDataPlotter/TradeDataBundleConverter.cs#L221) istatistikleri `run_metrics` içine yazar. [default.py](../../../../AlgoTrade/src/DearImGuiBundleDataPlotter/scripts/default.py#L171) bu değerleri OHLC paneline bağlar. [metricGrid.py](../../../../AlgoTrade/src/DearImGuiBundleDataPlotter/src/plotting/metricGrid.py#L11) yerel [OhlcMetricCells.json](../../../../AlgoTrade/inputs/configs/OhlcMetricCells.json) dosyasını öncelikli okur. Dosya yoksa görünümdeki `ohlcMetricGrid` kullanılır. Bunlar koşum özetidir, imleçle değişen bar bilgileri ayrı gösterilir.
+
+| Satır | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| 1 | Brüt Getiri | Net Getiri | Brüt Getiri % | Net Getiri % | |
+| 2 | Komisyon | Win Rate % | Profit Factor | Profit Factor Net | Komisyon / Brüt Kâr % |
+| 3 | MaxDD (Brüt) % | MaxDD (Net) % | Score (Brüt) | Score (Net) | |
+| 4 | İşlem Sayısı | Kazandıran İşlem | Kaybettiren İşlem | Nötr İşlem | |
+| 5 | Min Balance (Brüt) | Max Balance (Brüt) | Min Balance (Net) | Max Balance (Net) | |
+
+- [Statistics.cs](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Core/Statistics.cs#L1263) iki skoru da ilgili yüzde getiriyi **brüt** MaxDD yüzdesine bölerek hesaplar. Payda sıfırsa sonuç sıfırdır. [Komisyon oranı](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Core/Statistics.cs#L1168) pozitif brüt getiride 100 × komisyon / brüt getiridir. Diğer durumlarda −1 döner.
+- [SingleTrader.cs](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L1089) işlem sonucunu komisyon öncesi fiyat farkından sınıflandırır. İşlem sayısı ayrı artar. [Win Rate](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Core/Statistics.cs#L1249) kazandıran işlem sayısını bu toplamla karşılaştırır. Min ve maksimum değerler brüt ve net bakiye listelerinden alınır.
+- AlgoTradeWithGPT ReportViewer mevcut Kazanma oranı ve İşlem dağılımı için kapanmış işlemlerin net sonuçlarını kullanır. RefProjedeki 21 hücrenin tamamı bu ekrana aktarılmış değildir.
+
 ## 5. Python içinden .NET nesneleri kullanma
 
 [csharpBridge.py](../../../../AlgoTrade/src/DearImGuiBundleDataPlotter/src/trading/csharpBridge.py#L33) içinde `_ensure_loaded` CoreCLR'ı çalışma zamanı ayarıyla yükler. `clr.AddReference("AlgoTrade.Core")` sonrasında Python, .NET tipleriyle çalışabilir. `run_csharp_file` bir CSX dosyası ve globals alır. `read_data_from_file` veriyi, `run_signal_script_from_file` ham sinyali, `run_filter_script_from_file` filtrelenmiş sinyali, `run_replay_from_file` işlem sonucunu üretmek için kullanılır.

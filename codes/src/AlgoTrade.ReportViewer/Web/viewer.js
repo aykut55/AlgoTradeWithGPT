@@ -1,7 +1,8 @@
 'use strict';
 const $=id=>document.getElementById(id), view=$('view'), archive=$('archive');
 const pages=[
- ['Genel bakış','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'],
+ ['Genel Bakış','M2 3v18h20M4 16l5-6 4 3 8-9'],
+ ['GenelBakış2','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'],
  ['İşlem geçmişi','M4 4h16v16H4z M4 9h16M4 14h16M10 9v11'],
  ['Performans','M3 20V4M3 20h18M6 15l5-6 4 3 6-8'],
  ['İstatistikler','M4 20V9h3v11zM11 20V4h3v16zM18 20v-8h3v8z'],
@@ -11,7 +12,39 @@ const pages=[
 ];
 let run,logs=[],tab=0,epoch=0,plotObserver,filesIndex=0,runRequest=0;
 const esc=s=>String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=(x,n=2)=>Number.isFinite(x)?x.toLocaleString('tr-TR',{minimumFractionDigits:n,maximumFractionDigits:n}):'—';
+let groupThousands=true,showTips=true,updateOverview=null;
+const counterLabels=['İşlem sayısı','Alış','Satış','Flat','Pas','Kâr al','Zarar kes','Komisyon işlem sayısı'];
+let selectedCounters=[],navigation='last';
+const prefs=$('preferencesDialog'),prefForm=$('preferencesForm');
+$('counterChoices').innerHTML=counterLabels.map((label,i)=>'<label><input type="checkbox" name="counter" value="'+i+'">'+label+'</label>').join('');
+const groupBox=prefForm.elements.group;
+groupBox.onchange=()=>$('numberPreview').textContent=groupBox.checked?'1,260,276.50':'1260276.50';
+$('preferences').onclick=()=>{
+ groupBox.checked=groupThousands;
+ groupBox.onchange();
+ prefForm.elements.tips.checked=showTips;
+ prefForm.elements.navigation.value=navigation;
+ for(const box of prefForm.elements.counter)box.checked=selectedCounters.includes(+box.value);
+ prefs.showModal();
+};
+$('cancelPrefs').onclick=$('dismissPrefs').onclick=()=>prefs.close();
+prefForm.onsubmit=e=>{
+ e.preventDefault();
+ const changed=groupThousands!==groupBox.checked;
+ groupThousands=groupBox.checked;
+ showTips=prefForm.elements.tips.checked;
+ navigation=prefForm.elements.navigation.value;
+ selectedCounters=new FormData(prefForm).getAll('counter').map(Number);
+ prefs.close();
+ if(updateOverview)updateOverview();
+ else if(changed&&run&&tab!==0&&tab!==7)show(tab);
+};
+const formats=new Map();
+function fmt(x,n=2){
+ const key=n+'-'+groupThousands;
+ if(!formats.has(key))formats.set(key,new Intl.NumberFormat('en-US',{useGrouping:groupThousands,minimumFractionDigits:n,maximumFractionDigits:n}));
+ return Number.isFinite(x)?formats.get(key).format(x):'—';
+}
 const pct=x=>Number.isFinite(x)?'%'+fmt(x):'—', tone=x=>x>0?'up':x<0?'down':'';
 const date=(s,time=false)=>s?esc(s.slice(0,10).split('-').reverse().join('.')+(time?' '+s.slice(11,16):'')):'—';
 const pair=(k,v)=>'<div class="pair"><span>'+esc(k)+'</span><strong>'+v+'</strong></div>';
@@ -51,12 +84,12 @@ async function refresh(){
 }
 async function openRun(){
  const request=++runRequest,id=archive.value;
- run=null;epoch++;$('error').hidden=true;$('heading').replaceChildren();
+ clearCharts();run=null;epoch++;$('error').hidden=true;$('heading').replaceChildren();
  view.innerHTML='<div class="empty">Koşum sonuçları okunuyor…</div>';
  try{
   const next=id?await get('/run/'+id):null;
-  if(request===runRequest){run=next;show(!run&&logs.length?6:tab)}
- }catch(e){if(request===runRequest){show(logs.length?6:0);fail(e)}}
+  if(request===runRequest){run=next;show(!run&&logs.length?7:tab)}
+ }catch(e){if(request===runRequest){show(logs.length?7:0);fail(e)}}
 }
 archive.onchange=openRun;$('refresh').onclick=refresh;
 function reportLine(groups,source){
@@ -64,36 +97,437 @@ function reportLine(groups,source){
  const content=names.length?'İlgili raporlar · '+names.map(esc).join(' · '):'STB · results.json / '+esc(source);
  return '<div class="reportLine">'+content+'</div>';
 }
+
+let charts=[];
+function clearCharts(){
+ updateOverview=null;
+ for(const chart of charts)chart.remove();
+ charts=[];
+}
+function fitPeriod(scale,count){
+ const end=count-1,margin=Math.max(1,end*.025);
+ scale.setVisibleLogicalRange({from:-2*margin,to:end+margin});
+}
+function addChartControls(card,chart,count,name){
+ const scale=chart.timeScale();
+ const controls=document.createElement('div');
+ controls.className='chartControls';
+ controls.setAttribute('role','group');
+ controls.setAttribute('aria-label',name+' görünümü');
+ const actions=[
+  ['first','En başa git','M4 5v14 M18 5l-8 7 8 7'],
+  ['back','Sola kaydır','M15 5l-7 7 7 7'],
+  ['out','Uzaklaştır','M5 12h14'],
+  ['in','Yakınlaştır','M5 12h14 M12 5v14'],
+  ['reset','Tüm dönemi göster','M4 10a8 8 0 1 1 2 8 M4 4v6h6'],
+  ['forward','Sağa kaydır','M9 5l7 7-7 7'],
+  ['last','En sona git','M20 5v14 M6 5l8 7-8 7']
+ ];
+ function navigate(action){
+  const range=scale.getVisibleLogicalRange();
+  if(action==='reset'){
+   for(const panel of charts)for(const pane of panel.panes())for(const series of pane.getSeries())series.priceScale().setAutoScale(true);
+   fitPeriod(scale,count);
+  }else if(range&&count>1){
+   const end=count-1,span=range.to-range.from;
+   const factor=action==='in'?0.5:action==='out'?2:1;
+   let width=Math.max(Math.min(2,end),span*factor);
+   let start=(range.from+range.to-width)/2;
+   if(action==='first'||action==='last'){
+    // Tüm dönem görünürken de ilk ve son bölüme doğrudan yaklaş.
+    if(width>=end-1)width=Math.min(end,Math.max(2,end/4));
+    const margin=width/43;
+    start=action==='first'?-2*margin:end-width+margin;
+   }else if(action==='back'||action==='forward'){
+    start+=(action==='back'?-1:1)*width/4;
+   }
+   if(action==='out'&&width>=end*1.075)fitPeriod(scale,count);
+   else scale.setVisibleLogicalRange({from:start,to:start+width});
+  }
+ }
+ for(const [action,title,path] of actions){
+  const button=document.createElement('button');
+  button.type='button';
+  button.title=title;
+  button.setAttribute('aria-label',title);
+  button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg>';
+  button.onclick=()=>navigate(action);
+  controls.append(button);
+ }
+ card.append(controls);
+}
+async function loadCurves(id){
+ const response=await fetch('/curves/'+id);
+ if(!response.ok)throw Error('Grafik verileri okunamadı.');
+ const buffer=await response.arrayBuffer();
+ const length=Number(new DataView(buffer).getBigInt64(0,true));
+ const risk=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,8,length)));
+ const values=new Float64Array(buffer,8+8*Math.ceil(length/8));
+ const [grossDD,troughIndex,netLoss,grossLoss]=values;
+ return {risk,raw:values.subarray(32),counts:values.subarray(24,32),troughIndex,grossDD,netLoss,grossLoss,
+  equity:values.subarray(4,12),balance:values.subarray(12,20),openPL:values.subarray(20,24)};
+}
+// Zaman, net %, net tutar, brüt %, brüt tutar, al ve tut %.
+const curveStride=6;
+// Her grupta üç getiri serisinin dip ve tepelerini aynı zaman ekseninde koru.
+function curvePoints(raw,first,last){
+ const result=[],step=Math.ceil((last-first+1)/1500);
+ for(let i=first;i<=last;i+=step){
+  const stop=Math.min(i+step-1,last);
+  let a=i,b=i,c=i,d=i,low=i,high=i;
+  for(let k=i+1;k<=stop;k++){
+   if(raw[curveStride*k+6]<raw[curveStride*low+6])low=k;
+   if(raw[curveStride*k+6]>raw[curveStride*high+6])high=k;
+   if(raw[curveStride*k+3]<raw[curveStride*a+3])a=k;
+   if(raw[curveStride*k+3]>raw[curveStride*b+3])b=k;
+   if(raw[curveStride*k+5]<raw[curveStride*c+5])c=k;
+   if(raw[curveStride*k+5]>raw[curveStride*d+5])d=k;
+  }
+  for(const k of [i,a,b,c,d,low,high,stop].sort((x,y)=>x-y))
+   if(result.at(-1)!==k)result.push(k);
+ }
+ return result;
+}
+const compactNumber=new Intl.NumberFormat('en-US',{useGrouping:false,maximumFractionDigits:2});
+function axisValue(value,format,percent){
+ const magnitude=Math.abs(value);
+ let label=format(value);
+ if(!percent&&magnitude>=1000){
+  const [divisor,suffix]=magnitude>=1e9?[1e9,'B']:magnitude>=1e6?[1e6,'M']:[1e3,'K'];
+  label=compactNumber.format(value/divisor)+suffix;
+ }
+ return label;
+}
+function curveTooltip(card,lines){
+ const host=card.firstElementChild,tip=document.createElement('div');
+ tip.className='curveTip';
+ tip.hidden=true;
+ host.append(tip);
+ const stamp=document.createElement('strong');
+ tip.append(stamp);
+ const values=lines.map(line=>{
+  const item=document.createElement('div');
+  item.style.color=line.output.style.color;
+  tip.append(item);
+  return item;
+ });
+ return e=>{
+  const point=lines[0].data[e.logical];
+  tip.hidden=!showTips||!point||!e.point||!lines.some(line=>line.visible);
+  if(!tip.hidden){
+   stamp.textContent=date(new Date(point.time*1000).toISOString(),true);
+   lines.forEach((line,i)=>{
+    values[i].hidden=!line.visible;
+    values[i].textContent=line.title+'  '+line.format(line.data[e.logical].value);
+   });
+   const {x,y}=e.point,w=tip.offsetWidth,h=tip.offsetHeight;
+   tip.style.left=Math.max(0,x+w+14<=host.clientWidth?x+12:x-w-12)+'px';
+   tip.style.top=Math.max(0,Math.min(host.clientHeight-h,y+h+12<=host.clientHeight?y+10:y-h-10))+'px';
+  }
+ };
+}
+async function overview(token){
+ view.innerHTML='<div class="empty">Getiri ve sermaye grafikleri hazırlanıyor…</div>';
+ try{
+  const curves=await (run.curves??=loadCurves(archive.value));
+  const {raw}=curves;
+  const capital=raw[0],lastBar=(raw.length-1)/curveStride-1;
+  const points=curvePoints(raw,0,lastBar);
+  if(token!==epoch)return;
+  const names=['Net Return %','Net Return','Gross Return %','Gross Return'];
+  const L=LightweightCharts;
+  const gross={profit:raw.at(-2),percent:raw.at(-3),equity:capital+raw.at(-2)};
+  view.innerHTML='<div class="reportOverview"><div class="overview"></div><section class="runSummary"></section></div>';
+  function renderSummary(performance='summary',balance='equity',risk='summary',direction='all'){
+   view.querySelector('.runSummary').innerHTML=summaryCards(gross)+distributionCard(true,curves.counts)+riskBalances(curves)+
+    '<div class="summaryBottom">'+performanceCard()+recentCard(run.recent)+'</div>';
+   $('allTrades').onclick=()=>show(2);
+   $('recentTrades').querySelectorAll('button').forEach((button,i)=>button.onclick=()=>showTrade(run.recent[i]));
+   const mode=$('performanceMode');
+   mode.onchange=()=>{
+    $('performanceBasis').textContent=mode.value==='open'?'Gerçekleşmemiş K/Z':'Kapanan işlemler';
+    $('performanceValues').innerHTML=performanceValues(mode.value,curves.openPL);
+   };
+   const basis=$('balanceMode');
+   basis.onchange=()=>{$('balanceValues').innerHTML=balanceValues(curves,basis.value)};
+   const riskMode=$('riskMode'),tradeMode=$('tradeMode');
+   riskMode.value=risk;
+   tradeMode.value=direction;
+   riskMode.onchange=()=>$('riskValues').innerHTML=riskValues(curves,riskMode.value);
+   tradeMode.onchange=()=>$('tradeValues').innerHTML=tradeMode.value==='all'
+    ?tradeBreakdown('Net',run.stats.All.Net)+tradeBreakdown('Brüt',run.stats.All.Gross)
+    :tradeBreakdown('Long · Brüt',run.stats.Long.Gross)+tradeBreakdown('Short · Brüt',run.stats.Short.Gross);
+   riskMode.onchange();
+   tradeMode.onchange();
+   mode.value=performance;
+   basis.value=balance;
+   mode.onchange();
+   basis.onchange();
+  }
+  renderSummary();
+  const stack=view.querySelector('.overview');
+  stack.dataset.navigation=navigation;
+  const panels=[],rows=[];
+  updateOverview=()=>{
+   stack.dataset.navigation=navigation;
+   for(const panel of panels)panel.showTip({});
+   $('barCount').textContent=fmt(+run.metadata.BarCount,0);
+   renderSummary($('performanceMode').value,$('balanceMode').value,$('riskMode').value,$('tradeMode').value);
+   for(const row of rows){
+    row.output.textContent=row.format(row.data.at(-1).value);
+    row.series.applyOptions({priceFormat:row.priceFormat});
+   }
+  };
+  names.forEach((name,j)=>{
+   const card=document.createElement('article');
+   card.innerHTML='<div class="seriesPlot"></div>';
+   stack.append(card);
+   const chart=L.createChart(card.firstElementChild,{
+    autoSize:true,layout:{background:{color:'#0c1420'},textColor:'#adbed2'},
+    grid:{vertLines:{color:'#1c2939'},horzLines:{color:'#1c2939'}},
+    localization:{locale:'tr-TR'},crosshair:{mode:L.CrosshairMode.Normal},
+    timeScale:{timeVisible:true,secondsVisible:false,minBarSpacing:0.01,fixLeftEdge:false,fixRightEdge:false},
+    leftPriceScale:{visible:false},rightPriceScale:{minimumWidth:132,entireTextOnly:true,tickMarkDensity:1.7},handleScale:{mouseWheel:true,pinch:true},
+    handleScroll:{mouseWheel:false,vertTouchDrag:false,horzTouchDrag:true,pressedMouseMove:true}
+   });
+   charts.push(chart);
+   const percent=j%2===0;
+   const legend=document.createElement('div');
+   legend.className='curveLegend';
+   const heading=document.createElement('h2');
+   heading.textContent=name;
+   card.append(heading,legend);
+   const format=percent?x=>'%'+fmt(x):x=>fmt(x)+' '+run.settings.Currency;
+   const priceFormat={type:'custom',minMove:0.01,formatter:value=>axisValue(value,format,percent)};
+   const lines=[];
+   function addLine(title,color,equity,benchmark=false){
+    const visible=!benchmark&&(!equity||!percent);
+    const series=chart.addSeries(L.LineSeries,{
+     color,lineWidth:2,visible,priceLineVisible:false,lastValueVisible:false,
+     priceScaleId:equity&&!percent?'left':'right',
+     priceFormat
+    });
+    const read=k=>({time:raw[curveStride*k+1],value:benchmark?raw[curveStride*k+6]*(percent?1:capital/100):raw[curveStride*k+j+2]+(equity&&!percent?capital:0)});
+    const data=points.map(read);
+    series.setData(data);
+    const button=document.createElement('button');
+    button.type='button';
+    button.setAttribute('aria-label',title);
+    button.innerHTML='<span>'+title+'</span><strong></strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0"/><path class="slash" d="M3 3L21 21"/></svg>';
+    const output=button.querySelector('strong');
+    output.style.color=color;
+    output.textContent=format(data.at(-1).value);
+    legend.append(button);
+    const row={read,priceFormat,series,button,output,visible,data,format,title};
+    rows.push(row);
+    lines.push(row);
+    button.onclick=()=>{
+     row.visible=!row.visible;
+     series.applyOptions({visible:row.visible});
+     applyVisibility();
+    };
+   }
+   function applyVisibility(){
+    for(const row of lines){
+     row.button.setAttribute('aria-pressed',String(row.visible));
+     row.button.title=row.title+(row.visible?' gizle':' göster');
+     row.output.hidden=!row.visible;
+    }
+    const separate=!percent&&lines[1].visible;
+    // Getiri ve Equity çizgileri aynı dikey aralığı kullansın, aralarında pay kalsın.
+    const margins=separate ? {top:.36,bottom:.24} : {top:.28,bottom:.26};
+    lines[0].series.priceScale().applyOptions({scaleMargins:margins});
+    if(!percent)lines[1].series.priceScale().applyOptions({visible:false,scaleMargins:{top:.24,bottom:.36}});
+   }
+   addLine(name,j<2?'#66adff':'#c3a5ff',false);
+   addLine(name.replace('Return','Equity'),j<2?'#ffd54a':'#b6f554',true);
+   if(Number.isFinite(raw.at(-1)))addLine(percent?'Buy & Hold %':'Buy & Hold','#ffad66',false,true);
+   lines[0].series.createPriceLine({price:0,color:'#72849a',lineWidth:1,lineStyle:L.LineStyle.Dashed,axisLabelVisible:false});
+   applyVisibility();
+   panels.push({chart,lines,host:card.firstElementChild,showTip:curveTooltip(card,lines)});
+   addChartControls(card,chart,points.length,name+' · Tüm paneller');
+  });
+  // Programlı ölçek ve imleç güncellemelerini diğer grafiklere geri yansıtma.
+  let updating=false;
+  for(const source of panels){
+   source.chart.timeScale().subscribeVisibleLogicalRangeChange(range=>{
+    if(!range||updating||token!==epoch)return;
+    updating=true;
+    try{
+     for(const target of panels){
+      if(target===source)continue;
+      const scale=target.chart.timeScale(),current=scale.getVisibleLogicalRange();
+      if(!current||Math.abs(current.from-range.from)>.01||Math.abs(current.to-range.to)>.01)
+       scale.setVisibleLogicalRange(range);
+     }
+    }finally{updating=false}
+   });
+   source.host.addEventListener('pointerleave',()=>{
+    for(const target of panels)target.showTip({});
+   });
+   source.chart.subscribeCrosshairMove(e=>{
+    if(updating||token!==epoch)return;
+    updating=true;
+    try{
+     source.showTip(e);
+     for(const row of rows){
+      const point=row.data[e.logical]??row.data.at(-1);
+      row.output.textContent=row.format(point.value);
+     }
+     for(const target of panels){
+      if(target===source)continue;
+      const line=target.lines.find(row=>row.visible);
+      const point=line?.data[e.logical];
+      if(point&&e.point){
+       target.chart.setCrosshairPosition(point.value,point.time,line.series);
+       const x=target.chart.timeScale().timeToCoordinate(point.time);
+       const y=line.series.priceToCoordinate(point.value);
+       target.showTip({logical:e.logical,point:x==null||y==null?null:{x,y}});
+      }else{
+       target.chart.clearCrosshairPosition();
+       target.showTip({});
+      }
+     }
+    }finally{updating=false}
+   });
+  }
+  requestAnimationFrame(()=>{
+   if(token===epoch)for(const panel of panels)fitPeriod(panel.chart.timeScale(),points.length);
+  });
+ }catch(e){
+  if(token===epoch){clearCharts();delete run.curves;view.replaceChildren();fail(e)}
+ }
+}
 let logTimer;
 function show(i){
- clearTimeout(logTimer);
+ clearCharts();clearTimeout(logTimer);
  const token=++epoch;tab=i;plotObserver?.disconnect();$('error').hidden=true;
  [...nav.children].forEach((b,j)=>b.classList.toggle('active',i===j));
- if(i===6){
+ if(i===7){
   $('heading').innerHTML='<h1>TXT ve CSV</h1><div class="hint">outputs / logs · Güncel dosyalar, arşiv seçiminden bağımsızdır.</div>';
   logView(token);return;
  }
  if(!run){$('heading').replaceChildren();view.innerHTML='<div class="empty">inputs / binaries klasörüne sürüm 2 STB dosyası ekleyip Yenile düğmesine basın.</div>';return}
  const m=run.metadata;
- $('heading').innerHTML='<div class="row"><div><h1>'+esc(m.GrafikSembol.split("'").pop())+' <span class="tag">'+esc(m.GrafikPeriyot)+' · '+esc(run.strategy)+'</span></h1><div class="hint">'+esc(m.Baslangic_Tarihi)+' — '+esc(m.Bitis_Tarihi)+' &nbsp; / &nbsp; '+fmt(+m.BarCount,0)+' bar</div></div><div class="muted">'+esc(run.market)+' · '+esc(run.settings.Currency)+'<br>Koşum &nbsp; '+date(run.start,true)+'</div></div>';
- const groups=[['Metrics','Statistics'],['TradeHistory','Performans'],[],['Metrics','Statistics'],['Metrics'],[]];
- const sources=['Metrics, Statistics','Performances.Rows','Performances','Statistics','Metrics','StrategyArgs, TradeParams, SignalCounts, Position'];
+ $('heading').innerHTML='<h1>'+esc(m.GrafikSembol.split("'").pop())+' <span class="tag">'+esc(m.GrafikPeriyot)+' · '+esc(run.strategy)+'</span> <span class="tag">'+esc(run.market)+' · '+esc(run.settings.Currency)+'</span></h1>'+
+  '<div class="hint">'+esc(m.Baslangic_Tarihi)+' — '+esc(m.Bitis_Tarihi)+' &nbsp; / &nbsp; <span id="barCount">'+fmt(+m.BarCount,0)+'</span> bar &nbsp; · &nbsp; Koşum '+date(run.start,true)+'</div>';
+ const groups=[['Metrics','Statistics'],['Metrics','Statistics'],['TradeHistory','Performans'],[],['Metrics','Statistics'],['Metrics'],[]];
+ const sources=['data.bin','Metrics, Statistics','Performances.Rows','Performances','Statistics','Metrics','StrategyArgs, TradeParams, SignalCounts, Position'];
  $('heading').insertAdjacentHTML('beforeend',reportLine(groups[i],sources[i]));
- [dashboard,historyView,periods,statistics,risk,settings][i](token);
+ [overview,dashboard,historyView,periods,statistics,risk,settings][i](token);
+}
+function summaryCards(gross){
+ const m=run.metrics,s=run.stats.All.Net,unit=esc(run.settings.Currency);
+ const holdProfit=m.InitialCapital*m.BuyAndHoldReturnPercent/100;
+ const ratio=gross&&gross.profit>0?pct(100*m.TotalCommission/gross.profit):'—';
+ const card=(key,value,hint,cls='')=>'<article><span class="muted">'+key+'</span><div class="value '+cls+'">'+value+'</div><small>'+hint+'</small></article>';
+ return '<div class="kpis">'+card(gross?'Net Kar/Zarar':'Net kâr / zarar',fmt(m.NetProfit),pct(gross?Math.abs(m.TotalReturnPercent):m.TotalReturnPercent)+' · '+unit,tone(m.NetProfit))+
+ card(gross?'Son Sermaye':'Son sermaye',fmt(m.FinalCapital),'Başlangıç '+fmt(m.InitialCapital)+' '+unit)+
+ (gross?card('Al ve Tut Getirisi',fmt(holdProfit),pct(m.BuyAndHoldReturnPercent)+' · '+unit,'benchmark'):card('Kazanma oranı',pct(s.WinRate),fmt(s.TotalTrades,0)+' kapanan işlem'))+
+ (gross
+  ?card('Brüt Kar/Zarar',fmt(gross.profit),pct(gross.percent)+' · '+unit,tone(gross.profit))+
+   card('Brüt Sermaye',fmt(gross.equity),'Başlangıç '+fmt(m.InitialCapital)+' '+unit)+
+   card('Toplam Komisyon',fmt(m.TotalCommission)+' <small>'+unit+'</small>','Komisyon / Brüt Kâr <strong>'+ratio+'</strong>')
+  :card('Maksimum düşüş',pct(m.MaximumDrawdownPercent),fmt(m.MaximumDrawdown)+' '+unit,'down'))+'</div>';
+}
+function balanceValues(curves,mode){
+ const {raw}=curves;
+ const data=curves[mode];
+ const cell=i=>{
+  const value=data[i],index=data[i+2];
+  const time=index<0?'Başlangıç':date(new Date(raw[1+curveStride*index]*1000).toISOString(),true);
+  const change=raw[0]>0?pct(100*(value-raw[0])/raw[0]):'—';
+  return '<strong>'+fmt(value)+'<small>'+change+'</small><small>'+time+'</small></strong>';
+ };
+ const row=(label,i)=>'<div class="comparison"><span>'+label+'</span>'+cell(i)+cell(i+4)+'</div>';
+ return row('Minimum',0)+row('Maksimum',1);
+}
+function riskValues(curves,mode){
+ const {raw,grossDD,troughIndex,netLoss,grossLoss}=curves;
+ const detail=(value,note)=>value+'<small>'+note+'</small>';
+ const drawdown=(percent,loss,time)=>detail(pct(percent),fmt(loss)+' '+esc(run.settings.Currency))+'<small>'+time+'</small>';
+ const netDate=run.metrics.MaximumDrawdownPercent>0?date(run.metrics.TroughTime,true):'—';
+ const grossDate=troughIndex>=0?date(new Date(raw[1+curveStride*troughIndex]*1000).toISOString(),true):'—';
+ // RefProje her iki skorda da brüt maksimum düşüşü kullanır.
+ const score=percent=>fmt(grossDD===0?0:percent/grossDD);
+ const {net,gross,intraday:t}=curves.risk;
+ const row=(label,a,b)=>'<div class="comparison"><span>'+label+'</span><strong>'+a+'</strong><strong>'+b+'</strong></div>';
+ const head=row('','Net','Brüt');
+ const day=x=>/^\d{4}\./.test(x)?date(x.replaceAll('.','-')):esc(x||'—');
+ if(mode==='trade'){
+  return row('Kayıp','Puan','Yüzde')+['Ortalama','P95','En kötü'].map((label,i)=>row(label,fmt(t.points[i]),'%'+fmt(t.percent[i],3))).join('')+
+   '<div class="hint">%1 aşan '+fmt(t.overOne,0)+' işlem · %2 aşan '+fmt(t.overTwo,0)+' işlem</div>';
+ }
+ if(mode==='daily'){
+  return head+row('En kötü gün',detail(fmt(net.worst),day(net.date)),detail(fmt(gross.worst),day(gross.date)))+
+   row('Günlük ort.',fmt(net.average),fmt(gross.average))+row('Kârlı gün',pct(net.profitable),pct(gross.profitable));
+ }
+ if(mode==='duration'){
+  return head+row('Takvim günü',fmt(net.days,0),fmt(gross.days,0))+row('İşlem günü',fmt(net.trading,0),fmt(gross.trading,0))+
+   row('Başlangıç',day(net.start),day(gross.start))+row('Bitiş',day(net.end),day(gross.end));
+ }
+ return head+row('MaxDD',drawdown(run.metrics.MaximumDrawdownPercent,netLoss,netDate),drawdown(grossDD,grossLoss,grossDate))+
+  row('Skor',score(raw.at(-5)),score(raw.at(-3)));
+}
+function riskBalances(curves){
+ return '<div class="riskBalances"><article><div class="row"><h2>Bakiye · '+esc(run.settings.Currency)+'</h2>'+
+  '<select id="balanceMode" aria-label="Bakiye görünümü"><option value="equity">Özsermaye</option><option value="balance">Bakiye</option></select></div>'+
+  '<div class="comparison muted"><span></span><span>Net</span><span>Brüt</span></div>'+
+  '<div id="balanceValues">'+balanceValues(curves,'equity')+'</div></article>'+
+  '<article><div class="row"><h2>Risk</h2>'+
+  '<select id="riskMode" aria-label="Risk görünümü"><option value="summary">Risk Özeti</option><option value="trade">İşlem İçi Risk</option><option value="daily">Günlük Performans</option><option value="duration">En Uzun Drawdown</option></select></div><div id="riskValues"></div></article></div>';
+}
+function performanceCard(){
+ return '<article><div class="row"><h2>Performans</h2>'+
+  '<select id="performanceMode" aria-label="Performans görünümü"><option value="summary">Özet</option><option value="payoff">Kazanç ve kayıp</option><option value="open">Açık Pozisyon K/Z</option></select></div>'+
+  '<div class="comparison muted"><span id="performanceBasis">Kapanan işlemler</span><span>Net</span><span>Brüt</span></div>'+
+  '<div id="performanceValues">'+performanceValues('summary')+'</div></article>';
+}
+function performanceValues(mode,openPL){
+ const {Net:net,Gross:gross}=run.stats.All;
+ const metric=(label,n,g)=>'<div class="comparison"><span>'+label+'</span><strong>'+n+'</strong><strong>'+g+'</strong></div>';
+ const unit=esc(run.settings.Currency);
+ if(mode==='open'){
+  return metric('Maksimum kâr · '+unit,fmt(openPL[0]),fmt(openPL[1]))+
+   metric('Maksimum zarar · '+unit,fmt(openPL[2]),fmt(openPL[3]));
+ }
+ if(mode==='payoff'){
+  return metric('Ortalama kazanç · '+unit,fmt(net.AverageWin),fmt(gross.AverageWin))+
+   metric('Ortalama kayıp · '+unit,fmt(net.AverageLoss),fmt(gross.AverageLoss))+
+   metric('Kazanç / kayıp oranı',fmt(net.PayoffRatio),fmt(gross.PayoffRatio));
+ }
+ return metric('Kazanma oranı',pct(net.WinRate),pct(gross.WinRate))+
+  metric('Kâr faktörü (işlem)',fmt(net.ProfitFactor),fmt(gross.ProfitFactor))+
+  metric('İşlem başına ortalama K/Z · '+esc(run.settings.Currency),fmt(net.Expectancy),fmt(gross.Expectancy));
+}
+function tradeBreakdown(title,s){
+ const width=n=>100*n/(s.TotalTrades||1);
+ return '<div><div class="row"><strong>'+title+'</strong><span class="muted">Toplam '+fmt(s.TotalTrades,0)+'</span></div>'+
+  '<div class="split"><b style="width:'+width(s.Winners)+'%"></b><b style="width:'+width(s.Losers)+'%"></b></div>'+
+  pair('Kazandıran','<span class="up">'+fmt(s.Winners,0)+'</span>')+
+  pair('Kaybettiren','<span class="down">'+fmt(s.Losers,0)+'</span>')+
+  pair('Nötr',fmt(s.Breakeven,0))+'</div>';
+}
+function distributionCard(compare=false,counts){
+ const m=run.metrics,s=run.stats.All.Net;
+ if(compare){
+  const extras=selectedCounters.map(i=>pair(counterLabels[i],fmt(counts[i],0))).join('');
+  return '<article><div class="row"><h2>İşlem Dağılımı</h2><select id="tradeMode" aria-label="Kapanan işlemler"><option value="all">Net / Brüt</option><option value="direction">Long / Short</option></select></div>'+
+   '<div id="tradeValues" class="summaryPairs breakdown"></div>'+
+   '<div class="summaryPairs">'+pair('Piyasada kalma',pct(m.MarketExposurePercent))+pair('Açık pozisyon',run.position.IsOpen?esc(run.position.Type):'Yok')+extras+'</div></article>';
+ }
+ return '<article><h2>İşlem Dağılımı</h2><div class="hint">Kapanan işlemler · Net</div><div class="split"><b style="width:'+100*s.Winners/(s.TotalTrades||1)+'%"></b><b style="width:'+100*s.Losers/(s.TotalTrades||1)+'%"></b></div>'+
+ '<div class="row muted"><span class="up">'+fmt(s.Winners,0)+' kâr</span><span class="down">'+fmt(s.Losers,0)+' zarar</span><span>'+fmt(s.Breakeven,0)+' nötr</span></div>'+
+ pair('Kâr faktörü',fmt(s.ProfitFactor))+pair('Beklenen getiri',fmt(s.Expectancy))+
+ pair('Toplam komisyon',fmt(m.TotalCommission))+pair('Piyasada kalma',pct(m.MarketExposurePercent))+pair('Açık pozisyon',run.position.IsOpen?esc(run.position.Type):'Yok')+'</article>';
 }
 function dashboard(){
- const m=run.metrics,s=run.stats.All.Net,unit=esc(run.settings.Currency);
- const card=(key,value,hint,cls='')=>'<article><span class="muted">'+key+'</span><div class="value '+cls+'">'+value+'</div><small>'+hint+'</small></article>';
- view.innerHTML='<div class="kpis">'+card('Net kâr / zarar',fmt(m.NetProfit),pct(m.TotalReturnPercent)+' · '+unit,tone(m.NetProfit))+
- card('Son sermaye',fmt(m.FinalCapital),'Başlangıç '+fmt(m.InitialCapital)+' '+unit)+
- card('Kazanma oranı',pct(s.WinRate),fmt(s.TotalTrades,0)+' kapanan işlem')+
- card('Maksimum düşüş',pct(m.MaximumDrawdownPercent),fmt(m.MaximumDrawdown)+' '+unit,'down')+'</div>'+
+ const unit=esc(run.settings.Currency);
+ view.innerHTML=summaryCards()+
  '<div class="grid"><article><div class="row"><h2>Sermaye eğrisi</h2><select id="curve"><option>Net sermaye</option><option>Zirveden düşüş</option></select></div><div class="hint">Gün sonu · '+unit+'</div><div class="chart"><canvas id="plot"></canvas><div id="tip" hidden></div></div></article>'+
- '<article><h2>İşlem dağılımı</h2><div class="hint">Kapanan işlemler · Net</div><div class="split"><b style="width:'+100*s.Winners/(s.TotalTrades||1)+'%"></b><b style="width:'+100*s.Losers/(s.TotalTrades||1)+'%"></b></div>'+
- '<div class="row muted"><span class="up">'+fmt(s.Winners,0)+' kâr</span><span class="down">'+fmt(s.Losers,0)+' zarar</span><span>'+fmt(s.Breakeven,0)+' nötr</span></div>'+
- pair('Kâr faktörü',fmt(s.ProfitFactor))+pair('Beklenen getiri',fmt(s.Expectancy))+pair('Toplam komisyon',fmt(m.TotalCommission))+pair('Piyasada kalma',pct(m.MarketExposurePercent))+pair('Açık pozisyon',run.position.IsOpen?esc(run.position.Type):'Yok')+'</article></div>'+
+ distributionCard()+'</div>'+
  '<article><div class="row"><h2>Son işlemler</h2><button class="link" id="all">Tüm işlemler →</button></div><div id="rows"></div></article>';
- $('all').onclick=()=>show(1);tradeTable(run.recent);
+ $('all').onclick=()=>show(2);tradeTable(run.recent);
  $('curve').onchange=draw;plotObserver=new ResizeObserver(draw);plotObserver.observe($('plot'));draw();
 }
 function draw(){
@@ -112,7 +546,7 @@ function draw(){
   for(let i=0;i<=4;i++){
    let v=hi-(hi-lo)*i/4;
    c.strokeStyle='#263140';c.beginPath();c.moveTo(left,y(v));c.lineTo(right,y(v));c.stroke();
-   c.fillText(v.toLocaleString('tr-TR',{notation:'compact',maximumFractionDigits:1}),left-8,y(v)+4);
+   c.fillText(v.toLocaleString('en-US',{useGrouping:false,notation:'compact',maximumFractionDigits:1}),left-8,y(v)+4);
   }
   c.textAlign='center';
   const ticks=Math.min(Math.max(1,Math.floor((right-left)/86)),days.length-1);
@@ -131,14 +565,25 @@ function draw(){
  canvas.onpointermove=e=>paint(Math.round(Math.min(1,Math.max(0,(e.offsetX-left)/(right-left)))*(days.length-1)));
  canvas.onpointerleave=()=>paint();paint();
 }
+function recentCard(rows){
+ const items=rows.map(({Trade:t,IsOpen,NetProfit})=>{
+  const time=date(t.EntryTime,true);
+  const amount=(NetProfit>0?'+':'')+fmt(NetProfit);
+  return '<button class="recentRow" type="button" title="İşlem #'+esc(t.TradeId)+' · '+time+'">'+
+   '<span class="recentId">#'+esc(t.TradeId)+'</span><span>'+time.slice(0,5)+time.slice(10)+'</span><span class="'+(t.Direction==='Long'?'up':t.Direction==='Short'?'down':t.Direction==='Flat'?'flat':'')+'">'+esc(t.Direction)+(IsOpen?' <small>Açık</small>':'')+'</span>'+
+   '<strong class="'+tone(NetProfit)+'">'+amount+'</strong></button>';
+ }).join('');
+ return '<article><div class="row"><h2>Son İşlemler</h2><button class="link" id="allTrades">Tümü →</button></div>'+
+  '<div id="recentTrades">'+(items?'<div class="recentRow muted"><span>ID</span><span>Giriş</span><span>Yön</span><span>Net K/Z · '+esc(run.settings.Currency)+'</span></div>'+items:'<p class="muted">İşlem bulunamadı.</p>')+'</div></article>';
+}
 function tradeTable(rows){
  $('rows').innerHTML=rows.length?table(['İşlem','Yön','Giriş','Giriş fiyatı','Çıkış','Bar','Brüt','Komisyon','Net'],rows.map(({Trade:t,IsOpen,GrossProfit,NetProfit},i)=>
  '<tr data-id="'+i+'"><td><button class="link">#'+esc(t.TradeId)+'</button></td><td><span class="side '+(t.Direction==='Long'?'up':'down')+'">'+esc(t.Direction)+'</span></td><td>'+date(t.EntryTime,true)+'</td><td>'+val(t.EntryPrice)+'</td><td>'+(IsOpen?'Açık':date(t.ExitTime,true))+'</td><td>'+fmt(t.BarsInPosition,0)+'</td><td>'+fmt(GrossProfit)+'</td><td>'+fmt(t.Commission)+'</td><td class="'+tone(NetProfit)+'">'+fmt(NetProfit)+'</td></tr>').join('')):'<p class="empty">İşlem bulunamadı.</p>';
- $('rows').querySelectorAll('tr[data-id]').forEach(tr=>tr.onclick=()=>{
-  const r=rows[tr.dataset.id];
+ $('rows').querySelectorAll('tr[data-id]').forEach(tr=>tr.onclick=()=>showTrade(rows[tr.dataset.id]));
+}
+function showTrade(r){
   $('body').innerHTML='<h2>İşlem #'+esc(r.Trade.TradeId)+' · '+esc(r.Trade.Direction)+'</h2>'+reportLine(r.IsOpen?['Performans']:['TradeHistory','Performans'],'Performances.Rows')+'<div class="halves">'+fields('İşlem ayrıntıları',r.Trade)+fields('Performans',r)+'</div>';
   $('detail').showModal();
- });
 }
 function historyView(token){
  view.innerHTML='<article><div class="row"><h2>İşlem geçmişi</h2><form class="actions" id="filters"><input name="search" placeholder="İşlem no veya YYYY-AA-GG" aria-label="İşlem no veya tarih"><select name="side"><option value="all">Tüm yönler</option><option>Long</option><option>Short</option></select><select name="result"><option value="all">Tüm sonuçlar</option><option value="win">Kâr</option><option value="loss">Zarar</option><option value="flat">Nötr</option><option value="open">Açık</option></select><button>Ara</button></form></div><div id="pager"></div><div id="rows"></div></article>';

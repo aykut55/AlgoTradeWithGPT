@@ -566,6 +566,33 @@ internal sealed partial class SingleTraderReport
         GetiriFiyatNetSaat3 = netSaat[3]; GetiriFiyatNetSaat4 = netSaat[4]; GetiriFiyatNetSaat5 = netSaat[5];
     }
 
+    internal System.Text.Json.JsonElement RiskSummary()
+    {
+        HesaplaIslemIciZarar();
+        HesaplaGunlukSonuclarVeDDSuresi();
+        return System.Text.Json.JsonSerializer.SerializeToElement(new
+        {
+            intraday = new
+            {
+                points = new[] { IslemIciMaxZararPuanOrt, IslemIciMaxZararPuanP95, IslemIciMaxZararPuanEnKotu },
+                percent = new[] { IslemIciMaxZararYuzdeOrt, IslemIciMaxZararYuzdeP95, IslemIciMaxZararYuzdeEnKotu },
+                overOne = IslemIciZararYuzde1AsanSayisi, overTwo = IslemIciZararYuzde2AsanSayisi
+            },
+            net = new
+            {
+                worst = EnKotuGunNet, date = EnKotuGunNetTarih, average = IslemGunuBasinaNetGetiri,
+                profitable = KarliGunOraniNet, days = EnUzunDDSuresiGunNet, trading = EnUzunDDSuresiIslemGunuNet,
+                start = EnUzunDDBaslangicNet, end = EnUzunDDBitisNet
+            },
+            gross = new
+            {
+                worst = EnKotuGunBrut, date = EnKotuGunBrutTarih, average = IslemGunuBasinaBrutGetiri,
+                profitable = KarliGunOraniBrut, days = EnUzunDDSuresiGunBrut, trading = EnUzunDDSuresiIslemGunuBrut,
+                start = EnUzunDDBaslangicBrut, end = EnUzunDDBitisBrut
+            }
+        });
+    }
+
     private void HesaplaGunlukSonuclarVeDDSuresi()
     {
         var r = GunlukSonuclarVeDD(Lists.NetReturnAmountList, Lists.NetEquityAmountList);
