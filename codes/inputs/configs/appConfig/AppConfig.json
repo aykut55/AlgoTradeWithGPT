@@ -23,7 +23,9 @@
           "StockDataFile1": "C:\\data\\csvFiles\\VIP\\01\\VIP-X030-T.csv",
           "StockDataFile2": "C:\\data\\csvFiles\\IMKBH\\05\\THYAO.csv",
           "StockDataFile3": "C:\\data\\csvFiles\\FX\\05\\EURUSD.csv",
-          "StockDataFile4": "C:\\data\\csvFiles\\CRP\\05\\BTCUSDT_BNC.csv"
+          "StockDataFile4": "C:\\data\\csvFiles\\CRP\\05\\BTCUSDT_BNC.csv",
+          "StockDataFile5": "C:\\data\\csvFiles\\KIYM\\05\\GLD.csv",
+          "StockDataFile6": "C:\\data\\csvFiles\\KIYM\\05\\SLV.csv"
         },
         "SingleSymbolSinglePeriod": {
           "Symbol": "VIP-X030-T",

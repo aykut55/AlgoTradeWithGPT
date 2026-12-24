@@ -21,8 +21,12 @@ public sealed class LightweightChartsPlotter
     private readonly LightweightChartsSettings settings;
     private string defaultPeriod = "";
 
-    public LightweightChartsPlotter(LightweightChartsSettings settings)
+    private readonly AlgoTrader? source;
+    private int running;
+
+    public LightweightChartsPlotter(LightweightChartsSettings settings, AlgoTrader? source = null)
     {
+        this.source = source;
         this.settings = settings;
     }
 
@@ -105,6 +109,7 @@ public sealed class LightweightChartsPlotter
                 .ToDictionary(item => item.Key.Period, item => new
                 {
                     strategyName = analyses[item.Value].StrategyName,
+                    canRun = source != null && analyses[item.Value].StrategyName == "SimpleStrategy",
                     names = analyses[item.Value].PlotIndicators.Keys.ToArray()
                 }),
             periods = series.Keys.Where(k => k.Symbol == pair.Key).Select(k => k.Period)
@@ -117,6 +122,7 @@ public sealed class LightweightChartsPlotter
         server.MapGet("/watch", Watch);
         //Aykut Boorkmark 124 - Tarayıcıdaki bar isteklerini WriteBarsAsync ile eşleştir.
         server.MapGet("/bars", WriteBarsAsync);
+        server.MapPost("/rerun", RerunAsync);
         server.MapGet("/favicon.ico", () => Results.NoContent());
         foreach (string file in new[] { "chart.js", "chart.css", "vendor/lightweight-charts.js", "vendor/drawing.js" })
         {
@@ -183,6 +189,83 @@ public sealed class LightweightChartsPlotter
         //Aykut Boorkmark 129 - Seriyi grafik yanıtına dönüştür.
         analyses.TryGetValue(data, out var lists);
         await ChartFrame.WriteAsync(context, data.Bars, markets[key.Item1] == "CRP" ? 8 : 2, lists);
+    }
+
+    private sealed record Selection(string Method, int Period)
+    {
+        public bool Valid => Method is "EMA" or "SMA" or "WMA" && Period is >= 1 and <= 10000;
+    }
+
+    private async Task RerunAsync(HttpContext context)
+    {
+        var request = context.Request;
+        var response = context.Response;
+        var key = (request.Query["symbol"].ToString(), request.Query["tf"].ToString());
+        if (source == null || request.Headers.Origin != "http://" + request.Host ||
+            !request.HasJsonContentType() || request.ContentLength is null or > 2048)
+            response.StatusCode = 403;
+        else if (!series.TryGetValue(key, out var data) || !analyses.TryGetValue(data, out var original) ||
+                 original.StrategyName != "SimpleStrategy")
+            response.StatusCode = 404;
+        else if (Interlocked.Exchange(ref running, 1) != 0)
+            response.StatusCode = 409;
+        else
+        {
+            try
+            {
+                var selection = await request.ReadFromJsonAsync<Selection[]>();
+                if (selection is not [{ Valid: true } fast, { Valid: true } slow] || fast.Period >= slow.Period)
+                {
+                    response.StatusCode = 400;
+                    await response.WriteAsync("Geçerli iki ortalama seçin. Hızlı periyot yavaş periyottan küçük olmalı.");
+                }
+                else
+                {
+                    // İlk koşumun listeleri ve arka planda yazılan raporlar korunur.
+                    var profile = source.Settings.ForSymbol(key.Item1);
+                    var args = profile.StrategyArgs.ValueKind == JsonValueKind.Object
+                        ? profile.StrategyArgs.Deserialize<Dictionary<string, JsonElement>>()!
+                        : new Dictionary<string, JsonElement>();
+                    args["FastMaType"] = JsonSerializer.SerializeToElement(fast.Method);
+                    args["SlowMaType"] = JsonSerializer.SerializeToElement(slow.Method);
+                    args["FastEmaPeriod"] = JsonSerializer.SerializeToElement(fast.Period);
+                    args["SlowEmaPeriod"] = JsonSerializer.SerializeToElement(slow.Period);
+                    var strategy = source.StrategyManager.Load(profile.StrategyFile, JsonSerializer.SerializeToElement(args))();
+                    if (!strategy.IsValidParameterCombination())
+                        throw new ArgumentException("Geçersiz strateji parametreleri.");
+
+                    using var engine = new AlgoTrader();
+                    engine.SetData(data);
+                    var trader = engine.TraderManager.CreateSingleTrader();
+                    engine.Configure((bars, _) =>
+                    {
+                        trader.SetData(bars);
+                        trader.SetTradeParams(profile.TradeParams.Copy());
+                        trader.SetStrategy(strategy);
+                    });
+                    engine.Reset();
+                    engine.Init();
+                    engine.Run(context.RequestAborted);
+                    engine.Terminate();
+                    context.RequestAborted.ThrowIfCancellationRequested();
+                    if (!trader.AnalysisCompleted || trader.Lists.PlotIndicators.Count != 2)
+                        throw new InvalidOperationException("Eksik analiz.");
+                    response.Headers["X-Closed"] = trader.TradeHistory.Count.ToString();
+                    response.Headers["X-Net-Profit"] = trader.Metrics.NetProfit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    await ChartFrame.WriteAsync(context, data.Bars, 2, trader.Lists, analysisOnly: true);
+                }
+            }
+            catch (Exception ex) when (!response.HasStarted && !context.RequestAborted.IsCancellationRequested)
+            {
+                Console.Error.WriteLine($"SingleTrader: {ex.Message}");
+                response.StatusCode = ex is JsonException or ArgumentException ? 400 : 500;
+                await response.WriteAsync("Koşum tamamlanamadı. Parametreleri ve konsol kaydını kontrol edin.");
+            }
+            finally
+            {
+                Interlocked.Exchange(ref running, 0);
+            }
+        }
     }
 
     private IResult Watch(HttpRequest request)

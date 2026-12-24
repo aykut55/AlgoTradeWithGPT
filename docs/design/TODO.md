@@ -2,30 +2,27 @@
 
 ## Kaldığımız yer — 23.12.2026
 
-Sonraki görüşmede ilk gündem SingleTrader içinde aynı yönde pozisyon artırma (pyramiding). Önce giriş kurallarını, miktar sınırlarını ve ortalama maliyet hesabını birlikte netleştir.
+24.12.2026 güncellemesi. Grafikten SingleTrader koşumu eklendi. Sabit lot yeterli. Pozisyon artırma (pyramiding) ve parçalı kapatma ileride değerlendirilebilir. Sermaye ve teminat kontrolü ile risk bazlı miktar için karar verilmedi.
 
-### Önerilen çalışma sırası
+## Grafikten stratejiyi yeniden çalıştırma
 
-1. Pozisyon artırma
-2. Parçalı çıkış
-3. Sermaye ve teminat kontrolü
-4. Risk bazlı pozisyon büyüklüğü
-5. SingleTrader genel incelemesi
-6. MultipleTrader
-
-Bu sıra bir öneridir. Özellikle parçalı çıkış, teminat yönetimi ve Walk-Forward testlerinin kapsamı henüz kararlaştırılmadı. Ons altın verisi geldiğinde FX testi araya alınabilir. Sentetik veri kullanılmayacak.
+- [x] Strateji Göstergeleri başlığına Çalıştır düğmesi ekle. Tür ve periyot değişikliği önizleme olarak kalsın. Koşumu yalnızca düğme başlatsın.
+- [x] Hızlı ve yavaş türleri FastMaType ve SlowMaType ile ayrı aktar.
+- [x] IsValidParameterCombination ile doğrula. Geçersiz seçimde nedeni göster ve önceki sonuçları koru.
+- [x] Bellekteki verilerle SingleTrader'ı yeniden başlat. Sinyalleri, istatistikleri, performansı, metrikleri ve grafik panellerini güncelle. Yakınlaştırmayı, görünür aralığı ve panel düzenini koru. Açıkça kaydetme istenmedikçe JSON dosyalarını değiştirme.
+- [ ] İkinci aşamada stratejiye göre oluşan parametre menüsünü aynı çalıştırma akışına bağla.
+- [ ] İleride önceki koşumla yeni sonuçları yan yana karşılaştırmayı değerlendir.
 
 ## SingleTrader
 
-- [ ] Aynı yönde pozisyon artırmayı (pyramiding) uygula.
-- [ ] Kademeli pozisyon azaltma ve parçalı çıkışı değerlendir. Mevcut SteppedExit koruma seviyesini ilerletir.
-- [ ] Sermaye yeterliliği ve VİOP teminat kontrolünü değerlendir.
-- [ ] StopLoss mesafesine ve işlem başına risk bütçesine göre pozisyon büyüklüğü hesapla.
+Ertelendi. Mevcut SteppedExit koruma seviyesini ilerletir. Parçalı kapatma ve pozisyon artırma aktif kapsamda değil.
 - [ ] SingleTrader kodunu ve işlem yaşam döngüsünü birlikte ayrıntılı incele.
 
 FX ve kripto işleri [Piyasa desteği](#piyasa-desteği), log biçimi [Loglama](#loglama) bölümünde izlenir.
 
 ## MultipleTrader
+
+Ortak portföy aşamasında sermaye ve VİOP teminat kontrolü değerlendirilebilir. Sentetik veri kullanılmayacak.
 
 - [ ] Mevcut sınıf iskeletini tamamla.
 - [ ] Birden çok sembol ve periyotta trader çalıştır.
@@ -80,7 +77,9 @@ Alanları `;` ile ayır. Sırasıyla zaman, log seviyesi, thread ID, satır numa
 - [x] Miktar, çarpan, birim komisyon, FX ve kripto para birimi ve oransal ücret piyasa profillerine taşındı.
 - [x] EURUSD / 05 gerçek CSV’siyle 0,01 lot, sıfır komisyon ve NextBarOpen koşumu doğrulandı. Geçici kopyada 1 ve 100.000 çarpan denendi. İki koşumda da 537.548 bar işlendi ve 3.819 işlem kapandı.
 - [ ] EURUSD CSV dışa aktarımında fiyat hassasiyetini kontrol et. Mevcut 05 dosyasında fiyatlar iki ondalık basamakla sınırlı. Kaynak hassasiyetini koruyan veriyle testi tekrarla ve sözleşme çarpanını doğrula.
-- [ ] XAUUSD verisi ve sözleşme koşulları sağlandığında FX koşumunu doğrula.
+- [x] Gerçek KIYM GLD ve SLV 05 verilerinde FxMetal, 0,01 sabit lot ve sıfır komisyon ile tüm işlemler doğrulandı.
+- [x] GLD için kullanıcı örneğine göre çarpan 100 olarak ayarlandı. 0,01 lot ve 10 USD fiyat artışı Long için +10 USD, Short için -10 USD olarak doğrulandı.
+- [x] FxMetal XAGUSD ve SLV çarpanını iki kullanıcı örneğine göre 5000 olarak ayarla. 0,01 lot ve 0,026 USD düşüş masrafsız Short işlemde +1,30 USD verir.
 - [ ] FX için spread ve swap maliyetlerini ekle.
 - [ ] Kripto için fonlama (funding) maliyetlerini ekle.
 - [ ] Para birimleri arasında kur dönüşümü ekle.

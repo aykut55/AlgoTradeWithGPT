@@ -10,7 +10,7 @@ internal static class ChartFrame
     // 15'in sütun sırası ve ölçekleri korunur. Her istekte tek bir sabit boyutlu tampon kullanılır.
     //Aykut Boorkmark 130 - Bar sütunlarını HTTP yanıtına yaz.
 #nullable disable
-    public static async Task WriteAsync(HttpContext context, IReadOnlyList<StockData> bars, int precision, TraderLists lists)
+    public static async Task WriteAsync(HttpContext context, IReadOnlyList<StockData> bars, int precision, TraderLists lists, bool analysisOnly = false)
 #nullable restore
     {
         if (!BitConverter.IsLittleEndian)
@@ -20,14 +20,15 @@ internal static class ChartFrame
         response.ContentType = "application/octet-stream";
         var indicators = lists == null ? Array.Empty<double[]>() : lists.PlotIndicators.Values.ToArray();
         int columns = lists == null ? 10 : 21 + indicators.Length;
-        response.Headers["X-Columns"] = columns.ToString();
+        int firstColumn = analysisOnly ? 10 : 0;
+        response.Headers["X-Columns"] = (columns - firstColumn).ToString();
         if (lists != null)
             response.Headers["X-Initial-Capital"] = lists.InitialCapital.ToString(System.Globalization.CultureInfo.InvariantCulture);
         response.Headers["X-Precision"] = precision.ToString();
-        response.ContentLength = (long)columns * bars.Count * sizeof(double);
+        response.ContentLength = (long)(columns - firstColumn) * bars.Count * sizeof(double);
 
         var buffer = new byte[65536];
-        for (int column = 0; column < columns; column++)
+        for (int column = firstColumn; column < columns; column++)
         {
             double ema = bars[0].Close, gain = 0, loss = 0;
             int offset = 0;

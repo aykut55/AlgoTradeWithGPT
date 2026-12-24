@@ -224,6 +224,8 @@ Fx ve Crypto için LotCount ve LotStep varsayılanı 0,01, ContractMultiplier 1,
 
 Bist, Viop, Fx, Crypto, Opsiyon ve Varant ana düğümlerinde önce Default, ardından eşleşen Overrides grubu, son olarak MarketConfig.Args içindeki doğrudan değerler uygulanır. ViopHisse içinde VIP-ASELS, VIP-GARAN ve VIP-AKBNK için 5 kontrat ve kontrat başına 30 TL, VIP-THYAO ve VIP-PGSUS için 10 kontrat ve kontrat başına 40 TL uygulanır. İki grup da 100 çarpanını Default üzerinden alır. ViopHisse ve ViopEndex tam sembol adıyla eşleşir. CSV üst bilgisindeki VIP' bölümünden sonraki VIP- öneki ve seri ekleri korunur. ViopMetal ve ViopParite dayanak ile eşleşir. Bu gruplarda F_ ile başlayan sözleşmelerde sondaki dört vade rakamı atılır. Her sembolün işlem ayarları bağımsız kopyalanır.
 
+XAUUSD ve GLD altın, XAGUSD ve SLV gümüş için aynı piyasa içindeki ortak ayarları kullanır. Yalın kodlar otomatik olarak FxMetal, VİOP önekli kodlar ViopMetal ile eşleşir. BistMetal, OpsiyonMetal ve VarantMetal içindeki `AutoSelect: false` grupları açık MarketId seçimiyle uygulanır. Kodlar CSV dosya adını değiştirmez. FxMetal grubunda altın çarpanı 100, gümüş çarpanı 5000 olarak ayarlandı. Bu değerler diğer piyasalara aktarılmaz.
+
 CreateTradeParams etkin sembolün çözümlenmiş profilini kopyalar. Örneğin VIP'VIP-X030-T için fiyat çarpanı 10 olarak kalır.
 
 ### Kayma
@@ -259,7 +261,9 @@ SetStrategy(strategy) çağrısı StrategyBase türevini aynı anda sahibine ba�
 - SimpleStrategy için `MaType` EMA, SMA veya WMA seçer. Mevcut `FastEmaPeriod` ve `SlowEmaPeriod` alanları her üç türün periyotlarıdır. Hızlı periyot pozitif ve yavaş periyottan küçük olmalı, `FirstSignalBarIndex` negatif olmamalıdır.
 - `GetFastMA()` ve `GetSlowMA()` hesaplanan dizileri verir. SingleTrader, strateji Init sonrasında `GetPlotIndicators()` ile adları ve dizileri bir kez alır. TraderLists aynı dizileri Terminate sonrasında da tutar, Reset ve Init eski bağlantıları temizler.
 - LightweightCharts son panelde seçili sembol ve periyodun strateji serilerini gösterir. Örneğin EMA 9/21 için seri adları `EMA(9)` ve `EMA(21)` olur. İlk 21 analizli veri sütunundan sonra katalog sırasıyla ham gösterge değerleri gelir. Ana fiyat grafiğinin EMA ayarları bağımsızdır.
-- Son panelde her ortalamanın türü, periyodu, rengi ve kalınlığı ayrı düzenlenir. `strategyMAParameters()` seçili seri için kaynak adı, tür ve periyot döndürür. Önizleme kapanış fiyatlarından hesaplanır. Strateji değerlerine dön seçeneği özgün dizileri ve görünümü geri getirir. Yerleşim kaydı aynı kaynak adlarıyla eşleştiğinde tercihler yüklenir. Grafikten stratejiyi yeniden çalıştırma henüz uygulanmadı.
+- Son panelde her ortalamanın türü, periyodu, rengi ve kalınlığı ayrı düzenlenir. `strategyMAParameters()` seçili seri için kaynak adı, tür ve periyot döndürür. Önizleme kapanış fiyatlarından hesaplanır. Strateji değerlerine dön seçeneği özgün dizileri ve görünümü geri getirir. Yerleşim kaydı aynı kaynak adlarıyla eşleştiğinde tercihler yüklenir. SimpleStrategy için Çalıştır düğmesi önizlemedeki hızlı ve yavaş ortalamaları ayrı ayrı uygular. FastMaType ve SlowMaType belirtilmezse ortak MaType kullanılır.
+- Yerel /rerun isteği yalnızca mevcut analiz serisi için iki tür ve iki periyot kabul eder. Sunucu aynı sembol profilini ve bellekteki barları kullanır. Parametre kontrolünden sonra ayrı bir AlgoTrader içinde tek SingleTrader çalışır. İstatistik, performans ve metrikler yeniden hesaplanır. Fiyat sütunlarını tekrar göndermeden analiz sütunları, işlem sayısı ve net kâr döner.
+- Sonuç yalnız açık grafikte kullanılır. Başarısız istek önceki sonuçları korur. Sembol veya periyot yeniden yüklendiğinde ilk analiz gelir. JSON ve ilk koşumun rapor dosyaları değişmez.
 
 ### Merkezi ve stratejiye özel kararlar
 

@@ -10,13 +10,16 @@ public sealed class SimpleStrategy : StrategyBase
     private int _firstSignalBarIndex;
 
     public string MaType => GetArgument("MaType", "EMA").Trim().ToUpperInvariant();
+    public string FastMaType => GetArgument("FastMaType", MaType).Trim().ToUpperInvariant();
+    public string SlowMaType => GetArgument("SlowMaType", MaType).Trim().ToUpperInvariant();
     public int FastPeriod => GetArgument("FastEmaPeriod", 20);
     public int SlowPeriod => GetArgument("SlowEmaPeriod", 50);
     public int FirstSignalBarIndex => GetArgument("FirstSignalBarIndex", 0);
 
     public override bool IsValidParameterCombination()
     {
-        return MaType is "EMA" or "SMA" or "WMA" &&
+        return FastMaType is "EMA" or "SMA" or "WMA" &&
+               SlowMaType is "EMA" or "SMA" or "WMA" &&
                FastPeriod > 0 && FastPeriod < SlowPeriod && FirstSignalBarIndex >= 0;
     }
 
@@ -27,9 +30,9 @@ public sealed class SimpleStrategy : StrategyBase
     {
         var indicators = new Dictionary<string, double[]>();
         if (_fastMa.Length > 0)
-            indicators[$"{MaType}({FastPeriod})"] = GetFastMA();
+            indicators[$"{FastMaType}({FastPeriod})"] = GetFastMA();
         if (_slowMa.Length > 0)
-            indicators[$"{MaType}({SlowPeriod})"] = GetSlowMA();
+            indicators[$"{SlowMaType}({SlowPeriod})"] = GetSlowMA();
 
         return indicators;
     }
@@ -48,12 +51,12 @@ public sealed class SimpleStrategy : StrategyBase
         int fastPeriod = FastPeriod;
         int slowPeriod = SlowPeriod;
         _firstSignalBarIndex = FirstSignalBarIndex;
-        MAMethod method = MaType switch
+        static MAMethod Method(string type) => type switch
         {
             "EMA" => MAMethod.EMA,
             "SMA" => MAMethod.SIMPLE,
             "WMA" => MAMethod.WMA,
-            _ => throw new ArgumentException($"Unknown MaType: {MaType}")
+            _ => throw new ArgumentException($"Unknown MaType: {type}")
         };
 
         // Hızlı prototip: tüm koşum için istediğin satırın başındaki // işaretini kaldır.
@@ -97,9 +100,9 @@ public sealed class SimpleStrategy : StrategyBase
         // Trader.Signals.DayFilterEnabled = false;
         // Trader.Signals.TimeFilterModeIndex = -1;
 
-        _fastMa = Indicators.MA.Calculate(Closes, method, fastPeriod);
-        _slowMa = Indicators.MA.Calculate(Closes, method, slowPeriod);
-        _logger.WriteDetail($"SimpleStrategy | Init | Trader=#{Trader.Id} | Bars={bars.Count} | Fast={MaType}({fastPeriod}) | Slow={MaType}({slowPeriod}) | FirstSignalBarIndex={_firstSignalBarIndex}");
+        _fastMa = Indicators.MA.Calculate(Closes, Method(FastMaType), fastPeriod);
+        _slowMa = Indicators.MA.Calculate(Closes, Method(SlowMaType), slowPeriod);
+        _logger.WriteDetail($"SimpleStrategy | Init | Trader=#{Trader.Id} | Bars={bars.Count} | Fast={FastMaType}({fastPeriod}) | Slow={SlowMaType}({slowPeriod}) | FirstSignalBarIndex={_firstSignalBarIndex}");
     }
 
     // Strategy modunda filtreleri burada özelleştirebiliriz.

@@ -296,7 +296,11 @@ body.studiesFolded #verticalInfo,body.studiesFolded #priceOverlay > #ohlc{displa
 #symbolActions button:hover{background:#243852}
 @media(max-width:900px){#dataStatus{display:none}#ohlc th,#ohlc td{padding-inline:5px}#ohlc td{font-size:12px;min-width:0}}
 .studyRow{display:grid;grid-template-columns:auto auto;align-items:center;width:max-content;height:25px;gap:5px;border-radius:4px;padding:0 5px;background:#0c1420b8;pointer-events:auto;color:#d3dfed}
-.strategyLegend>strong{display:block;padding:0 5px;line-height:19px;color:#c5cbd5;font-weight:600;pointer-events:none}
+.strategyLegend>button{margin:0 6px;padding:2px 8px;border:1px solid #33665e;border-radius:4px;background:#123833;color:#71e6c3;font:600 12px "Segoe UI";cursor:pointer;pointer-events:auto}
+.strategyLegend>button:hover{background:#205448}
+.strategyLegend>button:disabled{opacity:.7;cursor:wait}
+.strategyLegend>span{color:#c5cbd5;background:#0c1420b8}
+.strategyLegend>strong{display:inline-block;padding:0 5px;line-height:19px;color:#c5cbd5;font-weight:600;pointer-events:none}
 .strategyLegend .studyRow{height:22px;margin-left:8px}
 .studyRow[hidden]{display:none}
 .studyRow output,.studyRow .studyActions{grid-area:1/2;justify-self:start}

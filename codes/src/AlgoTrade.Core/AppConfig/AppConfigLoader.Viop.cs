@@ -16,7 +16,16 @@ public static partial class AppConfigLoader
         private static string MatchKey(string market, string symbol) =>
             market is "ViopMetal" or "ViopParite" ? Underlying(symbol) : AppSettings.SymbolKey(symbol);
 
-        internal string MappedMarket(string key) => _markets.GetValueOrDefault(key, "");
+        // Aynı sembol başka bir piyasada yalnızca açık MarketId seçimiyle kullanılabilir.
+        internal string MappedMarket(string key)
+        {
+            string market = _markets.GetValueOrDefault(key, "");
+            if (_overrides.TryGetValue(key, out var group) &&
+                group.Values.TryGetProperty("AutoSelect", out var autoSelect) && !autoSelect.GetBoolean())
+                market = "";
+
+            return market;
+        }
 
         private static string Underlying(string symbol)
         {

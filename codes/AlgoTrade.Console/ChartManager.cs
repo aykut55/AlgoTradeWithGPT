@@ -58,7 +58,7 @@ internal sealed class ChartManager
     //Aykut Boorkmark 119 - Grafik nesnesini oluştur.
     private void ShowLightweightCharts(LightweightChartsSettings settings, Action? onStarted)
     {
-        var chart = new LightweightChartsPlotter(settings);
+        var chart = new LightweightChartsPlotter(settings, trader);
         var mode = trader.Settings.ReadData.ReadMode;
         if (mode is ReadMode.SingleData or ReadMode.SingleSymbolSinglePeriod)
             //Aykut Boorkmark 120 - SingleData için aktif seriyi grafiğe ekle.

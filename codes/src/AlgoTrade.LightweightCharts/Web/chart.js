@@ -1661,10 +1661,9 @@ function refreshStrategyIndicators(){
  for(const {source,method,period} of strategyMAParameters()){
   const name=method+'('+period+')';
   panel.lines[indicatorNames.indexOf(source)][0]=name;
-  if(name!==source){
-   const values=analysis.indicators.get(name)??movingAverage(data,N,method,period);
-   analysis.plotIndicators.set(source,values);
-  }
+  const applied=analysis.applied?.get(source);
+  const active=applied?applied.method+'('+applied.period+')':source;
+  if(name!==active)analysis.plotIndicators.set(source,movingAverage(data,N,method,period));
  }
 }
 function movingAverage(src,n,method,period){
@@ -1727,6 +1726,12 @@ function syncStudyRow(id){
  title.textContent=name;output.hidden=!visible||!style.values;
  if(panel?.strategy){
   panel.heading.textContent=analysis?.strategyName?'Strateji Göstergeleri · '+analysis.strategyName:'Strateji Göstergeleri';
+  panel.run.hidden=!analysis?.canRun;
+  const preview=panel.lines.some(([name],j)=>{
+   const source=indicatorNames[j],active=analysis?.applied?.get(source);
+   return analysis?.indicators.has(source)&&name!==(active?active.method+'('+active.period+')':source);
+  });
+  panel.result.textContent=preview?'Önizleme · Sonuçlar önceki koşuma ait':analysis?.summary??'';
   panel.rows.forEach(({row,title,output,eye},j)=>{
    const show=visible&&!style['hidden'+j];
    row.hidden=!analysis?.indicators.has(indicatorNames[j]);
@@ -1815,7 +1820,8 @@ function studyMenu(id,button,more,lineIndex=null){
   indicatorNames.forEach((source,j)=>{
    if(!analysis?.indicators.has(source)||lineIndex!==null&&lineIndex!==j)return;
    const title=document.createElement('strong');
-   title.textContent='Strateji · '+source;
+   const active=analysis.applied?.get(source);
+   title.textContent='Strateji · '+(active?active.method+'('+active.period+')':source);
    optionsMenu.append(title);
    if(style['method'+j]){
     field('method'+j,'MA türü','select');
@@ -1844,6 +1850,12 @@ function studyMenu(id,button,more,lineIndex=null){
   else for(const key of ['method','period','width','color','hidden']){
    const field=key+lineIndex;
    if(field in studyDefaults[id])style[field]=studyDefaults[id][field];
+  }
+  if(panelById[id]?.strategy&&analysis?.applied){
+   for(const [source,{method,period}] of analysis.applied){
+    const j=indicatorNames.indexOf(source);
+    if(lineIndex===null||lineIndex===j){style['method'+j]=method;style['period'+j]=period}
+   }
   }
   applyStudyStyle(id,true);optionsMenu.hidePopover();
  };
@@ -1881,7 +1893,14 @@ for(const id of Object.keys(styles)){
  if(panel?.strategy){
   panel.tag.classList.add('strategyLegend');
   panel.heading=document.createElement('strong');
-  panel.tag.append(panel.heading);
+  panel.run=document.createElement('button');
+  panel.run.type='button';
+  panel.run.textContent='▶ Çalıştır';
+  panel.run.title='Seçilen ortalamalarla backtesti yeniden çalıştır';
+  panel.run.onclick=()=>rerunStrategy(panel);
+  panel.result=document.createElement('span');
+  panel.result.setAttribute('role','status');
+  panel.tag.append(panel.heading,panel.run,panel.result);
   panel.rows=indicatorNames.map((source,j)=>{
    const row=document.createElement('div'),title=document.createElement('span');
    const actions=document.createElement('div'),output=document.createElement('output');
@@ -2468,6 +2487,56 @@ function restoreDrawings(){
  syncList();
 }
 
+function readAnalysis(response,raw,n,{names,strategyName,canRun}){
+ if(raw.length!==(11+names.length)*n)throw Error('Geçersiz analiz boyutu');
+ const columns=Array.from({length:11+names.length},(_,i)=>raw.subarray(i*n,(i+1)*n));
+ const side=columns[0],starts=new Int32Array(n);
+ for(let i=1;i<n;i++)starts[i]=side[i]===side[i-1]?starts[i-1]:i;
+ const capital=Number(response.headers.get('X-Initial-Capital'));
+ if(!Number.isFinite(capital)||capital<=0)throw Error('Invalid initial capital');
+ const indicators=new Map(names.map((name,j)=>[name,columns[11+j]]));
+ return {columns,side,starts,capital,strategyName,canRun,indicators,plotIndicators:indicators};
+}
+
+async function rerunStrategy(panel){
+ if(panel.run.disabled||!analysis?.canRun||data!==sourceData||busy)return;
+ const params=strategyMAParameters();
+ if(params.length!==2||params[0].period>=params[1].period){
+  panel.result.textContent='Hızlı periyot yavaş periyottan küçük olmalı.';
+  return;
+ }
+ const seq=token,signal=controller.signal;
+ panel.run.disabled=true;
+ panel.run.textContent='Çalışıyor…';
+ panel.result.textContent='';
+ try{
+  const response=await fetch('/rerun?'+new URLSearchParams({symbol:sym,tf}),{
+   method:'POST',signal,headers:{'Content-Type':'application/json'},
+   body:JSON.stringify(params.map(({method,period})=>({method,period})))
+  });
+  if(!response.ok)throw Error(response.status===409?'Başka bir koşum sürüyor.':await response.text()||'Koşum başarısız.');
+  const raw=new Float64Array(await response.arrayBuffer());
+  if(seq!==token||data!==sourceData)return;
+  if(JSON.stringify(params)!==JSON.stringify(strategyMAParameters()))throw Error('Ayarlar değişti. Tekrar çalıştırın.');
+  const group=catalog.find(row=>row.symbol===sym).indicators[tf];
+  const next=readAnalysis(response,raw,N,group);
+  next.applied=new Map(params.map(({source,method,period})=>[source,{method,period}]));
+  next.summary=int(Number(response.headers.get('X-Closed')))+' işlem · Net '+num(Number(response.headers.get('X-Net-Profit')));
+  const range=ts.getVisibleLogicalRange();
+  analysis=next;
+  updatePriceData();
+  panels.filter(p=>p.enabled).forEach(plotPanel);
+  if(range)ts.setVisibleLogicalRange(range);
+  syncStudyRow(panel.id);
+  label(lastVisible);
+  manager.redraw();
+ }catch(error){
+  if(seq===token)panel.result.textContent=error.message;
+ }finally{
+  panel.run.disabled=false;
+  panel.run.textContent='▶ Çalıştır';
+ }
+}
 let controller,turnoverData=null;
 async function readBars(symbol,period,signal){
 
@@ -2475,18 +2544,13 @@ async function readBars(symbol,period,signal){
   if(!response.ok)throw Error(await response.text());
   const raw=new Float64Array(await response.arrayBuffer());
   const count=Number(response.headers.get('X-Columns'));
- const {names=[],strategyName=''}=catalog.find(row=>row.symbol===symbol).indicators[period]??{};
+ const group=catalog.find(row=>row.symbol===symbol).indicators[period];
+ const names=group?.names??[];
  if((count!==10&&count!==21+names.length)||raw.length%count)throw Error('Invalid bar data');
  const n=raw.length/count;
  let trades=null;
  if(count>=21){
-  const columns=Array.from({length:count-10},(_,i)=>raw.subarray((10+i)*n,(11+i)*n));
-  const side=columns[0],starts=new Int32Array(n);
-  for(let i=1;i<n;i++)starts[i]=side[i]===side[i-1]?starts[i-1]:i;
-  const capital=Number(response.headers.get('X-Initial-Capital'));
-  if(!Number.isFinite(capital)||capital<=0)throw Error('Invalid initial capital');
-  const indicators=new Map(names.map((name,j)=>[name,columns[11+j]]));
-  trades={columns,side,starts,capital,strategyName,indicators,plotIndicators:indicators};
+  trades=readAnalysis(response,raw.subarray(10*n),n,group);
  }
   return {values:raw.subarray(0,9*n),turnover:raw.subarray(9*n,10*n),trades,precision:Number(response.headers.get('X-Precision'))};
 

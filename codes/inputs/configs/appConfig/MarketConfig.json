@@ -51,7 +51,10 @@
       },
       "Overrides": [
         {
-          "Symbols": [ "ALTIN", "XAUUSD", "XAGUSD" ]
+          "Symbols": [ "ALTIN", "XAUUSD", "GLD" ]
+        },
+        {
+          "Symbols": [ "XAGUSD", "SLV" ]
         }
       ]
     },
@@ -97,7 +100,10 @@
         "ShareCount": 1000,
         "CommissionPerShare": 0.10
       },
-      "Overrides": []
+      "Overrides": [
+        { "Symbols": [ "XAUUSD", "GLD" ], "AutoSelect": false },
+        { "Symbols": [ "XAGUSD", "SLV" ], "AutoSelect": false }
+      ]
     },
     "BistParite": {
       "Default": {
@@ -141,7 +147,8 @@
         "CommissionRate": 0.0
       },
       "Overrides": [
-        { "Symbols": [ "XAUUSD" ] }
+        { "Symbols": [ "XAUUSD", "GLD" ], "ContractMultiplier": 100 },
+        { "Symbols": [ "XAGUSD", "SLV" ], "ContractMultiplier": 5000 }
       ]
     },
     "FxParite": {
@@ -208,7 +215,10 @@
         "ContractMultiplier": 1,
         "CommissionPerContract": 20.0
       },
-      "Overrides": []
+      "Overrides": [
+        { "Symbols": [ "XAUUSD", "GLD" ], "AutoSelect": false },
+        { "Symbols": [ "XAGUSD", "SLV" ], "AutoSelect": false }
+      ]
     },
     "OpsiyonParite": {
       "Default": {
@@ -240,7 +250,10 @@
         "ShareCount": 1000,
         "CommissionPerShare": 0.08
       },
-      "Overrides": []
+      "Overrides": [
+        { "Symbols": [ "XAUUSD", "GLD" ], "AutoSelect": false },
+        { "Symbols": [ "XAGUSD", "SLV" ], "AutoSelect": false }
+      ]
     },
     "VarantParite": {
       "Default": {
