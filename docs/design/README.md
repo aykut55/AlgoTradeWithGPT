@@ -2,7 +2,7 @@
 
 [Menü 5 kod akışı](Aykut-05.md) · [Yapılacaklar](TODO.md) · [İşlem motoru kararları](Trader.md) · [refProje kaynak haritası](refProje/README.md)
 
-[Çözüm](../../codes/AlgoTrade.sln) iki uygulamadan ve iki .NET 10 kütüphanesinden oluşur. Aşağıdaki oklar proje bağımlılıklarını gösterir.
+[Çözüm](../../codes/AlgoTrade.sln) üç uygulamadan ve iki .NET 10 kütüphanesinden oluşur. Aşağıdaki oklar proje bağımlılıklarını gösterir.
 
 ```mermaid
 flowchart LR
@@ -10,6 +10,8 @@ flowchart LR
     Console --> Charts[AlgoTrade.LightweightCharts]
     Charts --> Core
     WinForms[AlgoTrade.WinForms] --> Core
+    Console -.->|9g| Viewer
+    Viewer[AlgoTrade.ReportViewer] --> STB[(STB v2 / TXT / CSV)]
 ```
 
 | Bileşen | Bugünkü sorumluluğu |
@@ -47,7 +49,7 @@ flowchart LR
 - ChartConfig.json içindeki `Charts` altında her grafik motoru için ayrı bir ayar bölümü bulunur. Yalnızca `LightweightCharts` uygulanmıştır. `DearImGuiBundleDataPlotter` ve `DearPyGuiDataPlotter` gelecekteki ayarlar için ayrılmıştır. Grafik etkinse desteklenmeyen bir motor seçildiğinde hata bildirilir.
 - OHLC yanındaki **Filigran** düğmesi fiyat panelinin ortasındaki yarı saydam sembol ve periyot bilgisini açıp kapatır. Başlangıç görünürlüğünü ChartConfig.json içindeki LightweightCharts profilinin `ShowWatermark` alanı belirler. `0` gizli, `1` görünür anlamına gelir. Düğme her zaman görünür. Periyot değiştiğinde filigran güncellenir.
 - Kullanıcı girişi beklemeyen testler için `RunMode` değerini `Automatic`, `ChartConfig.Enabled` değerini `0` yap.
-- ChartConfig.json içindeki LightweightCharts profilinin `OpenBrowser` alanı varsayılan olarak 1 değerini alır. Grafik etkin ve bu ayar 0 olduğunda tarayıcı açılmadan sunucu başlatılır ve adres konsola yazılır. Enter ile sunucu durdurulur. Ardından Interactive modunda menüye dönülür. Automatic modunda örnek işlemler tamamlanır, veriler temizlenir ve uygulama kapanır.
+- ChartConfig.json içindeki LightweightCharts profilinin `OpenBrowser` alanı varsayılan olarak 1 değerini alır. Grafik etkin ve bu ayar 0 olduğunda tarayıcı açılmadan sunucu başlatılır ve adres konsola yazılır. Enter ile sunucu durdurulur. Interactive modunda grafik açıkken konsolda ENTER menüye döner, ESC uygulamadan çıkar. Bekleyen raporların yazımı tamamlanır. Grafik açık kaldıysa hatırlatma raporların sonunda tekrarlanır. Automatic modunda örnek işlemler tamamlanır, veriler temizlenir ve uygulama kapanır.
 - Sunucu yalnızca 127.0.0.1 üzerinde çalışır. Önce 18765 portu denenir. Doluysa işletim sistemi başka bir port seçer. Çizimler tarayıcının yerel deposunda sembol ve periyoda göre ayrılır. Port veya tarayıcı profili değişirse kayıtlı çizimlere aynı depodan erişilemez.
 - [ChartFrame](../../codes/src/AlgoTrade.LightweightCharts/ChartFrame.cs) bellekteki barları kopya liste oluşturmadan okur. `/bars` üzerinden istenen serinin zamanı, OHLC, lot, EMA20, EMA50, RSI ve hacmi sütunlar halinde aktarılır. Analizle eşleşen seriye on bir sonuç sütunu ve ardından `GetPlotIndicators()` ile bildirilen her gösterge için bir sütun eklenir. Periyot değiştirilirken CSV tekrar okunmaz.
 - Menüde 5 seçildiğinde ilk SingleTrader sonuçları ChartManager.SetAnalysis ile bağlanır. Kaynak veri zayıf referansla izlenir. Yalnızca aynı LoadedStockData nesnesi için sonuç aktarılır. Renko görünümünde ve analiz edilmeyen serilerde pozisyon renkleri, işlem çizgileri ve sonuç panelleri gizlenir.
@@ -95,7 +97,7 @@ flowchart LR
 - ReportConfig.json içinde SingleTrader.SaveBinary.Enabled ve LoadBinary.Enabled bağımsız ayarlardır. Profil kapalıyken yazılmaz, okuma açık kalabilir. BundleNpz.Enabled yalnızca NPZ yazımını kontrol eder.
 - Göreli yollar codes dizininden çözülür. Varsayılan kayıt yolu `outputs/binaries/singleTrader/SingleTrader.stb` şeklindedir. Sabit ad son başarılı kaydı gösterir. SaveBinary.KeepHistory açıkken aynı klasörde ayrıca sembol, periyot ve koşumun yerel başlangıç zamanıyla `SingleTrader_VIP-X030-T_01_20261224_141204.stb` biçiminde bir kopya saklanır. Aynı saniyedeki çakışmalarda sıra numarası eklenir. Girdi kopyalarının geçmişi korunur. Aynı koşumda ek trader dosyalarına `_Trader2`, `_Trader3` gibi sıra ekleri verilir. Sembol ve periyot arşivin içindedir.
 - Sabit ve tarihli STB çıktıları aynı kayıt işlemi sırasında doğrudan inputs/binaries altına kopyalanır. Girdi kopyaları için alt klasör oluşturulmaz. SaveBinary ve LoadBinary açıkken normal koşumun grafiği bu girdi kopyasından açılır. Biri kapalıysa normal grafik bellekteki veriyi kullanır. LoadBinary kapalıyken kayıt kopyalanır ancak arşiv menüsü devre dışıdır.
-- Açılışta outputs/logs ve outputs/binaries/singleTrader temizlenir. Aynı oturumda etkin ana menü işlemlerinden önce yalnızca outputs/logs/singleTrader ve outputs/binaries/singleTrader temizlenir. Çıkış, geçersiz seçim ve grafik içi işlemler temizlik başlatmaz. Diğer binary klasörleri ve inputs/binaries korunur. Kaydı açmak için grafik etkin olmalıdır. STB grafiği CSV okumadan ve strateji çalıştırmadan açılır. Grafik üzerinden yeni bir koşum yapılırsa StrategyExecution.SaveBinary ve WriteReports, etkin rapor profilinin izinleri dahilinde STB ve rapor üretimini ayrı ayrı yönetir.
+- Açılışta outputs/logs ve outputs/binaries/singleTrader temizlenir. Aynı oturumda etkin ana menü işlemlerinden önce yalnızca outputs/logs/singleTrader ve outputs/binaries/singleTrader temizlenir. [9g], çıkış, geçersiz seçim ve grafik içi işlemler temizlik başlatmaz. Diğer binary klasörleri ve inputs/binaries korunur. Kaydı açmak için grafik etkin olmalıdır. STB grafiği CSV okumadan ve strateji çalıştırmadan açılır. Grafik üzerinden yeni bir koşum yapılırsa StrategyExecution.SaveBinary ve WriteReports, etkin rapor profilinin izinleri dahilinde STB ve rapor üretimini ayrı ayrı yönetir.
 
 Her bağlantıda `File` ana JSON'a göre çözülür. `TradeParamsConfig.Id`, `TradeParams` dizisinde aynı sayısal `Id` değerini taşıyan kaydın `Params` alanını seçer. Dizi sırası önemli değildir. Profil 0 tüm seçili semboller için ortaktır. Örneğin `Args` içine `{"StopLoss":{"Value":3}}` yazıldığında diğer StopLoss alanları korunur. Piyasa ayarları bu ortak parametrelerden sonra uygulanır.
 
@@ -362,3 +364,16 @@ Console uygulaması `Program.Main()` ile başlar. `AlgoTrader` ortak logger'a do
 ## Grafik rapor seçimi
 
 Reports menüsü, canlı strateji grafiğindeki yeni hesaplamaların rapor seçimlerini oturumda tutar. Başlangıçta Standard ve STB açıktır. Uygula, seçili periyodun raporlarını mevcut koşumdan hemen üretir. Grafikte STB kaydını sunucu, StrategyExecution.SaveBinary ve ana profilin kayıt iznine göre belirler. [Grafik ayarları](../../codes/inputs/configs/appConfig/ChartConfig.md) ve [rapor profilleri](../../codes/inputs/configs/appConfig/ReportConfig.md) dosyalarında ayrıntılar bulunur.
+
+
+## Bağımsız SingleTrader Report Viewer
+
+[ReportViewer](../../codes/src/AlgoTrade.ReportViewer/AlgoTrade.ReportViewer.csproj) .NET 10 ile çalışan bağımsız bir yerel web uygulamasıdır. Ana menüde [9g] ile geçici bir kopyadan ayrı süreçte açılır. Böylece açık görüntüleyici yeniden derlemeyi engellemez. Çalışma dizini konsolun veri köküdür. Konsol hâlâ açıksa görüntüleyici sonlandığında geçici kopya kaldırılır. Konsol derlemesi görüntüleyiciyi de derler ve çalışması için gereken dosyaları konsolun yanına kopyalar. [9g] çıktıları temizlemez, strateji çalıştırmaz ve ana menüyü bekletmez. Visual Studio içinde başlangıç projesi seçilebilir. Proje dizininden `dotnet run` ile de açılır. Tarayıcı otomatik açılmazsa konsoldaki yerel adres kullanılır. Ctrl+C ile sunucu kapatılır.
+
+- Uygulama çözümün bulunduğu codes dizinini kullanır. Ayrı yayımlandığında inputs ve outputs klasörleri uygulamanın yanına yerleştirilir.
+- inputs/binaries altındaki STB v2 dosyalarından manifest.json ve results.json okunur. Son açılan analiz bellekte tutulur. Strateji çalıştırılmaz, dosyalar değiştirilmez. results.json için üst sınır 512 MB.
+- Genel bakışta sermaye ve zirveden düşüş grafikleri günlük kapanışlara dayanır. Maksimum düşüş kartı motorun bar bazlı metriğini gösterir. İşlem istatistikleri kapalı pozisyonları kapsar. İşlem geçmişinde açık pozisyon ayrıca gösterilir.
+- Bölüm başlığındaki ilgili rapor adları STB içinde saklanan rapor profilinden alınır. Adların görünmesi dosyaların diskte bulunduğunu göstermez. Ayrı raporu olmayan bölümlerde results.json içindeki alan belirtilir.
+- Grafikte Report Viewer düğmesi seçili koşumun inputs/binaries kopyasını ayrı süreçte açar. İstek yalnızca grafiğin kendi koşum kimliğiyle eşleşirse kabul edilir. TXT ve CSV kuyruğu beklenmez. STB yoksa uyarı verilir.
+- TXT ve CSV sekmesi outputs/logs altındaki güncel dosyaları seçilen arşivden bağımsız listeler. Dosyalar en çok 100 satır ve 512 KB olarak okunur. Dosya sekmesi açıkken liste üç saniyede bir güncellenir. Arşiv listesini güncellemek için Yenile kullanılır.
+- Tarayıcı yalnızca yerel sunucuya bağlanır. Rapor ekranı mevcut grafik ve konsol uygulamalarından bağımsızdır.

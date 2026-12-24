@@ -47,6 +47,7 @@ internal sealed class MenuManager
         Row("[9d]  Plot Last SingleTrader Run");
         Row("[9e]  Plot Selected SingleTrader File (.stb)");
         Row("[9f]  Write Reports From SingleTrader File (.stb)");
+        Row("[9g]  SingleTrader Report Viewer");
         Divider();
         Row("[0]  Exit");
         Row();

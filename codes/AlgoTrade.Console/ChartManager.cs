@@ -9,6 +9,9 @@ internal sealed class ChartManager
     private readonly AlgoTrader trader;
 
     public bool Enabled { get; }
+    public bool Interactive { get; set; }
+    public bool ExitRequested { get; private set; }
+    public void RequestExit() => ExitRequested = true;
 
 #nullable disable
     private WeakReference<LoadedStockData> analysisData;
@@ -16,14 +19,16 @@ internal sealed class ChartManager
 #nullable restore
 
     private Lazy<SavedRun>? archive;
+    private string inputPath = "";
     private readonly Func<bool, string> binaryDirectory;
     private readonly string chartLogs;
 
-    public void SetAnalysis(LoadedStockData data, TraderLists lists, Lazy<SavedRun>? saved)
+    public void SetAnalysis(LoadedStockData data, TraderLists lists, Lazy<SavedRun>? saved, string inputPath)
     {
         analysisData = new WeakReference<LoadedStockData>(data);
         analysisLists = lists;
         archive = Enabled ? saved : null;
+        this.inputPath = inputPath;
     }
 
     //Aykut Boorkmark 018 - Grafik etkinliğini JSON ayarından al.
@@ -66,6 +71,8 @@ internal sealed class ChartManager
     private void ShowLightweightCharts(LightweightChartsSettings settings, Action? onStarted, Func<string, Task<PeriodAnalysis?>>? waitForPeriod)
     {
         var chart = new LightweightChartsPlotter(settings, trader) { WaitForPeriod = waitForPeriod };
+        if (Interactive)
+            chart.ExitApplication = RequestExit;
         var mode = trader.Settings.ReadData.ReadMode;
         var primary = trader.GetData();
         if (analysisData != null && analysisData.TryGetTarget(out var data) && ReferenceEquals(data, primary))
@@ -88,9 +95,10 @@ internal sealed class ChartManager
                 chart.Add(primary);
             else
                 chart.AddMultiple(trader, primary);
+            chart.OpenViewer = Program.OpenReportViewer;
             chart.SetAnalysis(primary, lists, archive != null
                 ? archive.Value.WriteReports
-                : trader.TraderManager.GetSingleTrader(0).CreateReportWriter(primary));
+                : trader.TraderManager.GetSingleTrader(0).CreateReportWriter(primary), inputPath);
         }
         else if (mode is ReadMode.SingleData or ReadMode.SingleSymbolSinglePeriod)
             chart.Add(primary);

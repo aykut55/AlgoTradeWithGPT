@@ -1,6 +1,13 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <PropertyGroup>
+    <ViewerOutput>..\src\AlgoTrade.ReportViewer\bin\$(Configuration)\net10.0\AlgoTrade.ReportViewer</ViewerOutput>
+  </PropertyGroup>
+
   <ItemGroup>
+    <ProjectReference Include="..\src\AlgoTrade.ReportViewer\AlgoTrade.ReportViewer.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <None Include="$(ViewerOutput).exe;$(ViewerOutput).dll;$(ViewerOutput).deps.json;$(ViewerOutput).runtimeconfig.json"
+          Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <ProjectReference Include="..\src\AlgoTrade.Core\AlgoTrade.Core.csproj" />
     <ProjectReference Include="..\src\AlgoTrade.LightweightCharts\AlgoTrade.LightweightCharts.csproj" />
     <None Include="..\inputs\configs\appConfig\AppConfig.json" Link="inputs\configs\appConfig\AppConfig.json" CopyToOutputDirectory="PreserveNewest" />

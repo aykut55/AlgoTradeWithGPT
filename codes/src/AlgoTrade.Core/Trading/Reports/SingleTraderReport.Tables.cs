@@ -260,6 +260,9 @@ internal sealed partial class SingleTraderReport
         var l = Lists;
         var row = new string[columns.Length];
         int extraStart = columns.Length - extra.Length;
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        long nextUpdate = 10000;
+        int total = Last + 1;
         for (int i = 0; i <= Last; i++)
         {
             var b = Data.Bars[i];
@@ -326,6 +329,13 @@ internal sealed partial class SingleTraderReport
             if (minimal.Active)
                 minimal.Write(row[0], row[1], row[2], row[3], row[4], row[5], row[6], row[7], row[11], row[12],
                     row[13], row[22], row[24], row[25], row[43], row[27], row[28], row[30], row[51], row[52], row[44], row[45]);
+
+            int count = i + 1;
+            if (count % 256 == 0 && count < total && timer.ElapsedMilliseconds >= nextUpdate)
+            {
+                logger.WriteLine($@"        {GrafikSembol} / {GrafikPeriyot} · Bar listeleri yazılıyor · %{100.0 * count / total:F1} · {count:N0} / {total:N0} bar · {timer.Elapsed:hh\:mm\:ss}");
+                nextUpdate = timer.ElapsedMilliseconds + 10000;
+            }
         }
     }
 

@@ -18,7 +18,7 @@ Raporlar `outputs/logs/singleTrader/<sembol>/<periyot>` altında oluşturulur. *
 ## STB kayıtları
 
 - `SaveBinary.Enabled` koşumu kaydeder. `Directory` için varsayılan konum `outputs/binaries/singleTrader`, `FileName` için `SingleTrader.stb` kullanılır.
-- Uygulama açılışında ve etkin ana menü işlemlerinden önce `outputs/binaries/singleTrader` içeriği temizlenir. Diğer arşivler korunur.
+- Uygulama açılışında ve [9g] dışındaki etkin ana menü işlemlerinden önce `outputs/binaries/singleTrader` içeriği temizlenir. Diğer arşivler korunur.
 - `SaveBinary.KeepHistory` sabit dosyanın yanında tarihli kopyaları da tutar.
 - `LoadBinary.Directory` giriş kopyalarının dizinidir. Varsayılanı `inputs/binaries` olur. `LoadBinary.Enabled` arşiv okumayı açar.
 - `LoadBinary.FilePath` boşsa [9e] ve [9f] dosya seçtirir. [9d] son sabit kaydı açar.

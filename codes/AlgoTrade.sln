@@ -13,6 +13,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AlgoTrade.Core", "src\AlgoT
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AlgoTrade.LightweightCharts", "src\AlgoTrade.LightweightCharts\AlgoTrade.LightweightCharts.csproj", "{49AAF65E-88CD-4C3B-A8C9-02A697831CB3}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AlgoTrade.ReportViewer", "src\AlgoTrade.ReportViewer\AlgoTrade.ReportViewer.csproj", "{E33E3B18-2AB1-47CA-83F5-1DF157F8A5C1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -71,6 +73,18 @@ Global
 		{49AAF65E-88CD-4C3B-A8C9-02A697831CB3}.Release|x64.Build.0 = Release|Any CPU
 		{49AAF65E-88CD-4C3B-A8C9-02A697831CB3}.Release|x86.ActiveCfg = Release|Any CPU
 		{49AAF65E-88CD-4C3B-A8C9-02A697831CB3}.Release|x86.Build.0 = Release|Any CPU
+		{E33E3B18-2AB1-47CA-83F5-1DF157F8A5C1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E33E3B18-2AB1-47CA-83F5-1DF157F8A5C1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E33E3B18-2AB1-47CA-83F5-1DF157F8A5C1}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{E33E3B18-2AB1-47CA-83F5-1DF157F8A5C1}.Debug|x64.Build.0 = Debug|Any CPU
+		{E33E3B18-2AB1-47CA-83F5-1DF157F8A5C1}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{E33E3B18-2AB1-47CA-83F5-1DF157F8A5C1}.Debug|x86.Build.0 = Debug|Any CPU
+		{E33E3B18-2AB1-47CA-83F5-1DF157F8A5C1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E33E3B18-2AB1-47CA-83F5-1DF157F8A5C1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E33E3B18-2AB1-47CA-83F5-1DF157F8A5C1}.Release|x64.ActiveCfg = Release|Any CPU
+		{E33E3B18-2AB1-47CA-83F5-1DF157F8A5C1}.Release|x64.Build.0 = Release|Any CPU
+		{E33E3B18-2AB1-47CA-83F5-1DF157F8A5C1}.Release|x86.ActiveCfg = Release|Any CPU
+		{E33E3B18-2AB1-47CA-83F5-1DF157F8A5C1}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -78,5 +92,6 @@ Global
 	GlobalSection(NestedProjects) = preSolution
 		{E77A9179-DB42-4E54-87AA-0464D922EFF2} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{49AAF65E-88CD-4C3B-A8C9-02A697831CB3} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{E33E3B18-2AB1-47CA-83F5-1DF157F8A5C1} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

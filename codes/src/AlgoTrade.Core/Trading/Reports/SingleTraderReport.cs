@@ -108,6 +108,8 @@ internal sealed partial class SingleTraderReport
                     logger.WriteLine($"\tSaving {category} to {Trader.Reports.Files[key]}...");
                 }
                 save();
+                if (title == "Bar lists")
+                    logger.WriteLine($"        {GrafikSembol} / {GrafikPeriyot} · Bar listeleri tamamlandı · %100 · {Last + 1:N0} bar");
                 foreach (string key in active)
                 {
                     logger.WriteLine($"\t{Trader.Reports.Files[key]} saved.");

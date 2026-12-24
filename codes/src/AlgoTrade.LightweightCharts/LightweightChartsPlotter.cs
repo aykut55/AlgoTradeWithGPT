@@ -14,7 +14,7 @@ using System.Text.Json;
 namespace AlgoTrade.LightweightCharts;
 
 public sealed record PeriodAnalysis(TraderLists Lists, int Closed, double NetProfit,
-    Action<string, ReportSettings> WriteReports);
+    Action<string, ReportSettings> WriteReports, string ArchivePath = "");
 
 public sealed class LightweightChartsPlotter
 {
@@ -28,8 +28,12 @@ public sealed class LightweightChartsPlotter
     public string OutputDirectory { get; set; } = "";
     public string ReportDirectory { get; set; } = "";
     private Task pendingReports = Task.CompletedTask;
-    private sealed record ChartResult(string Id, string Kind, Action<string, ReportSettings> Write);
-    private readonly Dictionary<(string, string), ChartResult> currentResults = new();
+    public const string MenuHint = "Grafik açık. Konsolda çıkmak için ESC, ana menüye dönmek için ENTER.";
+    public Action? ExitApplication { get; set; }
+    public Action<string>? OpenViewer { get; set; }
+    private readonly Dictionary<LoadedStockData, string> primaryArchives = new(ReferenceEqualityComparer.Instance);
+    private sealed record ChartResult(string Id, string Kind, Action<string, ReportSettings> Write, string ArchivePath = "");
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(string, string), ChartResult> currentResults = new();
     private readonly Dictionary<LoadedStockData, Action<string, ReportSettings>> primaryReports = new(ReferenceEqualityComparer.Instance);
 
     private readonly AlgoTrader? source;
@@ -66,11 +70,12 @@ public sealed class LightweightChartsPlotter
 
     private readonly Dictionary<LoadedStockData, TraderLists> analyses = new(ReferenceEqualityComparer.Instance);
 
-    public void SetAnalysis(LoadedStockData data, TraderLists lists, Action<string, ReportSettings>? write = null)
+    public void SetAnalysis(LoadedStockData data, TraderLists lists, Action<string, ReportSettings>? write = null, string archivePath = "")
     {
         if (lists.BarCount > 0 && lists.DataCount == data.Bars.Count && series.Values.Any(item => ReferenceEquals(item, data)))
         {
             analyses[data] = lists;
+            primaryArchives[data] = archivePath;
             if (write != null)
                 primaryReports[data] = write;
         }
@@ -158,6 +163,7 @@ public sealed class LightweightChartsPlotter
             files = source.Settings.Reports.AvailableReports
         } : null;
         string html = Resource("Chart.html")
+            .Replace("__VIEWER_ENABLED__", OpenViewer != null ? "true" : "false")
             .Replace("__REPORT_OPTIONS__", JsonSerializer.Serialize(reportOptions))
             .Replace("__CHART_SETTINGS__", JsonSerializer.Serialize(settings))
             .Replace("__CATALOG__", JsonSerializer.Serialize(catalog));
@@ -168,6 +174,7 @@ public sealed class LightweightChartsPlotter
         server.MapGet("/bars", WriteBarsAsync);
         server.MapPost("/rerun", RerunAsync);
         server.MapPost("/reports", GenerateReportsAsync);
+        server.MapPost("/viewer", OpenViewerAsync);
         server.MapGet("/favicon.ico", () => Results.NoContent());
         foreach (string file in new[] { "chart.js", "chart.css", "vendor/lightweight-charts.js", "vendor/drawing.js" })
         {
@@ -195,10 +202,25 @@ public sealed class LightweightChartsPlotter
                 //Aykut Boorkmark 126 - OpenBrowser etkinse tarayıcıyı aç.
                 Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
-            Console.WriteLine("Grafiği kapatmak için Enter tuşuna basın.");
+            Console.WriteLine(ExitApplication == null ? "Grafiği kapatmak için Enter tuşuna basın." : MenuHint);
             onStarted?.Invoke();
-            //Aykut Boorkmark 127 - Enter beklenirken tarayıcı bar isteği gönderebilir.
-            await Console.In.ReadLineAsync(server.Lifetime.ApplicationStopping);
+            //Aykut Boorkmark 127 - Grafik açıkken konsol tuşlarını bekle.
+            if (Console.IsInputRedirected || ExitApplication == null)
+                await Console.In.ReadLineAsync(server.Lifetime.ApplicationStopping);
+            else
+            {
+                ConsoleKey key;
+                do
+                {
+                    while (!Console.KeyAvailable)
+                        await Task.Delay(75, server.Lifetime.ApplicationStopping);
+                    key = Console.ReadKey(intercept: true).Key;
+                } while (key != ConsoleKey.Enter && key != ConsoleKey.Escape);
+
+                if (key == ConsoleKey.Escape)
+                    ExitApplication();
+                Console.WriteLine("Grafik kapatılıyor. Bekleyen raporlar tamamlanacak.");
+            }
         }
         catch (OperationCanceledException) when (server.Lifetime.ApplicationStopping.IsCancellationRequested)
         {
@@ -276,7 +298,7 @@ public sealed class LightweightChartsPlotter
                     var saved = defaults && prepared == null ? RunCache.Find(ArchiveDirectory, data, profile) : null;
                     if (prepared != null)
                     {
-                        RegisterResult(key, response, "Chart", prepared.WriteReports);
+                        RegisterResult(key, response, "Chart", prepared.WriteReports, prepared.ArchivePath);
                         response.Headers["X-Run-Source"] = "memory";
                         response.Headers["X-Closed"] = prepared.Closed.ToString();
                         response.Headers["X-Net-Profit"] = prepared.NetProfit.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -288,7 +310,7 @@ public sealed class LightweightChartsPlotter
                             .SequenceEqual(original.PlotSeries.Select(p => (p.Panel, p.Name, p.IsSignal))))
                     {
                         RegisterResult(key, response, "Chart", ArchiveWriter(saved.ArchivePath,
-                            saved.Results.GetProperty("RunStart").GetDateTime()));
+                            saved.Results.GetProperty("RunStart").GetDateTime()), saved.ArchivePath);
                         response.Headers["X-Run-Source"] = "archive";
                         response.Headers["X-Closed"] = saved.Results.GetProperty("Statistics").GetProperty("All")
                             .GetProperty("TotalTrades").GetRawText();
@@ -337,19 +359,21 @@ public sealed class LightweightChartsPlotter
                         await pendingReports;
                         context.RequestAborted.ThrowIfCancellationRequested();
                         Action<string, ReportSettings> writer;
+                        string archivePath = "";
                         if (snapshot != null && OutputDirectory.Length > 0 && ArchiveDirectory.Length > 0)
                         {
                             string stem = Path.GetFileNameWithoutExtension(profile.Reports.BinaryFileName);
                             string file = $"{stem}_{kind}_{key.Item1}_{key.Item2}.stb";
                             string input = Path.Combine(ArchiveDirectory, file);
                             snapshot.SaveBinary(Path.Combine(OutputDirectory, file), input);
+                            archivePath = input;
                             writer = profile.Reports.LoadBinary
                                 ? ArchiveWriter(input, snapshot.StartTime)
                                 : trader.CreateReportWriter(data);
                         }
                         else
                             writer = trader.CreateReportWriter(data);
-                        RegisterResult(key, response, kind, writer);
+                        RegisterResult(key, response, kind, writer, archivePath);
                         if (outputOptions.Files.HasReports && ReportDirectory.Length > 0)
                             pendingReports = WriteReportsAsync(writer, directory, outputOptions.Files);
                         response.Headers["X-Closed"] = trader.TradeHistory.Count.ToString();
@@ -371,9 +395,9 @@ public sealed class LightweightChartsPlotter
         }
     }
 
-    private void RegisterResult((string, string) key, HttpResponse response, string kind, Action<string, ReportSettings> write)
+    private void RegisterResult((string, string) key, HttpResponse response, string kind, Action<string, ReportSettings> write, string archivePath)
     {
-        var result = new ChartResult(Guid.NewGuid().ToString("N"), kind, write);
+        var result = new ChartResult(Guid.NewGuid().ToString("N"), kind, write, archivePath);
         currentResults[key] = result;
         response.Headers["X-Run-Id"] = result.Id;
     }
@@ -410,6 +434,47 @@ public sealed class LightweightChartsPlotter
                 return false;
             }
         });
+    }
+
+    // Yalnızca grafiğin kaydettiği STB seçilir. TXT/CSV yazım kuyruğunu bekleme.
+    private async Task OpenViewerAsync(HttpContext context)
+    {
+        var request = context.Request;
+        var response = context.Response;
+        var key = (request.Query["symbol"].ToString(), request.Query["tf"].ToString());
+        string id = request.Query["run"].ToString();
+        var open = OpenViewer;
+        if (open == null || request.Headers.Origin != "http://" + request.Host ||
+            !request.HasJsonContentType() || request.ContentLength is null or > 32)
+            response.StatusCode = 403;
+        else
+        {
+            string path = "";
+            if (id.Length == 0 && series.TryGetValue(key, out var data))
+                path = primaryArchives.GetValueOrDefault(data, "");
+            else if (id.Length > 0 && currentResults.TryGetValue(key, out var result) && result.Id == id)
+                path = result.ArchivePath;
+
+            if (!File.Exists(path))
+            {
+                response.StatusCode = 409;
+                await response.WriteAsync("Bu koşumun STB kaydı bulunamadı.");
+            }
+            else
+            {
+                try
+                {
+                    await Task.Run(() => open(path), context.RequestAborted);
+                    response.StatusCode = 202;
+                }
+                catch (Exception ex) when (!context.RequestAborted.IsCancellationRequested)
+                {
+                    Console.Error.WriteLine(ex.Message);
+                    response.StatusCode = 500;
+                    await response.WriteAsync("Report Viewer açılamadı. Konsol kaydını kontrol edin.");
+                }
+            }
+        }
     }
 
     private async Task GenerateReportsAsync(HttpContext context)

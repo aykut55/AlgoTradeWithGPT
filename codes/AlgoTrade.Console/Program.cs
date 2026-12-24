@@ -71,7 +71,8 @@ internal static partial class Program
     //Aykut Boorkmark 023 - Program.RunMenu içinde seçimleri işle.
     private static void RunMenu(MenuManager menuManager, ChartManager chartManager)
     {
-        while (true)
+        chartManager.Interactive = true;
+        while (!chartManager.ExitRequested)
         {
             //Aykut Boorkmark 024 - Menüyü göster ve seçimi al.
             string selection = menuManager.ShowMainMenu();
@@ -116,6 +117,9 @@ internal static partial class Program
                     case "9f":
                         ShowSavedRun(selection == "9d", chartManager, selection == "9f");
                         break;
+                    case "9g":
+                        OpenReportViewer();
+                        break;
                     case "9c":
                         chartManager.Show();
                         break;
@@ -141,6 +145,86 @@ internal static partial class Program
         }
     }
 
+    // [9g] çalışan görüntüleyicinin derleme çıktılarını kilitlemesini önle.
+    internal static void OpenReportViewer(string archivePath = "")
+    {
+        var info = PrepareReportViewer(AppContext.BaseDirectory, rootDirectory);
+        try
+        {
+            if (archivePath.Length > 0)
+            {
+                string relative = Path.GetRelativePath(Path.Combine(rootDirectory, "inputs", "binaries"), archivePath);
+                File.WriteAllText(Path.ChangeExtension(info.FileName, ".selection"), relative.Replace('\\', '/'));
+            }
+            var viewer = System.Diagnostics.Process.Start(info);
+            if (viewer == null)
+                throw new InvalidOperationException("Report Viewer başlatılamadı.");
+            int pid = viewer.Id;
+            _ = CleanupAfterViewerExit(viewer, info.FileName);
+            logger.WriteLine($"SingleTrader Report Viewer started (PID {pid}).");
+        }
+        catch
+        {
+            RemoveViewerCopy(info.FileName);
+            throw;
+        }
+    }
+
+    private static readonly string[] ViewerExtensions = [".exe", ".dll", ".deps.json", ".runtimeconfig.json"];
+
+    private static System.Diagnostics.ProcessStartInfo PrepareReportViewer(string source, string home)
+    {
+        const string name = "AlgoTrade.ReportViewer";
+        var folder = Directory.CreateTempSubdirectory("AlgoTrade.ReportViewer-");
+        string target = Path.Combine(folder.FullName, name);
+        try
+        {
+            foreach (string extension in ViewerExtensions)
+                File.Copy(Path.Combine(source, name + extension), target + extension);
+        }
+        catch
+        {
+            RemoveViewerCopy(target + ".exe");
+            throw;
+        }
+
+        return new System.Diagnostics.ProcessStartInfo(target + ".exe")
+        {
+            WorkingDirectory = home,
+            UseShellExecute = true
+        };
+    }
+
+    private static async Task CleanupAfterViewerExit(System.Diagnostics.Process viewer, string executable)
+    {
+        using (viewer)
+        {
+            await viewer.WaitForExitAsync();
+            RemoveViewerCopy(executable);
+        }
+    }
+
+    private static void RemoveViewerCopy(string executable)
+    {
+        var folder = new FileInfo(executable).Directory!;
+        if (folder.Name.StartsWith("AlgoTrade.ReportViewer-", StringComparison.Ordinal) &&
+            folder.Parent!.FullName.Equals(Path.TrimEndingDirectorySeparator(Path.GetTempPath()), StringComparison.OrdinalIgnoreCase) &&
+            folder.LinkTarget == null)
+        {
+            try
+            {
+                foreach (string extension in ViewerExtensions)
+                    File.Delete(Path.Combine(folder.FullName, "AlgoTrade.ReportViewer" + extension));
+                File.Delete(Path.ChangeExtension(executable, ".selection"));
+                folder.Delete();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                System.Diagnostics.Debug.WriteLine(ex.Message);
+            }
+        }
+    }
+
     //Aykut Boorkmark 067 - Program.RunSingleTrader içinde veriyi kontrol et.
     private static void RunSingleTrader(ChartManager chartManager)
     {
@@ -157,14 +241,14 @@ internal static partial class Program
             //Aykut Boorkmark 076 - Göstergeleri, stratejileri ve SingleTrader grubunu sırayla hazırla.
             algoTrader.ConfigureSingleTraders(targetCount);
 
-            var exports = RunTraders(algoTrader, "SingleTrader", out Lazy<SavedRun>? archive);
+            var exports = RunTraders(algoTrader, "SingleTrader", out Lazy<SavedRun>? archive, out string inputPath);
             elapsed.Stop();
             logger.WriteDetail($"RunSingleTrader elapsed time: {elapsed.ElapsedMilliseconds} msec.");
 
             // İlk trader'ın son işlenen barını incele.
             var firstTrader = manager.GetSingleTrader(0);
             var lists = firstTrader.GetLists();
-            chartManager.SetAnalysis(algoTrader.GetData(), lists, archive);
+            chartManager.SetAnalysis(algoTrader.GetData(), lists, archive, inputPath);
 
             if (lists.BarCount > 0)
             {
@@ -225,12 +309,13 @@ internal static partial class Program
         Task writing = Task.CompletedTask;
         Task running = Task.CompletedTask;
         bool started = false;
+        bool chartOpen = chartManager.Enabled && chartManager.Interactive;
         void StartWriting()
         {
             if (!started && (exports.Count > 0 || periods.Count > 0))
             {
                 started = true;
-                writing = WriteTraderDataToFilesAsync(jobs.GetConsumingEnumerable());
+                writing = WriteTraderDataToFilesAsync(jobs.GetConsumingEnumerable(), () => Volatile.Read(ref chartOpen));
                 running = Task.Run(() =>
                 {
                     try
@@ -243,13 +328,13 @@ internal static partial class Program
                                 var data = algoTrader.GetData(algoTrader.SymbolName, period);
                                 worker.SetData(data);
                                 worker.ConfigureSingleTraders(settings.SingleTraderCount);
-                                var tasks = RunTraders(worker, $"SingleTrader {period}", out _, perPeriod: true);
+                                var tasks = RunTraders(worker, $"SingleTrader {period}", out _, out string periodPath, perPeriod: true);
                                 if (!fromArchive && chartManager.Enabled)
                                 {
                                     // Yeniden kullanılacak trader bu listeleri sıfırlamamalı.
                                     var result = worker.TraderManager.GetSingleTrader(0);
                                     ready.TrySetResult(new PeriodAnalysis(result.Lists, result.TradeHistory.Count, result.Metrics.NetProfit,
-                                        result.CreateReportWriter(data)));
+                                        result.CreateReportWriter(data), periodPath));
                                     worker.TraderManager.Clear();
                                 }
                                 else
@@ -284,6 +369,7 @@ internal static partial class Program
         }
         finally
         {
+            Volatile.Write(ref chartOpen, false);
             // Grafik devre dışıysa veya açılamadıysa da raporları tamamla.
             // Sonraki koşum aynı listeleri Reset ile temizlemeden önce yazım bitmeli.
             StartWriting();
@@ -291,7 +377,7 @@ internal static partial class Program
         }
     }
 
-    private static Task WriteTraderDataToFilesAsync(IEnumerable<Action> exports)
+    private static Task WriteTraderDataToFilesAsync(IEnumerable<Action> exports, Func<bool> chartOpen)
     {
         logger.WriteSection("[Background] SingleTrader statistics and auxiliary bundles started.");
         return Task.Run(() =>
@@ -313,6 +399,8 @@ internal static partial class Program
             if (errors.Count > 0)
                 throw new AggregateException("SingleTrader report export failed.", errors);
             logger.WriteSection("[Background] SingleTrader statistics and auxiliary bundles completed.");
+            if (chartOpen())
+                logger.WriteLine(AlgoTrade.LightweightCharts.LightweightChartsPlotter.MenuHint);
         });
     }
 
@@ -324,14 +412,15 @@ internal static partial class Program
         var manager = algoTrader.TraderManager;
         manager.CreateMultipleTrader();
         algoTrader.Configure();
-        foreach (var export in RunTraders(algoTrader, "MultipleTrader", out _))
+        foreach (var export in RunTraders(algoTrader, "MultipleTrader", out _, out _))
             export();
         Console.WriteLine($"MultipleTrader created. Traders: {manager.Count}. MultipleTrader consensus is not implemented yet.");
     }
 
-    private static List<Action> RunTraders(AlgoTrader engine, string runName, out Lazy<SavedRun>? archive, bool perPeriod = false)
+    private static List<Action> RunTraders(AlgoTrader engine, string runName, out Lazy<SavedRun>? archive, out string inputPath, bool perPeriod = false)
     {
         archive = null;
+        inputPath = "";
         var binaries = new List<Action>();
         var exports = new List<Action>();
         try
@@ -370,6 +459,8 @@ internal static partial class Program
                             fileName = $"{Path.GetFileNameWithoutExtension(fileName)}_Trader{binaries.Count + 1}.stb";
                         string path = Path.Combine(BinaryDirectory(options, false), fileName);
                         string copy = Path.Combine(BinaryDirectory(options, true), fileName);
+                        if (binaries.Count == 0)
+                            inputPath = copy;
                         if (options.LoadBinary)
                         {
                             saved = new Lazy<SavedRun>(() => SingleTraderBinary.LoadBinary(copy));
@@ -481,7 +572,9 @@ internal static partial class Program
                 {
                     var chart = new AlgoTrade.LightweightCharts.LightweightChartsPlotter(run.ChartSettings.Charts.LightweightCharts);
                     chart.Add(run.Data);
-                    chart.SetAnalysis(run.Data, run.Lists);
+                    chart.ExitApplication = chartManager.RequestExit;
+                    chart.OpenViewer = OpenReportViewer;
+                    chart.SetAnalysis(run.Data, run.Lists, archivePath: run.ArchivePath);
                     chart.ShowAsync(algoTrader.Settings.ChartSettings.Charts.LightweightCharts.OpenBrowser == 1)
                         .GetAwaiter().GetResult();
                 }

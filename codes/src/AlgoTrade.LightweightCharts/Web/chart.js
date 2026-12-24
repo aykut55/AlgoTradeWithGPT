@@ -2951,7 +2951,25 @@ function notifyPeriod(message){
  note.textContent=message;note.hidden=!message;
  if(message)noteTimer=setTimeout(()=>note.hidden=true,3500);
 }
+const viewerButton=$('viewerButton');
+viewerButton.onclick=async()=>{
+ const symbol=sym,period=tf,target=reportTarget();
+ viewerButton.disabled=true;
+ try{
+  if(!analysis&&periodJobs.has(periodKey(symbol,period))){
+   notifyPeriod(target+' · Koşum tamamlanınca Report Viewer açılacak…');
+   await periodJobs.get(periodKey(symbol,period)).done;
+  }
+  if(symbol!==sym||period!==tf||busy||!analysis)throw Error('Hazır koşum yok veya periyot değişti.');
+  const query=new URLSearchParams({symbol,tf:period,run:analysis.runId||''});
+  const response=await fetch('/viewer?'+query,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  if(!response.ok)throw Error(await response.text()||'Report Viewer açılamadı.');
+  notifyPeriod(target+' · Report Viewer açılıyor…');
+ }catch(error){notifyPeriod(target+' · '+error.message)}
+ finally{viewerButton.disabled=false}
+};
 function updateExecution(){
+ viewerButton.hidden=viewerButton.dataset.enabled!=='true'||(!analysis&&!periodJobs.has(periodKey(sym,tf)));
  const row=currentRow();
  $('reportsButton').hidden=!reportOptions||!(row.periodStrategy||row.indicators[tf]?.canRun);
  executionButton.hidden=!row.periodStrategy;
@@ -3010,7 +3028,7 @@ function queuePeriod(period){
  }
  const job=new AbortController(),outputs=reportQuery();
  periodJobs.set(id,job);periodStates.set(id,'queued');updateExecution();
- executionQueue=executionQueue.then(async()=>{
+ job.done=executionQueue=executionQueue.then(async()=>{
   if(job.signal.aborted)return;
   const group=periodGroup(row,period);
   const caption=group.strategyName+' · '+symbol+' · '+period;
