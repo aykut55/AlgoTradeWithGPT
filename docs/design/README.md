@@ -40,8 +40,8 @@ flowchart LR
 
 - Etkileşimli açılışta AppSettings.MenuTimeoutSeconds varsayılan 5 saniyedir. 0 süre sınırını kaldırır. T duraklatır veya devam ettirir. Yazmaya başlayınca sayaç durur. İlk süre dolduğunda veya boş Enter ile 5 seçilir. Menüye dönüşte tekrar sayım yapılmaz. Esc veya 0 çıkış yapar.
 - 1 seçili ReadMode ile veri yükler. 2 ve 5 mevcut SingleTrader sayısını AppSettings.SingleTraderCount değerine tamamlar. Her trader için [işlem parametreleri](Trader.md#işlem-parametreleri) etkin sembolün profilinden kopyalanır. 3 ve 6 bir MultipleTrader ekler. 2 ve 3 mevcut veriyi kullanır. 5 ve 6 önce veriyi okur, koşumdan sonra etkinse grafiği açar. 2, 3, 5 ve 6 seçeneklerinde oluşturma sonrasında Configure() tamamlanır. Program.RunTraders() sırasıyla Reset(), Init(), Run() ve Terminate() çağırır. Run() aktif serinin her barını tüm kayıtlı nesnelere iletir. SingleTrader, AppSettings.StrategyFile ile seçilen CSX stratejisini çalıştırır. Yeniden oluşturulan nesneler TraderManager'da kapanışa kadar tutulur.
-- 9c grafik açıksa bellekteki veriyi kullanır. 4, 7, 8, 9 ve 9b henüz uygulanmadığına ilişkin bilgi verir.
-- Menüde veri yeniden okumaya veya kapanışa kadar saklanır. Tek seferlik çalışmada RunOnce sonunda temizlenir. AppSettings.RunMode için Interactive (varsayılan) menüyü gösterir. Automatic menüyü atlar, veriyi bir kez okur ve grafik etkinse örnek temizleme işlemlerinden önce grafiği gösterir. Strateji çalıştırmaz. Çalışma ve grafik ayarları yalnızca AppConfig.json üzerinden seçilir. Yönlendirilmiş girişte seçimler satır satır okunur, sayaç yoktur.
+- 9c grafik açıksa bellekteki veriyi kullanır. 4, 4a ve 4b bellekteki etkin seriyle [SingleTrader optimizasyonunu](Optimization.md) çalıştırır. 7, 7a ve 7b önce veriyi okur. Her grupta sırasıyla Auto, New ve Continue uygulanır. 8, 9 ve 9b henüz uygulanmadığına ilişkin bilgi verir.
+- Menüde veri yeniden okumaya veya kapanışa kadar saklanır. Tek seferlik çalışmada RunOnce sonunda temizlenir. AppSettings.RunMode için Interactive (varsayılan) menüyü gösterir. Automatic menüyü atlar ve veriyi bir kez okur. OptimizationConfig ile çözülen RunOnAutomatic açıksa optimizasyonu çalıştırır. Kapalıysa strateji çalıştırmadan etkin grafiği gösterir. Çalışma ve grafik ayarları yalnızca AppConfig.json üzerinden seçilir. Yönlendirilmiş girişte seçimler satır satır okunur, sayaç yoktur.
 
 ## Verileri grafikte gösterme
 
@@ -180,6 +180,8 @@ Uygulama açılırken `AppSettings.ReadData.ReadMode` okunur. JSON değiştirild
 | SingleSymbolMultiPeriod | ReadMultipleData.SingleSymbolMultiPeriod | 1 | En az 2 |
 | MultiSymbolSinglePeriod | ReadMultipleData.MultiSymbolSinglePeriod | En az 2 | 1 |
 | MultiSymbolMultiPeriod | ReadMultipleData.MultiSymbolMultiPeriod | En az 2 | En az 2 |
+
+Yüzde filtreleri her sembol ve periyotta geçerli barlar kimlik sırasına alındıktan sonra uygulanır. CSV başlığındaki tahmini sayı kullanılmaz. `FirstPercent` için [0, P1), `LastPercent` için [100 − P1, 100), `PercentRange` için [P1, P2) seçilir. İndeks hesaplanırken bar sayısı yüzdeyle çarpılır, 100 ile bölünür ve aşağı yuvarlanır. Ortak sınır iki dilimde aynı hesaplandığı için bitişik dilimler çakışmaz. Tekli ve çoklu ayarlar P1 ve P2 değerlerini her dosya için okuyucuya iletir. N1 ve N2 mutlak bar sayısı veya indeks anlamını korur. Yüzde filtresi CSV okumasını kısaltmaz, işlem motoruna ve grafiğe aktarılan seriyi sınırlar.
 
 `ReadMode` eksikse `SingleSymbolMultiPeriod` kullanılır. `SingleSymbolSinglePeriod` modunda `GetSingleDataSettings()` sembol ve periyot için `CsvFilesDir` altında tek bir CSV bulur. `SingleData` modunda doğrudan `StockDataFile` kullanılır. Tüm modlarda `DefaultFilter` temel alınır. Seçilen modda belirtilen filtre alanları önceliklidir. Diğer üç modda `ReadMultipleData()` verilen listelerdeki tüm kombinasyonları okur. Tekrarlar çıkarıldıktan sonra sembol veya periyot sayısı moda uymuyorsa CSV okunmadan hata bildirilir.
 

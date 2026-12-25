@@ -261,7 +261,8 @@ StrategyBase.IsInitialized oluşturma, Reset, Init başlangıcı, Terminate ve b
 
 ### Strateji parametreleri ve grafik serileri
 
-- `IsValidParameterCombination()` strateji oluşturulduktan sonra, gösterge hesabından önce çağrılabilir. SingleTrader.Init geçersiz kombinasyonu reddeder. İleride optimizasyon döngüsü aynı metotla bu kombinasyonları atlayabilir.
+- Optimizasyon kendi SingleTrader nesnesini OptEnabled açık oluşturur. Bu özellik Reset ve Init sırasında değişmez. Normal SingleTrader için kapalıdır. Optimizasyonun rapor seçimi [OptimizationStatistics](Optimization.md) tarafından yönetilir.
+- `IsValidParameterCombination()` strateji oluşturulduktan sonra, gösterge hesabından önce çağrılabilir. SingleTrader.Init geçersiz kombinasyonu reddeder. [SingleTraderOptimizer](Optimization.md) aynı metotla bu kombinasyonları bar döngüsüne girmeden Skipped olarak kaydeder.
 - SimpleStrategy için `MaType` EMA, SMA veya WMA seçer. Mevcut `FastEmaPeriod` ve `SlowEmaPeriod` alanları her üç türün periyotlarıdır. Hızlı periyot pozitif ve yavaş periyottan küçük olmalı, `FirstSignalBarIndex` negatif olmamalıdır.
 - Strateji ek paneller için `GetPlotSeries()` ile `StrategyPlot(Panel, Name, Values, IsSignal)` kayıtları döndürebilir. Aynı panel adını taşıyan seriler tek eksende görünür. Panel ve seri adı çifti benzersiz olmalıdır. Init bittiğinde her dizi bar sayısı kadar yer içermelidir. Run dizileri yerinde doldurabilir. Eksik değerler için double.NaN kullanılır. IsSignal basamaklı çizgiyi seçer, işlem komutu üretmez. Bu ek seriler grafik içindir.
 - `GetFastMA()` ve `GetSlowMA()` hesaplanan dizileri verir. SingleTrader, strateji Init sonrasında `GetPlotIndicators()` ile adları ve dizileri bir kez alır. TraderLists aynı dizileri Terminate sonrasında da tutar, Reset ve Init eski bağlantıları temizler.

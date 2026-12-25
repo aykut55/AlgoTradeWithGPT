@@ -1,0 +1,108 @@
+# SingleTrader optimizasyonu
+
+## Başlatma
+
+| Başlangıç | Bellekteki etkin seri | Önce ReadData ile oku |
+|---|---|---|
+| Auto | [4] | [7] |
+| New | [4a] | [7a] |
+| Continue | [4b] | [7b] |
+
+Menü seçimi yalnızca o koşum için StartMode alanını belirler. JSON dosyası ve sonraki koşumların ayarları değişmez. New, OptimizationFrom değerinden başlar. Continue için uyumlu kayıt gerekir. Çoklu periyotta yalnızca etkin seri taranır. Filtreyi değiştirdiğinde uygulamayı yeniden başlatıp [7a] ile yeni veri üzerinden başlayabilirsin.
+
+- Etkileşimsiz kullanımda ayrı bir derleme kopyasında AppSettings.RunMode alanını Automatic, ChartConfig.Enabled alanını 0, OptimizationConfig.Args.RunOnAutomatic alanını true yap. Uygulama argümansız başlar. RunOnAutomatic kapalıysa önceki otomatik veri okuma akışı korunur.
+- Ctrl+C mevcut adayın yürütülmesini kesebilir. Kaydedilmemiş aday Continue ile baştan çalışır. Açık oturumda askıya alma yoktur.
+
+## Profil ve sıra
+
+[AppConfig.json](../../codes/inputs/configs/appConfig/AppConfig.json) içinde StrategyConfig ve OptimizationConfig aynı strateji kimliğini kullanır. Versiyonlar bağımsızdır. [OptimizationConfig.json](../../codes/inputs/configs/appConfig/OptimizationConfig.json) önce Default, ardından seçilen profilin Overrides, seçilen versiyonun Overrides ve son olarak AppConfig içindeki Args alanlarını uygular. Diziler değiştirilir. StrategyParameters ve TradeParams anahtar bazında birleşir. Bir aralık bütünüyle değiştirilir. Boş nesne grubu temizler.
+
+SimpleStrategy v1 için OnlyBuySell işlem profili kullanılır. İlk optimizasyon profilinde FastEmaPeriod ve SlowEmaPeriod 5–200 aralığında beşer adımla taranır. 1600 adayın 820 tanesi hızlı periyot yavaş periyottan küçük olmadığı için elenir. Tam taramada 780 aday çalışır. 130. aday normal 20/50 ayarıdır. Optimizasyon v2 ayrıca Signals.BuyModeIndex ve Signals.SellModeIndex değerlerini tarar.
+
+StrategyParameters anahtarları bağlı stratejinin GetParameters bildiriminden gelir. TradeParams alanları Signals.BuyModeIndex gibi yazılabilir sayısal, mantıksal veya enum özellik yollarıdır. Min, Max ve pozitif Step ya da boş olmayan Values listesi kullanılır. Önce strateji, sonra işlem parametreleri JSON sırasıyla ele alınır. Son eksen en hızlı değişir. Numaralar 1 tabanlıdır. OptimizationFrom ve OptimizationTo iki uç dahil çalışır. To için -1 son adayı ifade eder.
+
+## Yaşam döngüsü ve bellek
+
+AlgoTrader.RunOptimization etkin veriyi, profili ve derlenmiş CSX fabrikasını hazırlar. [SingleTraderOptimizer](../../codes/src/AlgoTrade.Core/Trading/Optimization/SingleTraderOptimizer.cs) normal TraderManager listesinden bağımsız tek bir SingleTrader kullanır. OptimizationPlan doğrudan aday numarasından değerleri üretir. Her aday ayrı strateji ve kopyalanmış işlem parametreleri alır. Reset ve geçerlilik denetimi sonrasında Init, bar döngüsü ve Terminate çalışır. Statistics, Performances ve Metrics normal motorla hesaplanır. Ortak barlar kopyalanmaz. Optimizasyonun ayrı gösterge yöneticisi sekiz önbellek girdisine ulaştığında sonraki aday öncesinde önbelleği temizler.
+
+WriteRunLogs, SaveReports ve ShowChart kapalı başlar. SaveReports açılırsa mevcut rapor profilindeki dosyalar başarılı adayların Reports alt klasörlerine yazılır. ShowChart için ChartConfig.Enabled da açık olmalıdır. Her başarılı adayın grafiği kapanınca sıradakine geçilir. ShowProgressEveryN varsayılan olarak 1 olduğu için her adayın sonucu konsola yazılır. ShowProgress açıkken ilk ve son kayıt da gösterilir. Hatalar her durumda bildirilir.
+
+### Konsol tablosu
+
+ConsoleFields, sonuç dosyalarından bağımsız olarak konsoldaki metrikleri ve sıralarını belirler. Başta aday numarası ve [cur/tot], sonda parametreler ve aynı aday numarası yer alır. Koşum başlamadan önce sembol, periyot, bar sayısı, tarih aralığı, sütun açıklamaları ve taranacak değerler gösterilir. Geçersiz veya hatalı satırlarda neden sağda gösterilir. Bu satırlarda önceki adayın metrikleri kullanılmaz.
+
+ResultFields alanlarına ek olarak konsolda NetScore, GrossReturnPercent, PointsReturnPercent, Trades, GrossMaxDrawdownPercent, CommissionCount ve Milliseconds seçilebilir. ConsoleFields yoksa veya boşsa ResultFields ve süre kullanılır. Net Score, bu projedeki Statistics raporuyla aynı şekilde net getiri yüzdesini net maksimum düşüş yüzdesine böler. Payda sıfırsa sonuç sıfırdır. refProjede payda brüt düşüştür. Trades pozisyon değişimlerini, ClosedTrades yalnızca kapanmış işlemleri sayar. Win% ve PFNet kapanmış işlemlerin net sonuçlarını kullanır. ConsoleFields değişikliği Continue kullanımını engellemez.
+
+Konsol pencere genişliği değişirse tablo başlığı yeniden yazılır. Sığmayan tabloda önce başlıklar ve boşluklar kısaltılır. Sayısal hassasiyet ve sütun sırası korunur. Daha dar pencerelerde başlık ve sonuçlar sütun sınırlarından bölünür. Elenme nedeni sığmazsa Skipped etiketi boş metrik alanında gösterilir. Tam neden sonuç dosyasında saklanır. Dosyaya yönlendirilmiş konsol çıktısında geniş biçim kullanılır.
+
+### İlerleme ve süreler
+
+Mevcut tablonun sağındaki ikinci # sütunundan sonra altı isteğe bağlı sütun yer alır. Bunlar yalnızca ekranda gösterilir. Ayarlar OptimizationConfig.json içindeki Default bölümünde başlar ve profil üzerinden değiştirilebilir.
+
+| Ayar | Sütun | Hesaplama |
+|---|---|---|
+| ShowProgressBar | Progress % | Kaydı tamamlanan adayların seçili aralığa oranı. Skipped ve Error dahildir. |
+| ShowElapsedTime | Elapsed | Önceki oturumların kaydedilmiş süresi ve bu oturumda geçen süre. Uygulamanın kapalı kaldığı zaman eklenmez. |
+| ShowRemainingTime | Remaining | Geçerli olması beklenen kalan aday sayısı ile ortalama koşum süresi çarpılır. Kayıt ve sıralama gibi ek sürelerin aday başına ortalaması da hesaba katılır. |
+| ShowEstimatedEndTime | ETA | Tahmini bitişin yerel gün, ay ve saati |
+| ShowAverageExecutionTime | Avg(ms) | Yalnızca Completed adaylarının ortalama ExecTime değeri |
+| ShowMemoryUsage | RAM(MB) | Uygulama sürecinin o andaki fiziksel bellek kullanımı, 1.048.576 bayt biriminde |
+
+Süreler saat, dakika ve saniye biçimindedir. İlk başarılı sonuçtan önce tahmin için yeterli veri yoksa çizgi gösterilir. Kalan süre tahmini için en fazla 2048 adayın parametreleri önceden doğrulanır. Daha büyük aralıklarda eşit aralıklı örnekler alınır. Bu kontrol barları çalıştırmaz ve sonuç oluşturmaz. Gerçek koşumda her aday yeniden doğrulanır. Süre bilgisi olmayan eski durum dosyalarında önceki süre için Results.jsonl içindeki koşum süreleri toplanır. Continue önceki başarılı adayları ortalamaya dahil eder.
+
+## Yeni koşum ve kaldığı yerden devam
+
+Automatic modunda AppConfig.json içindeki OptimizationConfig.Args.StartMode kullanılır. Varsayılan Auto değeridir. Interactive modunda uygulamayı açmak tek başına taramayı başlatmaz.
+
+- Auto, yarım kalmış uyumlu taramada son kayıt numarasının bir sonrasından devam eder. Mevcut dosyalara yalnızca bu doğrulamadan sonra ekleme yapılır. Konsolda seçilen yol ve nedeni görünür.
+- Durum dosyası silinmişse, sonuç klasörü yoksa ya da boşsa veya tüm ana sonuç dosyaları silinmişse Auto yeni koşum açar. Archive içinden eski durum aranmaz. İlk aday OptimizationFrom değeridir (varsayılan 1).
+- Tamamlanmış tarama ya da sonuna ulaşılmış seçili aralık yeniden başlatılır. OptimizationTo artırılırsa tamamlanmamış tarama yeni sınıra kadar sürer. Yarım kalan taramada başlangıç, veri veya parametreler değişmişse ya da sonuçların yalnızca bir kısmı kayıpsa Auto durur. Bilerek sıfırdan başlatmak için New seçilebilir.
+- Açıkça Continue seçildiğinde durum veya sonuçlar eksikse yeni dosya açılmaz. Hata bildirilir.
+
+New her seferinde yeni bir RunId üretir. Editörde outputs/optimization/Current/Optimization.txt veya Optimization.csv açılır. Current yoksa ya da boşsa arşiv oluşturulmaz. Doluysa önceki koşum Run.json kimliğiyle Archive/<RunId> altına taşınır ve Current yeniden oluşturulur. Taşıma başarısız olursa eski dosyalara ekleme yapılmaz. Continue arşivleme yapmadan Current üzerinde çalışır. Önceki sürümden kalan tarihli klasörler yerinde korunur ve durum dosyasının işaret ettiği eski koşuma özgün yolundan devam edilebilir. Config altına yapılandırma ve strateji kaynağı kopyalanır. Önceki klasörler korunur. inputs/optimization/OptimizationState.json yalnızca son başlatılan koşumu işaret eder. Aynı kökte eşzamanlı yazmayı kilit dosyası engeller.
+
+Continue durum dosyasındaki son kaydedilmiş numaradan bir sonraki adaya gider. From bu modda kullanılmaz. To artırılabilir. Farklı bir numaradan bağımsız tarama için New ve From kullanılır. Durum, klasör kimliği, seri içeriği, strateji kaynağı, çözülmüş işlem ve strateji ayarları, aralıklar, sonuç alanları ve çıktı biçimleri denetlenir. Ana dosyaların kayıtlı bölümünün uzunluğu ve SHA-256 özeti uyuşmalıdır. Kesintiyle son durum kaydından sonra kalmış fazla baytlar .partial dosyasında korunur. Her kayıt diske aktarıldıktan sonra durum dosyası aynı dizinde geçici dosya üzerinden değiştirilir.
+
+## İstatistik profilleri
+
+OptimizationConfig.json içindeki StatisticsProfile seçimi, aynı klasördeki OptimizationStatisticsConfig.json dosyasının Profiles bölümüne başvurur. Her profil sıralı bir alan listesi içerir. Bir listeyi yeni adla kopyalayıp düzenleyebilirsin. Profil seçiminde Default, optimizasyon, sürüm ve AppConfig.json Args önceliği korunur. IncludeStatistics açıkken profil ana ve sıralanmış CSV/TXT dosyalarına uygulanır. Profil tanımları koşumun Config klasörüne kopyalanır.
+
+| Profil | Alan | İçerik |
+| --- | ---: | --- |
+| Minimal | 11 | Konsoldaki temel işlem ve getiri metrikleri |
+| Standard | 107 | refProje sırasındaki istatistikler |
+| Full | 521 | Standard ile birlikte 414 ek SingleTrader alanı |
+| Custom | 14 | Etkin seçim. Minimal listesine NetProfit, MaxDrawdown ve ClosedTrades eklenmiştir. |
+
+Custom bağımsız bir listedir. Minimal değişirse Custom kendiliğinden değişmez. CombNo, taranan parametreler, ExecTime(ms), Status ve Message otomatik eklenir. İki EMA parametresiyle Custom çıktısı 20 sütun içerir. ClosedNet.ProfitFactor kapanmış işlemlerin net değerini, ProfitFactor ise raporun brüt değerini verir. Alan değişikliği dosya başlığını değiştirirse yeni koşum için 7a kullanılır. Önceki 533 sütunlu bir taramayı sürdürmek için Full seçilir. Uyumsuz başlıklara satır eklenmez.
+
+OptimizationStatistics profili bir kez çözer. Minimal ve Custom hazır değerleri konsolla aynı okuyuculardan alır ve geniş raporu oluşturmaz. Standard için gerekli hesaplama grupları etkinleşir. Ek rapor alanları ayrıntılı hesaplamaları gerektirebilir. Normal SingleTrader raporları ve optimizasyon ortak bakiye hesabını kullanır. Bakiye uçları, maksimum düşüş ve kâr faktörü için aynı seriler bir geçişte okunur.
+
+## Sonuçlar
+
+- Completed, Skipped ve Error satırları aday sırasında tutulur. Skipped doğrulama nedenini, Error hata mesajını içerir. Hata ayrıntısı OptimizationErrors.log dosyasına gider. ContinueOnError kapalıysa hata kaydından sonra koşum durur. Continue kaydedilmiş hata satırını da geçer. Kayıt hataları koşumu durdurur.
+- Results.jsonl devam ve sıralama için dahili kayıt dizinidir. SaveTxt ve SaveCsv ana dosyaları ve Sorted altındaki karşılıklarını yönetir. CSV ayıracı noktalı virgüldür. Ondalık ayıracı noktadır.
+- OptimizationConfig.json içinde IncludeStatistics varsayılan olarak true. Ana ve sıralanmış CSV/TXT dosyalarında SingleTrader istatistikleri açılır. SaveReports kapalıyken aday başına ayrı rapor yazılmaz. Konsol, ikili dosyanın metrik seçimi ve sıralama kuralları bağımsızdır.
+- Full profilindeki iki parametreli SimpleStrategy örneğinde ilk 111 sütun CombNo, iki EMA parametresi, refProje sırasındaki 107 alan ve ExecTime(ms) şeklindedir. Ardından SingleTrader raporundaki 414 ek alan, ResultFields içinden altı ek değer, Status ve Message gelir. Toplam 533 sütun vardır. Parametre sayısı veya ResultFields değişince toplam değişir. Skipped ve Error satırlarında istatistik hücreleri boş kalır.
+- OptimizationStatisticsColumns ilk aday atlandığında da aynı başlığı üretir. SingleTrader raporuna alan eklendiğinde bu liste de güncellenmelidir. GetiriMaxDDPuanYuzde, GetiriMaxDDYuzde(Brut) ve GetiriMaxDDYuzde(Net) sırasıyla GetiriMaxDDPuan, GetiriMaxDD ve GetiriMaxDDNet değerlerini taşır. ProfitFactor rapordaki brüt değerdir. ResultFields içindeki ProfitFactor Full profilinde ClosedNet.ProfitFactor adıyla yazılır. ClosedTrades bir kez yazılır.
+- Geniş TXT tarihli OPTIMIZATION RESULTS başlığıyla açılır. Sıralanmış TXT ayrıca sıralama alanını, bar sayısını, tarih aralığını ve süreyi içerir. Sütunlar sağa hizalanır ve aralarına boşluklu dikey çizgi konur. Başlığın üstünde 1360 eşittir, altında 1360 tire vardır. Ana CSV ilk satırda sütun adlarını taşır. Sıralanmış CSV ilk satırında # BarSayisi açıklaması bulunur. Geniş dosyalar UTF-8 BOM ve CRLF kullanır.
+- IncludeStatistics false ile yeni koşum kısa biçimde başlar. Auto ve Continue eski kısa koşuma devam ederken ayar true olsa bile kısa biçimi korur. Yeni sütunlar için 7a seçilir. Geniş dosyaya kısa biçimde devam edilmez. Devamda başlık tekrarlanmaz.
+- ResultFields için NetProfit, NetReturnPercent, MaxDrawdown, MaxDrawdownPercent, ProfitFactor, WinRate, ClosedTrades, Commission, SharpeRatio, SortinoRatio, RecoveryFactor, FinalCapital ve Sqn kullanılabilir. Net kâr ve düşüş portföyden, ProfitFactor ve WinRate kapanan işlemlerin net özetinden gelir.
+- SaveBinary seçeneği Optimization.stb üretir. OPT1 imzasından sonra önce başlık, sonra her aday için bir kayıt gelir. Her bölüm dört baytlık little-endian uzunluk ve UTF-8 JSON verisinden oluşur. Başarılı adayın tüm Statistics ve Metrics alanları ile günlük, haftalık, aylık ve yıllık performans özetleri bulunur. Bar ve işlem listeleri eklenmez. Bu dosya normal SingleTrader STB görüntüleyicisinde açılmaz.
+- Sorting kuralları ResultFields alanlarından birini, Ascending veya Descending yönünü, Enabled ve TopN değerlerini alır. -1 tüm başarılı sonuçları yazar. Tanımsız metrikler en sona gider. Eşitlikte aday numarası kullanılır. SortEveryN veya SortIntervalSeconds eşiğinden ilkine ulaşılan aday sonunda ve koşum kapanırken dosyalar yenilenir. 0 ilgili eşiği kapatır. Geniş biçimde sıralama için başarılı adayların kısa kayıtları ve satırların bayt konumları tutulur. Tam satırlar ana CSV ve TXT dosyalarından doğrudan kopyalanır. Tüm sonuçları sık sıralamak uzun taramalarda dosya yazımını artırır.
+
+### Performans ölçümü
+
+OptimizationConfig.json içindeki SavePerformanceLog açıkken Current/OptimizationPerformance.csv dosyasına her aday için bir satır eklenir. Süreler milisaniye cinsindendir. Konsoldaki ExecTime değişmez.
+
+- TraderTime, Init ile Terminate arasındaki koşumu ve Terminate içindeki analizi kapsar.
+- StatsTime, ResultFields değerlerini ve etkinse seçilen profilin istatistiklerini hazırlama süresidir.
+- WriteTime, sonuç satırlarını biçimlendirme, dosyalara yazma, diske aktarma ve durum dosyasını güncelleme süresidir.
+- SortTime, sıralama ve sıralanmış dosyaların yenilenme süresidir. Sıralama yapılmadığında sıfırdır. Son adayın süresine kapanış sıralaması da girer. Erken kapanışta ayrı FinalSort satırı son kaydedilen aday numarasını taşır.
+- OtherTime, ExecTime içindeki diğer işlemleri kapsar. Parametre hazırlığı, doğrulama ve etkinse aday raporları buraya girer. TotalTime, yuvarlanmamış ExecTime, WriteTime ve SortTime toplamıdır. Konsol, grafik, tanı kaydının kendisi ve başlangıç hazırlıkları dahil değildir.
+
+Tanı dosyası devam kararında kullanılmaz. Auto ve Continue mevcut dosyaya ekler. Ölçüm sonradan açılırsa önceki adaylar için süre üretilmez. Ani kapanışta sonuç kaydedilmiş olsa bile son ölçüm eksik kalabilir. New ile önceki tanı dosyası diğer sonuçlarla birlikte arşivlenir.
+
+## Sonraki çalışmalar
+
+Paralel çalışanlar, script üzerinden koşum başlatma ve optimizasyon arşivi için görüntüleyici bu sürümde uygulanmadı. Paralel çalışma öncesinde çalışan başına bellek ve gösterge önbelleği ölçülmeli.

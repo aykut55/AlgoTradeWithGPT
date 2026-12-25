@@ -1,3 +1,34 @@
+# Oturum notu — 25 Aralık 2026
+
+## Kalıcı kullanıcı tercihi ve açık iş — optimizasyon belgeleri
+
+25 Aralık 2026 — SingleTraderOptimizer ilk sürümü ve Auto modu uygulandı. Aşağıdaki ilk planlama notları bu çalışmanın öncesine aittir.
+
+Kullanıcı çok sayıdaki optimizasyon seçeneğinin ve birbirini nasıl etkilediklerinin ileride ayrıntılı, örnekli ve güncel biçimde belgelenmesini istiyor. [Optimizasyon belgesi](design/Optimization.md) başlangıç noktasıdır. Kapsamlı senaryo rehberi henüz hazırlanmadı.
+
+- Auto, New ve Continue için karar tablosu hazırla. Yarım kalan ve tamamlanan taramaları, uygulamanın çarpıdan kapatılmasını, durum dosyasının silinmesini, sonuçların tamamen veya kısmen eksik olmasını, bozuk kayıtları ve ayar değişikliklerini ayrı ayrı göster.
+- Her örnekte başlangıç ayarlarını, mevcut dosyaları, hangi adaydan başlanacağını, mevcut dosyalara ekleme, arşivleme, yeni dosya oluşturma veya durma kararını ve konsol mesajını belirt. Örneğin 1–1000 taramasında 200. aday kaydedilmeden ve kaydedildikten sonra kapanmayı karşılaştır.
+- Profil ve sürüm seçimini, Default / Overrides / Args önceliğini, From / To sınırlarını, menü ve agent kullanımını, hata ve atlama davranışını, konsol ve dosya alanlarını, çıktı biçimlerini ve sıralama seçeneklerini örnek JSON ile açıkla. Doğrulanmış davranışları, henüz denenmemiş senaryoları ve gelecek önerilerini ayır.
+
+## Önceki çalışma noktası ve ilk plan
+
+Yeniden başlatma sonrası kullanıcı ilk 10–15 dakikayı planlama ve tasarıma ayırmak istiyor. Önce SingleTrader yaşam döngüsünü, sınıf ve script sorumluluklarını, yapılandırmayı, grafik, loglama ve rapor akışlarını birlikte değerlendir. Optimizasyonda hangi verilerin her aday için, hangilerinin yalnızca seçilen koşum için üretileceğini ve kaynak kullanımını ele al. İlk çıktı gerekçeli bir mimari öneri ve aşamalı uygulama planı olsun. İlk aşamada kod yazma.
+
+Kullanıcı oturumu yeniden başlatıyor. Sıradaki iş **SingleTrader optimizasyon sınıfları ve scriptleri**. Bu oturumda optimizasyon geliştirmesi başlatılmadı. Önceki tarihli notlar geçmiş durumu anlatır. Güncel bilgiler bu bölümdedir.
+
+- Önce Git durumunu ve ayarları kontrol et. [İşlem motoru kararlarını](design/Trader.md) ve [mimari haritayı](design/README.md) oku. Mevcut SingleTrader, StrategyBase.Parameters.cs, GetParameters, IsValidParameterCombination, StrategyConfig.json ve simpleStrategies/SimpleSuperTrendStrategy.csx akışını incele.
+- Kullanıcı refProje kodunun da incelenmesini istedi. Önce [kaynak haritası](design/refProje/README.md) ve [Senaryolar, Optimizasyon](design/refProje/Senaryolar.md) bölümüne, ardından D:\Aykut\Projects\AlgoTrade\src\AlgoTrade.Core içindeki SingleTraderOptimizer, ParameterRange ve ilgili strateji ve koşum kodlarına bak. Gerekli scriptleri de incele. Doğrulanan belge farklarını güncelle. Referansı karşılaştırma amacıyla kullan. Tasarımı bu projenin ihtiyaçlarına göre bağımsız kur. Referans kod incelemesi yeni oturumda yapılacak.
+- İlk adım önerisi olarak tek strateji ve veri kümesinde küçük bir parametre taraması tasarla. Geçersiz kombinasyonları çalıştırmadan eleme, koşumlar arasında durum izolasyonu, sonuçların izlenebilirliği ve tek kombinasyonun normal SingleTrader ile eşdeğerliği değerlendirilsin. Bunlar henüz tasarım kararı veya uygulanmış özellik değil. Küçük adımlarla ilerle ve erken örnek göster.
+
+## Güncel durum
+
+- AppConfig.json içinde RunMode Interactive, SingleTraderCount 1, ReadMode SingleSymbolMultiPeriod, VIP-X030-T, varsayılan 01, UseDefaultPeriod true. Periyotlar 01, 05, 10, 15, 20, 30, 60, 120, 240, G, H, A. StrategyConfig.json üzerinden SimpleSuperTrendStrategy v1 seçili, Args boş. ChartConfig.Enabled 1, LightweightCharts. Kullanıcı ayarlarını koru.
+- Kullanıcı gösterge yönetimi ve gezinme çalışmasını e53fd40, Aralık Analizi ve iki nokta ölçümünü c8ca65e, periyot değişimindeki Invalid time value düzeltmesini aa3f519 ile commit etti. Son düzeltmede yeni veri doğrulandıktan sonra eski aralık ve görünüm indeksleri temizleniyor. Boş veri mevcut grafiği koruyor.
+- Örnek verili ayrı Chrome kopyasında grafik kontrolleri denendi. 1 dakika → 1 saat geçişinde hata yeniden üretildi. Düzeltmeden sonra büyütülmüş ve normal görünümde periyot geçişleri, geri dönüş ve boş veri kontrolü geçti. Son ayrı çıktı derlemesi 0 hata ve 0 uyarı ile tamamlandı. Son düzeltme gerçek kullanıcı verisiyle ana uygulamada asistan tarafından denenmedi. Kullanıcı açıkça istemedikçe uygulamayı başlatma.
+- Not güncellemesinden önce çalışma ağacı temizdi. Bu oturum notu commit edilmedi. Commit kullanıcıya ait.
+
+---
+
 # Oturum notu — 24 Aralık 2026 akşamı
 
 ## 24 Aralık 2026 — son çalışma, SingleTrader ReportViewer

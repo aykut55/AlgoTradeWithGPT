@@ -59,12 +59,22 @@ Bir sonraki barda yeni bir sinyal çıkmasa da çocuk açık pozisyon taşımaya
 
 ## Optimizasyon
 
-`SingleTraderOptimizer.Run` (283) aralıkları `ParameterRange.GetValues` (39) üzerinden değerlendirir. `GenerateParameterCombinations` (860) ve özyinelemeli yardımcı (871) kombinasyonları üretir. Üç hızlı dönem ve dört yavaş dönem, eleme öncesinde 12 aday oluşturur.
+Referans projede `03_RunSingleTraderOptWithProgressAsync.csx`, `Config_03_SingleTraderOpt.csx` dosyasını yükler. Strateji fabrikası sabit parametreleri kopyalar ve aynı adlı alanlara aday değerlerini yazar.
+
+`AlgoTrader` (2970), `Run` çağrısından önce `GenerateParameterCombinations` (860) ile tüm adayları hazırlar. Özyinelemeli yardımcı (871) her aralık için `ParameterRange.GetValues` (39) çağırır ve her kombinasyonu ayrı sözlük olarak `AllCombinations` listesine ekler. `SingleTraderOptimizer.Run` (283) hazır listeyi zorunlu tutar. Üç hızlı dönem ve dört yavaş dönem, eleme öncesinde 12 aday oluşturur.
 
 - Her adayda strateji fabrikası çağrılır (361). `IsValidParameterCombination` başarısızsa strateji bırakılıp aday atlanır.
 - Geçerli aday için ayrı bir SingleTrader oluşturulur (390). Strateji atanır, barlar yürütülür, süre alınır ve Finalize (408) çağrılır. `statistics.GetOptimizationSummary` (419) özeti verir.
 - İlerleme, dosya çıktısı ve sonuç nesnelerini incelemek için 429–452 arasına bak. Strateji ve trader bırakılır. Bekleyen yazımlar döngü sonunda boşaltılır.
 - `GetBestResult` (468) elde tutulan Results içinde NetProfit azalan sırayla ilk sonucu verir. Boş koleksiyonda null döner. Dosyaların sıralama seçenekleri ayrı uygulanır. `FileFlushIntervalMs` ve `FlushPendingToFiles` yazma zamanını, `WriteSortedFiles` (739) sıralanmış dışa aktarımı yönetir.
+
+Referans projede 03 koşum scripti sıralama seçeneklerini SetSingleTraderOptSortOutputConfig ile aktarır. Optimizasyon sınıfının içinde bekleyen dosya yazımları ve üç ayrı sıralama seçeneği bulunur. AlgoTradeWithGPT uygulamasındaki New ve Continue akışı için [optimizasyon belgesine](../Optimization.md) bak.
+
+25 Aralık 2026 tarihli örnekte konsol 874 adaylık taramanın seçilmiş sütunlarını gösterir. Ana CSV 111 sütun içerir. Bunlar CombNo, iki parametre, 107 istatistik alanı ve ExecTime(ms) sütunudur. TXT başlığının üstünde 1360 eşittir ve altında 1360 tire bulunur. AlgoTradeWithGPT geniş çıktısında bu dizilimi kendi parametre adlarıyla kullanır ve ek alanları sağa ekler. Üç sıralanmış TXT/CSV çiftinin başlıklarında sırasıyla GetiriFiyatNet, GetiriFiyat ve ScoreFiyatNet yazar. Konsolun sütun açıklamasında geçen Net Return % ifadesi bu örnekteki ilk dosyanın gerçek sıralama alanından farklıdır. Alanları koşum ayarları belirler.
+
+refProje SingleTraderOptimizer.cs içinde ana TXT tarih ve ayraçlarla başlar (636). Ana CSV sütun adlarıyla başlar. Sıralı CSV ilk satırında # BarSayisi açıklaması yer alır (796). Sıralı TXT başlığı sıralama alanını, tarihi ve veri aralığını içerir (829–833). Gün sayısı ilk ve son bar arasındaki takvim süresidir. Yıl karşılığı 365,25 gün üzerinden hesaplanır.
+
+refProje Trading/Core/Statistics.cs içinde ScoreFiyatNet, net getiri yüzdesinin brüt maksimum düşüş yüzdesine bölümüdür. Payda sıfırsa sonuç sıfırdır (1263, 2488–2489). İlk satırda -3931,80 / 45,50 yaklaşık -86,42 verir. Net düşüş yüzdesi 3935,78 ayrı bir sütundur. Bu gözlem AlgoTradeWithGPT için bir skor kararı değildir.
 
 ## On iki tarama yolu
 

@@ -80,5 +80,8 @@ artifacts/
 # Runtime outputs
 /codes/inputs/binaries/**/*.stb
 /codes/inputs/binaries/**/*.tmp
+/codes/inputs/optimization/OptimizationState.json
+/codes/inputs/optimization/OptimizationState.json.lock
+/codes/inputs/optimization/OptimizationState.json.tmp
 /codes/outputs/*
 !/codes/outputs/.gitkeep
