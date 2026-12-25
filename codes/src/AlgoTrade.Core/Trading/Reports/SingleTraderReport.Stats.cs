@@ -380,6 +380,7 @@ internal sealed partial class SingleTraderReport
         int count = Math.Min(data.Count, yonList.Count);
         for (int i = 0; i < data.Count; i++)
         {
+            if (StopReport(i)) return;
             DateTime day = data[i].DateTime.Date;
             if (day != currentDay)
             {
@@ -441,6 +442,7 @@ internal sealed partial class SingleTraderReport
 
         for (int i = 0; i < n; i++)
         {
+            if (StopReport(i)) return;
             string yon = lists.DirectionList[i];
             if (yon == "Long" || yon == "Short")
             {
@@ -513,7 +515,7 @@ internal sealed partial class SingleTraderReport
                 {
                     long donem = key(data[i].DateTime);
                     int sonBar = i;
-                    while (i >= 0 && key(data[i].DateTime) == donem)
+                    while (i >= 0 && !StopReport(i) && key(data[i].DateTime) == donem)
                         i--;
                     double oncekiDeger = i >= 0 ? getiriList[i] : 0.0;
                     result[k] = getiriList[sonBar] - oncekiDeger;
@@ -628,6 +630,7 @@ internal sealed partial class SingleTraderReport
         double oncekiGunSonu = 0.0;
         for (int i = 0; i < n; i++)
         {
+            if (StopReport(i)) break;
             bool gunSonu = i == n - 1 || data[i + 1].DateTime.Date != data[i].DateTime.Date;
             if (!gunSonu)
                 continue;
@@ -659,7 +662,7 @@ internal sealed partial class SingleTraderReport
             if (ddBaslangic != "" && takvimGunu <= ddGun)
                 return;
             int islemGunu = 0;
-            for (int k = ddBasIndex + 1; k <= bitisIndex; k++)
+            for (int k = ddBasIndex + 1; k <= bitisIndex && !StopReport(k); k++)
                 if (data[k].DateTime.Date != data[k - 1].DateTime.Date) islemGunu++;
             ddGun = takvimGunu;
             ddIslemGunu = islemGunu;
@@ -668,6 +671,7 @@ internal sealed partial class SingleTraderReport
         }
         for (int i = 1; i < n; i++)
         {
+            if (StopReport(i)) break;
             double b = bakiyeList[i];
             if (b >= tepe)
             {
@@ -746,7 +750,9 @@ internal sealed partial class SingleTraderReport
 
         if (selection == null || selection.TradingDays) HesaplaIslemGunuKapsami();
         if (selection == null || selection.TradeLoss) HesaplaIslemIciZarar();
+        if (StopReport(0)) return;
         if (selection == null || selection.Extended) HesaplaDonemselGetiriler();
+        if (StopReport(0)) return;
         if (selection == null || selection.Daily) HesaplaGunlukSonuclarVeDDSuresi();
 
         KomisyonFiyat = lastBarIndex >= 0 ? Lists.TotalCommissionAmountList[lastBarIndex] : 0.0;
@@ -763,6 +769,7 @@ internal sealed partial class SingleTraderReport
             var net = new EquityStatistics(IlkBakiyeFiyat);
             for (int i = 0; i <= lastBarIndex; i++)
             {
+                if (StopReport(i)) return;
                 points.Record(i, Lists.GrossBalancePointsList[i], drawdown, factors, extremes);
                 gross.Record(i, Lists.GrossEquityAmountList[i], drawdown, factors, extremes);
                 net.Record(i, Lists.NetEquityAmountList[i], drawdown, factors, extremes);

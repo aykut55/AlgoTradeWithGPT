@@ -12,7 +12,7 @@ Menü seçimi yalnızca o koşum için StartMode alanını belirler. JSON dosyas
 
 - Etkileşimsiz kullanımda ayrı bir derleme kopyasında AppSettings.RunMode alanını Automatic, ChartConfig.Enabled alanını 0, OptimizationConfig.Args.RunOnAutomatic alanını true yap. Uygulama argümansız başlar. Alternatif olarak [CSX koşumu](RunScripts.md) için OptimizationConfig.Args.RunOnAutomatic kapalı, ScriptConfig.RunOnAutomatic açık ve ScriptConfig.File değeri SingleTraderOptimization.csx olmalıdır. İkisi de kapalıysa otomatik veri okuma akışı korunur.
 - [03 detaylı script](../../codes/inputs/scripts/runs/03_RunSingleTraderOptWithProgressAsync.csx) aday ve bar döngüsünü yönetir. OptimizationLoop.Evaluate sıralı çalışır. Adayın hazırlanması, tek trader kullanımı, doğrulama, ölçüm, kayıt ve sıralama menüyle ortaktır. Detaylı scriptin CSX kaynakları (yardımcı dosyalar dahil) ve StartMode ile ReadData dışındaki Args değerleri devam denetimine katılır. Detaylı taramayı aynı kaynaklarla sürdür. Aralığı uzatmak için OptimizationTo alanını AppConfig.json üzerinden değiştir. Menü veya kısa scriptle açılmış taramanın devamında aynı kısa yolu kullan.
-- Ctrl+C mevcut adayın yürütülmesini kesebilir. Kaydedilmemiş aday Continue ile baştan çalışır. Açık oturumda askıya alma yoktur.
+- Konsolda Esc veya Ctrl+C ile aday döngüsü durdurulur. Başlanan bar grubu bitirilir ve Terminate çağrılır. Analizi eksik aday için sonuç ya da hata satırı yazılmaz. Kaydedilen adayların son sıralaması güncellenir. Kaydedilmemiş aday Continue ile baştan çalışır. Açık oturumda askıya alma yoktur.
 
 ## Profil ve sıra
 

@@ -71,7 +71,7 @@ internal sealed partial class Program
             do
             {
                 RunScript(charts, Path.GetDirectoryName(file)!, Path.GetFileName(file));
-                if (charts.ExitRequested) break;
+                if (charts.ExitRequested || RunStop.Check()) break;
                 Console.Write("[Enter] Main menu   [R] Reload and run again   [0/Esc] Back: ");
                 key = read();
             } while (key.Equals("r", StringComparison.OrdinalIgnoreCase));
@@ -92,9 +92,11 @@ internal sealed partial class Program
         var id = Guid.NewGuid().ToString("N");
         var timer = Stopwatch.StartNew();
         using var stop = new CancellationTokenSource();
+        var operation = RunStop.Current;
         void Cancel(object? sender, ConsoleCancelEventArgs e)
         {
             e.Cancel = true;
+            if (operation != null) operation.Request();
             stop.Cancel();
         }
 
@@ -118,13 +120,18 @@ internal sealed partial class Program
         Console.CancelKeyPress += Cancel;
         try
         {
-            Console.WriteLine($"[Script] {settings.File} | Ctrl+C");
-            var session = new Program(algoTrader, rootDirectory, stop.Token);
+            Console.WriteLine($"[Script] {settings.File} | Esc / Ctrl+C");
+            var session = new Program(algoTrader, rootDirectory, token);
             var run = session.CreateWorkflow(charts);
             var value = WorkflowScript.ExecuteAsync(directory,
-                settings, run, Console.WriteLine, stop.Token).GetAwaiter().GetResult();
-            Save("Completed", "", value);
-            Console.WriteLine($"[Script] Completed | {timer.ElapsedMilliseconds} ms | {destination}");
+                settings, run, Console.WriteLine, token, stop.Token).GetAwaiter().GetResult();
+            if (RunStop.Check())
+                Save("Cancelled", "", null);
+            else
+            {
+                Save("Completed", "", value);
+                Console.WriteLine($"[Script] Completed | {timer.ElapsedMilliseconds} ms | {destination}");
+            }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
@@ -178,15 +185,19 @@ internal sealed partial class Program
 
         public DataSummary ReadData() => Execute(() =>
         {
-            if (!app.ReadData()) throw new InvalidDataException("Data could not be loaded.");
+            bool loaded = app.ReadData();
+            if (RunStop.Check()) return new DataSummary("", "", 0);
+            if (!loaded) throw new InvalidDataException("Data could not be loaded.");
             RequireData();
             return new DataSummary(Engine.SymbolName, Engine.SymbolPeriod, Engine.Bars.Count);
         });
 
         public IReadOnlyList<TraderSummary> SingleTrader() => Execute(() =>
         {
+            if (RunStop.Check()) return Array.Empty<TraderSummary>();
             RequireData();
             app.RunSingleTrader(charts);
+            if (RunStop.Check()) return Array.Empty<TraderSummary>();
             return Engine.TraderManager.GetTraders().OfType<SingleTrader>().Select(t =>
                 new TraderSummary(t.Id, Engine.SymbolName, Engine.SymbolPeriod, t.Lists.BarCount, t.TradeHistory.Count,
                     t.Metrics.NetProfit, t.Metrics.TotalReturnPercent, t.Metrics.MaximumDrawdownPercent,
@@ -202,6 +213,7 @@ internal sealed partial class Program
             // Bar döngüsü değiştirilebilir. CSX arşivi normal grafik koşumunun önbelleğine girmemeli.
             app.PrepareOutputs(Engine, traders, false, binaries, exports, out var archive, out var inputPath, cacheable: false);
             SaveBinaries(binaries);
+            if (RunStop.Check()) return;
             charts.SetAnalysis(Engine.GetData(), traders[0].Lists, archive, inputPath);
             app.ShowChartAndWriteReports(charts, exports);
         });

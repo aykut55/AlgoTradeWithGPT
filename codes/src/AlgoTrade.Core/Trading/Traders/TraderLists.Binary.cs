@@ -28,8 +28,10 @@ public sealed partial class TraderLists
         output.Write(FirstBarIndex);
         output.Write(BarCount);
         output.Write(_dynamicLevels.Count);
+        int processed = 0;
         foreach (var b in _bars)
         {
+            if (RunStop.AtBoundary(processed++)) break;
             output.Write(b.BeforeProfitPoints);
             output.Write(b.BeforeStateIndex);
             output.Write(b.CanOpen);
@@ -46,8 +48,10 @@ public sealed partial class TraderLists
             output.Write((byte)b.Command);
             output.Write((byte)b.Exit);
         }
+        processed = 0;
         foreach (var (trail, step) in _dynamicLevels)
         {
+            if (RunStop.AtBoundary(processed++)) break;
             output.Write(trail.HasValue);
             if (trail.HasValue) output.Write(trail.Value);
             output.Write(step.HasValue);

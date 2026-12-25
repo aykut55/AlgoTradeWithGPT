@@ -49,7 +49,11 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
     {
         var charts = CreateChartManager();
         if (algoTrader.Settings.RunMode == RunMode.Automatic)
+        {
+            using var keyboard = new ConsoleStop(false);
             RunOnce(charts);
+            if (RunStop.Check()) Environment.ExitCode = 130;
+        }
         else
             RunMenu(select ?? new MenuManager(algoTrader.Settings.MenuTimeoutSeconds).ShowMainMenu, charts, select);
     }
@@ -62,6 +66,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
         {
             //Aykut Boorkmark 024 - Menüyü göster ve seçimi al.
             string selection = select();
+            using var keyboard = new ConsoleStop(readScriptInput == null);
             try
             {
                 LogManager.LogRaw($"[Menu] Selection={selection}", LogSinks.Log);
@@ -238,7 +243,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
     //Aykut Boorkmark 067 - Program.RunSingleTrader içinde veriyi kontrol et.
     private void RunSingleTrader(ChartManager chartManager)
     {
-        if (HasData())
+        if (!RunStop.Check() && HasData())
         {
             var data = algoTrader.GetData();
             logger.WriteSection("Running SingleTrader AlgoTrader");
@@ -257,6 +262,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
             };
             var exports = RunTraders(algoTrader, "SingleTrader", out Lazy<SavedRun>? archive, out string inputPath,
                 progress: progress);
+            if (RunStop.Check()) return;
             elapsed.Stop();
             logger.WriteDetail($"RunSingleTrader elapsed time: {elapsed.ElapsedMilliseconds} msec.");
 
@@ -340,10 +346,12 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                             using var worker = new AlgoTrader(new AppConfig(settings));
                             foreach (var (period, ready) in periods)
                             {
+                                if (RunStop.Check()) break;
                                 var data = algoTrader.GetData(algoTrader.SymbolName, period);
                                 worker.SetData(data);
                                 worker.ConfigureSingleTraders(settings.SingleTraderCount);
                                 var tasks = RunTraders(worker, $"SingleTrader {period}", out _, out string periodPath, perPeriod: true);
+                                if (RunStop.Check()) break;
                                 if (!fromArchive && chartManager.Enabled)
                                 {
                                     // Yeniden kullanılacak trader bu listeleri sıfırlamamalı.
@@ -400,6 +408,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
             List<Exception> errors = [];
             foreach (var export in exports)
             {
+                if (RunStop.Check()) break;
                 try
                 {
                     export();
@@ -413,6 +422,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
 
             if (errors.Count > 0)
                 throw new AggregateException("SingleTrader report export failed.", errors);
+            if (RunStop.Check()) return;
             logger.WriteSection("[Background] SingleTrader statistics and auxiliary bundles completed.");
             if (chartOpen())
                 logger.WriteLine(AlgoTrade.LightweightCharts.LightweightChartsPlotter.MenuHint);
@@ -450,8 +460,11 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
             //Aykut Boorkmark 095 - Bar döngüsünü başlat.
             engine.Run(token, progress);
 
-            PrepareOutputs(engine, engine.TraderManager.GetTraders().OfType<SingleTrader>(), perPeriod,
-                binaries, exports, out archive, out inputPath);
+            archive = null;
+            inputPath = "";
+            if (!RunStop.Check())
+                PrepareOutputs(engine, engine.TraderManager.GetTraders().OfType<SingleTrader>(), perPeriod,
+                    binaries, exports, out archive, out inputPath);
         }
         finally
         {
@@ -467,7 +480,10 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
     {
         // Grafik ilk trader'ın güncel girdi kopyasını açmadan önce iki kayıt da hazır olmalı.
         foreach (var save in binaries)
+        {
+            if (RunStop.Check()) break;
             save();
+        }
     }
 
     private void PrepareOutputs(AlgoTrader engine, IEnumerable<SingleTrader> traders, bool perPeriod,
@@ -479,6 +495,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var trader in traders)
         {
+            if (RunStop.Check()) break;
             string symbol = trader.Data.Metadata.GetValueOrDefault("GrafikSembol", "Unknown").Split('\'')[^1];
             string period = AlgoTrade.Core.Data.StockPeriod.Normalize(trader.Data.Metadata.GetValueOrDefault("GrafikPeriyot", "Unknown"));
             string directory = Path.Combine(logs, FolderName(symbol), FolderName(period));
@@ -510,7 +527,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                     {
                         logger.WriteLine($"        Saving binary    : {path}");
                         snapshot.SaveBinary(path, copy);
-                        logger.WriteLine($"        Input copy       : {copy}");
+                        if (!RunStop.Check()) logger.WriteLine($"        Input copy       : {copy}");
                     });
                 }
                 if (trader.Reports.HasReports)
@@ -639,26 +656,9 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
 
     private void RunOptimization(ChartManager chartManager, string startMode)
     {
-        using var stop = new CancellationTokenSource();
-        void Cancel(object? sender, ConsoleCancelEventArgs e)
-        {
-            e.Cancel = true;
-            stop.Cancel();
-        }
-        Console.CancelKeyPress += Cancel;
-        try
-        {
-            Optimize(chartManager, startMode, stop.Token);
-        }
-        catch (OperationCanceledException) when (stop.IsCancellationRequested)
-        {
-            Console.WriteLine("Optimization stopped. Use Continue to resume from the last saved result.");
-            if (algoTrader.Settings.RunMode == RunMode.Automatic) Environment.ExitCode = 130;
-        }
-        finally
-        {
-            Console.CancelKeyPress -= Cancel;
-        }
+        if (!RunStop.Check()) Optimize(chartManager, startMode, token);
+        if (RunStop.Check())
+            Console.WriteLine("Use Continue to resume from the last saved result.");
     }
 
     private void RunOnce(ChartManager chartManager)

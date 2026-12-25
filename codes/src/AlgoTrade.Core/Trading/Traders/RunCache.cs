@@ -9,10 +9,12 @@ namespace AlgoTrade.Core.Trading.Traders;
 // Dosya tarihine güvenme. Aynı sayıda bar içeren düzeltilmiş bir seri de farklıdır.
 public static class RunCache
 {
-    internal static void WriteBars(BinaryWriter writer, LoadedStockData data)
+    internal static void WriteBars(BinaryWriter writer, LoadedStockData data, bool interruptible = false)
     {
+        int processed = 0;
         foreach (var bar in data.Bars)
         {
+            if (interruptible && RunStop.AtBoundary(processed++)) break;
             writer.Write(bar.Id);
             writer.Write(bar.DateTime.ToBinary());
             writer.Write(bar.Date.ToBinary());

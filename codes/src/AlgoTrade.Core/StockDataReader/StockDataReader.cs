@@ -122,7 +122,7 @@ namespace AlgoTrade.Core.StockDataReader
         }
 
         //Aykut Boorkmark 051 - Paralel CSV okumasını başlat.
-        public List<StockData> ReadDataFast(string filePath, FilterMode mode = FilterMode.All, int n1 = 0, int n2 = 0, DateTime? dt1 = null, DateTime? dt2 = null, decimal p1 = 0, decimal p2 = 0)
+        public List<StockData> ReadDataFast(string filePath, FilterMode mode = FilterMode.All, int n1 = 0, int n2 = 0, DateTime? dt1 = null, DateTime? dt2 = null, decimal p1 = 0, decimal p2 = 0, Func<bool>? shouldStop = null)
         {
             if (!File.Exists(filePath))
                 throw new FileNotFoundException("The specified data file was not found.", filePath);
@@ -150,7 +150,14 @@ namespace AlgoTrade.Core.StockDataReader
                 {
                     AppendBlock(count);
                     count = 0;
+                    if (shouldStop != null && shouldStop()) break;
                 }
+            }
+            if (shouldStop != null && shouldStop())
+            {
+                // Yarım seri hazır veri olarak görülemez.
+                _data = [];
+                return _data;
             }
             if (count > 0)
                 AppendBlock(count);

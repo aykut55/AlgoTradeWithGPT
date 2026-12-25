@@ -29,6 +29,7 @@ TraderSummary[] ExecuteTrader(IWorkflowSession session)
     Log(readData ? "Reading data..." : "Using loaded data.");
     if (readData)
         session.ReadData();
+    if (RunStop.Check()) return Array.Empty<TraderSummary>();
     if (!algoTrader.IsDataReady)
         throw new InvalidOperationException("Önce menü 1 ile veri oku veya ReadData=true kullan.");
 
@@ -90,9 +91,9 @@ TraderSummary[] ExecuteTrader(IWorkflowSession session)
 
         Log("Run() started.");
         var progress = new BarProgress(updatePercent, Log);
-        for (int i = 0; i < totalBars; i++)
+        for (int i = 0; i < totalBars && !RunStop.AtBoundary(i); i++)
         {
-            Token.ThrowIfCancellationRequested();
+            if (Token.IsCancellationRequested && RunStop.Current == null) Token.ThrowIfCancellationRequested();
             foreach (var trader in traders)
             {
                 BeforeBar(trader, i);
@@ -116,6 +117,8 @@ TraderSummary[] ExecuteTrader(IWorkflowSession session)
         if (errors.Count > 0) throw new AggregateException(errors);
     }
 
+    if (RunStop.Check()) return Array.Empty<TraderSummary>();
+
     // 6. Sonuçları incele. Dönüş değerleri LastRun.json içine yazılır.
     elapsed.Stop();
     Log("SingleTrader finished.");
@@ -136,10 +139,10 @@ TraderSummary[] ExecuteTrader(IWorkflowSession session)
     }
 
     // 7. STB, CSV/TXT raporları ve grafik. Profil seçimlerine göre tüm işler bitene kadar bekler.
-    Token.ThrowIfCancellationRequested();
+    if (Token.IsCancellationRequested && RunStop.Current == null) Token.ThrowIfCancellationRequested();
     Log($"Outputs | Reports={profile.Reports.Enabled} | SaveBinary={profile.Reports.SaveBinary} | Chart={profile.ChartSettings.Enabled}");
     session.Publish(traders);
-    Log("Output processing completed.");
+    if (!RunStop.Check()) Log("Output processing completed.");
     return results.ToArray();
 }
 

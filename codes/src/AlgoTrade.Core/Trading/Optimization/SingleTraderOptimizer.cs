@@ -14,7 +14,7 @@ public sealed record OptimizationSummary(long First, long Last, long Total, long
 // CSX döngüyü yönetir. Sıra, geçersiz adaylar, ölçüm ve dosya yazımı ortak kalır.
 public sealed class OptimizationLoop
 {
-    private readonly Action<long, Action<SingleTrader>> _evaluate;
+    private readonly Func<long, Action<SingleTrader>, bool> _evaluate;
     private readonly int _thread = Environment.CurrentManagedThreadId;
     private bool _active = true;
     private bool _busy;
@@ -22,7 +22,7 @@ public sealed class OptimizationLoop
     public long Last { get; }
     public long Next { get; private set; }
 
-    internal OptimizationLoop(long first, long last, Action<long, Action<SingleTrader>> evaluate)
+    internal OptimizationLoop(long first, long last, Func<long, Action<SingleTrader>, bool> evaluate)
     {
         First = Next = first;
         Last = last;
@@ -37,8 +37,7 @@ public sealed class OptimizationLoop
         _busy = true;
         try
         {
-            _evaluate(number, run);
-            Next++;
+            if (_evaluate(number, run)) Next++;
         }
         finally
         {
@@ -97,7 +96,7 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
         _trader.SetData(data);
         _trader.SetIndicators(indicators, engine.GetIndicators);
         _trader.SetTradeParams(profile.TradeParams.Copy());
-        if (_options.SaveReports) _trader.Reports = profile.Reports;
+        if (_options.SaveReports && !RunStop.Check()) _trader.Reports = profile.Reports;
         var initial = (StrategyBase)factory();
         _trader.SetStrategy(initial);
         var plan = new OptimizationPlan(_options, initial, inheritedArgs);
@@ -123,14 +122,14 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
             if (loop == null)
             {
                 void RunDefault(SingleTrader trader) => RunCandidate(trader, token);
-                for (long n = start; n <= end; n++)
+                for (long n = start; n <= end && !RunStop.Check(); n++)
                     range.Evaluate(n, RunDefault);
             }
             else
             {
                 loop(range);
                 token.ThrowIfCancellationRequested();
-                if (range.Next <= end)
+                if (range.Next <= end && !RunStop.Check())
                     throw new InvalidOperationException($"Missing combination {range.Next}.");
             }
         }
@@ -148,7 +147,7 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
         }
         return new(start, store.Next - 1, plan.Total, completed, skipped, errors, store.Folder, store.StartDecision);
 
-        void Evaluate(long n, Action<SingleTrader> run)
+        bool Evaluate(long n, Action<SingleTrader> run)
         {
             token.ThrowIfCancellationRequested();
             var values = plan.Values(n);
@@ -174,6 +173,7 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
                     try
                     {
                         run(_trader);
+                        if (!_trader.AnalysisCompleted && RunStop.Check()) return false;
                         if (!_trader.AnalysisCompleted)
                             throw new InvalidOperationException("Incomplete SingleTrader analysis.");
                     }
@@ -192,7 +192,7 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
                     {
                         statsMs = Stopwatch.GetElapsedTime(phase).TotalMilliseconds;
                     }
-                    if (_options.SaveReports)
+                    if (_options.SaveReports && !RunStop.Check())
                         _trader.SaveLogs(Path.Combine(store.Folder, "Reports", n.ToString()));
                     completed++;
                 }
@@ -217,8 +217,9 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
             table.Write(row, _trader, start, end, store.Progress);
             if (status == "Error" && !_options.ContinueOnError)
                 throw new InvalidOperationException($"Optimization stopped at {n}: {message}");
-            if (status == "Completed" && _options.ShowChart && profile.ChartSettings.Enabled == 1)
+            if (!RunStop.Check() && status == "Completed" && _options.ShowChart && profile.ChartSettings.Enabled == 1)
                 showChart(_trader);
+            return true;
         }
     }
 
@@ -228,7 +229,7 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
         {
             trader.Init();
             int count = trader.Data.Bars.Count;
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < count && !RunStop.AtBoundary(i); i++)
             {
                 token.ThrowIfCancellationRequested();
                 trader.Run(i, i == 0, i == count - 1);

@@ -28,6 +28,7 @@ OptimizationSummary ExecuteOptimization(IWorkflowSession session)
 {
     if (readData)
         Log($"Data: {session.ReadData()}");
+    if (RunStop.Check()) return new OptimizationSummary(0, 0, 0, 0, 0, 0, "", "Stopped");
     var engine = session.Engine;
     if (!engine.IsDataReady)
         throw new InvalidOperationException("Önce veri oku veya ReadData=true kullan.");
@@ -38,9 +39,9 @@ OptimizationSummary ExecuteOptimization(IWorkflowSession session)
     var result = session.Optimize(startMode, SourceIdentity, range =>
     {
         Log($"Running [{range.First}-{range.Last}]");
-        for (long number = range.First; number <= range.Last; number++)
+        for (long number = range.First; number <= range.Last && !RunStop.Check(); number++)
         {
-            Token.ThrowIfCancellationRequested();
+            if (Token.IsCancellationRequested && RunStop.Current == null) Token.ThrowIfCancellationRequested();
             // Aynı trader kullanılır. Motor parametreleri bağlar, Reset yapar ve geçersiz adayı Skipped yazar.
             range.Evaluate(number, RunCandidate);
             // Bu noktada adayın sonucu ve devam kaydı disktedir.
@@ -59,9 +60,9 @@ void RunCandidate(SingleTrader trader)
     {
         // Parametreler ve strateji bu adaya ait. Sabit ve taranan değerleri yukarıdaki profilden yönet.
         trader.Init();
-        for (int i = 0; i < totalBars; i++)
+        for (int i = 0; i < totalBars && !RunStop.AtBoundary(i); i++)
         {
-            Token.ThrowIfCancellationRequested();
+            if (Token.IsCancellationRequested && RunStop.Current == null) Token.ThrowIfCancellationRequested();
             // Bar öncesi özel kod.
             trader.Run(i, i == 0, i == totalBars - 1);
             // Bar sonrası özel kod. Örneğin trader.LastSignal okunabilir.

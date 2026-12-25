@@ -45,7 +45,7 @@ public sealed class WorkflowGlobals(IWorkflowSession session, JsonElement args, 
 public static class WorkflowScript
 {
     public static async Task<object?> ExecuteAsync(string directory, ScriptSettings settings,
-        IWorkflowSession session, Action<string> log, CancellationToken token = default)
+        IWorkflowSession session, Action<string> log, CancellationToken token = default, CancellationToken? scriptToken = null)
     {
         token.ThrowIfCancellationRequested();
         using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
@@ -54,7 +54,7 @@ public static class WorkflowScript
         var inputs = settings.Args.EnumerateObject().Where(p => p.Name is not ("StartMode" or "ReadData"))
             .OrderBy(p => p.Name, StringComparer.Ordinal).ToDictionary(p => p.Name, p => p.Value);
         hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(inputs));
-        var globals = new WorkflowGlobals(session, settings.Args, log, token, Convert.ToHexString(hash.GetHashAndReset()));
+        var globals = new WorkflowGlobals(session, settings.Args, log, scriptToken ?? token, Convert.ToHexString(hash.GetHashAndReset()));
         var result = await execute(globals, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         return result;

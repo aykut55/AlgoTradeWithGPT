@@ -54,6 +54,8 @@ Gereken tarih eksikse ilgili tarih kolu tüm listeyi verir. `LastN` dosyanın ya
 | 1422–1444 | Task.Run içindeki döngü iptal ve durdurma isteklerini kontrol eder. Her uygun indekste Run(i) çağrılır ve ilerleme bildirilir. |
 | 1462–1471 | Tarama özeti ve sonlandırma adımları bulunur. Sonuç dosyası işleri ayrıca WriteTraderDataToFilesAsync üzerinden takip edilebilir. |
 
+refProje’de AlgoTrader.cs 1428–1438 satırlarında iptal belirteci ve IsStopRequested bar döngüsünde denetlenir. AlgoTrade.Console/Program.cs içinde executeScriptWithCancellation Esc tuşunu 100 ms aralıklarla kontrol eder ve scriptCts.Cancel çağırır. AlgoTradeWithGPT’de [kontrollü durdurma](../Trader.md#koşumu-kontrollü-durdurma) menü ve hazır CSX döngüleriyle rapor işçilerine aynı isteği iletir.
+
 ## 4. SingleTrader içinde tek bir bar
 
 [Run, satır 476](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L476) başlatma durumunu ve bar sınırını kontrol eder. `OnRun(this, 0)` çağrısından sonra moda göre ilerler.

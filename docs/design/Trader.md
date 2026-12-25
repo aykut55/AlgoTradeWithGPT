@@ -450,3 +450,11 @@ Grafikteki Report Viewer düğmesi /viewer üzerinden görünür analize bağlı
 ## Grafik için bağımsız göstergeler
 
 IndicatorRegistry, IndicatorManager içindeki MA, Trend, Momentum, Volatility, VolumeInd, PriceAction, SupportResistance ve Utils gruplarından gösterge tanımlarını çıkarır. Toplu hesaplama ve fiyat kaynağı çözümü katalog girdisi değildir. Seçilen parametre ve çıktı adları kayıtla doğrulanır. Her istek mevcut barlara salt okunur bağlanan ayrı bir IndicatorManager kullanır. Strateji parametreleri ve sonuçları korunur. Katalog kimliği hesaplama yöntemini belirtir. Her Ekle işlemi grafik oturumunda benzersiz bir örnek kimliği üretir. Aynı parametreler ve çıktılar için bar dizileri paylaşılır. Örneklerin hedef paneli, rengi, görünürlüğü ve parametreleri bağımsızdır. Kopyala aynı örneğe yeni bir görünüm ekler. Uygula yalnızca seçilen örneği ve onun görünümlerini günceller. Sinyal dizileri 0 ve 1, yön dizileri kendi sayısal değerleriyle çizilir.
+
+## Koşumu kontrollü durdurma
+
+Konsolda seçim yapıldıktan sonra her işlem için ayrı bir `RunStop` oluşturulur. Aynı isteği CSX ve arka plan işleri de görür. Ctrl+C isteği doğrudan iletir. Etkileşimli konsolda Esc kontrolü işlem geçişlerinde ve döngülerde yapılır. Klavye en sık 40 ms aralıkla okunur. Grafik açıkken tuşları yalnızca grafik döngüsü okur. Konsolda Enter grafiği kapatıp yazımı sürdürür. Esc ve Ctrl+C grafiği de kapatıp durdurma ister. Ana menünün geri sayımı değişmez.
+
+- CSV okumasında geçerli blok biter ve eksik seri bırakılır. Bar döngüsünde 256 barlık grup biter. Başlatılan trader için `Terminate()` çalışır. Yarım strateji için grafik ve rapor oluşturulmaz.
+- Rapor işçisi yeni periyoda veya sıradaki işe geçmez. CSV/TXT, NPZ ve STB içindeki uzun bar döngüleri 256 kayıtlık gruplarda kontrol edilir. Dosya grubu kapanınca tamamlanan raporlar asıl adlarına taşınır. Yarım grup benzersiz `.partial` uzantısıyla kalır. Mevcut log temizliği bir sonraki koşumda bu dosyaları da silebilir. Yarım STB geçici dosyası temizlenir.
+- Devam eden tek bir strateji çağrısı, JSON serileştirmesi, arşiv okuması veya dosya kopyalaması bitmeden kesilmeyebilir. Menüye dönmeden önce açık işler kapatılır.

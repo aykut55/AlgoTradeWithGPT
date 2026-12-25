@@ -32,7 +32,7 @@ internal sealed partial class Program
                     algoTrader.SelectDefaultPeriod(settings);
             }
 
-            if (!loaded)
+            if (!loaded && !RunStop.Check())
                 Console.WriteLine("Data could not be loaded.");
 
             //Aykut Boorkmark 065 - Okuma sonucunu menüye döndür.
@@ -110,6 +110,7 @@ internal sealed partial class Program
 
         foreach (var file in files)
         {
+            if (RunStop.Check()) break;
             token.ThrowIfCancellationRequested();
             var fileSettings = settings.ForFile(file.FullName);
             try

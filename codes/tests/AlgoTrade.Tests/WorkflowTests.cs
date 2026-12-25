@@ -152,7 +152,7 @@ public sealed class WorkflowTests
             new global::Program(engine, _home).Start(keys.Dequeue);
             var result = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(Path.Combine(_home, "outputs/scripts/LastRun.json")));
             Assert.AreEqual(expected, result.GetProperty("Status").GetString(), result.GetProperty("Error").GetString());
-            Assert.AreEqual(expected == "Completed" ? 0 : 1, Environment.ExitCode);
+            Assert.AreEqual(expected switch { "Completed" => 0, "Cancelled" => 130, _ => 1 }, Environment.ExitCode);
             return result.GetProperty("Result");
         }
         finally { Environment.ExitCode = code; }
@@ -170,6 +170,91 @@ public sealed class WorkflowTests
         Execute("../bad.csx", "Failed");
         App["ScriptConfig"]!["Args"]!["ReadData"] = false;
         Execute("SingleTrader.csx", "Failed");
+    }
+
+    [TestMethod]
+    public void CancelledReadDiscardsPartialSeries()
+    {
+        CopyRealData();
+        var reader = new AlgoTrade.Core.StockDataReader.StockDataReader();
+        using (reader)
+        {
+            string path = App["ReadData"]!["ReadSingleData"]!["SingleData"]!["StockDataFile"]!.GetValue<string>();
+            reader.ReadMetaData(path);
+            Assert.AreEqual(0, reader.ReadDataFast(path, shouldStop: () => true).Count);
+            Assert.IsFalse(reader.IsDataReady);
+            Assert.AreEqual(512, reader.ReadDataFast(path).Count);
+        }
+    }
+
+    [TestMethod]
+    public void StoppedRunTerminatesAtChunkBoundaryAndCanRestart()
+    {
+        CopyRealData();
+        File.WriteAllText(ConfigPath, _config.ToJsonString());
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        var workflow = new global::Program(engine, _home).CreateWorkflow();
+        workflow.ReadData();
+        using (var stop = new RunStop(() => engine.TraderManager.GetTraders().OfType<SingleTrader>().Any(t => t.ProcessedBarCount > 0)))
+        {
+            Assert.AreEqual(0, workflow.SingleTrader().Count);
+            var trader = engine.TraderManager.GetSingleTrader(0);
+            Assert.AreEqual(RunStop.ChunkSize, trader.ProcessedBarCount);
+            Assert.IsFalse(trader.AnalysisCompleted);
+        }
+        Assert.AreEqual(1, workflow.SingleTrader().Count);
+        Assert.IsTrue(engine.TraderManager.GetSingleTrader(0).AnalysisCompleted);
+    }
+
+    [TestMethod]
+    public async Task InterruptedReportClosesPartialFilesAndPreservesPreviousReport()
+    {
+        CopyRealData();
+        File.WriteAllText(ConfigPath, _config.ToJsonString());
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        var workflow = new global::Program(engine, _home).CreateWorkflow();
+        workflow.ReadData();
+        workflow.SingleTrader();
+        var files = new ReportSettings(new() { ["ListsMinimal.csv"] = "bars.csv", ["ListsMinimal.txt"] = "bars.txt" });
+        var run = ReportRun.FromTrader(engine.TraderManager.GetSingleTrader(0), engine.GetData(), files);
+        string directory = Path.Combine(_home, "reports");
+        Directory.CreateDirectory(directory);
+        string final = Path.Combine(directory, "bars.csv");
+        File.WriteAllText(final, "old");
+        int chunks = 0;
+        using (var stop = new RunStop(() => Directory.GetFiles(directory, "*.partial").Length > 0 && ++chunks == 2))
+            await Task.Run(() => new AlgoTrade.Core.Trading.Reports.SingleTraderReport(run, directory).Save());
+        Assert.AreEqual("old", File.ReadAllText(final));
+        var partials = Directory.GetFiles(directory, "*.partial");
+        Assert.AreEqual(2, partials.Length);
+        foreach (var path in partials)
+        {
+            using var exclusive = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            Assert.IsTrue(exclusive.Length > 0);
+        }
+        var csv = partials.Single(p => p.Contains("bars.csv."));
+        Assert.AreEqual(RunStop.ChunkSize + 1, File.ReadLines(csv).Count());
+        new AlgoTrade.Core.Trading.Reports.SingleTraderReport(run, directory).Save();
+        Assert.AreEqual(513, File.ReadLines(final).Count());
+    }
+
+    [TestMethod]
+    public void StoppedScriptDoesNotCommitPartialCandidate()
+    {
+        CopyRealData();
+        const string file = "03_RunSingleTraderOptWithProgressAsync.csx";
+        string path = Path.Combine(Runs, file);
+        string marker = Path.Combine(_home, "stop");
+        File.WriteAllText(marker, "");
+        File.WriteAllText(path, File.ReadAllText(path).Replace("trader.Run(i,",
+            $"if (i == 10 && System.IO.File.Exists(@\"{marker}\")) RunStop.Current.Request(); trader.Run(i,"));
+        Execute(file, "Cancelled");
+        string rows = Path.Combine(_home, "outputs/optimization/Current/Results.jsonl");
+        Assert.AreEqual(1, File.ReadLines(rows).Count());
+        File.Delete(marker);
+        App["ScriptConfig"]!["Args"]!["StartMode"] = "Continue";
+        Assert.AreEqual(2L, Execute(file).GetProperty("First").GetInt64());
+        Assert.AreEqual(3, File.ReadLines(rows).Count());
     }
 
     [TestMethod]

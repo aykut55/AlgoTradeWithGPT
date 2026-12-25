@@ -45,7 +45,7 @@ internal sealed class OptimizationProgress
         int samples = (int)Math.Min(2048, _sampleLength);
         _remainingValid = new int[samples + 1];
         using var quiet = LogManager.GetInstance().SuppressRunLogs();
-        for (int i = samples - 1; i >= 0; i--)
+        for (int i = samples - 1; i >= 0 && !RunStop.Check(); i--)
         {
             token.ThrowIfCancellationRequested();
             long number = start + (long)((i + 0.5m) * _sampleLength / samples);

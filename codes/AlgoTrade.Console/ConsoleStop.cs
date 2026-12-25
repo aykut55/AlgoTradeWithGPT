@@ -1,0 +1,48 @@
+using AlgoTrade.Core.Trading;
+
+// Yalnızca menü seçildikten sonra yaşar. Tuş bekleyen bir okuyucu iş parçacığı yoktur.
+internal sealed class ConsoleStop : IDisposable
+{
+    private readonly RunStop stop;
+    private readonly object gate = new();
+    private long nextPoll;
+
+    internal ConsoleStop(bool interactive)
+    {
+        stop = new RunStop(interactive && !Console.IsInputRedirected ? Poll : null);
+        Console.CancelKeyPress += Cancel;
+    }
+
+    private void Cancel(object? sender, ConsoleCancelEventArgs e)
+    {
+        e.Cancel = true;
+        stop.Request();
+    }
+
+    private bool Poll()
+    {
+        lock (gate)
+        {
+            if (!stop.PollingPaused && Environment.TickCount64 >= nextPoll)
+            {
+                nextPoll = Environment.TickCount64 + 40;
+                while (!stop.IsRequested && Console.KeyAvailable)
+                {
+                    var key = Console.ReadKey(true);
+                    if (key.Key == ConsoleKey.Escape ||
+                        (key.Key == ConsoleKey.C && key.Modifiers.HasFlag(ConsoleModifiers.Control)))
+                        stop.Request();
+                }
+            }
+        }
+        return stop.IsRequested;
+    }
+
+    public void Dispose()
+    {
+        Console.CancelKeyPress -= Cancel;
+        stop.Dispose();
+        if (stop.IsRequested)
+            Console.WriteLine("İşlem durduruldu.");
+    }
+}

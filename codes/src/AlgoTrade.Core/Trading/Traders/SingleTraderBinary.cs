@@ -113,6 +113,7 @@ public sealed class SingleTraderBinary
                     lists.StrategyName, lists.StrategyParameters.Select(Parameter.From).ToArray(), lists.PlotIndicators.Keys.ToArray(),
                     lists.PlotSeries.Select(p => new Plot(p.Panel, p.Name, p.IsSignal)).ToArray(), settings.ChartSettings,
                     trader.ReportIndicators.Keys.ToArray(), cacheable ? RunCache.Key(data, settings, script) : "");
+                if (RunStop.Check()) return;
                 foreach (var (name, bytes) in settings.ConfigFiles)
                 {
                     using var config = Entry("configs/" + name);
@@ -130,21 +131,36 @@ public sealed class SingleTraderBinary
                 {
                     using var output = new BinaryWriter(new BufferedStream(Entry("indicators.bin"), 65536));
                     foreach (var (_, values) in extra)
+                    {
+                        int processed = 0;
                         foreach (double value in values)
+                        {
+                            if (RunStop.AtBoundary(processed++)) return;
                             output.Write(value);
+                        }
+                    }
                 }
                 header = header with { ExtraIndicators = extra.Select(p => p.Key).ToArray() };
                 using (var stream = Entry("manifest.json"))
                     JsonSerializer.Serialize(stream, header, Json);
+                if (RunStop.Check()) return;
                 using (var stream = Entry("executions.json"))
                     lists.WriteExecutions(stream);
                 using (var writer = new BinaryWriter(new BufferedStream(Entry("data.bin"), 65536)))
                 {
-                    RunCache.WriteBars(writer, data);
+                    RunCache.WriteBars(writer, data, interruptible: true);
+                    if (RunStop.Check()) return;
                     foreach (var values in lists.PlotIndicators.Values.Concat(lists.PlotSeries.Select(p => p.Values)))
+                    {
+                        int processed = 0;
                         foreach (double value in values)
+                        {
+                            if (RunStop.AtBoundary(processed++)) return;
                             writer.Write(value);
+                        }
+                    }
                     lists.WriteBars(writer);
+                    if (RunStop.Check()) return;
                 }
                 // Performances.Rows.Trade kapalı işlemleri ve varsa açık işlemi bir kez saklar.
                 using (var stream = Entry("results.json"))
@@ -161,6 +177,7 @@ public sealed class SingleTraderBinary
                     }, Json);
             }
             // Sıkıştırmayı bir kez yap. Her iki klasörde de yalnızca tamamlanan dosyayı yayımla.
+            if (RunStop.Check()) return;
             if (copy.Length > 0)
                 File.Copy(temp, copy + suffix);
             if (settings.Reports.KeepHistory)

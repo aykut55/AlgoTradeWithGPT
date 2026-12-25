@@ -263,7 +263,7 @@ internal sealed partial class SingleTraderReport
         var timer = System.Diagnostics.Stopwatch.StartNew();
         long nextUpdate = 10000;
         int total = Last + 1;
-        for (int i = 0; i <= Last; i++)
+        for (int i = 0; i <= Last && !RunStop.AtBoundary(i); i++)
         {
             var b = Data.Bars[i];
             row[0] = l.BarIndexList[i].ToString(Invariant);
@@ -374,8 +374,10 @@ internal sealed partial class SingleTraderReport
         string price = PriceFormat;
         if (perf.Active)
         {
+            int processed = 0;
             foreach (var r in Trader.Rows)
             {
+                if (RunStop.AtBoundary(processed++)) break;
                 var t = r.Trade;
                 total += r.GrossProfit;
                 perf.Write(t.TradeId.ToString(), t.Direction == PositionType.Long ? "A" : "S", F(t.Quantity),
@@ -388,8 +390,10 @@ internal sealed partial class SingleTraderReport
 
         if (history.Active)
         {
+            int processed = 0;
             foreach (var t in Trader.TradeHistory)
             {
+                if (RunStop.AtBoundary(processed++)) break;
                 if (!t.IsOpen)
                 {
                     static string N(double value) => F(value, "0.##########");

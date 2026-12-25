@@ -29,7 +29,7 @@ public sealed class LightweightChartsPlotter
     public string OutputDirectory { get; set; } = "";
     public string ReportDirectory { get; set; } = "";
     private Task pendingReports = Task.CompletedTask;
-    public const string MenuHint = "Grafik açık. Konsolda geri dönmek için Esc veya Enter, çıkmak için Q.";
+    public const string MenuHint = "Grafik açık. Enter grafiği kapatır, Esc veya Ctrl+C işlemi durdurur, Q uygulamadan çıkar.";
     public Action? ExitApplication { get; set; }
     public Action<string>? OpenViewer { get; set; }
     public AlgoTrade.Core.Scripting.ArchiveScript? ArchiveScript { get; set; }
@@ -171,6 +171,16 @@ public sealed class LightweightChartsPlotter
             .Replace("__CHART_SETTINGS__", JsonSerializer.Serialize(settings))
             .Replace("__INDICATORS__", JsonSerializer.Serialize(IndicatorRegistry.Catalog))
             .Replace("__CATALOG__", JsonSerializer.Serialize(catalog));
+        // HTTP isteklerinde konsolun ExecutionContext'i otomatik taşınmaz.
+        var operation = RunStop.Current;
+        if (operation != null)
+        {
+            server.Use(async (context, next) =>
+            {
+                using var requestStop = new RunStop(operation.CheckRequested);
+                await next(context);
+            });
+        }
         server.MapGet("/", () => Results.Content(html, "text/html; charset=utf-8"));
         server.MapGet("/symbols", () => Results.Json(markets));
         server.MapGet("/watch", Watch);
@@ -210,23 +220,36 @@ public sealed class LightweightChartsPlotter
                 Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 
             Console.WriteLine(ExitApplication == null ? "Grafiği kapatmak için Enter tuşuna basın." : MenuHint);
-            onStarted?.Invoke();
             //Aykut Boorkmark 127 - Grafik açıkken konsol tuşlarını bekle.
             if (Console.IsInputRedirected || ExitApplication == null)
+            {
+                onStarted?.Invoke();
                 await Console.In.ReadLineAsync(server.Lifetime.ApplicationStopping);
+            }
             else
             {
-                ConsoleKey key;
-                do
+                var stop = RunStop.Current;
+                if (stop != null) stop.PollingPaused = true;
+                try
                 {
-                    while (!Console.KeyAvailable)
-                        await Task.Delay(75, server.Lifetime.ApplicationStopping);
-                    key = Console.ReadKey(intercept: true).Key;
-                } while (key is not (ConsoleKey.Enter or ConsoleKey.Escape or ConsoleKey.Q));
-
-                if (key == ConsoleKey.Q)
-                    ExitApplication();
-                Console.WriteLine("Grafik kapatılıyor. Bekleyen raporlar tamamlanacak.");
+                    onStarted?.Invoke();
+                    ConsoleKey key = default;
+                    while (stop?.IsRequested != true && key is not (ConsoleKey.Enter or ConsoleKey.Escape or ConsoleKey.Q))
+                    {
+                        if (Console.KeyAvailable)
+                            key = Console.ReadKey(intercept: true).Key;
+                        else
+                            await Task.Delay(50, server.Lifetime.ApplicationStopping);
+                    }
+                    if (key == ConsoleKey.Escape && stop != null) stop.Request();
+                    if (key == ConsoleKey.Q) ExitApplication();
+                    Console.WriteLine(stop?.IsRequested == true ? "Grafik kapatılıyor. İşlem durduruluyor." :
+                        "Grafik kapatılıyor. Bekleyen raporlar tamamlanacak.");
+                }
+                finally
+                {
+                    if (stop != null) stop.PollingPaused = false;
+                }
             }
         }
         catch (OperationCanceledException) when (server.Lifetime.ApplicationStopping.IsCancellationRequested)
@@ -395,10 +418,18 @@ public sealed class LightweightChartsPlotter
                         });
                         engine.Reset();
                         engine.Init();
-                        engine.Run(context.RequestAborted);
-                        // Terminate öncesinde veri ve strateji bağlantıları hâlâ geçerli.
-                        var snapshot = outputOptions.Save ? new SingleTraderBinary(trader, profile) : null;
-                        engine.Terminate();
+                        SingleTraderBinary snapshot = null!;
+                        try
+                        {
+                            engine.Run(context.RequestAborted);
+                            if (outputOptions.Save && !RunStop.Check())
+                                snapshot = new SingleTraderBinary(trader, profile);
+                        }
+                        finally
+                        {
+                            engine.Terminate();
+                        }
+                        if (RunStop.Check()) return;
                         context.RequestAborted.ThrowIfCancellationRequested();
                         if (!trader.AnalysisCompleted || trader.Lists.PlotIndicators.Count != original.PlotIndicators.Count ||
                             (defaults && !trader.Lists.PlotIndicators.Keys.SequenceEqual(original.PlotIndicators.Keys)) ||
@@ -417,6 +448,7 @@ public sealed class LightweightChartsPlotter
                             string file = $"{stem}_{kind}_{key.Item1}_{key.Item2}.stb";
                             string input = Path.Combine(ArchiveDirectory, file);
                             snapshot.SaveBinary(Path.Combine(OutputDirectory, file), input);
+                            if (RunStop.Check()) return;
                             archivePath = input;
                             writer = profile.Reports.LoadBinary
                                 ? ArchiveWriter(input, snapshot.StartTime)
@@ -476,8 +508,8 @@ public sealed class LightweightChartsPlotter
         {
             try
             {
-                writer(directory, files);
-                return true;
+                if (!RunStop.Check()) writer(directory, files);
+                return !RunStop.Check();
             }
             catch (Exception ex)
             {

@@ -267,7 +267,7 @@ public partial class AlgoTrader : IDisposable
 
             _logger.WriteDetail($"[AlgoTrader] Bar scanning started | Bars={totalBars} | First={startBarIndex} | Last={endBarIndex}");
             //Aykut Boorkmark 097 - Her bar için aynı akışı tekrarla.
-            for (int i = startBarIndex; i <= endBarIndex; i++)
+            for (int i = startBarIndex; i <= endBarIndex && !RunStop.AtBoundary(processed); i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
@@ -279,9 +279,9 @@ public partial class AlgoTrader : IDisposable
                 if (progress != null) progress.Report(processed, totalBars);
             }
 
-            _logger.WriteDetail($"[AlgoTrader] Bar scanning completed | Bars={processed}");
-            _logger.WriteLine($"        Run() completed. Processed bars: {processed}");
-            result = "Completed";
+            result = processed == totalBars ? "Completed" : "Stopped";
+            _logger.WriteDetail($"[AlgoTrader] Bar scanning {result} | Bars={processed}");
+            _logger.WriteLine($"        Run() {result.ToLowerInvariant()}. Processed bars: {processed}");
         }
         catch (OperationCanceledException)
         {

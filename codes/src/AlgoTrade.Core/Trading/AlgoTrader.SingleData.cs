@@ -87,7 +87,7 @@ public partial class AlgoTrader
 
         //Aykut Boorkmark 044 - CSV okuma işlemini başlat.
         ReadStockData(reader, settings);
-        if (!reader.IsDataReady)
+        if (!reader.IsDataReady && !RunStop.Check())
             _logger.WriteWarning($"No bars available for {settings.StockDataFile}");
     }
 

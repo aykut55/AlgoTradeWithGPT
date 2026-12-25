@@ -2,6 +2,7 @@
 var results = new List<TraderSummary>();
 foreach (var item in Args.GetProperty("Modes").EnumerateArray())
 {
+    if (RunStop.Check()) break;
     Token.ThrowIfCancellationRequested();
     int mode = item.GetInt32();
     var trial = Run.WithSettings(new
@@ -12,9 +13,11 @@ foreach (var item in Args.GetProperty("Modes").EnumerateArray())
     }, session =>
     {
         session.ReadData();
-        return session.SingleTrader().First();
+        return session.SingleTrader();
     });
-    results.Add(trial);
-    Log($"Mode={mode} | NetProfit={trial.NetProfit} | ClosedTrades={trial.ClosedTrades}");
+    if (RunStop.Check()) break;
+    var result = trial.First();
+    results.Add(result);
+    Log($"Mode={mode} | NetProfit={result.NetProfit} | ClosedTrades={result.ClosedTrades}");
 }
 return results;

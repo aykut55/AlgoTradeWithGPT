@@ -63,10 +63,16 @@ internal sealed partial class SingleTraderReport
         using var stream = File.Create(FileName("Bundle.npz"));
         using var zip = new ZipArchive(stream, ZipArchiveMode.Create);
         string vector = $"({count},)";
+        IEnumerable<StockData> Rows()
+        {
+            for (int i = 0; i < count && !RunStop.AtBoundary(i); i++)
+                yield return bars[i];
+        }
+
         void Vector(string key, Func<StockData, double> read)
         {
             using var writer = ArrayWriter(zip, key, "<f8", vector);
-            foreach (var bar in bars)
+            foreach (var bar in Rows())
                 writer.Write(read(bar));
         }
 
@@ -76,13 +82,13 @@ internal sealed partial class SingleTraderReport
         Vector("close", b => b.Close);
         Vector("volume", b => b.Volume);
         using (var writer = ArrayWriter(zip, "size", "<i8", vector))
-            foreach (var bar in bars)
+            foreach (var bar in Rows())
                 writer.Write(bar.Size);
 
         using (var writer = ArrayWriter(zip, "timestamps", "<U27", vector))
         {
             Span<char> stamp = stackalloc char[27];
-            foreach (var bar in bars)
+            foreach (var bar in Rows())
             {
                 bar.DateTime.TryFormat(stamp, out _, "yyyy-MM-ddTHH:mm:ss.fffffff", Invariant);
                 foreach (char c in stamp)
@@ -90,12 +96,12 @@ internal sealed partial class SingleTraderReport
             }
         }
         using (var writer = ArrayWriter(zip, "signal_steps", "<i8", vector))
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < count && !RunStop.AtBoundary(i); i++)
                 writer.Write((long)Lists.PositionsList[i]);
 
         using (var writer = ArrayWriter(zip, "signal_codes", "<i8", vector))
         {
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < count && !RunStop.AtBoundary(i); i++)
             {
                 long position = Lists.PositionsList[i];
                 bool changed = i == 0 || position != Lists.PositionsList[i - 1];
@@ -117,7 +123,7 @@ internal sealed partial class SingleTraderReport
 
         using (var writer = ArrayWriter(zip, "indicator_values", "<f8", $"({series.Count}, {count})"))
             foreach (var values in series.Values)
-                for (int i = 0; i < count; i++)
+                for (int i = 0; i < count && !RunStop.AtBoundary(i); i++)
                     writer.Write(values[i]);
     }
 

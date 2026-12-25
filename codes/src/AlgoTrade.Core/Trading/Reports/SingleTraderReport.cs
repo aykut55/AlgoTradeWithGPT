@@ -31,9 +31,13 @@ internal sealed partial class SingleTraderReport
         return StatisticsMap;
     }
 
+    // Optimizasyon satırındaki istatistikler eksiksiz hesaplanır. Dosya raporu kesilebilir.
+    private bool exporting;
+    private bool StopReport(int processed) => exporting && RunStop.AtBoundary(processed);
+
     private void FindLastExecutions()
     {
-        for (int i = 0; i <= Last; i++)
+        for (int i = 0; i <= Last && !StopReport(i); i++)
         {
             string direction = Lists.DirectionList[i];
             if (direction.Length > 0)
@@ -58,13 +62,16 @@ internal sealed partial class SingleTraderReport
     private double Price(int i) => i < 0 ? 0 : Lists.ExecutionPriceList[i];
     private double Percent(double value) => Lists.InitialCapital == 0 ? 0 : 100 * value / Lists.InitialCapital;
     private bool Enabled(string suffix) => Trader.Reports.Files.ContainsKey(suffix);
-    private string FileName(string suffix) => Path.Combine(directory, Trader.Reports.Files[suffix]);
+    private readonly string pending = "." + Guid.NewGuid().ToString("N") + ".partial";
+    private string Destination(string key) => Path.Combine(directory, Trader.Reports.Files[key]);
+    private string FileName(string suffix) => Destination(suffix) + pending;
 
     internal void Save()
     {
         if (!Lists.IsFinalized || Lists.BarCount == 0 || Data.Bars.Count != Lists.DataCount)
             throw new InvalidOperationException("Export requires the completed run and its original data.");
 
+        exporting = true;
         var target = new DirectoryInfo(Path.GetFullPath(directory));
         for (var parent = target; parent != null; parent = parent.Parent)
         {
@@ -81,8 +88,8 @@ internal sealed partial class SingleTraderReport
         if (Enabled("Bundle.npz") || Enabled("Metrics.csv") || Enabled("Metrics.txt") ||
             Trader.Reports.Files.Keys.Any(key => key.StartsWith("Statistics", StringComparison.Ordinal)))
         {
-            FindLastExecutions();
-            Hesapla(Last);
+            if (!RunStop.Check()) FindLastExecutions();
+            if (!RunStop.Check()) Hesapla(Last);
         }
 
         var files = new List<string>();
@@ -90,7 +97,7 @@ internal sealed partial class SingleTraderReport
         void WriteGroup(string title, Action save, params string[] keys)
         {
             var active = keys.Where(Enabled).ToArray();
-            if (active.Length > 0)
+            if (active.Length > 0 && !RunStop.Check())
             {
                 if (section != title)
                 {
@@ -115,6 +122,10 @@ internal sealed partial class SingleTraderReport
                     logger.WriteLine($"\tSaving {category} to {Trader.Reports.Files[key]}...");
                 }
                 save();
+                // Yazıcılar kapandı. Yarım gruplar önceki geçerli dosyaların üzerine taşınmaz.
+                if (RunStop.Check()) return;
+                foreach (string key in active)
+                    File.Move(FileName(key), Destination(key), true);
                 if (title == "Bar lists")
                     logger.WriteLine($"        {GrafikSembol} / {GrafikPeriyot} · Bar listeleri tamamlandı · %100 · {Last + 1:N0} bar");
                 foreach (string key in active)
@@ -147,7 +158,7 @@ internal sealed partial class SingleTraderReport
         WriteGroup(bundle, SaveBundle, "Bundle.npz");
         WriteGroup(bundle, SaveView, "Bundle.view.json");
         WriteGroup(bundle, () => WriteReportIndex(files), "Bundle.reports.json");
-        logger.WriteDetail("[WriteTraderDataToFilesAsync] File writing completed.");
+        if (!RunStop.Check()) logger.WriteDetail("[WriteTraderDataToFilesAsync] File writing completed.");
     }
 
     private void WriteReportIndex(List<string> files)
