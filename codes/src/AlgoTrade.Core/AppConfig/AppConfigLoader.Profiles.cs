@@ -299,6 +299,7 @@ public static partial class AppConfigLoader
             return mode;
         }
 
+        signals.GeneralModeIndex = Mode(nameof(signals.GeneralModeIndex), signals.GeneralModeIndex);
         signals.BuyModeIndex = Mode(nameof(signals.BuyModeIndex), signals.BuyModeIndex);
         signals.SellModeIndex = Mode(nameof(signals.SellModeIndex), signals.SellModeIndex);
         if (parameters.ExitManagementMode == ManagementMode.Strategy)

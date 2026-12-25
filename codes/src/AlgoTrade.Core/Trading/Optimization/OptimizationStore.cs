@@ -155,7 +155,11 @@ internal sealed class OptimizationStore : IDisposable
             if (settings.SaveTxt) Open("Optimization.txt", Header(false));
             if (settings.SaveBinary)
             {
-                byte[] header = JsonSerializer.SerializeToUtf8Bytes(new { _state.RunId, symbol, period, results.Header });
+                byte[] header = JsonSerializer.SerializeToUtf8Bytes(new
+                {
+                    _state.RunId, symbol, period, results.Header,
+                    settings.FixedStrategyParameters, settings.FixedTradeParams
+                });
                 Open(Binary, [.. "OPT1"u8, .. BitConverter.GetBytes(header.Length), .. header]);
             }
             if (resume)
@@ -265,6 +269,9 @@ internal sealed class OptimizationStore : IDisposable
             o.Id, o.Version, o.StrategyParameters, TradeRanges = o.TradeParams, o.ResultFields, o.SaveCsv, o.SaveTxt, o.SaveBinary,
             data.Metadata, data.Bars.Count
         }));
+        // Boş gruplarda önceki koşumların parmak izini koru.
+        if (o.FixedStrategyParameters.Count > 0 || o.FixedTradeParams.Count > 0)
+            hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(new { o.FixedStrategyParameters, o.FixedTradeParams }));
         // Sabit boyutlu alanları bloklar halinde işle, barları kopyalama.
         using var block = new MemoryStream(65536);
         using var writer = new BinaryWriter(block);

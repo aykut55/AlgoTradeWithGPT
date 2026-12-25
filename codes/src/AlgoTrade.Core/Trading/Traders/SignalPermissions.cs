@@ -32,4 +32,8 @@ public sealed record SignalPermissions
     public int LongFilterModeIndex { get; set; } = 0;
 
     public int ShortFilterModeIndex { get; set; } = 0;
+
+    // Sıfır eski koşumların serileştirilmiş TradeParams içeriğini değiştirmez.
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int GeneralModeIndex { get; set; } = 0;
 }

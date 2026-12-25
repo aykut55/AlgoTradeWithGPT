@@ -51,7 +51,9 @@
 
               "LongFilterModeIndex": 0,
 
-              "ShortFilterModeIndex": 0
+              "ShortFilterModeIndex": 0,
+
+              "GeneralModeIndex": 0
             },
 
             "TradeFilter": {

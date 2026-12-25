@@ -20,9 +20,55 @@ internal sealed class OptimizationPlan
         Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
     };
 
-    public OptimizationPlan(OptimizationSettings settings, IStrategy strategy)
+    // Sabit değerleri bir kez ve yalnızca optimizasyona ait kopyaya uygula.
+    internal static AppSettings PrepareProfile(AppSettings profile)
+    {
+        var settings = profile.Optimization;
+        var args = profile.StrategyArgs.EnumerateObject().ToDictionary(p => p.Name, p => p.Value);
+        var trade = profile.TradeParams.Copy();
+        foreach (var (name, value) in settings.FixedStrategyParameters)
+        {
+            if (settings.StrategyParameters.ContainsKey(name))
+                throw new InvalidDataException($"Fixed and scanned strategy parameter: {name}");
+            if (value.ValueKind is JsonValueKind.Object or JsonValueKind.Array or JsonValueKind.Null)
+                throw new InvalidDataException($"Expected a scalar FixedStrategyParameters value: {name}");
+            args[name] = value;
+        }
+        foreach (var (name, value) in settings.FixedTradeParams)
+        {
+            if (settings.TradeParams.ContainsKey(name))
+                throw new InvalidDataException($"Fixed and scanned TradeParams field: {name}");
+            try
+            {
+                Setter(name)(trade, value);
+            }
+            catch (JsonException ex)
+            {
+                throw new InvalidDataException($"Invalid FixedTradeParams value: {name} = {value}", ex);
+            }
+        }
+        return profile with
+        {
+            StrategyArgs = settings.FixedStrategyParameters.Count == 0 ? profile.StrategyArgs : JsonSerializer.SerializeToElement(args),
+            TradeParams = trade
+        };
+    }
+
+    public OptimizationPlan(OptimizationSettings settings, IStrategy strategy, JsonElement inheritedArgs)
     {
         var parameters = strategy.GetParameters().ToDictionary(p => p.Key);
+        foreach (var (key, value) in settings.FixedStrategyParameters)
+        {
+            // MaType gibi ortak varsayılanlar strateji argümanıdır, tarama ekseni olmayabilir.
+            bool valid = parameters.TryGetValue(key, out var field)
+                ? field.Accepts(value)
+                : inheritedArgs.TryGetProperty(key, out var original) &&
+                  (original.ValueKind == value.ValueKind ||
+                   (original.ValueKind is JsonValueKind.True or JsonValueKind.False &&
+                    value.ValueKind is JsonValueKind.True or JsonValueKind.False));
+            if (!valid)
+                throw new InvalidDataException($"Unknown or invalid fixed strategy parameter: {key} = {value}");
+        }
         foreach (var (key, range) in settings.StrategyParameters)
         {
             if (!parameters.TryGetValue(key, out var parameter))
@@ -51,7 +97,7 @@ internal sealed class OptimizationPlan
         }
         var type = member.Type;
         if (!(type.IsEnum || type == typeof(int) || type == typeof(bool) ||
-              type == typeof(double) || type == typeof(double?)))
+              type == typeof(double) || type == typeof(double?) || type == typeof(TimeOnly)))
             throw new InvalidDataException($"Unsupported TradeParams field: {key}");
         var value = Expression.Parameter(typeof(object));
         var assign = Expression.Assign(member, Expression.Convert(value, type));

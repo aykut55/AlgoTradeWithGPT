@@ -124,16 +124,18 @@ internal sealed class OptimizationResults
     public string FileHeader(bool csv, string sortField = "")
     {
         string columns = Format(Detailed ? _titles : Header, csv);
+        string fixedLines = string.Concat(_settings.FixedHeaders().Select(line =>
+            (csv ? "# " : "") + line + "\r\n"));
         string header;
         if (csv)
-            header = sortField.Length == 0 ? columns : $"# {_barInfo}\r\n{columns}";
+            header = (sortField.Length == 0 ? "" : $"# {_barInfo}\r\n") + fixedLines + columns;
         else
         {
             string order = sortField.Length == 0 ? "" : $" (sorted by {sortField})";
             string title = FormattableString.Invariant($"OPTIMIZATION RESULTS{order} - {DateTime.Now:yyyy.MM.dd HH:mm:ss}");
             if (sortField.Length > 0 || !Detailed) title += "\r\n" + _barInfo;
             int width = Detailed ? 1360 : columns.Length;
-            header = string.Join("\r\n", title, new string('=', width),
+            header = string.Join("\r\n", title, fixedLines + new string('=', width),
                 columns, new string('-', width));
         }
         return header;

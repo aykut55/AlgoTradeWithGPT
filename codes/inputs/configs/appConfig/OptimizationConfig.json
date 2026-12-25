@@ -43,6 +43,8 @@
     {
       "Id": "SimpleStrategy",
       "Overrides": {
+        "FixedStrategyParameters": {},
+        "FixedTradeParams": {},
         "StrategyParameters": {
           "FastEmaPeriod": { "Min": 5, "Max": 200, "Step": 5 },
           "SlowEmaPeriod": { "Min": 5, "Max": 200, "Step": 5 }

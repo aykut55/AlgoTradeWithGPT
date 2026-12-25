@@ -116,6 +116,8 @@ internal sealed class OptimizationConsole
         _write($"Start Date : {engine.Bars[0].DateTime:yyyy-MM-dd HH:mm:ss}");
         _write($"End Date   : {engine.Bars[^1].DateTime:yyyy-MM-dd HH:mm:ss}");
         _write($"Output     : {folder}");
+        foreach (string line in _settings.FixedHeaders())
+            _write(line);
         if (_settings.ShowProgress)
         {
             _write("");

@@ -37,8 +37,18 @@ public sealed record OptimizationSettings
     public int SortEveryN { get; init; }
     public int SortIntervalSeconds { get; init; }
     public SortRule[] Sorting { get; init; } = [];
+    public Dictionary<string, JsonElement> FixedStrategyParameters { get; init; } = [];
+    public Dictionary<string, JsonElement> FixedTradeParams { get; init; } = [];
     public Dictionary<string, ParameterRange> StrategyParameters { get; init; } = [];
     public Dictionary<string, ParameterRange> TradeParams { get; init; } = [];
+
+    internal IEnumerable<string> FixedHeaders()
+    {
+        if (FixedStrategyParameters.Count > 0)
+            yield return "FixedStrategyParameters " + JsonSerializer.Serialize(FixedStrategyParameters);
+        if (FixedTradeParams.Count > 0)
+            yield return "FixedTradeParams " + JsonSerializer.Serialize(FixedTradeParams);
+    }
 }
 
 public sealed record ParameterRange(decimal? Min, decimal? Max, decimal? Step, JsonElement[]? Values)
@@ -86,10 +96,17 @@ public static partial class AppConfigLoader
                     continue;
                 // Aynı aralık yeniden tanımlandığında Values ile Min/Max/Step birbirine karışmasın.
                 var fields = layer.EnumerateObject().ToDictionary(p => p.Name, p => p.Value);
-                foreach (var group in new[] { "StrategyParameters", "TradeParams" })
-                    if (fields.TryGetValue(group, out var ranges) && merged.TryGetProperty(group, out var previous)
-                        && ranges.EnumerateObject().Any())
-                        fields[group] = Overlay(previous, ranges);
+                foreach (var group in new[] { "FixedStrategyParameters", "FixedTradeParams", "StrategyParameters", "TradeParams" })
+                {
+                    if (!fields.TryGetValue(group, out var changes)) continue;
+                    if (changes.ValueKind != JsonValueKind.Object)
+                        throw new InvalidDataException($"{group} must be an object.");
+                    // Boş nesne grubu, null ise yalnızca belirtilen anahtarı kaldırır.
+                    var combined = changes.EnumerateObject().Any() && merged.TryGetProperty(group, out var previous)
+                        ? Overlay(previous, changes) : changes;
+                    fields[group] = JsonSerializer.SerializeToElement(combined.EnumerateObject()
+                        .Where(p => p.Value.ValueKind != JsonValueKind.Null).ToDictionary(p => p.Name, p => p.Value));
+                }
                 merged = Overlay(merged, JsonSerializer.SerializeToElement(fields));
             }
             options = merged.Deserialize<OptimizationSettings>(TradeOptions)! with

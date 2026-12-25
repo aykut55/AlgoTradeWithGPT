@@ -57,6 +57,8 @@ public abstract partial class StrategyBase : IStrategy
         }
     }
 
+    protected int generalModeIndex => Trader.Signals.GeneralModeIndex;
+
     protected int buyModeIndex => Trader.Signals.BuyModeIndex;
     protected int sellModeIndex => Trader.Signals.SellModeIndex;
     protected int takeProfitModeIndex => Trader.Signals.TakeProfitModeIndex;

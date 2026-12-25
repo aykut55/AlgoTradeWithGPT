@@ -15,11 +15,63 @@ Menü seçimi yalnızca o koşum için StartMode alanını belirler. JSON dosyas
 
 ## Profil ve sıra
 
-[AppConfig.json](../../codes/inputs/configs/appConfig/AppConfig.json) içinde StrategyConfig ve OptimizationConfig aynı strateji kimliğini kullanır. Versiyonlar bağımsızdır. [OptimizationConfig.json](../../codes/inputs/configs/appConfig/OptimizationConfig.json) önce Default, ardından seçilen profilin Overrides, seçilen versiyonun Overrides ve son olarak AppConfig içindeki Args alanlarını uygular. Diziler değiştirilir. StrategyParameters ve TradeParams anahtar bazında birleşir. Bir aralık bütünüyle değiştirilir. Boş nesne grubu temizler.
+[AppConfig.json](../../codes/inputs/configs/appConfig/AppConfig.json) içinde StrategyConfig ve OptimizationConfig aynı strateji kimliğini kullanır. Versiyonlar bağımsızdır. [OptimizationConfig.json](../../codes/inputs/configs/appConfig/OptimizationConfig.json) önce Default, ardından seçilen profilin Overrides, seçilen versiyonun Overrides ve son olarak AppConfig içindeki Args alanlarını uygular. Diziler değiştirilir. Dört parametre grubu anahtar bazında birleşir. Bir aralık bütünüyle değiştirilir. Boş nesne grubu temizler. Bir anahtarın değerini null yapmak yalnızca o anahtarı devralınan gruptan kaldırır.
 
 SimpleStrategy v1 için OnlyBuySell işlem profili kullanılır. İlk optimizasyon profilinde FastEmaPeriod ve SlowEmaPeriod 5–200 aralığında beşer adımla taranır. 1600 adayın 820 tanesi hızlı periyot yavaş periyottan küçük olmadığı için elenir. Tam taramada 780 aday çalışır. 130. aday normal 20/50 ayarıdır. Optimizasyon v2 ayrıca Signals.BuyModeIndex ve Signals.SellModeIndex değerlerini tarar.
 
-StrategyParameters anahtarları bağlı stratejinin GetParameters bildiriminden gelir. TradeParams alanları Signals.BuyModeIndex gibi yazılabilir sayısal, mantıksal veya enum özellik yollarıdır. Min, Max ve pozitif Step ya da boş olmayan Values listesi kullanılır. Önce strateji, sonra işlem parametreleri JSON sırasıyla ele alınır. Son eksen en hızlı değişir. Numaralar 1 tabanlıdır. OptimizationFrom ve OptimizationTo iki uç dahil çalışır. To için -1 son adayı ifade eder.
+StrategyParameters anahtarları bağlı stratejinin GetParameters bildiriminden gelir. TradeParams alanları Signals.BuyModeIndex gibi yazılabilir sayısal, mantıksal, saat veya enum özellik yollarıdır. Min, Max ve pozitif Step ya da boş olmayan Values listesi kullanılır. Önce strateji, sonra işlem parametreleri JSON sırasıyla ele alınır. Son eksen en hızlı değişir. Numaralar 1 tabanlıdır. OptimizationFrom ve OptimizationTo iki uç dahil çalışır. To için -1 son adayı ifade eder.
+
+### Sabit ve taranan parametreler
+
+| Grup | Kullanım |
+| --- | --- |
+| FixedStrategyParameters | Stratejinin sabit argümanları |
+| FixedTradeParams | Tüm adaylarda geçerli işlem ayarları |
+| StrategyParameters | Taranan strateji parametreleri |
+| TradeParams | Taranan işlem ayarları |
+
+Dört grup da OptimizationConfig.json Overrides veya AppConfig.json içindeki AppSettings → OptimizationConfig → Args üzerinden yönetilir. Sabit gruplar boşsa normal SingleTrader profilinin değerleri kullanılır. Sabit değerler optimizasyona özel kopyaya bir kez uygulanır, aday sayısını artırmaz. İşlem modları, stratejinin etkin parametre listesi alınmadan önce ayarlanır. Aynı alan sabit ve taranan gruplarda birlikte yer alamaz.
+
+Örneğin mevcut iki EMA aralığını koruyarak tüm adaylarda seans sonunda kapatmak ve Al modunu değiştirmek için Args içine aşağıdaki iki grubu ekle. SessionEnd için kullanılan saat örnektir.
+
+```json
+{
+  "FixedStrategyParameters": { "MaType": "EMA" },
+  "FixedTradeParams": {
+    "Signals.BuyModeIndex": 1,
+    "Signals.SellModeIndex": 0,
+    "Signals.GeneralModeIndex": 0,
+    "TradeFilter.CloseAtSessionEnd": true,
+    "TradeFilter.SessionEnd": "18:00:00"
+  }
+}
+```
+
+Bir üst katmanda sabit tanımlanmış bir ayarı aralığa dönüştürmek için Args içinde sabit anahtarı null ile kaldır ve taramaya ekle.
+
+```json
+{
+  "FixedTradeParams": { "TradeFilter.CloseAtSessionEnd": null },
+  "TradeParams": { "TradeFilter.CloseAtSessionEnd": { "Values": [false, true] } }
+}
+```
+
+Sabit ayarlar değişirse devam koruması eski sonuçlara eklemeyi reddeder. Yeni ayarlarla 7a seçilir. Dolu sabit gruplar konsol, TXT, CSV ve STB başlıklarında bulunur. CSV okurken sütun adlarına kadar baştaki # açıklama satırlarını atla.
+
+### SimpleStrategy mod indeksleri
+
+İşlem ayarlarının yolu Signals ile başlar. OnlyBuySell profilinde BuyModeIndex ve SellModeIndex sıfırdır. Aşağıdaki özel modların diğerleri −1 değerini alır. GeneralModeIndex varsayılan olarak sıfırdır. İlgili Enabled izinleri ve yönetim modu ayrıca geçerlidir.
+
+| İndeks | SimpleStrategy içindeki karşılığı |
+| --- | --- |
+| BuyModeIndex, SellModeIndex | 0 iki ortalamanın kesişimi, 1 fiyatın hızlı ortalamayı kesmesi, 2 yavaş ortalama eğiminin yön değiştirmesi, 3 hızlı ortalamanın göreli konumu, 4 bant eşiği, 5 yeniden sınama, 6 onaylı kesişim, 7 konum ve eğim |
+| TakeProfitModeIndex, StopLossModeIndex | 0 TradeParams kuralı, 1 kademeli tutar, 2 kademeli yüzde, 3 tek tutar kesişimi, 4 giriş fiyatına göre yüzde, 5 anlık kâr/zarar tutarı, 6 anlık kâr/zarar yüzdesi |
+| FlatModeIndex | 0 fiyat iki ortalama arasına döndüğünde pozisyonu kapatır |
+| SkipModeIndex | 0 yeterli veri yoksa barı atlar |
+| DayFilterModeIndex, TimeFilterModeIndex | 0 işlem günü ve saat aralığı kontrolü |
+| SessionEndFilterModeIndex | 0 seans sonu filtresi. Zorunlu kapanışı TradeFilter.CloseAtSessionEnd yönetir |
+| LongFilterModeIndex, ShortFilterModeIndex | 0 stratejinin yön izinlerini denetler |
+| GeneralModeIndex | CSX içinde generalModeIndex ile okunan, anlamını stratejinin belirlediği tamsayı. Mevcut strateji kullanmıyor |
 
 ## Yaşam döngüsü ve bellek
 
@@ -85,7 +137,7 @@ OptimizationStatistics profili bir kez çözer. Minimal ve Custom hazır değerl
 - OptimizationConfig.json içinde IncludeStatistics varsayılan olarak true. Ana ve sıralanmış CSV/TXT dosyalarında SingleTrader istatistikleri açılır. SaveReports kapalıyken aday başına ayrı rapor yazılmaz. Konsol, ikili dosyanın metrik seçimi ve sıralama kuralları bağımsızdır.
 - Full profilindeki iki parametreli SimpleStrategy örneğinde ilk 111 sütun CombNo, iki EMA parametresi, refProje sırasındaki 107 alan ve ExecTime(ms) şeklindedir. Ardından SingleTrader raporundaki 414 ek alan, ResultFields içinden altı ek değer, Status ve Message gelir. Toplam 533 sütun vardır. Parametre sayısı veya ResultFields değişince toplam değişir. Skipped ve Error satırlarında istatistik hücreleri boş kalır.
 - OptimizationStatisticsColumns ilk aday atlandığında da aynı başlığı üretir. SingleTrader raporuna alan eklendiğinde bu liste de güncellenmelidir. GetiriMaxDDPuanYuzde, GetiriMaxDDYuzde(Brut) ve GetiriMaxDDYuzde(Net) sırasıyla GetiriMaxDDPuan, GetiriMaxDD ve GetiriMaxDDNet değerlerini taşır. ProfitFactor rapordaki brüt değerdir. ResultFields içindeki ProfitFactor Full profilinde ClosedNet.ProfitFactor adıyla yazılır. ClosedTrades bir kez yazılır.
-- Geniş TXT tarihli OPTIMIZATION RESULTS başlığıyla açılır. Sıralanmış TXT ayrıca sıralama alanını, bar sayısını, tarih aralığını ve süreyi içerir. Sütunlar sağa hizalanır ve aralarına boşluklu dikey çizgi konur. Başlığın üstünde 1360 eşittir, altında 1360 tire vardır. Ana CSV ilk satırda sütun adlarını taşır. Sıralanmış CSV ilk satırında # BarSayisi açıklaması bulunur. Geniş dosyalar UTF-8 BOM ve CRLF kullanır.
+- Geniş TXT tarihli OPTIMIZATION RESULTS başlığıyla açılır. Sıralanmış TXT ayrıca sıralama alanını, bar sayısını, tarih aralığını ve süreyi içerir. Sütunlar sağa hizalanır ve aralarına boşluklu dikey çizgi konur. Başlığın üstünde 1360 eşittir, altında 1360 tire vardır. Sabit alan yoksa ana CSV ilk satırda sütun adlarını taşır. Sıralanmış CSV ilk satırında # BarSayisi açıklaması bulunur. Geniş dosyalar UTF-8 BOM ve CRLF kullanır.
 - IncludeStatistics false ile yeni koşum kısa biçimde başlar. Auto ve Continue eski kısa koşuma devam ederken ayar true olsa bile kısa biçimi korur. Yeni sütunlar için 7a seçilir. Geniş dosyaya kısa biçimde devam edilmez. Devamda başlık tekrarlanmaz.
 - ResultFields için NetProfit, NetReturnPercent, MaxDrawdown, MaxDrawdownPercent, ProfitFactor, WinRate, ClosedTrades, Commission, SharpeRatio, SortinoRatio, RecoveryFactor, FinalCapital ve Sqn kullanılabilir. Net kâr ve düşüş portföyden, ProfitFactor ve WinRate kapanan işlemlerin net özetinden gelir.
 - SaveBinary seçeneği Optimization.stb üretir. OPT1 imzasından sonra önce başlık, sonra her aday için bir kayıt gelir. Her bölüm dört baytlık little-endian uzunluk ve UTF-8 JSON verisinden oluşur. Başarılı adayın tüm Statistics ve Metrics alanları ile günlük, haftalık, aylık ve yıllık performans özetleri bulunur. Bar ve işlem listeleri eklenmez. Bu dosya normal SingleTrader STB görüntüleyicisinde açılmaz.

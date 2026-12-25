@@ -1,5 +1,9 @@
 # TradeParamsConfig.json ayarları
 
+## Genel mod
+
+Signals.GeneralModeIndex kök profilde 0 değerindedir. Türetilen profiller bu ayarı devralır. AppConfig.json içindeki TradeParamsConfig.Args.Signals.GeneralModeIndex ile değiştirilebilir. CSX stratejisi generalModeIndex üzerinden okur. Sayının anlamını strateji belirler ve motor bu değere göre kendiliğinden işlem yapmaz. Optimizasyonda aynı alan FixedTradeParams veya TradeParams içinde Signals.GeneralModeIndex adıyla seçilebilir.
+
 ## Profil seçimi
 
 AppConfig.json içinde AppSettings → TradeParamsConfig → Id değerini değiştir. Name açıklama içindir. BaseId üst profilin Id değeridir. 1 numaralı profil 0’dan, 2 ve 4 numaralı profiller 1’den, 3 numaralı profil 2’den türetilir.

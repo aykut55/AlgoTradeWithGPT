@@ -29,8 +29,10 @@ public partial class AlgoTrader
             var options = profile.Optimization;
             if (options.Id != profile.StrategyId || options.StartMode is not ("New" or "Continue" or "Auto"))
                 throw new InvalidDataException("Check OptimizationConfig.Id and StartMode.");
+            var inheritedArgs = profile.StrategyArgs;
+            profile = OptimizationPlan.PrepareProfile(profile);
             var factory = StrategyManager.Load(profile.StrategyFile, profile.StrategyArgs);
-            var optimizer = new SingleTraderOptimizer(this, profile, factory);
+            var optimizer = new SingleTraderOptimizer(this, profile, factory, inheritedArgs);
             optimizer.Run(root, progress, showChart, cancellationToken);
         }
         finally
@@ -40,7 +42,7 @@ public partial class AlgoTrader
     }
 }
 
-internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profile, Func<IStrategy> factory)
+internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profile, Func<IStrategy> factory, System.Text.Json.JsonElement inheritedArgs)
 {
     private readonly OptimizationSettings _options = profile.Optimization;
     private readonly SingleTrader _trader = new() { OptEnabled = true };
@@ -55,7 +57,7 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
         if (_options.SaveReports) _trader.Reports = profile.Reports;
         var initial = (StrategyBase)factory();
         _trader.SetStrategy(initial);
-        var plan = new OptimizationPlan(_options, initial);
+        var plan = new OptimizationPlan(_options, initial, inheritedArgs);
         long end = _options.OptimizationTo == -1 ? plan.Total : _options.OptimizationTo;
         if (end < 1 || end > plan.Total || plan.Total == long.MaxValue ||
             (_options.StartMode != "Continue" && (_options.OptimizationFrom < 1 || _options.OptimizationFrom > end)))
