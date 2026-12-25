@@ -1908,12 +1908,18 @@ function syncAnalysisPanels(){
  }
  if(changed)configurePanels();
 }
-function refreshBars(anchor){
+// Panel kapatma ve boyutlandırma zaman eksenini tetikleyebilir.
+// Eski indeksleri yalnızca kendi veri dizileri geçerliyken kullan.
+function prepareBarChange(){
  if(intervalOpen)openDock('intervalPanel');
  forgetFullView();
  dismissRuler();
  clearZoom();
- N=data.length/9;ind=indicators(data,N);haOpen=null;buckets=[];viewStart=viewEnd=0;
+ clearTimeout(job);
+ expected=null;buckets=[];viewStart=viewEnd=lastVisible=0;
+}
+function refreshBars(anchor){
+ N=data.length/9;ind=indicators(data,N);haOpen=null;
  refreshStrategyIndicators();
  syncAnalysisPanels();
  if(indicatorNames.length)syncStudyRow('pane14');
@@ -2259,7 +2265,7 @@ function applyPreference(id,value){
   if(rebuild&&loaded){
    const anchor=viewEnd<N?time(Math.floor((viewStart+viewEnd-1)/2)):null;
    cancelAnimationFrame(pending);pending=0;requested=null;
-   data=next;refreshBars(anchor);
+   prepareBarChange();data=next;refreshBars(anchor);
   }else{
    updatePriceData();
    if(range)ts.setVisibleLogicalRange(range);
@@ -4630,6 +4636,7 @@ async function readBars(symbol,period,signal){
  const names=group?.names??[];
  if((count!==10&&count!==21+names.length+(group?.plots?.length??0))||raw.length%count)throw Error('Invalid bar data');
  const n=raw.length/count;
+ if(!n)throw Error('Seçilen periyotta bar bulunamadı.');
  let trades=null;
  if(count>=21){
   trades=readAnalysis(response,raw.subarray(10*n),n,group);
@@ -4659,6 +4666,7 @@ async function load(symbol,period){
   return;
  }
  if(seq!==token)return;
+ prepareBarChange();
  if(symbol!==sym)prefs.baseLevel=null;
  sym=symbol;tf=period;loadDividers();key='algo-draw-v1-'+sym+'-'+tf;
  $('symbolName').textContent=sym;
