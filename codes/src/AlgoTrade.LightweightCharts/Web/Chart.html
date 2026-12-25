@@ -231,16 +231,19 @@
  <strong>Son güncelleme</strong>
  <time id="lastUpdate">Veri bekleniyor…</time>
 </div>
+<span class="divider" aria-hidden="true"></span>
 <select id="drawList"  aria-label="Silinecek çizim" title="Çizimi buradan veya grafikten seç"><option>Çizim yok</option></select>
 <button id="erase" disabled title="Seçilen çizimi sil (Delete)">Sil</button>
 <button id="clear" disabled title="Bu sembol ve periyottaki tüm çizimleri sil">Tümünü sil</button>
 <div id="panControls">
+ <span class="divider" aria-hidden="true"></span>
  <div id="quickView" role="group" aria-label="Hızlı görünüm">
  <button id="fitUltra" title="FitToScreen (Ultra)">FitToScreen (Ultra)</button>
  <button id="fullData" title="Full Data · Tüm veriyi göster" aria-label="Full Data">Full Data</button>
  <button id="restoreBeforeFull" disabled title="Full Data öncesindeki görünüme dön" aria-label="Önceki görünüm"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3 2 8l5 5M2 8h10a5 5 0 0 1 0 10H8"/></svg></button>
  <button id="zoomAtCenter" title="Ortadaki barı koruyarak açılış yakınlaştırmasına dön" aria-label="Merkezde açılış yakınlaştırmasına dön"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M12.5 12.5 18 18M5 8h6M8 5v6"/></svg></button>
  </div>
+ <span class="divider" aria-hidden="true"></span>
  <button id="dividerButton" popovertarget="dividerMenu" title="Zaman ayraçları">Ayraçlar ▾</button>
  <div id="dividerMenu" class="menu" popover aria-label="Zaman ayraçları">
   <strong>Zaman Ayraçları</strong>
@@ -251,8 +254,8 @@
   <label><input type="checkbox" id="labelDividers">Tarih etiketlerini göster</label>
   <div class="dividerFooter"><button id="hideDividers">Tümünü gizle</button><button id="resetDividers">Varsayılana dön</button></div>
  </div>
+ <span class="divider" aria-hidden="true"></span>
  <button id="archiveScript" data-enabled="__SCRIPT_ENABLED__" title="Seçili STB için yapılandırılan C# scriptini çalıştır" hidden>CSX</button>
- <button id="viewerButton" data-enabled="__VIEWER_ENABLED__" title="Görüntülenen koşumu ayrı pencerede incele" hidden>Report Viewer</button>
  <button id="reportsButton" popovertarget="reportsMenu" title="Grafik koşumunun çıktıları" hidden>Reports ▾</button>
  <div id="reportsMenu" class="menu" popover aria-label="Reports">
   <strong>Grafik koşumunun çıktıları</strong>
@@ -271,6 +274,7 @@
    <button id="applyReports" type="button">Uygula</button>
   </div>
  </div>
+ <span class="divider" aria-hidden="true"></span>
  <button id="executionButton" popovertarget="executionMenu" title="Strategy Mode" hidden>Strategy Mode ▾</button>
  <div id="executionMenu" class="menu" popover aria-label="Strategy Mode">
   <strong>Strategy Mode</strong>
@@ -291,6 +295,7 @@
   <output id="executionProgress" aria-live="polite"></output>
  </div>
  <span id="executionNote" role="status" hidden></span>
+ <span class="divider" aria-hidden="true"></span>
  <button id="panelButton" popovertarget="panelMenu" title="OHLC altında gösterilecek paneller">Panels ▾</button>
  <div id="panelMenu" role="group" class="menu" popover aria-label="OHLC altındaki paneller">
   <strong>OHLC altındaki paneller</strong>
@@ -311,6 +316,7 @@
   <div id="panelChoices"></div>
   <label><input type="checkbox" id="fitPanels">Ekrana sığdır</label>
  </div>
+ <span class="divider" aria-hidden="true"></span>
  <select id="panMode" aria-label="Pan Step" title="Pan Step">
   <option value="screen" selected>VisibleScreenWidth</option>
   <option value="10">10 Bar</option>
@@ -341,6 +347,7 @@
   </div>
  </div>
 </form>
+<span class="divider" aria-hidden="true"></span>
 <div id="dateControl">
  <input id="dateText" type="text" maxlength="10" placeholder="GG.AA.YYYY" aria-label="Tarihe git (GG.AA.YYYY)" autocomplete="off">
  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="4" width="16" height="14" rx="2"/><path d="M2 9h16M6 2v5m8-5v5"/></svg>
@@ -405,6 +412,19 @@
  <button data-side="alarmPanel" title="Alarmlar" aria-label="Alarmlar"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="9"/><path d="M1 6l5-5m12 0 5 5M12 7v6H7M6 20l-2 3m14-3 2 3"/></svg></button>
  <button data-side="treePanel" title="Nesne ağacı ve veri penceresi" aria-label="Nesne ağacı ve veri penceresi"><svg viewBox="0 0 24 24"><path d="M1 8l11-6 11 6-11 6ZM1 12l11 6 11-6M1 16l11 6 11-6"/></svg></button>
  <button data-side="pinePanel" title="Pine Editörü" aria-label="Pine Editörü"><svg viewBox="0 0 24 24"><path d="M12 2 6 10h3L3 17h18l-6-7h3ZM12 17v5M8 22h8"/></svg></button>
+ <div class="viewerTools" role="group" aria-label="Görüntüleyiciler">
+  <button type="button" id="viewerButton" data-enabled="__VIEWER_ENABLED__" title="Report Viewer" aria-label="Report Viewer" hidden>
+   <svg viewBox="0 0 24 24" aria-hidden="true">
+    <rect x="2.5" y="2" width="19" height="20" rx="3"/>
+    <path d="M6 6h8M6 9h4"/>
+    <g color="#63d5ff">
+     <path d="M6 17l4.5-4.5 3 2.5L18 10v8.5H6Z" fill="currentColor" fill-opacity=".16" stroke="none"/>
+     <path d="M6 17l4.5-4.5 3 2.5L18 10" stroke-width="1.6"/>
+     <circle cx="18" cy="10" r="1.4" fill="currentColor" stroke="none"/>
+    </g>
+   </svg>
+  </button>
+ </div>
 </aside>
 <aside id="sideDock" hidden>
  <section id="intervalPanel" hidden>

@@ -5652,7 +5652,7 @@ function pineSize(mode){
 $('pineMin').onclick=()=>{pineSize(document.body.classList.contains('pineMini')?'':'mini');resize()};
 $('pineMax').onclick=()=>{pineSize(document.body.classList.contains('pineFull')?'':'full');resize()};
 $('pineClose').onclick=()=>openDock('pinePanel');
-const dockButtons=document.querySelectorAll('#rightTools button,#openInterval');
+const dockButtons=document.querySelectorAll('#rightTools button[data-side],#openInterval');
 function openDock(id){
  if(id==='intervalPanel'&&!intervalOpen&&(!loaded||busy||pickingCsv))return;
  const open=!!id&&$(id).hidden;
