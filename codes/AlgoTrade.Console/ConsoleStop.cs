@@ -7,8 +7,11 @@ internal sealed class ConsoleStop : IDisposable
     private readonly object gate = new();
     private long nextPoll;
 
-    internal ConsoleStop(bool interactive)
+    private readonly Action? openViewer;
+
+    internal ConsoleStop(bool interactive, Action? openViewer = null)
     {
+        this.openViewer = openViewer;
         stop = new RunStop(interactive && !Console.IsInputRedirected ? Poll : null);
         Console.CancelKeyPress += Cancel;
     }
@@ -29,6 +32,11 @@ internal sealed class ConsoleStop : IDisposable
                 while (!stop.IsRequested && Console.KeyAvailable)
                 {
                     var key = Console.ReadKey(true);
+                    if (key.Key == ConsoleKey.V && key.Modifiers == 0 && openViewer != null)
+                    {
+                        try { openViewer(); }
+                        catch (Exception ex) { Console.Error.WriteLine($"Viewer açılamadı. {ex.Message}"); }
+                    }
                     if (key.Key == ConsoleKey.Escape ||
                         (key.Key == ConsoleKey.C && key.Modifiers.HasFlag(ConsoleModifiers.Control)))
                         stop.Request();

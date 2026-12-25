@@ -4,12 +4,30 @@ using AlgoTrade.Core.Trading.Traders;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using System.Text.Json.Serialization;
 
 
 namespace AlgoTrade.Core.Trading.Optimization;
 
 internal sealed record OptimizationRow(long Number, string Status, string[] Parameters, double?[] Metrics,
-    long Milliseconds, string Message, LogRange? Csv = null, LogRange? Txt = null);
+    long Milliseconds, string Message, LogRange? Csv = null, LogRange? Txt = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? GrossProfit { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? GrossProfitFactor { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? NetProfit { get; init; }
+
+    // null eski kayıt, boş metin konsol sıklığı nedeniyle yazılmayan aday.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ConsoleCells { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? ConsoleTitles { get; init; }
+}
 
 internal sealed record LogRange(long Offset, int Length);
 
@@ -18,10 +36,12 @@ internal sealed class OptimizationResults
     private static readonly Dictionary<string, Func<SingleTrader, double?>> Fields = new()
     {
         ["NetProfit"] = t => t.Metrics.NetProfit,
+        ["GrossProfit"] = t => t.Lists.GrossReturnAmountList[t.Lists.LastBarIndex],
         ["NetReturnPercent"] = t => t.Metrics.TotalReturnPercent,
         ["MaxDrawdown"] = t => t.Metrics.MaximumDrawdown,
         ["MaxDrawdownPercent"] = t => t.Metrics.MaximumDrawdownPercent,
         ["ProfitFactor"] = t => t.Statistics.All.Net.ProfitFactor,
+        ["GrossProfitFactor"] = t => t.Statistics.All.Gross.ProfitFactor,
         ["WinRate"] = t => t.Statistics.All.Net.WinRate,
         ["ClosedTrades"] = t => t.TradeHistory.Count,
         ["Commission"] = t => t.Metrics.TotalCommission,
@@ -85,6 +105,7 @@ internal sealed class OptimizationResults
         _rules = settings.Sorting.Where(s => s.Enabled).ToArray();
         if (_read.Length == 0 || Header.Distinct().Count() != Header.Length ||
             _rules.DistinctBy(s => s.Field).Count() != _rules.Length ||
+            (settings.SaveReturnCurves && settings.ReturnCurveSampleCount is < 2 or > 4096) ||
             settings.ShowProgressEveryN < 1 || settings.SortEveryN < 0 || settings.SortIntervalSeconds < 0 ||
             !(settings.SaveCsv || settings.SaveTxt || settings.SaveBinary))
             throw new InvalidDataException("Check optimization fields, intervals and output settings.");

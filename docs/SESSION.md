@@ -1,4 +1,18 @@
-# Oturum notu — 25 Aralık 2026
+# Oturum notu — 26 Aralık 2026
+
+## Son çalışma noktası
+
+Optimization Viewer üzerinde çalışıldı. Ayrıntılar [OptimizationViewer.md](design/OptimizationViewer.md) ve [Optimization.md](design/Optimization.md) içinde. Mevcut görünüm kullanıcı tarafından beğenildi. Kalıcı sağ sütun ekleme. Genel Bakış içinde Aday Dağılımı ve Getiri Eğrileri aynı alanı paylaşır. Son Kayıtlar yerinde kalır.
+
+- Son değişiklik, Panel düğmesiyle sağ tıka gerek kalmadan açılan ve Koşumlar başlığından taşınabilen sabit penceredir. Aynı sayfa içinde konum saklanır. Canlı güncellemede ve sağ tıklamayla başka nokta seçilince konumu korunur. Birlikte, Yakındakiler ve Detay sekmeleri vardır. Birlikte varsayılan. Koşum numarası, Enter, fare ve ↑ ↓ ile seçim yapılır. Canlı yenilemede liste, grafik ve gezinme sırası güncellenir. Seçim ve sekme korunur. Esc pencereyi, ikinci Esc seçimi kapatır. Kullanıcı sonraki açılışta bunu deneyecek.
+- Viewer menü 9h ile veya optimizasyon sırasında V ile açılır. Yeni derlemeyi görmek için eski Viewer kapatılıp V ile yeniden açılabilir. Aynı taramayı yeniden başlatmaya gerek yok. Genel Bakış, Sonuçlar, Karşılaştırma, Getiri Eğrileri, Koşum Bilgisi ve Konsol var. Getiri ve komisyon filtreleri birlikte uygulanır. Çizimlerde bar sayısı, kılavuz, sabitleme, bölge yakınlaştırması ve bölge özeti var.
+- AppConfig.json etkileşimli, menü süresi 5 saniye, SingleTraderCount 1, ilerleme %5, SingleSymbolMultiPeriod, varsayılan 05, filtre All. SimpleStrategy v1, optimizasyon v1 OnlyBuySell, EMA 5–200 adım 5, 1600 kombinasyon ve 780 geçerli aday. Auto kullanılıyor. CSV ve TXT açık, StatisticsProfile Custom, SaveBinary false, SaveReturnCurves true, 512 örnek. Koşumlar ve loglar kullanıcıya ait, silme. Current canlı değişiyor.
+- ValidateTrader hem AppConfig.json hem OptimizationConfig.json içinde bağımsız ve varsayılan false. Doğrulama isteğe bağlı, hesaplar korunuyor. OptimizationPhases.csv ile ölçüldü. İlk 15 eş adayda kayıtlı metrikler aynı, ortalama toplam süre yaklaşık 3971 ms’den 961 ms’ye düştü.
+- Git HEAD 0ef6644. Viewer, menü bağlantıları, Core kayıt ve yeniden çalıştırma desteği, doğrulama ayarları, script, test ve belgelerde commit edilmemiş çalışmalar var. İlgili dosyaların stage alanına alınması istendi. Commit kullanıcıya ait.
+- Doğrulama sırasında ProgressCheck derlemesinde 30 .NET testi geçti. Son Viewer arayüzü Debug derlemesi 0 hata ve 0 uyarı ile tamamlandı, DLL Console Debug klasörüne kopyalandı. Node ile sahte DOM ve tuval üzerinde arşivden 264 aday, arama, liste kaydırma, seçim, yön tuşları ve panelin düğmeyle açılması, sürüklenmesi, konumun korunması ve benzetilmiş 265. aday eklenmesi denendi. Yeni sekmeli pencere gerçek tarayıcıda görsel olarak doğrulanmadı. Açık iş kullanıcı geri bildirimiyle canlı görünümü kontrol etmek. Bağımsız X/Y eksen seçimi ve 4096 örnek uygulanmadı. Heatmap, 3D ve paralel çalışma ertelendi.
+- Kullanıcı istemedikçe uygulamayı başlatma. Ayrıntılı optimizasyon senaryolarının belgelenmesi halen açık.
+
+## Önceki oturum — 25 Aralık 2026
 
 ## Kalıcı kullanıcı tercihi ve açık iş — optimizasyon belgeleri
 

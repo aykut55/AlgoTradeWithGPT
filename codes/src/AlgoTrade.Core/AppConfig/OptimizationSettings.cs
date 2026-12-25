@@ -23,11 +23,14 @@ public sealed record OptimizationSettings
     public bool ShowAverageExecutionTime { get; init; } = true;
     public bool ShowMemoryUsage { get; init; } = true;
     public bool WriteRunLogs { get; init; }
+    public bool ValidateTrader { get; init; }
     public bool SaveReports { get; init; }
     public bool ShowChart { get; init; }
     public bool SaveTxt { get; init; } = true;
     public bool SaveCsv { get; init; } = true;
     public bool SaveBinary { get; init; }
+    public bool SaveReturnCurves { get; init; }
+    public int ReturnCurveSampleCount { get; init; } = 512;
     public string[] ConsoleFields { get; init; } = [];
     public bool SavePerformanceLog { get; init; }
     public bool IncludeStatistics { get; init; }

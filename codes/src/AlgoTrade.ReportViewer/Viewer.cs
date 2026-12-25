@@ -37,6 +37,7 @@ public static class Viewer
                 Results.Stream(typeof(Viewer).Assembly.GetManifestResourceStream("AlgoTrade.ReportViewer.Web." + file)!, type + "; charset=utf-8"));
         }
 
+        OptimizationViewer.Map(app, home);
         var script = AlgoTrade.Core.Scripting.ArchiveScript.ForViewer(home);
         app.MapGet("/archive-script/enabled", () => Results.Json(script.Enabled));
         if (script.Enabled)

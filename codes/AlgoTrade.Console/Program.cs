@@ -66,7 +66,8 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
         {
             //Aykut Boorkmark 024 - Menüyü göster ve seçimi al.
             string selection = select();
-            using var keyboard = new ConsoleStop(readScriptInput == null);
+            using var keyboard = new ConsoleStop(readScriptInput == null,
+                selection is "4" or "4a" or "4b" or "7" or "7a" or "7b" or "8" ? OpenOptimizationViewer : null);
             try
             {
                 LogManager.LogRaw($"[Menu] Selection={selection}", LogSinks.Log);
@@ -108,6 +109,9 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                     case "9e":
                     case "9f":
                         ShowSavedRun(selection == "9d", chartManager, selection == "9f");
+                        break;
+                    case "9h":
+                        OpenOptimizationViewer();
                         break;
                     case "9g":
                         OpenReportViewer();
@@ -155,12 +159,18 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
     }
 
     // [9g] çalışan görüntüleyicinin derleme çıktılarını kilitlemesini önle.
-    internal void OpenReportViewer(string archivePath = "")
+    internal void OpenReportViewer(string archivePath = "") => LaunchViewer(archivePath, false);
+
+    private void OpenOptimizationViewer() => LaunchViewer("", true);
+
+    private void LaunchViewer(string archivePath, bool optimization)
     {
         var info = PrepareReportViewer(AppContext.BaseDirectory, rootDirectory);
         try
         {
-            if (archivePath.Length > 0)
+            if (optimization)
+                File.WriteAllText(Path.ChangeExtension(info.FileName, ".selection"), "/optimization");
+            else if (archivePath.Length > 0)
             {
                 string relative = Path.GetRelativePath(Path.Combine(rootDirectory, "inputs", "binaries"), archivePath);
                 File.WriteAllText(Path.ChangeExtension(info.FileName, ".selection"), relative.Replace('\\', '/'));
@@ -170,7 +180,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                 throw new InvalidOperationException("Report Viewer başlatılamadı.");
             int pid = viewer.Id;
             _ = CleanupAfterViewerExit(viewer, info.FileName);
-            logger.WriteLine($"SingleTrader Report Viewer started (PID {pid}).");
+            logger.WriteLine($"{(optimization ? "Optimization" : "SingleTrader Report")} Viewer started (PID {pid}).");
         }
         catch
         {
@@ -643,6 +653,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
     private OptimizationSummary Optimize(ChartManager chartManager, string startMode, CancellationToken cancellation,
         Action<OptimizationLoop>? loop = null, string sourceIdentity = "")
     {
+        if (chartManager.Interactive) Console.WriteLine("[V] Optimization Viewer    [Esc / Ctrl+C] Stop");
         return algoTrader.RunOptimization(rootDirectory, Console.WriteLine, trader =>
             {
                 var options = algoTrader.Settings.ForSymbol(algoTrader.SymbolName).ChartSettings.Charts.LightweightCharts;

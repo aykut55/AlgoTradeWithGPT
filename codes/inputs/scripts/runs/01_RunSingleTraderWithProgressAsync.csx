@@ -63,7 +63,7 @@ TraderSummary[] ExecuteTrader(IWorkflowSession session)
         // signals.SellModeIndex = index;
         // signals.GeneralModeIndex = 1;
 
-        var trader = new SingleTrader(profile.Reports);
+        var trader = new SingleTrader(profile.Reports) { ValidateTrader = profile.ValidateTrader };
         trader.SetData(data);
         trader.SetTradeParams(tradeParams);
         trader.SetIndicators(indicators, algoTrader.GetIndicators);

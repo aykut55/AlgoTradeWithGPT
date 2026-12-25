@@ -11,5 +11,6 @@
     <PackageReference Include="MSTest.TestAdapter" Version="3.11.0" />
     <PackageReference Include="MSTest.TestFramework" Version="3.11.0" />
     <ProjectReference Include="../../AlgoTrade.Console/AlgoTrade.Console.csproj" />
+    <ProjectReference Include="../../src/AlgoTrade.ReportViewer/AlgoTrade.ReportViewer.csproj" Aliases="report" />
   </ItemGroup>
 </Project>

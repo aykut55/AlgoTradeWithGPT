@@ -30,7 +30,7 @@ public static partial class AppConfigLoader
         {
             foreach (var field in overrides.EnumerateObject())
                 if (field.Name is not ("ReadData" or "TradeParamsConfig" or "StrategyConfig" or "OptimizationConfig"
-                    or "MarketConfig" or "ChartConfig" or "ReportConfig" or "SingleTraderCount" or "SingleTraderProgressEveryPercent"))
+                    or "MarketConfig" or "ChartConfig" or "ReportConfig" or "SingleTraderCount" or "SingleTraderProgressEveryPercent" or "ValidateTrader"))
                     throw new InvalidDataException($"Unsupported script setting: {field.Name}");
             settings = Overlay(settings, overrides, recursive: true);
             files[Path.GetFileName(configPath)] = JsonSerializer.SerializeToUtf8Bytes(new { AppSettings = settings });
@@ -88,11 +88,16 @@ public static partial class AppConfigLoader
             (step.ValueKind != JsonValueKind.Number || !step.TryGetInt32(out progressStep) || progressStep is < 1 or > 100))
             throw new InvalidDataException("SingleTraderProgressEveryPercent must be an integer from 1 to 100.");
 
+        if (settings.TryGetProperty("ValidateTrader", out var validateTrader) &&
+            validateTrader.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            throw new InvalidDataException("AppSettings.ValidateTrader must be true or false.");
+
         var selection = new ReadDataConfig(mode, single, multiple);
         //Aykut Boorkmark 012 - AppConfig nesnesini Program.LoadConfig metoduna döndür.
         var app = new AppSettings(directories, selection, new ChartSettings(), timeout, ReadRunMode(settings), singleTraderCount)
         {
             SingleTraderProgressEveryPercent = progressStep,
+            ValidateTrader = validateTrader.ValueKind == JsonValueKind.True,
             ScriptConfig = settings.TryGetProperty("ScriptConfig", out var script)
                 ? script.Deserialize<ScriptSettings>(TradeOptions) ?? throw new InvalidDataException("Invalid ScriptConfig.")
                 : new ScriptSettings(),

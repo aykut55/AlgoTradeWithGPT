@@ -39,7 +39,7 @@
         "SingleSymbolMultiPeriod": {
           "Symbol": ["VIP-X030-T"],
           "Periods": ["01", "05", "10", "15", "20", "30", "60", "120", "240", "G", "H", "A"],
-          "DefaultPeriod": "01",
+          "DefaultPeriod": "05",
           "UseDefaultPeriod": true
         },
         "MultiSymbolSinglePeriod": {
@@ -69,6 +69,7 @@
     "MenuTimeoutSeconds": 5,
     "SingleTraderCount": 1,
     "SingleTraderProgressEveryPercent": 5,
+    "ValidateTrader": false,
 
     "ScriptConfig": {
       "File": "SingleTrader.csx",

@@ -23,7 +23,10 @@ try
 {
     string selection = Path.Combine(location.FullName, "AlgoTrade.ReportViewer.selection");
     if (menuCopy && File.Exists(selection))
-        url += "#" + Uri.EscapeDataString(File.ReadAllText(selection));
+    {
+        string target = File.ReadAllText(selection);
+        url += target == "/optimization" ? target : "#" + Uri.EscapeDataString(target);
+    }
     Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 }
 catch (Exception e)

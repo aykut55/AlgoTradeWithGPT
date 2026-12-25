@@ -12,7 +12,7 @@ internal sealed class OptimizationStore : IDisposable
     private sealed record Checkpoint(long Length, string Hash);
     private sealed record State(string RunId, string Fingerprint, string StrategyId, string StrategyVersion,
         string OptimizationId, string OptimizationVersion, string Symbol, string Period, long TotalCombinations,
-        long FirstCombination, long LastCompletedCombination, DateTime LastUpdate, Dictionary<string, Checkpoint> Files, long ElapsedMilliseconds = 0);
+        long FirstCombination, long LastCompletedCombination, DateTime LastUpdate, Dictionary<string, Checkpoint> Files, long ElapsedMilliseconds = 0, long OptimizationTo = -1, int CurveSamples = 0);
 
     private sealed class Output(FileStream stream) : IDisposable
     {
@@ -79,31 +79,30 @@ internal sealed class OptimizationStore : IDisposable
     private const string Index = "Results.jsonl";
     private const string Errors = "OptimizationErrors.log";
     private const string Binary = "Optimization.stb";
+    private const string Curves = "ReturnCurves.bin";
+    private readonly byte[] curveBuffer;
 
     public OptimizationStore(string root, AppSettings profile, LoadedStockData data, string script,
         long total, OptimizationResults results, string sourceIdentity = "")
     {
         _results = results;
         var settings = profile.Optimization;
+        int samples = settings.SaveReturnCurves ? Math.Min(data.Bars.Count, settings.ReturnCurveSampleCount) : 0;
+        curveBuffer = samples == 0 ? [] : new byte[16 + samples * 16];
         string folder = Directory.CreateDirectory(Path.Combine(root, "inputs", "optimization")).FullName;
         _statePath = Path.Combine(folder, "OptimizationState.json");
         _lock = File.Open(_statePath + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         try
         {
             string symbol = data.Metadata["GrafikSembol"], period = data.Metadata["GrafikPeriyot"];
-            string compactFingerprint = Fingerprint(profile, data, script);
-            if (sourceIdentity.Length > 0)
-                compactFingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(compactFingerprint + "\n" + sourceIdentity)));
-            string fingerprint = results.Detailed
-                ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(compactFingerprint + "\n" + results.FileHeader(true))))
-                : compactFingerprint;
+            var (compactFingerprint, fingerprint) = Identities(profile, data, script, results, sourceIdentity);
             string outputRoot = Path.GetFullPath(Path.Combine(root, "outputs", "optimization"));
             string current = Path.Combine(outputRoot, "Current");
             string runId = $"{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}";
             var fresh = new State(runId, fingerprint, profile.StrategyId, profile.StrategyVersion, settings.Id, settings.Version,
-                symbol, period, total, settings.OptimizationFrom, settings.OptimizationFrom - 1, DateTime.Now, []);
+                symbol, period, total, settings.OptimizationFrom, settings.OptimizationFrom - 1, DateTime.Now, [], CurveSamples: samples);
             var start = ResolveStart(settings, fresh, current, outputRoot, compactFingerprint);
-            _state = start.Run;
+            _state = start.Run with { OptimizationTo = settings.OptimizationTo };
             Folder = start.Folder;
             StartDecision = start.Decision;
             bool resume = start.Resume;
@@ -114,6 +113,8 @@ internal sealed class OptimizationStore : IDisposable
                 fingerprint = compactFingerprint;
                 StartDecision += " (eski kısa dosya biçimi)";
             }
+            if (_state.CurveSamples != samples || (resume && _state.Files.ContainsKey(Curves) != settings.SaveReturnCurves))
+                throw new InvalidDataException("Return curve settings changed. Restore them or select New.");
             if (!ValidRunId(_state.RunId) ||
                 _state.Fingerprint != fingerprint || _state.TotalCombinations != total ||
                 _state.StrategyId != profile.StrategyId || _state.StrategyVersion != profile.StrategyVersion ||
@@ -134,6 +135,13 @@ internal sealed class OptimizationStore : IDisposable
                 ArchiveCurrent(outputRoot);
                 Directory.CreateDirectory(Folder);
                 File.WriteAllText(manifest, identity);
+                File.WriteAllBytes(Path.Combine(Folder, "Viewer.json"), Line(JsonSerializer.Serialize(new
+                {
+                    _state.RunId, _state.StrategyId, _state.StrategyVersion, _state.Symbol, _state.Period,
+                    _state.TotalCombinations, _state.FirstCombination, settings.OptimizationTo, results.Header, SourceIdentity = sourceIdentity,
+                    settings.ResultFields, settings.FixedStrategyParameters, settings.FixedTradeParams,
+                    CurveSamples = samples, Bars = data.Bars.Count, Start = data.Bars[0].DateTime, End = data.Bars[^1].DateTime
+                })));
                 string config = Directory.CreateDirectory(Path.Combine(Folder, "Config")).FullName;
                 foreach (var (name, content) in profile.ConfigFiles)
                     File.WriteAllBytes(Path.Combine(config, Path.GetFileName(name)), content);
@@ -150,6 +158,8 @@ internal sealed class OptimizationStore : IDisposable
             }
             Open(Index, []);
             Open(Errors, []);
+            if (samples > 0)
+                Open(Curves, [.. "CRV1"u8, .. BitConverter.GetBytes(samples)]);
             byte[] Header(bool csv) => results.Detailed
                 ? [.. Encoding.UTF8.GetPreamble(), .. Line(results.FileHeader(csv))]
                 : Line(results.FileHeader(csv));
@@ -173,7 +183,7 @@ internal sealed class OptimizationStore : IDisposable
                 {
                     var row = JsonSerializer.Deserialize<OptimizationRow>(line)!;
                     if (row.Number != number++) throw new InvalidDataException("Unexpected combination number.");
-                    results.Remember(row);
+                    results.Remember(row with { ConsoleCells = null, ConsoleTitles = null });
                     Progress.Record(row);
                 }
                 if (number != Next) throw new InvalidDataException("State and output combination counts differ.");
@@ -215,14 +225,14 @@ internal sealed class OptimizationStore : IDisposable
             else
             {
                 string[] outputs = ["Optimization.txt", "Optimization.csv", Binary];
-                string[] known = [.. outputs, Index, Errors];
+                string[] known = [.. outputs, Index, Errors, Curves];
                 if (!outputs.Any(saved.Files.ContainsKey) || !saved.Files.ContainsKey(Index) || !saved.Files.ContainsKey(Errors) || saved.Files.Keys.Except(known).Any())
                     throw new InvalidDataException("Invalid optimization file list.");
                 if (!outputs.Any(name => File.Exists(Path.Combine(folder, name))))
                     choice = (fresh, current, false, "Auto → New (sonuç dosyaları silinmiş)");
                 else if (saved.Files.Keys.Any(name => !File.Exists(Path.Combine(folder, name))))
                     throw new InvalidDataException("Some optimization files are missing. No results appended. Use New to start over.");
-                else if (saved.FirstCombination != settings.OptimizationFrom ||
+                else if (saved.CurveSamples != fresh.CurveSamples || saved.FirstCombination != settings.OptimizationFrom ||
                          (saved.Fingerprint != fresh.Fingerprint && saved.Fingerprint != compactFingerprint) ||
                          saved.TotalCombinations != fresh.TotalCombinations)
                     choice = (fresh, current, false, "Auto → New (veri, ayarlar veya kaynak değişti)");
@@ -261,6 +271,18 @@ internal sealed class OptimizationStore : IDisposable
         }
     }
 
+    internal static (string Compact, string Detailed) Identities(AppSettings profile, LoadedStockData data,
+        string script, OptimizationResults results, string sourceIdentity)
+    {
+        string compactFingerprint = Fingerprint(profile, data, script);
+        if (sourceIdentity.Length > 0)
+            compactFingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(compactFingerprint + "\n" + sourceIdentity)));
+        string fingerprint = results.Detailed
+            ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(compactFingerprint + "\n" + results.FileHeader(true))))
+            : compactFingerprint;
+        return (compactFingerprint, fingerprint);
+    }
+
     private static string Fingerprint(AppSettings profile, LoadedStockData data, string script)
     {
         var o = profile.Optimization;
@@ -294,6 +316,24 @@ internal sealed class OptimizationStore : IDisposable
 
     private static byte[] Line(string value) => Encoding.UTF8.GetBytes(value + "\r\n");
 
+    // Tek tampon ve tek yazma. Atlanan veya hatalı adaylar yer kaplamaz.
+    private void WriteCurves(Output output, long number, TraderLists lists)
+    {
+        int count = _state.CurveSamples;
+        var bytes = curveBuffer.AsSpan();
+        System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(bytes, number);
+        System.Buffers.Binary.BinaryPrimitives.WriteDoubleLittleEndian(bytes[8..], lists.InitialCapital);
+        for (int i = 0; i < count; i++)
+        {
+            int bar = lists.FirstBarIndex + (int)((long)i * (lists.BarCount - 1) / Math.Max(1, count - 1));
+            double gross = lists.GrossReturnAmountList[bar];
+            double net = gross - lists.TotalCommissionAmountList[bar];
+            System.Buffers.Binary.BinaryPrimitives.WriteDoubleLittleEndian(bytes[(16 + 8 * i)..], net);
+            System.Buffers.Binary.BinaryPrimitives.WriteDoubleLittleEndian(bytes[(16 + 8 * (count + i))..], gross);
+        }
+        output.Write(curveBuffer);
+    }
+
     public void Append(OptimizationRow row, SingleTrader trader, string details,
         IReadOnlyDictionary<string, string> statistics)
     {
@@ -312,7 +352,17 @@ internal sealed class OptimizationStore : IDisposable
                 output.Write(bytes);
             }
         }
-        _outputs[Index].Write(Line(JsonSerializer.Serialize(row)));
+        if (row.Status == "Completed" && _outputs.TryGetValue(Curves, out var curves))
+            WriteCurves(curves, row.Number, trader.Lists);
+        var indexed = row.Status == "Completed" ? row with
+        {
+            NetProfit = trader.Metrics.NetProfit,
+            GrossProfitFactor = trader.Statistics.All.Gross.ProfitFactor,
+            GrossProfit = trader.Lists.GrossReturnAmountList[trader.Lists.LastBarIndex]
+        } : row;
+        _outputs[Index].Write(Line(JsonSerializer.Serialize(indexed)));
+        // Konsol metni yalnızca JSONL içinde tutulur. Sıralama belleğine ve OPT1 dosyasına taşınmaz.
+        row = row with { ConsoleCells = null, ConsoleTitles = null };
         if (row.Status == "Error")
             _outputs[Errors].Write(Line($"[{row.Number}] " + details.ReplaceLineEndings("\r\n")));
         if (_outputs.TryGetValue(Binary, out var binary))
@@ -324,9 +374,22 @@ internal sealed class OptimizationStore : IDisposable
                 Worst = periods.Min(p => (double?)p.Profit), Total = periods.Sum(p => p.Profit)
             };
             var p = trader.Performances;
+            // Aday başına sabit üst sınır. Son bar her zaman dahil.
+            double[] NetCurve()
+            {
+                var lists = trader.Lists;
+                int count = Math.Min(512, lists.BarCount);
+                var samples = new double[count];
+                for (int i = 0; i < count; i++)
+                {
+                    int bar = lists.FirstBarIndex + (int)((long)i * (lists.BarCount - 1) / Math.Max(1, count - 1));
+                    samples[i] = Math.Round(lists.NetReturnAmountPercentList[bar], 6);
+                }
+                return samples;
+            }
             var analysis = row.Status == "Completed" ? new
             {
-                trader.Statistics, trader.Metrics,
+                trader.Statistics, trader.Metrics, NetReturnPercentCurve = NetCurve(),
                 Performances = new { Daily = Summary(p.Daily), Weekly = Summary(p.Weekly),
                     Monthly = Summary(p.Monthly), Yearly = Summary(p.Yearly) }
             } : null;
@@ -334,7 +397,6 @@ internal sealed class OptimizationStore : IDisposable
             binary.Write(BitConverter.GetBytes(bytes.Length));
             binary.Write(bytes);
         }
-        Progress.Record(row);
         SaveState(row.Number);
         _results.Remember(row);
     }

@@ -37,6 +37,7 @@ internal sealed class OptimizationConsole
             "Trades" => new("Trades", "Toplam pozisyon değişimi", 7, "F0",
                 (t, _) => t.Lists.TradeCountList[t.Lists.LastBarIndex]),
             "WinRate" => Metric("Win%", "Net kârla kapanan işlemlerin oranı (%)", 7),
+            "GrossProfitFactor" => Metric("PF Brüt", "Kapanan işlemlerde brüt kazanç / mutlak brüt kayıp", 7),
             "ProfitFactor" => Metric("PFNet", "Kapanan işlemlerde net kazanç / mutlak net kayıp", 7),
             "MaxDrawdownPercent" => Metric("GetiriMaxDD(Net) %", "Net özsermayenin zirveden en büyük düşüşü (%)"),
             "GrossMaxDrawdownPercent" => new("GetiriMaxDD(Brut) %", "Brüt özsermayenin zirveden en büyük düşüşü (%)",
@@ -46,6 +47,7 @@ internal sealed class OptimizationConsole
             "Commission" => Metric("Commission", "Toplam komisyon tutarı", 12),
             "Milliseconds" => new("ExecTime(ms)", "Kombinasyonun çalışma süresi (ms)", 12, "F0", (_, ms) => ms),
             "ClosedTrades" => Metric("Closed", "Kapanan işlem sayısı", 7, "F0"),
+            "GrossProfit" => Metric("Gross Profit", "Brüt portföy kârı", 13),
             "NetProfit" => Metric("Net Profit", "Net portföy kârı", 13),
             "MaxDrawdown" => Metric("Net MaxDD", "Net maksimum düşüş tutarı", 13),
             "FinalCapital" => Metric("Final Capital", "Son net özsermaye", 13),
@@ -173,8 +175,9 @@ internal sealed class OptimizationConsole
             yield return (Environment.WorkingSet / 1048576.0).ToString("F0", Invariant);
     }
 
-    public void Write(OptimizationRow row, SingleTrader trader, long start, long end, OptimizationProgress progress)
+    public OptimizationRow Capture(OptimizationRow row, SingleTrader trader, long start, long end, OptimizationProgress progress)
     {
+        string cells = "";
         long n = row.Number;
         if (_settings.ShowProgress && (n == start || n == end || n % _settings.ShowProgressEveryN == 0 || row.Status == "Error"))
         {
@@ -186,6 +189,19 @@ internal sealed class OptimizationConsole
                     text = column.Read(trader, row.Milliseconds)?.ToString(column.Format, Invariant) ?? "N/A";
                 return text;
             }
+            string[] values = [number, $"[{n}/{_total}]", .. _columns.Select(Value),
+                .. row.Parameters, number, .. ProgressValues(progress, n, end)];
+            cells = string.Join('\t', values);
+        }
+        else if (row.Status == "Error")
+            cells = $"[{n}/{_total}]";
+        return row with { ConsoleCells = cells, ConsoleTitles = n == start ? _titles : null };
+    }
+
+    public void Write(OptimizationRow row)
+    {
+        if (!string.IsNullOrEmpty(row.ConsoleCells) && _settings.ShowProgress)
+        {
             int width = WindowWidth();
             if (width != _windowWidth)
             {
@@ -193,10 +209,9 @@ internal sealed class OptimizationConsole
                 _table = new OptimizationTable(_titles, _widths, width);
                 _table.WriteHeader(_write);
             }
-            _table.WriteRow(_write, [number, $"[{n}/{_total}]", .. _columns.Select(Value),
-                .. row.Parameters, number, .. ProgressValues(progress, n, end)], row.Status, row.Message);
+            _table.WriteRow(_write, row.ConsoleCells.Split('\t'), row.Status, row.Message);
         }
         else if (row.Status == "Error")
-            _write($"[{n}/{_total}] Error | {row.Message.ReplaceLineEndings(" ")}");
+            _write($"{row.ConsoleCells} Error | {row.Message.ReplaceLineEndings(" ")}");
     }
 }

@@ -1,3 +1,5 @@
+extern alias report;
+using OptimizationViewer = report::AlgoTrade.ReportViewer.OptimizationViewer;
 using AlgoTrade.Core.Configuration;
 using AlgoTrade.Core.Trading;
 using AlgoTrade.Core.Scripting;
@@ -455,6 +457,148 @@ public sealed class WorkflowTests
     }
 
     [TestMethod]
+    public void IndependentCurvesUseCommittedCompletedRowsOnly()
+    {
+        CopyRealData();
+        var args = App["OptimizationConfig"]!["Args"]!;
+        args["SaveBinary"] = false;
+        args["SaveReturnCurves"] = true;
+        args["SavePerformanceLog"] = true;
+        args["ValidateTrader"] = false;
+        args["ReturnCurveSampleCount"] = 32;
+        args["OptimizationTo"] = 2;
+        Execute("SingleTraderOptimization.csx");
+        var viewer = new OptimizationViewer(_home);
+        var phases = File.ReadAllLines(Path.Combine(_home, "outputs/optimization/Current/OptimizationPhases.csv"));
+        Assert.AreEqual(2, phases.Length);
+        var times = phases[1].Split(';').Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        Assert.AreEqual(2d, times[0]);
+        Assert.AreEqual(0d, times[4]);
+        Assert.AreEqual(times[^1], times[1..^1].Sum(), 0.005);
+        var snapshot = JsonSerializer.SerializeToElement(viewer.Read("Current", 0, 0));
+        string id = snapshot.GetProperty("id").GetString()!;
+        Assert.IsTrue(snapshot.GetProperty("hasCurves").GetBoolean());
+        var bytes = viewer.Curves("Current", id, "0");
+        Assert.AreEqual(16 + 32 * 16, bytes.Length);
+        Assert.AreEqual(2L, BitConverter.ToInt64(bytes, 0));
+        var row = snapshot.GetProperty("rows")[1];
+        Assert.AreEqual(row.GetProperty("net").GetDouble(), BitConverter.ToDouble(bytes, 16 + 31 * 8), 0.00001);
+        Assert.AreEqual(row.GetProperty("gross").GetDouble(), BitConverter.ToDouble(bytes, bytes.Length - 8), 0.00001);
+        args["ValidateTrader"] = true;
+        args["OptimizationTo"] = 3;
+        App["ScriptConfig"]!["Args"]!["StartMode"] = "Continue";
+        Execute("SingleTraderOptimization.csx");
+        var updated = File.ReadAllLines(Path.Combine(_home, "outputs/optimization/Current/OptimizationPhases.csv"));
+        Assert.AreEqual(3, updated.Length);
+        Assert.IsTrue(double.Parse(updated[2].Split(';')[4], System.Globalization.CultureInfo.InvariantCulture) > 0);
+        var more = viewer.Curves("Current", id, "0,1");
+        Assert.AreEqual(3L, BitConverter.ToInt64(more, bytes.Length));
+        CollectionAssert.AreEqual(bytes, more[..bytes.Length]);
+    }
+
+    [TestMethod]
+    public void ViewerReadsOnlyCommittedRowsAndFollowsArchive()
+    {
+        CopyRealData();
+        var viewer = new OptimizationViewer(_home);
+        var args = App["OptimizationConfig"]!["Args"]!;
+        args["OptimizationTo"] = 2;
+        args["SaveBinary"] = false;
+        Execute("SingleTraderOptimization.csx");
+        JsonElement Read(string run, long offset) => JsonSerializer.SerializeToElement(viewer.Read(run, offset, 0));
+        var first = Read("Current", 0);
+        Assert.AreEqual(2, first.GetProperty("rows").GetArrayLength());
+        Assert.IsFalse(first.GetProperty("hasBinary").GetBoolean());
+        var entries = first.GetProperty("rows");
+        string[] titles = entries[0].GetProperty("headings").Deserialize<string[]>()!;
+        string[] cells = entries[1].GetProperty("console").GetString()!.Split('\t');
+        Assert.AreEqual(titles.Length, cells.Length);
+        Assert.AreEqual("#", titles[0]);
+        Assert.AreEqual("[cur/tot]", titles[1]);
+        Assert.AreEqual("2", cells[0]);
+        Assert.AreEqual("5", cells[Array.IndexOf(titles, "FastEmaPeriod")]);
+        Assert.AreEqual("10", cells[Array.IndexOf(titles, "SlowEmaPeriod")]);
+        Assert.IsTrue(entries[1].GetProperty("gross").GetDouble() >= entries[1].GetProperty("net").GetDouble());
+        long at = first.GetProperty("offset").GetInt64();
+        string path = Path.Combine(_home, "outputs/optimization/Current/Results.jsonl");
+        File.AppendAllText(path, "incomplete");
+        Assert.AreEqual(0, Read("Current", at).GetProperty("rows").GetArrayLength());
+        using (var stream = File.OpenWrite(path)) stream.SetLength(at);
+        args["OptimizationTo"] = 3;
+        App["ScriptConfig"]!["Args"]!["StartMode"] = "Continue";
+        Execute("SingleTraderOptimization.csx");
+        Assert.AreEqual(1, Read("Current", at).GetProperty("rows").GetArrayLength());
+        App["ScriptConfig"]!["Args"]!["StartMode"] = "New";
+        Execute("SingleTraderOptimization.csx");
+        var archive = viewer.Runs().Single(s => s.StartsWith("Archive/"));
+        Assert.AreEqual(3, Read(archive, 0).GetProperty("rows").GetArrayLength());
+        Assert.AreNotEqual(first.GetProperty("id").GetString(), Read("Current", 0).GetProperty("id").GetString());
+        var switched = JsonSerializer.SerializeToElement(viewer.Read("Current", 12, 0, previous: first.GetProperty("id").GetString()));
+        Assert.AreEqual(0L, switched.GetProperty("start").GetInt64());
+        Assert.AreEqual(3L, switched.GetProperty("plannedEnd").GetInt64());
+    }
+
+    [TestMethod]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    public void ViewerWorksWithoutCsv(bool binary, bool txt)
+    {
+        CopyRealData();
+        var args = App["OptimizationConfig"]!["Args"]!;
+        args["SaveCsv"] = false;
+        args["SaveTxt"] = txt;
+        args["SaveBinary"] = binary;
+        args["IncludeStatistics"] = true;
+        Execute("SingleTraderOptimization.csx");
+        var viewer = new OptimizationViewer(_home);
+        var snapshot = JsonSerializer.SerializeToElement(viewer.Read("Current", 0, 0));
+        Assert.AreEqual(3, snapshot.GetProperty("rows").GetArrayLength());
+        var fields = snapshot.GetProperty("fields").Deserialize<string[]>()!;
+        var column = Array.IndexOf(fields, txt ? "GrossReturnPercent" : "NetProfit");
+        Assert.IsTrue(column >= 0);
+        var subset = JsonSerializer.SerializeToElement(viewer.Read("Current", 0, 0, $"0,1,{column}"));
+        var values = subset.GetProperty("rows")[1].GetProperty("values");
+        Assert.AreEqual(3, values.GetArrayLength());
+        Assert.IsTrue(values[2].ToString().Length > 0);
+        foreach (string suffix in new[] { "js", "css", "html" })
+            Assert.IsNotNull(typeof(OptimizationViewer).Assembly.GetManifestResourceInfo($"AlgoTrade.ReportViewer.Web.optimization.{suffix}"));
+    }
+
+    [TestMethod]
+    public void ViewerLoadsSelectedBinaryCurveAndDetailedLog()
+    {
+        CopyRealData();
+        var args = App["OptimizationConfig"]!["Args"]!;
+        args["SaveBinary"] = true;
+        args["SaveCsv"] = true;
+        args["IncludeStatistics"] = true;
+        Execute("SingleTraderOptimization.csx");
+        var viewer = new OptimizationViewer(_home);
+        var data = JsonSerializer.SerializeToElement(viewer.Read("Current", 0, 0));
+        var r = data.GetProperty("rows")[1];
+        var detail = JsonSerializer.SerializeToElement(viewer.Read("Current", r.GetProperty("at").GetInt64(),
+            r.GetProperty("binary").GetInt64(), detail: true));
+        var item = detail.GetProperty("rows")[0];
+        string replay = viewer.Replay("Current", data.GetProperty("id").GetString()!,
+            r.GetProperty("at").GetInt64(), 2, CancellationToken.None);
+        var saved = SingleTraderBinary.LoadBinary(Path.Combine(_home, "inputs/binaries", replay));
+        Assert.AreEqual(512, saved.Lists.BarCount);
+        var curve = item.GetProperty("analysis").GetProperty("NetReturnPercentCurve");
+        Assert.AreEqual(512, curve.GetArrayLength());
+        var keys = detail.GetProperty("fields").Deserialize<string[]>()!;
+        var values = item.GetProperty("values");
+        var grossPf = item.GetProperty("analysis").GetProperty("Statistics").GetProperty("All")
+            .GetProperty("Gross").GetProperty("ProfitFactor");
+        Assert.AreEqual(grossPf.GetRawText(), values[Array.IndexOf(keys, "GrossProfitFactor")].GetRawText());
+        var limited = JsonSerializer.SerializeToElement(viewer.Read("Current", 0, 0, "0,1,2"));
+        int pfIndex = Array.IndexOf(limited.GetProperty("hidden").Deserialize<string[]>()!, "GrossProfitFactor");
+        Assert.AreEqual(grossPf.GetRawText(), limited.GetProperty("rows")[1].GetProperty("supplement")[pfIndex].GetRawText());
+        Assert.AreEqual(2, values[0].GetInt32());
+        Assert.AreEqual(values[Array.IndexOf(keys, "NetReturnPercent")].GetDouble(), curve[511].GetDouble(), 0.00001);
+        Assert.IsFalse(string.IsNullOrEmpty(values[Array.IndexOf(keys, "GrossReturnPercent")].GetString()));
+    }
+
+    [TestMethod]
     public void NewOptimizationRecordsSkippedAndCompletedRows()
     {
         CopyRealData();
@@ -546,11 +690,14 @@ public sealed class WorkflowTests
     }
 
     [TestMethod]
-    public void LoadedSingleTraderReportsConfiguredIntervalsAndFinalBar()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void LoadedSingleTraderReportsConfiguredIntervalsAndFinalBar(bool validate)
     {
         CopyRealData();
         App["RunMode"] = "Interactive";
         App["SingleTraderProgressEveryPercent"] = 30;
+        App["ValidateTrader"] = validate;
         File.WriteAllText(ConfigPath, _config.ToJsonString());
         using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
         var keys = new Queue<string>(["1", "2", "0"]);
@@ -563,6 +710,10 @@ public sealed class WorkflowTests
         }
         finally { Console.SetOut(console); }
         var progress = output.ToString().Split(Environment.NewLine).Where(line => line.StartsWith("Progress:")).ToArray();
+        var trader = engine.TraderManager.GetSingleTrader(0);
+        Assert.AreEqual(validate, trader.ValidateTrader);
+        Assert.AreEqual(validate, trader.Timings.Validation > 0);
+        Assert.IsTrue(trader.AnalysisCompleted);
         Assert.AreEqual(4, progress.Length);
         StringAssert.Contains(progress[0], "154/512");
         StringAssert.Contains(progress[^1], "512/512");

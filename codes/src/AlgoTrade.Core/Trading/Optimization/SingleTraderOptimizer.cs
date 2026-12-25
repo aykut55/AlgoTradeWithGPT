@@ -86,7 +86,7 @@ public partial class AlgoTrader
 internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profile, Func<IStrategy> factory, System.Text.Json.JsonElement inheritedArgs)
 {
     private readonly OptimizationSettings _options = profile.Optimization;
-    private readonly SingleTrader _trader = new() { OptEnabled = true };
+    private readonly SingleTrader _trader = new() { OptEnabled = true, ValidateTrader = profile.Optimization.ValidateTrader };
 
     internal OptimizationSummary Run(string root, Action<string> progress, Action<SingleTrader> showChart, CancellationToken token,
         Action<OptimizationLoop>? loop, string sourceIdentity)
@@ -209,12 +209,14 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
             var row = new OptimizationRow(n, status, values.Select(v => v.GetRawText()).ToArray(),
                 metrics, timer.ElapsedMilliseconds, message);
             long writeStart = Stopwatch.GetTimestamp();
+            store.Progress.Record(row);
+            row = table.Capture(row, _trader, start, end, store.Progress);
             store.Append(row, _trader, details, statistics);
             double writeMs = Stopwatch.GetElapsedTime(writeStart).TotalMilliseconds;
             finalSortStarted = n == end || (status == "Error" && !_options.ContinueOnError);
             double sortMs = results.Update(store.Folder, finalSortStarted);
-            performance.Write(n, status, traderMs, statsMs, writeMs, sortMs, timer.Elapsed.TotalMilliseconds);
-            table.Write(row, _trader, start, end, store.Progress);
+            performance.Write(n, status, traderMs, statsMs, writeMs, sortMs, timer.Elapsed.TotalMilliseconds, _trader.Timings);
+            table.Write(row);
             if (status == "Error" && !_options.ContinueOnError)
                 throw new InvalidOperationException($"Optimization stopped at {n}: {message}");
             if (!RunStop.Check() && status == "Completed" && _options.ShowChart && profile.ChartSettings.Enabled == 1)

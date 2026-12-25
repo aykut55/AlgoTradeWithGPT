@@ -169,7 +169,7 @@ public partial class AlgoTrader : IDisposable
                 };
             }
             TraderManager.Configure(data, defaults, createStrategy, configureTraders, IndicatorsFor, GetIndicators,
-                _appConfig == null ? ReportSettings.Default : Settings.Reports);
+                _appConfig == null ? ReportSettings.Default : Settings.Reports, _appConfig != null && Settings.ValidateTrader);
             lock (_lifecycleLock)
             {
                 _barCount = data.Bars.Count;

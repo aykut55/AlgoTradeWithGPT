@@ -60,7 +60,7 @@ public sealed class TraderManager : IDisposable
     internal void Configure(LoadedStockData data, TradeParams defaults, Func<IStrategy> createStrategy,
         Action<LoadedStockData, Func<IStrategy>> configureTraders,
         Func<LoadedStockData, IndicatorManager> indicatorsFor, Func<string, string, IndicatorManager> resolve,
-        ReportSettings reports)
+        ReportSettings reports, bool validateTrader)
     {
         lock (_lock)
         {
@@ -79,7 +79,10 @@ public sealed class TraderManager : IDisposable
             foreach (var trader in _activeTraders)
             {
                 if (trader is SingleTrader single)
+                {
                     single.Reports = reports;
+                    single.ValidateTrader = validateTrader;
+                }
 
                 if (trader.Strategy == EmptyStrategy.Instance && trader.Data == LoadedStockData.Empty)
                 {

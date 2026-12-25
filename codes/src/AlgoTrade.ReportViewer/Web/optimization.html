@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlgoTrade · Optimization Viewer</title>
+<link rel="stylesheet" href="/viewer.css"><link rel="stylesheet" href="/optimization.css">
+<script defer src="/optimization.js"></script>
+</head>
+<body>
+<header>
+ <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#5ce0bd"/><path d="M7 22V15M13 22V10M19 22v-6M25 22V7" stroke="#0c2522" stroke-width="3"/></svg><div>AlgoTrade<small>OPTIMIZATION VIEWER</small></div></div>
+ <div class="picker"><label for="run">Tarama</label><select id="run"><option>Current</option></select>
+ <button id="refresh">↻ Yenile</button><label class="toggle"><input type="checkbox" id="live" checked> Canlı</label></div>
+</header>
+<div class="layout">
+ <aside><div class="eyebrow">OPTİMİZASYON</div><nav id="nav"></nav>
+ <div class="local"><span id="connection"></span><small id="updated"></small></div>
+ <a href="/">↗ Report Viewer</a></aside>
+ <main>
+  <div id="heading" class="row"><div><h1 id="title"></h1><p id="info" class="hint"></p></div>
+  <div class="actions"><select id="metric" aria-label="Metrik"></select><button id="direction">En Yüksek ↓</button>
+   <select id="recentMode" aria-label="Son Kayıtlar görünümü"><option value="console" selected>Konsol</option><option value="custom">Custom</option></select></div></div>
+  <div class="actions" id="returnFilter" role="group" aria-label="Tüm sayfalarda getiri ve komisyon filtreleri">
+   <div class="actions">
+   <label class="toggle"><input id="filterOn" type="checkbox"> Getiri Filtresi</label>
+   <select id="filterField" aria-label="Getiri ölçütü">
+    <option value="NetReturnPercent">Net Getiri %</option>
+    <option value="GrossReturnPercent">Brüt Getiri %</option>
+    <option value="NetProfit">Net Getiri (TL)</option>
+    <option value="GrossProfit">Brüt Getiri (TL)</option>
+   </select>
+   <select id="filterOp" aria-label="Karşılaştırma"><option value="gt">&gt;</option><option value="ge">≥</option></select>
+   <input id="filterValue" type="text" inputmode="decimal" value="0" aria-label="Getiri alt sınırı">
+   <button id="positive" title="Seçili ölçüt sıfırdan büyük">Yalnız Kârlılar</button>
+   </div>
+   <div class="actions">
+    <strong class="and">VE</strong>
+    <label class="toggle"><input id="commissionOn" type="checkbox"> Komisyon (TL)</label>
+    <select id="commissionOp" aria-label="Komisyon karşılaştırması"><option value="le">≤</option><option value="lt">&lt;</option><option value="ge">≥</option><option value="gt">&gt;</option></select>
+    <input id="commissionValue" type="text" inputmode="decimal" value="0" aria-label="Komisyon sınırı (TL)">
+   </div>
+   <button id="unfilter">Tümünü Göster</button>
+   <span id="visibleCount" role="status"></span>
+  </div>
+  <div id="error" role="status" hidden></div>
+  <div id="resultMetrics" hidden></div>
+  <div class="actions" id="tools" hidden>
+   <select id="status" aria-label="Durum"><option value="">Tüm Durumlar</option><option>Completed</option><option>Skipped</option><option>Error</option></select>
+   <label>Alt Sınır <input id="min" type="number" step="any"></label>
+   <label>Üst Sınır <input id="max" type="number" step="any"></label>
+   <button id="columns">Sütunlar</button><button id="reset">Sıfırla</button>
+  </div>
+  <div id="tracking" class="actions" hidden>
+   <label for="curveType">Getiri</label>
+   <select id="curveType"><option value="netPct">Net Getiri %</option><option value="grossPct">Brüt Getiri %</option><option value="net">Net Getiri (TL)</option><option value="gross">Brüt Getiri (TL)</option></select>
+   <label for="follow">Adaylar</label>
+   <select id="follow"><option value="all">Tüm Adaylar</option><option value="best">İlk 5 · Seçili Metrik</option><option value="ten">İlk 10 · Seçili Metrik</option><option value="recent">Son 8 Tamamlanan</option><option value="">Elle Seçilenler</option></select>
+  </div>
+  <section id="view"></section>
+ </main>
+</div>
+<dialog id="curvePicker" aria-labelledby="curveTitle">
+ <form id="curveForm">
+  <div class="row"><h2 id="curveTitle">Koşum Seç</h2><button id="curveCancel" type="button" aria-label="Kapat">×</button></div>
+  <div class="actions"><input id="curveNumber" aria-label="Koşum numarası" inputmode="numeric" placeholder="Koşum no." autocomplete="off"><button type="submit">Seç</button></div>
+  <div id="curveMessage" role="status"></div>
+  <small>↑ ↓ ile aynı bardaki eğriler arasında gezinebilirsin.</small>
+ </form>
+</dialog>
+<dialog id="chooser"><div class="row"><h2>Sütunları Düzenle</h2><button id="cancel">Kapat</button></div>
+<p class="hint">En fazla 40 sütun seçebilirsin. Başlıkları sürükleyerek tabloda sıralarını değiştir.</p>
+<input id="search" placeholder="Sütun ara" aria-label="Sütun ara"><div id="choices"></div><button id="apply">Uygula</button></dialog>
+</body></html>

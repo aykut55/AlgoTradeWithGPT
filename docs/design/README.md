@@ -10,7 +10,8 @@ flowchart LR
     Console --> Charts[AlgoTrade.LightweightCharts]
     Charts --> Core
     WinForms[AlgoTrade.WinForms] --> Core
-    Console -.->|9g| Viewer
+    Console -.->|9g / 9h / V| Viewer
+    Viewer --> Opt[(Optimizasyon kayıtları)]
     Viewer --> Core
     Viewer[AlgoTrade.ReportViewer] --> STB[(STB v2 / TXT / CSV)]
 ```
@@ -22,7 +23,7 @@ flowchart LR
 | [WinForms / Program.Main](../../codes/AlgoTrade.WinForms/Program.cs) | Form1 penceresini açar. Henüz AlgoTrader veya loglama kullanmıyor. |
 | [Core / Trading / AlgoTrader](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs) | Tek dosya okur, dizin tarama API’sini sağlar ve yüklenen verileri `Bars` ve `Metadata` üzerinden sunar. Seçili stratejinin yüklenmesini ve trader yaşam döngüsünü yönetir. |
 | [Core / Trading / Traders / Trader](../../codes/src/AlgoTrade.Core/Trading/Traders/Trader.cs) | Ortak Data, Init(), Run(int barIndex, bool isFirstBar, bool isLastBar) ve Terminate() üyelerini tanımlar. |
-| [Core / Trading / Traders / SingleTrader](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs) | Kendi [pozisyonunu](../../codes/src/AlgoTrade.Core/Trading/Traders/Position.cs) tutar. Bar geçmişini [TraderLists](TraderLists.md) içinde saklar ve seçili işlem zamanında pozisyonu simüle eder. Açık işlemi ve kapanan işlemleri [TradeHistory](../../codes/src/AlgoTrade.Core/Trading/Traders/TradeHistory.cs) içinde tutar. Son barda [TraderValidator](Trader.md#koşum-doğrulaması) ile hesapları doğrular. |
+| [Core / Trading / Traders / SingleTrader](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs) | Kendi [pozisyonunu](../../codes/src/AlgoTrade.Core/Trading/Traders/Position.cs) tutar. Bar geçmişini [TraderLists](TraderLists.md) içinde saklar ve seçili işlem zamanında pozisyonu simüle eder. Açık işlemi ve kapanan işlemleri [TradeHistory](../../codes/src/AlgoTrade.Core/Trading/Traders/TradeHistory.cs) içinde tutar. ValidateTrader açıksa son barda [TraderValidator](Trader.md#koşum-doğrulaması) ile hesapları doğrular. |
 | [TradeFilter](Trader.md#işlem-filtreleri) | SingleTrader yeni girişleri gerçekleşme saatinde denetler. Strateji ek kısıt koyabilir. Seans sonunda kapatma bağımsızdır. |
 | [TakeProfitStopLoss](Trader.md#otomatik-kâr-al-ve-zarar-kes) | Sabit kâr al ve zarar kes, izleyen stop ve seviyeli çıkış kurallarını değerlendirir. Emirleri SingleTrader gerçekleştirir. |
 | [SingleTrader sonuçları](Trader.md#koşum-sonu-analizi) | Strateji sonlandıktan sonra Statistics kapanan işlemleri All/Long/Short için brüt ve net olarak, Performances işlem ve dönem sonuçlarını, Metrics portföy getirisini ve riski hesaplar. |
@@ -395,3 +396,7 @@ Reports menüsü, canlı strateji grafiğindeki yeni hesaplamaların rapor seçi
 - İki tabloda özet oranları filtrelenen kapanmış işlemlerden, tutarlar seçimin tamamından hesaplanır. Sütun sıralaması, genişlik ayarı, sayfa boyutu ve görünür sütunlardan tüm filtrelenmiş sonuçları CSV olarak indirme desteklenir.
 - TXT ve CSV sekmesi outputs/logs altındaki güncel dosyaları seçilen arşivden bağımsız listeler. İşlem Geçmişi ve Dönemsel Performans tablolarında sayfa sayısı seçili filtreye veya döneme göre hesaplanır. TXT ve CSV önizlemesinde sayfa başına en çok 100 satır ve 512 KB okunur. İlk sayfa bekletilmeden gösterilir. Seçilen dosyanın toplam sayfa sayısı aynı sınırlarla ayrı bir istekte hesaplanır. Dosya sekmesi açıkken liste üç saniyede bir güncellenir. Arşiv listesini güncellemek için Yenile kullanılır.
 - Tarayıcı yalnızca yerel sunucuya bağlanır. Rapor ekranı mevcut grafik ve konsol uygulamalarından bağımsızdır.
+
+### Optimizasyon sonuçları
+
+[OptimizationViewer](OptimizationViewer.md), ReportViewer işleminin ayrı bir sayfasıdır. 9h veya etkileşimli tarama sırasında V ile açılır. Sonuç takibi motoru yeniden çalıştırmaz. Kullanıcının seçtiği tek aday için Core içindeki OptimizationReplay güncel ayarlarla yeniden koşum yapabilir.

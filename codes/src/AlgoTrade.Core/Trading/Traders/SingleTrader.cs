@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using AlgoTrade.Core.Configuration;
 using AlgoTrade.Core.Trading.Strategies;
 using AlgoTrade.Core.Logging;
@@ -7,6 +8,15 @@ namespace AlgoTrade.Core.Trading.Traders;
 public class SingleTrader : Trader
 {
     public bool OptEnabled { get; internal init; }
+    public bool ValidateTrader { get; set; }
+
+    internal struct PhaseTimes
+    {
+        public double Init, FinalizeLists, Validation, Statistics, Performances, Metrics;
+        public readonly double Total => Init + FinalizeLists + Validation + Statistics + Performances + Metrics;
+    }
+
+    internal PhaseTimes Timings;
 
     private static readonly bool LogPositionChanges = false;
     private readonly LogManager _logger = LogManager.GetInstance();
@@ -146,6 +156,7 @@ public class SingleTrader : Trader
         Statistics = new();
         Performances = new();
         Metrics = new();
+        Timings = default;
         AnalysisCompleted = false;
         Array.Clear(_signalCounts);
         _pendingSignal = TradeSignals.None;
@@ -168,6 +179,7 @@ public class SingleTrader : Trader
     //Aykut Boorkmark 091 - Yapılandırılan SingleTrader nesnesini başlat.
     public override void Init()
     {
+        long started = Stopwatch.GetTimestamp();
         ResetRunState();
 
         RunStart = DateTime.Now;
@@ -200,6 +212,7 @@ public class SingleTrader : Trader
         }
         Lists.PlotSeries = plots;
         Lists.StrategyParameters = Strategy.GetParameters().ToArray();
+        Timings.Init = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
 
         var symbol = Data.Metadata.GetValueOrDefault("GrafikSembol", "N/A");
         var period = Data.Metadata.GetValueOrDefault("GrafikPeriyot", "N/A");
@@ -329,10 +342,17 @@ public class SingleTrader : Trader
 
         if (isLastBar)
         {
+            long phaseStart = Stopwatch.GetTimestamp();
             Lists.FinalizeLists();
+            Timings.FinalizeLists = Stopwatch.GetElapsedTime(phaseStart).TotalMilliseconds;
             _logger.WriteLine($"        FinalizeLists() completed. (Trader #{Id})");
-            bool valid = TraderValidator.Validate(this);
-            _logger.WriteLine($"        TraderValidator.Validate() {(valid ? "passed" : "failed")}. (Trader #{Id})");
+            if (ValidateTrader)
+            {
+                phaseStart = Stopwatch.GetTimestamp();
+                bool valid = TraderValidator.Validate(this);
+                Timings.Validation = Stopwatch.GetElapsedTime(phaseStart).TotalMilliseconds;
+                _logger.WriteLine($"        TraderValidator.Validate() {(valid ? "passed" : "failed")}. (Trader #{Id})");
+            }
             _logger.WriteDetail($"SingleTrader #{Id} | FinalizeLists | GrossReturn={Lists.CumulativeReturnPercent:F2}% | MaxDrawdown={Lists.MaxDrawdownPercent:F2}%");
         }
     }
@@ -631,15 +651,21 @@ public class SingleTrader : Trader
         if (Lists.IsFinalized && !AnalysisCompleted)
         {
             _logger.WriteSection("        Calculating statistics...");
+            long phaseStart = Stopwatch.GetTimestamp();
             CalculateStatistics();
+            Timings.Statistics = Stopwatch.GetElapsedTime(phaseStart).TotalMilliseconds;
             _logger.WriteLine("        CalculateStatistics() completed.");
 
             _logger.WriteSection("        Calculating performances...");
+            phaseStart = Stopwatch.GetTimestamp();
             CalculatePerformances();
+            Timings.Performances = Stopwatch.GetElapsedTime(phaseStart).TotalMilliseconds;
             _logger.WriteLine("        CalculatePerformances() completed.");
 
             _logger.WriteSection("        Calculating metrics...");
+            phaseStart = Stopwatch.GetTimestamp();
             CalculateMetrics();
+            Timings.Metrics = Stopwatch.GetElapsedTime(phaseStart).TotalMilliseconds;
             _logger.WriteLine("        CalculateMetrics() completed.");
             RunEnd = DateTime.Now;
             AnalysisCompleted = true;
