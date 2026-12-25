@@ -83,7 +83,7 @@ flowchart LR
 | AppConfig.json | Okuma modu, ortak DefaultFilter, moda özel filtre alanları, çalışma modu, grafik açma ve profil seçimleri |
 | TradeParamsConfig.json | Başlangıç sermayesi, kayma, yönler, filtreler ve çıkış kuralları |
 | MarketConfig.json | Piyasa grubu, piyasa türü, para birimi, işlem miktarı, komisyon ve sözleşme çarpanları |
-| StrategyConfig.json | CSX dosyası, ortak Default.Args, stratejinin Args ve Overrides değerleri |
+| StrategyConfig.json | CSX dosyası, ortak Default.Args, stratejinin Args, Overrides ve Versions değerleri |
 | ChartConfig.json | Grafik motoru, tarayıcı, filigran, ViewRange ve PanStep başlangıç ayarları |
 | [ReportConfig.json](../../codes/inputs/configs/appConfig/ReportConfig.json) | SingleTrader raporlarının dosya adları ve etkinlik durumları |
 
@@ -126,7 +126,7 @@ Tüm piyasalarda miktar ve birim komisyon Default bölümüne yazılır. Örneğ
 
 FX ve kripto için Currency, LotStep, CommissionPerLot ve CommissionRate aynı bölümden okunur. XAUUSD, FxMetal grubuna tanımlıdır. Fiyat verisi ve aracı kuruma özgü çarpan ile masraflar ayrıca sağlanmalıdır.
 
-Strateji ve grafik profillerini ilgili bağlantının Id alanı seçer. Stratejinin Default.Args, seçili Args ve Overrides alanları sırayla birleştirilir. İç içe nesnelerin yalnızca belirtilen alanları, dizilerin ise tamamı değiştirilir. Çözümlenen TradeFilter, sembolün işlem filtrelerine uygulanır. [Strateji ayarları ve örnekler](../../codes/inputs/configs/appConfig/StrategyConfig.md) bu sırayı açıklar. Ana dosyadaki `Args` aynı adlı profil alanlarını tüm seçili semboller için geçersiz kılar. Örneğin `StrategyConfig.Args` içine `{"FastEmaPeriod": 12}` yazmak yalnızca hızlı EMA periyodunu değiştirir. Boş nesne profil değerlerini korur.
+Strateji ve grafik profillerini ilgili bağlantının Id alanı seçer. StrategyConfig.Version stratejinin Versions listesinden parametre sürümünü seçer. Default.Args, stratejinin Args ve Overrides alanları, sürümün Overrides alanı ve AppConfig içindeki StrategyConfig.Args sırayla birleştirilir. İç içe nesnelerin yalnızca belirtilen alanları, dizilerin ise tamamı değiştirilir. Çözümlenen TradeFilter, sembolün işlem filtrelerine uygulanır. [Strateji ayarları ve örnekler](../../codes/inputs/configs/appConfig/StrategyConfig.md) bu sırayı açıklar. Ana dosyadaki `Args` aynı adlı profil alanlarını tüm seçili semboller için geçersiz kılar. Örneğin `StrategyConfig.Args` içine `{"FastEmaPeriod": 12}` yazmak yalnızca hızlı EMA periyodunu değiştirir. Boş nesne profil değerlerini korur.
 
 Konsol, CSV taraması tamamlandığında ve ilk dosyanın üst bilgisi okunmadan önce ayar özetini bir kez yazar. Doğrudan dosya yolu verilen SingleData modunda tarama yapılmaz. Özet doğrudan dosya okunmadan önce yazılır. Bağlantılardaki Id ve Args girdileri ile her sembol için uygulanan değerler ayrı gösterilir.
 
@@ -291,7 +291,7 @@ Bu örnekte iki liste de doludur. Bu örnek yalnızca veri erişimini gösterir.
 
 ### Trader yönetimi ve göstergeler
 
-[StrategyManager](../../codes/src/AlgoTrade.Core/Trading/Strategies/StrategyManager.cs) seçili CSX kodunu derler. [SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx) ilk örnektir. Her trader kendi [IStrategy](../../codes/src/AlgoTrade.Core/Trading/Strategies/IStrategy.cs) örneğini alır. SetStrategy, StrategyBase türevlerini sahibine bağlar. SimpleStrategy, Trader özelliğinden kendi SingleTrader nesnesine erişir. [Stratejilerin yaşam döngüsü](Trader.md) bölümünde davranış ve sınırlar açıklanır.
+[StrategyManager](../../codes/src/AlgoTrade.Core/Trading/Strategies/StrategyManager.cs) seçili CSX kodunu derler. [SimpleStrategy.csx](../../codes/inputs/scripts/strategies/simpleStrategies/SimpleStrategy.csx) ilk örnektir. Her trader kendi [IStrategy](../../codes/src/AlgoTrade.Core/Trading/Strategies/IStrategy.cs) örneğini alır. SetStrategy, StrategyBase türevlerini sahibine bağlar. SimpleStrategy, Trader özelliğinden kendi SingleTrader nesnesine erişir. [Stratejilerin yaşam döngüsü](Trader.md) bölümünde davranış ve sınırlar açıklanır.
 
 [TraderManager](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs) her AlgoTrader için bir kez oluşturulur. [SingleTrader](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs) ve [MultipleTrader](../../codes/src/AlgoTrade.Core/Trading/Traders/MultipleTrader.cs) aynı Trader tabanından türetilir. [Tasarım kararları](Trader.md) mevcut API ile gelecek planlarını ayırır.
 

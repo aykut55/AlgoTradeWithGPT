@@ -1473,6 +1473,10 @@ refProje OnStep içinde seçilen fiyat serisi ve iki ortalamanın güncel ve ön
 <a id="cs154"></a>
 ## StrategyConfigLoader.cs
 
+refProje, satırları StrategyName|Version|DisplayName biçiminde okur. Sonraki alanlar parametre adı, türü ve değerini taşır. AppConfigApplier, ad ve sürümle yapılandırmayı seçer ve GetParameterValues sonucunu strateji kaydına iletir. [AppConfigApplier.cs](../../../../AlgoTrade/src/AlgoTrade.Core/AppConfig/AppConfigApplier.cs#L266) ve [AlgoTrader.cs](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L552) bu akışı gösterir.
+
+AlgoTradeWithGPT karşılığı StrategyConfig.json ve AppConfigLoader içindeki ProfileFile sınıfıdır. StrategyConfig.Id betiği, StrategyConfig.Version aynı betiğin Versions listesindeki parametre kaydını seçer. Betikteki Version özelliği seçimi etkilemez. refProje inputs/configs/StrategyConfig.txt içinde SimpleSuperTrendStrategy için v1–v7 ve v100 bulunur. Pozisyon tutarı ve yüzdesi için refProje çıkış indeksleri 4 ve 5, AlgoTradeWithGPT karşılıkları 5 ve 6 olur.
+
 [src/AlgoTrade.Core/Trading/Strategies/StrategyConfigLoader.cs](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Strategies/StrategyConfigLoader.cs) · 239 kaynak satırı
 
 <a id="cs154-11"></a>
@@ -1534,6 +1538,8 @@ refProje OnStep içinde seçilen fiyat serisi ve iki ortalamanın güncel ve ön
 
 <a id="cs155"></a>
 ## StrategyRegistry.cs
+
+refProje kayıt sırasında derlenmiş BaseStrategy türevlerini bulur. Oluşturma sırasında statik Create metodunu, ardından parametrelerle eşleşen kurucuyu dener. AlgoTrader ve TimeframeScanner bu kayıtları kullanır. AlgoTradeWithGPT içinde katalogdaki File doğrudan CSX betiğine gider. StrategyManager derlediği betiği tekrar kullanır ve her trader için ayrı strateji nesnesi üretir. Dosyaları bulmak için ek bir assembly taraması gerekmez.
 
 [src/AlgoTrade.Core/Trading/Strategies/StrategyRegistry.cs](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Strategies/StrategyRegistry.cs) · 291 kaynak satırı
 

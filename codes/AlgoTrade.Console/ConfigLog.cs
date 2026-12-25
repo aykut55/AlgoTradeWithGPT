@@ -169,6 +169,8 @@ internal static class ConfigLog
 
             yield return "";
             yield return Row("Strategy", profile.StrategyId, 0);
+            if (profile.StrategyVersion.Length > 0)
+                yield return Row("Strategy Version", $"{profile.StrategyVersion} {profile.StrategyVersionName}".TrimEnd());
             yield return Row("File", Path.GetFileName(profile.StrategyFile));
             foreach (var line in Arguments(profile.StrategyArgs))
                 yield return line;

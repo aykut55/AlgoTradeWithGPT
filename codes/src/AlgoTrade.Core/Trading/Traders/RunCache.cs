@@ -37,6 +37,8 @@ public static class RunCache
             writer.Write(StockPeriod.Normalize(data.Metadata["GrafikPeriyot"]));
             writer.Write(profile.MarketId);
             writer.Write(profile.StrategyId);
+            writer.Write(profile.StrategyVersion);
+            writer.Write(profile.StrategyVersionName);
             writer.Write(script);
             writer.Write(profile.StrategyArgs.ValueKind == JsonValueKind.Undefined ? "" : profile.StrategyArgs.GetRawText());
             writer.Write(JsonSerializer.Serialize(profile.TradeParams, SingleTraderBinary.Json));

@@ -101,7 +101,7 @@
 - [083 · StrategyManager.cs](../../codes/src/AlgoTrade.Core/Trading/Strategies/StrategyManager.cs#L59) — CSX derleyicisini hazırla.
 - [084 · StrategyManager.cs](../../codes/src/AlgoTrade.Core/Trading/Strategies/StrategyManager.cs#L69) — Derlenmiş koddan çağrılabilir fonksiyon oluştur.
 - [085 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L136) — Veriyi ve strateji üretim fonksiyonunu aktar.
-- [088 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx#L71) — Script yeni SimpleStrategy nesnesini döndürür.
+- [088 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/simpleStrategies/SimpleStrategy.csx#L665) — Script yeni SimpleStrategy nesnesini döndürür.
 - [068 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L145) — Mevcut trader'ları koru, yalnızca eksikleri oluştur.
 - [069 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L150) — Her eksik trader için yeni kimlik al.
 - [070 · Trader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/Trader.cs#L83) — Ortak sayacı artır ve kimliği döndür.
@@ -116,7 +116,7 @@
 - [090 · TraderManager.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs#L114) — Tüm atamalar tamamlandı. Sıradaki trader için Init çağır.
 - [091 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L135) — Yapılandırılan SingleTrader nesnesini başlat.
 - [092 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L145) — Barları stratejiye bir kez bağla.
-- [093 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx#L18) — Kapanışlardan hızlı ve yavaş EMA serilerini bir kez hesapla.
+- [093 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/simpleStrategies/SimpleStrategy.csx#L52) — Kapanışlardan hızlı ve yavaş EMA serilerini bir kez hesapla.
 - [094 · AlgoTrader.cs](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs#L222) — Tüm trader'lar hazır. Program.RunTraders metoduna dön.
 
 ## Bar döngüsü ve sinyal
@@ -129,8 +129,8 @@
 - [100 · TraderManager.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs#L126) — Sıradaki trader'a bar indeksini ve ilk/son bar bilgisini ver.
 - [101 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L153) — Aktif barı ve indeksi güncelle.
 - [102 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L194) — Aynı indeksle stratejiyi bir kez çalıştır.
-- [103 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx#L34) — Önceki ve güncel barda EMA kesişimini kontrol et.
-- [104 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx#L58) — Sinyali SingleTrader.Run metoduna döndür.
+- [103 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/simpleStrategies/SimpleStrategy.csx#L162) — Önceki ve güncel barda EMA kesişimini kontrol et.
+- [104 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/simpleStrategies/SimpleStrategy.csx#L556) — Sinyali SingleTrader.Run metoduna döndür.
 - [105 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L207) — Sinyali say ve seçilen işlem zamanına göre değerlendir.
 
 ## Terminate ve özet
@@ -143,7 +143,7 @@ Başarılı döngüden sonra konsol `PrepareLogExport` ile veri bağlantısı b�
 - [109 · TraderManager.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs#L137) — Başlatılan trader'ları sırayla kapat.
 - [110 · TraderManager.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs#L146) — İlgili trader'ın Terminate metodunu çağır.
 - [111 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L514) — Önce stratejiyi sonlandır.
-- [112 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/SimpleStrategy.csx#L62) — EMA dizilerinin referanslarını bırak.
+- [112 · SimpleStrategy.csx](../../codes/inputs/scripts/strategies/simpleStrategies/SimpleStrategy.csx#L173) — EMA dizilerinin referanslarını bırak.
 - [Koşum sonu analizi](Trader.md#koşum-sonu-analizi) — Son bar tamamlandıysa CalculateStatistics(), CalculatePerformances() ve CalculateMetrics() çalışır.
 - [113 · SingleTrader.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L549) — Trader sinyal sayılarını ve işlenen bar sayısını yaz.
 - [114 · TraderManager.cs](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs#L156) — Init tamamlanmasa da tüm grubun veri ve strateji bağlantılarını bırak.

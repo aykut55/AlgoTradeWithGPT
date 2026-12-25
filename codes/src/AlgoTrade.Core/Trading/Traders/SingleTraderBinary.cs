@@ -148,7 +148,8 @@ public sealed class SingleTraderBinary
                     JsonSerializer.Serialize(stream, new
                     {
                         trader.Id, trader.RunStart, trader.RunEnd, trader.ResetTime, trader.LastSignal, trader.ProcessedBarCount,
-                        settings.StrategyId, settings.MarketId, settings.ReadData,
+                        settings.StrategyId, settings.StrategyVersion, settings.StrategyVersionName,
+                        settings.MarketId, settings.ReadData,
                         StrategyArgs = settings.StrategyArgs.ValueKind == JsonValueKind.Undefined
                             ? JsonSerializer.SerializeToElement(new { }) : settings.StrategyArgs,
                         trader.TradeParams, trader.Position, trader.Statistics, trader.Metrics, trader.Performances,

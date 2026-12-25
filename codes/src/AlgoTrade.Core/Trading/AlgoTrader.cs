@@ -127,7 +127,7 @@ public partial class AlgoTrader : IDisposable
                 var profile = Settings.ForSymbol(SymbolName);
                 scriptPath = profile.StrategyFile;
                 args = profile.StrategyArgs;
-                _logger.WriteDetail($"[Profiles] Symbol={SymbolName} | Market={profile.MarketId} | Strategy={profile.StrategyId} | Chart={profile.ChartId}");
+                _logger.WriteDetail($"[Profiles] Symbol={SymbolName} | Market={profile.MarketId} | Strategy={profile.StrategyId} | Version={profile.StrategyVersion} | Chart={profile.ChartId}");
             }
             //Aykut Boorkmark 080 - Seçili script için strateji üretim fonksiyonunu al.
             var indicators = IndicatorsFor(data);

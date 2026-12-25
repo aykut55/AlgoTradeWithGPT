@@ -36,6 +36,10 @@ public static partial class AppConfigLoader
         internal JsonElement Args { get; }
         private readonly JsonElement _strategyDefaults;
 
+        internal string Version { get; } = "";
+        internal string VersionName { get; } = "";
+        private readonly JsonElement _versionOverrides;
+
         internal JsonElement ResolveStrategyArgs()
         {
             var result = JsonSerializer.SerializeToElement(new { });
@@ -65,6 +69,7 @@ public static partial class AppConfigLoader
                 Apply(declared);
             if (Selected.TryGetProperty("Overrides", out var changes))
                 Apply(changes);
+            Apply(_versionOverrides);
             Apply(Args);
             return result;
         }
@@ -160,6 +165,35 @@ public static partial class AppConfigLoader
 
             if (!(group == "Markets" && _defaultId == "Auto") && !_items.ContainsKey(_defaultId))
                 throw new InvalidDataException($"Unknown Id '{_defaultId}' in {FileName}.");
+
+            if (group == "Strategies" && (Selected.TryGetProperty("Versions", out _) || link.TryGetProperty("Version", out _)))
+            {
+                string id = link.TryGetProperty("Version", out _) ? Required(link, "Version") : "v1";
+                var version = FindVersion(id);
+                Version = Required(version, "Id");
+                VersionName = version.TryGetProperty("Name", out _) ? Required(version, "Name") : "";
+                _versionOverrides = version.GetProperty("Overrides");
+            }
+        }
+
+        private JsonElement FindVersion(string id)
+        {
+            if (!Selected.TryGetProperty("Versions", out var versions) || versions.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException($"{_defaultId}: expected a Versions array in {FileName}.");
+
+            var entries = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in versions.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("Overrides", out var changes) ||
+                    changes.ValueKind != JsonValueKind.Object)
+                    throw new InvalidDataException($"{_defaultId}: each version requires an Overrides object.");
+                string key = Required(item, "Id");
+                if (!entries.TryAdd(key, item))
+                    throw new InvalidDataException($"{_defaultId}: duplicate version '{key}'.");
+            }
+            if (!entries.TryGetValue(id, out var selected))
+                throw new InvalidDataException($"{_defaultId}: unknown version '{id}' in {FileName}.");
+            return selected;
         }
 
         internal JsonElement Selected => _items[_defaultId];
@@ -249,6 +283,31 @@ public static partial class AppConfigLoader
         return value.GetString()!.Trim();
     }
 
+    private static void ApplyStrategyModes(JsonElement args, TradeParams parameters)
+    {
+        var signals = parameters.Signals;
+        int Mode(string name, int current, int max = int.MaxValue)
+        {
+            int mode = current;
+            if (args.TryGetProperty(name, out var value) &&
+                (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out mode) || mode < -1 || mode > max))
+                throw new InvalidDataException($"Invalid strategy {name}.");
+            return mode;
+        }
+
+        signals.BuyModeIndex = Mode(nameof(signals.BuyModeIndex), signals.BuyModeIndex);
+        signals.SellModeIndex = Mode(nameof(signals.SellModeIndex), signals.SellModeIndex);
+        if (parameters.ExitManagementMode == ManagementMode.Strategy)
+        {
+            signals.TakeProfitModeIndex = Mode(nameof(signals.TakeProfitModeIndex), signals.TakeProfitModeIndex, 6);
+            signals.StopLossModeIndex = Mode(nameof(signals.StopLossModeIndex), signals.StopLossModeIndex, 6);
+            if (args.TryGetProperty(nameof(signals.TakeProfitEnabled), out var tp))
+                parameters.TakeProfit.Enabled = signals.TakeProfitEnabled = tp.GetBoolean();
+            if (args.TryGetProperty(nameof(signals.StopLossEnabled), out var sl))
+                parameters.StopLoss.Enabled = signals.StopLossEnabled = sl.GetBoolean();
+        }
+    }
+
     private static AppSettings LoadProfiles(AppSettings app, JsonElement root, string configPath,
         IReadOnlyDictionary<string, TradeParams> tradeOverrides)
     {
@@ -321,6 +380,7 @@ public static partial class AppConfigLoader
                         ?? throw new InvalidDataException("Invalid strategy TradeFilter.");
                 }
             }
+            ApplyStrategyModes(strategyArgs, parameters);
             parameters.Validate();
 
             var script = strategy.Selected;
@@ -340,6 +400,8 @@ public static partial class AppConfigLoader
                 OverrideGroup = overrideGroup,
                 TradeParams = parameters,
                 StrategyId = Required(script, "Id"),
+                StrategyVersion = strategy.Version,
+                StrategyVersionName = strategy.VersionName,
                 StrategyFile = scriptPath,
                 StrategyArgs = strategyArgs,
                 ChartId = Required(chartItem, "Id"),

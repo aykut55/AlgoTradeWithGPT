@@ -69,7 +69,8 @@
 
     "StrategyConfig": {
       "File": "StrategyConfig.json",
-      "Id": "SimpleStrategy",
+      "Id": "SimpleSuperTrendStrategy",
+      "Version": "v1",
       "Args": {}
     },
 

@@ -5,9 +5,9 @@ namespace AlgoTrade.Core.Trading.Strategies;
 public abstract partial class StrategyBase
 {
     // Ortak çıkış seçimi. İki mod da 0 ise mevcut bar içi önceliği Evaluate belirler.
-    protected TradeSignals EvaluateConfiguredExit(int barIndex)
+    protected TradeSignals EvaluateConfiguredExit(int barIndex, bool useProfileTarget = true)
     {
-        int tp = Trader.Signals.TakeProfitEnabled ? takeProfitModeIndex : -1;
+        int tp = useProfileTarget && Trader.Signals.TakeProfitEnabled ? takeProfitModeIndex : -1;
         int sl = Trader.Signals.StopLossEnabled ? stopLossModeIndex : -1;
         TradeSignals signal = TradeSignals.None;
         if (tp == 0 || sl == 0)
