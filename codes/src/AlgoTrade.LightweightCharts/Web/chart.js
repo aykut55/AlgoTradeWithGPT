@@ -203,6 +203,7 @@ const panelById=Object.fromEntries(panels.map((p,i)=>{
  return [p.id,p];
 }));
 function plotPanel(p){
+ if(p.temporary){plotInterval(p);return}
  p.series.forEach((s,j)=>{
   if(p.equity&&j===1&&!p.style.showEquity){s.setData([]);return}
   const [,,read,hist]=p.lines[j],points=[];
@@ -261,7 +262,10 @@ function shiftPane(i,delta){
 }
 const paneUp=paneButton('Bölmeyi yukarı taşı','M12 20V4m-7 7 7-7 7 7',i=>shiftPane(i,-1));
 const paneDown=paneButton('Bölmeyi aşağı taşı','M12 4v16m-7-7 7 7 7-7',i=>shiftPane(i,1));
-const paneDelete=paneButton('Bölmeyi kaldır','M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',(_,id)=>studyRows[id].remove.click());
+const paneDelete=paneButton('Bölmeyi kaldır','M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',(_,id)=>{
+ if(panelById[id]?.temporary){$('intervalGraph').checked=false;syncIntervalGraph()}
+ else studyRows[id].remove.click();
+});
 const paneShrink=paneButton('Bölmeyi küçült','M6 4l6 6 6-6M6 20l6-6 6 6',(i,id)=>{
  const pane=c.panes()[i];
  if(compactPanes.has(id)||pane.getHeight()<=40){
@@ -399,13 +403,13 @@ function togglePane(index){
  const panes=c.panes();
  if(!panes[index]||panes.length<2)return;
  const rows=[];
- maximized={index,scrollTop:div.scrollTop,weights:panes.map(p=>p.getStretchFactor()),rows};
+ const companion=index===priceIndex&&panelById.intervalReturn?.enabled?panelById.intervalReturn.index:-1;
+ maximized={index,companion,scrollTop:div.scrollTop,weights:panes.map(p=>p.getStretchFactor()),rows};
  panes.forEach((pane,i)=>{
   const row=pane.getHTMLElement();
-  if(i!==index)rows.push(row);
-  // The separator follows each pane except the last, which precedes the time axis.
-  if(i<panes.length-1)rows.push(row.nextElementSibling);
-  pane.setStretchFactor(i===index?1:0);
+  if(i!==index&&i!==companion)rows.push(row);
+  if(i<panes.length-1&&!(i===index&&companion===index+1))rows.push(row.nextElementSibling);
+  pane.setStretchFactor(i===index?4:i===companion?1:0);
  });
  for(const row of rows)row.classList.add('collapsedPane');
  div.scrollTop=0;resize();
@@ -435,7 +439,7 @@ function positionTags(){
  $('priceOverlay').hidden=!!maximized&&maximized.index!==priceIndex;
  if(main)$('priceOverlay').style.top=(main.getBoundingClientRect().top-origin+3)+'px';
  for(const p of panels){
-  p.tag.hidden=!p.enabled||!!maximized&&p.index!==maximized.index;
+  p.tag.hidden=!p.enabled||!!maximized&&p.index!==maximized.index&&p.index!==maximized.companion;
   if(p.tag.hidden)continue;
   const node=panes[p.index]?.getHTMLElement();
   if(node)p.tag.style.top=(node.getBoundingClientRect().top-origin+3)+'px';
@@ -554,6 +558,10 @@ function attachDividers(){
   const views=['bottom','top'].map(order=>({
    zOrder:()=>order,renderer:()=>({draw:target=>drawDividers(target,pane,order==='top')})
   }));
+  views.push({zOrder:()=>'top',renderer:()=>({draw(target){
+   drawIntervalOverlay(target,pane);
+   drawBarChanges(target,pane);
+  }})});
   const primitive={attached({requestUpdate}){this.redraw=requestUpdate},paneViews:()=>views};
   pane.attachPrimitive(primitive);
   dividerPanes.set(pane,primitive);
@@ -668,6 +676,15 @@ function configurePanels(){
   p.series=[];p.tag.hidden=!p.enabled;
   if(!p.enabled)continue;
   p.index=++index;
+  if(p.temporary){
+   const line=c.addSeries(L.BaselineSeries,{baseValue:{type:'price',price:0},lineWidth:2,
+    topLineColor:'#39d9a6',bottomLineColor:'#ff798d',topFillColor1:'#39d9a64a',topFillColor2:'#39d9a607',
+    bottomFillColor1:'#ff798d07',bottomFillColor2:'#ff798d4a',priceLineVisible:false,lastValueVisible:false,
+    priceFormat:{type:'percent',precision:2,minMove:.01}},index);
+   line.createPriceLine({price:0,color:'#899bb5',lineWidth:1,lineStyle:2,axisLabelVisible:false});
+   p.series.push(line);plotInterval(p);
+   continue;
+  }
   for(const [j,[,,,hist]] of p.lines.entries()){
    const equity=p.equity&&j===1;
    const s=c.addSeries(hist?L.HistogramSeries:L.LineSeries,{
@@ -782,13 +799,17 @@ function label(i){
    });
    continue;
   }
-  updateStudyValues(studyRows[p.id].output,p,i);
+  if(p.temporary){
+   const item=intervalBar(bar);
+   p.tag.textContent='Aralık değişimi %  '+(item?intervalPercent(item.close):'—');
+  }else updateStudyValues(studyRows[p.id].output,p,i);
  }
  if(!$('treePanel').hidden&&!$('dataRows').hidden)drawData(bar,cells,i,direction);
 }
 c.subscribeCrosshairMove(p=>{
  if(busy||!N)return;
  const i=p.logical==null?lastVisible:Math.round(p.logical);
+ if(intervalOpen)showIntervalTip(p,i);
  label(buckets[i]?i:lastVisible);
 });
 function seek(t){let a=0,b=N;while(a<b){const m=(a+b)>>1;if(time(m)<t)a=m+1;else b=m}return Math.min(N-1,a)}
@@ -1888,6 +1909,7 @@ function syncAnalysisPanels(){
  if(changed)configurePanels();
 }
 function refreshBars(anchor){
+ if(intervalOpen)openDock('intervalPanel');
  forgetFullView();
  dismissRuler();
  clearZoom();
@@ -2110,7 +2132,7 @@ function fillTargets(select,from,item){
  if(!item)select.add(new Option('Yeni alt panel','new'));
  else if(from!==item.panel.id)select.add(new Option('Kendi paneli · '+item.panel.name,item.panel.id));
  for(const id of activeOrder()){
-  if(id!==from&&id!==item?.panel.id)select.add(new Option(panelTitle(id),id));
+  if(!panelById[id]?.temporary&&id!==from&&id!==item?.panel.id)select.add(new Option(panelTitle(id),id));
  }
 }
 let draggedStudy=null;
@@ -2123,7 +2145,7 @@ function dragTarget(e){
  const order=activeOrder();
  for(const [i,pane] of c.panes().entries()){
   const rect=pane.getHTMLElement()?.getBoundingClientRect();
-  if(rect&&e.clientY>=rect.top&&e.clientY<rect.bottom&&order[i]!==draggedStudy.from)
+  if(rect&&e.clientY>=rect.top&&e.clientY<rect.bottom&&!panelById[order[i]]?.temporary&&order[i]!==draggedStudy.from)
    return {id:order[i],rect};
  }
 }
@@ -2529,6 +2551,7 @@ function readStudyChoices(){
  const menu=$('studies');
  for(const el of menu.querySelectorAll('.copyChoice'))el.remove();
  for(const p of panels){
+  if(p.temporary)continue;
   const input=$(p.id);
   input.checked=p.enabled&&!p.style.hidden;
   if(p.local)input.parentElement.hidden=!panelChecks.has(p);
@@ -2837,6 +2860,7 @@ function updateIndicator(item,key,name,lines,request){
  applyStudyStyle(p.id);
 }
 c.subscribeClick(e=>{
+ if(intervalPricePoint(e))return;
  if(!loaded||busy||ruler||pickingCsv||manager.tool()||manager.hoveredId()||!e.hoveredSeries||indicatorDialog.open)return;
  for(const item of localStudies.values()){
   if(item.panel.series.includes(e.hoveredSeries)){editIndicator(item);return}
@@ -3074,7 +3098,7 @@ function studyList(){
  entries.unshift(...localStudies.values());
  for(const def of indicatorCatalog)entries.push({id:def.Id,name:def.Name,source:groupTitles[def.Group],kind:'catalog',def,color:'#5ab3ff'});
  for(const p of panels){
-  if(!p.analysis&&!p.local)entries.push({id:p.id,name:p.name,source:'OnSite',kind:'builtIn',panel:p,color:p.style.color0});
+  if(!p.temporary&&!p.analysis&&!p.local)entries.push({id:p.id,name:p.name,source:'OnSite',kind:'builtIn',panel:p,color:p.style.color0});
  }
  return entries;
 }
@@ -3237,10 +3261,10 @@ const syncOptions=[...$('layoutMenu').querySelectorAll('input')];
 let savedState='',layoutReady=false;
 const drawingChanges=new Map();
 function layoutState(){
- const weights=maximized?.weights??c.panes().map(p=>p.getStretchFactor());
+ const weights=(maximized?.weights??c.panes().map(p=>p.getStretchFactor())).filter((_,i)=>i!==returnPane?.index);
  const sum=weights.reduce((a,b)=>a+b,0);
  return JSON.stringify({sym,tf,prefs,styles,panelLayout,folded:document.body.classList.contains('studiesFolded'),
-  ohlc:$('showOhlc').checked,infoView:$('infoView').value,paneOrder,weights:weights.map(w=>Math.round(w/sum*10000)),
+  ohlc:$('showOhlc').checked,infoView:$('infoView').value,paneOrder:paneOrder.filter(id=>id!=='intervalReturn'),weights:weights.map(w=>Math.round(w/sum*10000)),
   split:splits.findIndex(b=>b.getAttribute('aria-pressed')==='true'),
   sync:syncOptions.map(b=>b.checked),auto:$('autoLayout').checked});
 }
@@ -3423,6 +3447,460 @@ const pickMarks=[
  {line:$('pickLineEnd'),button:$('pickEnd'),name:'Bitiş',index:null}
 ];
 let pickFrame=0,pickDrag=null;
+// CSV seçimi ile aynı sürüklenebilir sınırlar, ayrı bir hızlı analiz oturumu.
+const intervalLayer=$('pickLayer'),intervalCursor=$('intervalCursor');
+let intervalOpen=false,choosing=-1,intervalExtremes=[],intervalDirty=false;
+let intervalValues=null,returnPane=null;
+const intervalTip=$('intervalTip'),intervalReference=$('intervalReference');
+const intervalSigned=v=>(v>0?'+':'')+fmt.format(v);
+function intervalPercent(value){
+ const base=intervalValues?.start;
+ return base?intervalSigned(100*(value-base)/base)+'%':'—';
+}
+function shiftInterval(which,sign){
+ const m=pickMarks[which],stepInput=$('intervalStep');
+ if(!intervalOpen||busy||m.index==null||!stepInput.reportValidity())return;
+ const next=clamp(m.index+sign*stepInput.valueAsNumber,0,N-1);
+ m.index=intervalIndex(which,next);
+ chooseInterval(-1);
+ if(m.index<viewStart||m.index>=viewEnd)go(m.index);
+ refreshInterval();
+}
+const intervalArrows=$('intervalBounds').querySelectorAll('[data-shift]');
+for(const button of intervalArrows)button.onclick=()=>shiftInterval(+button.dataset.bound,+button.dataset.shift);
+$('intervalStep').onkeydown=e=>e.stopPropagation();
+$('intervalOptions').onchange=()=>{
+ $('intervalPercents').disabled=!$('intervalPeaks').checked;
+ intervalTip.hidden=true;
+ intervalDirty=true;
+};
+function intervalBar(bar){
+ if(!intervalValues||!bar)return;
+ const {first,last}=intervalValues;
+ const a=data.sourceIndices?.[bar.start]??bar.start;
+ const b=data.sourceIndices?.[bar.end-1]??bar.end-1;
+ if(a>last||b<first)return;
+ const index=Math.min(b,last);
+ return {index,close:sourceData[4*(sourceData.length/9)+index]/100};
+}
+// Yüzde sıfırı ilk kapanışa bağlanır. Fiyat ölçeğine ek seri veya eksen eklenmez.
+function drawIntervalOverlay(target,pane){
+ if(!$('intervalOverlay').checked||pane.paneIndex()!==priceIndex||!intervalValues?.start)return;
+ const range=ts.getVisibleLogicalRange();
+ if(!range||!buckets.length)return;
+ const series=alternate||h.series;
+ const zero=series.priceToCoordinate(intervalValues.start);
+ if(zero==null)return;
+ const first=Math.max(0,Math.floor(range.from)-1),last=Math.min(buckets.length-1,Math.ceil(range.to)+1);
+ target.useMediaCoordinateSpace(({context:ctx,mediaSize})=>{
+  ctx.save();
+  const colors=ctx.createLinearGradient(0,zero-1,0,zero+1);
+  colors.addColorStop(0,'#35edba');colors.addColorStop(1,'#ff647e');
+  ctx.lineJoin='round';ctx.lineCap='round';
+  ctx.beginPath();
+  let end=null;
+  for(let i=first;i<=last;i++){
+   const item=intervalBar(buckets[i]);
+   if(!item)continue;
+   const x=ts.logicalToCoordinate(i),y=series.priceToCoordinate(item.close);
+   if(x==null||y==null)continue;
+   if(end)ctx.lineTo(x,y);else ctx.moveTo(x,y);
+   end={x,y,...item};
+  }
+  if(end){
+   ctx.strokeStyle='#081420aa';ctx.lineWidth=4;ctx.stroke();
+   ctx.strokeStyle=colors;ctx.lineWidth=2;ctx.stroke();
+   if(end.index===intervalValues.last&&end.x>=0&&end.x<=mediaSize.width&&end.y>=0&&end.y<=mediaSize.height){
+    const color=end.close>=intervalValues.start?'#35edba':'#ff8096';
+    ctx.beginPath();ctx.arc(end.x,end.y,3.5,0,2*Math.PI);ctx.fillStyle=color;ctx.fill();
+    if(!$('intervalCandles').checked){
+     const text=intervalPercent(end.close);
+     ctx.font='600 12px "Segoe UI"';ctx.textBaseline='middle';
+     const width=ctx.measureText(text).width+12;
+     const x=end.x+width+10<mediaSize.width?end.x+9:end.x-width-9;
+     const y=clamp(end.y,12,mediaSize.height-12);
+     ctx.fillStyle='#0a1527';ctx.fillRect(x,y-10,width,20);
+     ctx.fillStyle=color;ctx.fillText(text,x+6,y);
+    }
+   }
+  }
+  ctx.restore();
+ });
+}
+// Gruplu mumlarda imleç ve yüzde paneliyle aynı kapanışı kullan.
+function drawBarChanges(target,pane){
+ if(!$('intervalCandles').checked||pane.paneIndex()!==priceIndex||!intervalValues?.start)return;
+ const range=ts.getVisibleLogicalRange();
+ if(!range||!buckets.length)return;
+ const first=Math.max(0,Math.floor(range.from)),last=Math.min(buckets.length-1,Math.ceil(range.to));
+ const series=alternate||h.series,spacing=ts.width()/(range.to-range.from+1);
+ // Başlangıca sabitlenen aralık, yakınlaştıkça ara mumları da gösterir.
+ const stride=2**Math.max(0,Math.ceil(Math.log2(64/spacing)));
+ const {first:start,last:end}=intervalValues;
+ const highIndex=$('intervalPeaks').checked?intervalValues.high:-1;
+ target.useMediaCoordinateSpace(({context:ctx,mediaSize})=>{
+  ctx.save();
+  ctx.font='600 11px "Segoe UI"';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  const labels=[];
+  for(let i=first;i<=last;i++){
+   const bar=buckets[i],item=intervalBar(bar);
+   if(!item)continue;
+   const raw=data.sourceIndices?.[bar.start]??bar.start;
+   const boundary=raw<=start||item.index===end;
+   if(!boundary&&Math.floor((bar.start-pickMarks[0].index)/step)%stride!==0)continue;
+   const x=ts.logicalToCoordinate(i);
+   const high=prefs.kind==='ha'?haBars[i].high:bar.high;
+   const y=series.priceToCoordinate(high);
+   if(x==null||x<0||x>mediaSize.width||y==null||y<0||y>mediaSize.height)continue;
+   const value=intervalPercent(item.close),width=ctx.measureText(value).width+8;
+   const peak=highIndex>=raw&&highIndex<=item.index;
+   const center=clamp(x,width/2,mediaSize.width-width/2);
+   const left=center-width/2,right=left+width;
+   const previous=labels.at(-1);
+   if(previous&&left<previous.right+12){
+    if(!boundary)continue;
+    if(previous.boundary&&left<previous.right+2)continue;
+    if(!previous.boundary)labels.pop();
+   }
+   labels.push({left,right,center,width,boundary,value,close:item.close,y:Math.max(9,y-(peak?33:13))});
+  }
+  for(const label of labels){
+   ctx.fillStyle='#0b1422e6';
+   ctx.fillRect(label.left,label.y-8,label.width,16);
+   ctx.fillStyle=label.close>intervalValues.start?'#48e5b2':label.close<intervalValues.start?'#ff8395':'#e0e7f2';
+   ctx.fillText(label.value,label.center,label.y);
+  }
+  ctx.restore();
+ });
+}
+let originalIntervalMargins=null;
+function repaintBarChanges(){
+ const scale=h.series.priceScale();
+ if(intervalValues&&$('intervalCandles').checked){
+  if(!originalIntervalMargins&&scale.options().autoScale){
+   originalIntervalMargins={...scale.options().scaleMargins};
+   const height=c.panes()[priceIndex]?.getHeight()||480;
+   const top=Math.max(originalIntervalMargins.top,Math.min(.38,124/height));
+   scale.applyOptions({scaleMargins:{...originalIntervalMargins,top}});
+  }
+ }else if(originalIntervalMargins){
+  scale.applyOptions({scaleMargins:originalIntervalMargins});
+  originalIntervalMargins=null;
+ }
+ for(const primitive of dividerPanes.values())primitive.redraw?.();
+}
+function plotInterval(p){
+ const points=[],base=intervalValues?.start;
+ if(base)for(const bar of buckets){
+  const item=intervalBar(bar);
+  if(item)points.push({time:bar.time,value:100*(item.close-base)/base});
+ }
+ p.series[0].setData(points);
+}
+function syncIntervalGraph(){
+ const show=intervalOpen&&!!intervalValues&&$('intervalGraph').checked;
+ if(show===!!returnPane){
+  if(show)plotInterval(returnPane);
+  return;
+ }
+ // Panel dizilimi yeniden kurulurken OHLC büyütmesini ve önceki düzeni koru.
+ const focused=maximized?.index===priceIndex?maximized:null;
+ const previous=new Map(focused?activeOrder().map((id,i)=>[id,focused.weights[i]]):[]);
+ if(focused)restorePanes();
+ if(show){
+  const id='intervalReturn',tag=document.createElement('div');
+  tag.className='readout';tag.textContent='Aralık değişimi %';div.append(tag);
+  returnPane={id,tag,enabled:true,temporary:true,name:'Aralık değişimi %',series:[]};
+  panels.push(returnPane);panelById[id]=returnPane;
+  paneOrder.splice(paneOrder.indexOf('price')+1,0,id);
+  configurePanels();
+ }else{
+  const {id,tag}=returnPane;
+  returnPane.enabled=false;
+  configurePanels();
+  panels.splice(panels.indexOf(returnPane),1);
+  paneOrder.splice(paneOrder.indexOf(id),1);
+  delete panelById[id];tag.remove();returnPane=null;
+ }
+ if(focused&&c.panes().length>1){
+  togglePane(priceIndex);
+  maximized.scrollTop=focused.scrollTop;
+  maximized.weights=activeOrder().map((id,i)=>previous.get(id)??maximized.weights[i]);
+ }
+}
+// İki fiyat noktası ana aralığın bar sınırlarını değiştirmez.
+const pointOverlay=$('pointOverlay'),pointResult=$('pointResult');
+let pointMeasure=null;
+function resetPointMeasure(){
+ pointMeasure=null;
+ pointOverlay.hidden=pointResult.hidden=true;
+}
+$('pointReset').onclick=resetPointMeasure;
+$('pointEnabled').onchange=()=>{
+ $('pointArrow').disabled=!$('pointEnabled').checked;
+ resetPointMeasure();
+ intervalDirty=true;
+};
+function intervalPricePoint(e){
+ if(!intervalOpen||!intervalValues||choosing>=0||pickDrag||!$('pointEnabled').checked||
+    !loaded||busy||ruler||manager.tool()||manager.hoveredId()||!zoomLayer.hidden||
+    (e.paneIndex??0)!==priceIndex||!e.point||e.logical==null)return null;
+ const bar=buckets[Math.round(e.logical)];
+ if(!intervalBar(bar))return null;
+ const price=(alternate||h.series).coordinateToPrice(e.point.y);
+ if(!Number.isFinite(price))return null;
+ const index=clamp(bar.end-1,pickMarks[0].index,pickMarks[1].index);
+ return {index,price:Number(price.toFixed(fmt.resolvedOptions().maximumFractionDigits))};
+}
+function updatePointResult(){
+ const {a,b,done}=pointMeasure;
+ const delta=b.price-a.price;
+ const pct=a.price===0?'—':intervalSigned(delta/a.price*100)+'%';
+ const color=delta>0?'#49e2b3':delta<0?'#ff8296':'#8ec9ff';
+ pointOverlay.style.color=pointResult.style.color=color;
+ pointResult.hidden=false;
+ pointResult.querySelector('small').textContent=fmt.format(a.price)+' → '+fmt.format(b.price);
+ pointResult.querySelector('b').textContent=intervalSigned(delta)+' · '+pct;
+ $('pointBadge').textContent=pct;
+ $('pointArc').setAttribute('stroke-dasharray',done?'none':'5 4');
+}
+function clickIntervalPoint(e){
+ const point=intervalPricePoint(e);
+ if(!point)return false;
+ intervalTip.hidden=true;
+ lastRulerClick=performance.now();
+ if(!pointMeasure||pointMeasure.done){
+  pointMeasure={a:point,b:point,done:false};
+ }else{
+  pointMeasure.b=point;
+  pointMeasure.done=true;
+ }
+ updatePointResult();
+ return true;
+}
+// Hızlı iki tıklamayı da ayrı ayrı al. Sürükleyerek kaydırma ölçüm başlatmaz.
+let pointPress=null;
+function pointMouseEvent(e){
+ const pane=c.panes()[priceIndex]?.getHTMLElement()?.getBoundingClientRect();
+ if(!pane||!e.target.closest('canvas'))return null;
+ const x=e.clientX-pickPlotLeft(),y=e.clientY-pane.top;
+ if(x<0||x>=ts.width()||y<0||y>=pane.height)return null;
+ return {point:{x,y},paneIndex:priceIndex,logical:ts.coordinateToLogical(x)};
+}
+surface.addEventListener('mousedown',e=>{
+ pointPress=null;
+ if(e.button!==0||!intervalOpen||!intervalValues)return;
+ const event=pointMouseEvent(e);
+ if(event&&intervalPricePoint(event))pointPress={x:e.clientX,y:e.clientY};
+},true);
+window.addEventListener('mousemove',e=>{
+ if(pointPress&&Math.hypot(e.clientX-pointPress.x,e.clientY-pointPress.y)>4)pointPress=null;
+},true);
+window.addEventListener('mouseup',e=>{
+ const press=pointPress;
+ pointPress=null;
+ if(!press||e.button!==0||!surface.contains(e.target)||Math.hypot(e.clientX-press.x,e.clientY-press.y)>4)return;
+ const event=pointMouseEvent(e);
+ if(event)clickIntervalPoint(event);
+},true);
+window.addEventListener('blur',()=>{pointPress=null});
+function previewIntervalPoint(e){
+ if(!pointMeasure||pointMeasure.done)return false;
+ const point=intervalPricePoint(e);
+ if(point&&(point.price!==pointMeasure.b.price||point.index!==pointMeasure.b.index)){
+  pointMeasure.b=point;updatePointResult();
+ }
+ return true;
+}
+function positionPointMeasure(rect,width,pane){
+ if(!pointMeasure)return;
+ const {a,b}=pointMeasure,series=alternate||h.series;
+ const x1=pickX(a.index,width),x2=pickX(b.index,width);
+ const y1=series.priceToCoordinate(a.price),y2=series.priceToCoordinate(b.price);
+ pointOverlay.hidden=!pane?.height||x1==null||x2==null||y1==null||y2==null||
+  x1<0||x1>width||x2<0||x2>width||y1<0||y2<0||y1>pane.height||y2>pane.height;
+ if(pointOverlay.hidden)return;
+ Object.assign(pointOverlay.style,{top:(pane.top-rect.top)+'px',width:width+'px',height:pane.height+'px'});
+ const dx=x2-x1,dy=y2-y1,length=Math.hypot(dx,dy);
+ const mx=(x1+x2)/2,my=(y1+y2)/2;
+ // Kısa ve dikey ölçümlerde de yayı okunabilir tarafta tut.
+ const vertical=Math.abs(dy)>Math.abs(dx);
+ const side=vertical?(mx>width/2?-1:1):(my<100?1:-1);
+ const bend=side*clamp(length*.3,38,155);
+ const cx=mx+(vertical?bend:0),cy=my+(vertical?0:bend);
+ const arc=$('pointArc'),arrow=$('pointArrow').checked&&length>10;
+ arc.style.display=arrow?'':'none';
+ if(arrow)arc.setAttribute('d','M'+x1+' '+y1+' Q'+cx+' '+cy+' '+x2+' '+y2);
+ $('pointOrigin').setAttribute('cx',x1);$('pointOrigin').setAttribute('cy',y1);
+ $('pointDestination').setAttribute('cx',x2);$('pointDestination').setAttribute('cy',y2);
+ const badge=$('pointBadge');
+ const bx=arrow?(mx+cx)/2:x2,by=arrow?(my+cy)/2:y2-22;
+ badge.style.left=clamp(bx,45,width-45)+'px';badge.style.top=clamp(by,15,pane.height-15)+'px';
+}
+function showIntervalTip(event,i){
+ if(previewIntervalPoint(event)){intervalTip.hidden=true;return}
+ const item=intervalBar(buckets[i]);
+ if(!item||!event.point||event.logical==null||!$('intervalHover').checked||choosing>=0||pickDrag){
+  intervalTip.hidden=true;return;
+ }
+ const {start,first}=intervalValues,delta=item.close-start;
+ const pane=c.panes()[event.paneIndex??priceIndex]?.getHTMLElement()?.getBoundingClientRect();
+ if(!pane){intervalTip.hidden=true;return}
+ const x=pickPlotLeft()+event.point.x,y=pane.top+event.point.y;
+ intervalTip.innerHTML='<small>'+sourceStamp(item.index)+' · '+int(item.index-first+1)+' bar</small>'+
+  '<div>Başlangıç<b>'+fmt.format(start)+'</b></div><div>Kapanış<b>'+fmt.format(item.close)+'</b></div>'+
+  '<div>Değişim<b style="color:'+(delta<0?'#ff798d':'#39d9a6')+'">'+intervalSigned(delta)+' · '+intervalPercent(item.close)+'</b></div>';
+ intervalTip.hidden=false;
+ const w=intervalTip.offsetWidth,h=intervalTip.offsetHeight;
+ intervalTip.style.left=Math.max(4,x+w+22>pane.right?x-w-14:x+14)+'px';
+ intervalTip.style.top=clamp(y+15,4,innerHeight-h-6)+'px';
+}
+function positionIntervalReference(rect,width){
+ const pane=c.panes()[priceIndex]?.getHTMLElement()?.getBoundingClientRect();
+ const y=(alternate||h.series).priceToCoordinate(intervalValues.start);
+ const a=clamp(pickX(pickMarks[0].index,width),0,width),b=clamp(pickX(pickMarks[1].index,width),0,width);
+ intervalReference.hidden=!pane||y==null||y<0||y>pane.height||b<=a;
+ if(!intervalReference.hidden)Object.assign(intervalReference.style,{left:a+'px',width:b-a+'px',top:(pane.top-rect.top+y)+'px'});
+}
+function chooseInterval(index){
+ resetPointMeasure();
+ intervalTip.hidden=true;
+ choosing=index;
+ intervalLayer.classList.toggle('selectInterval',index>=0);
+ intervalCursor.hidden=true;
+ intervalCursor.style.color=index===0?'#26d79e':'#ff6279';
+ if(index>=0){cancelZoom();dismissRuler();resetTool()}
+ intervalDirty=true;
+}
+function clearIntervalSelection(select){
+ pickDrag=null;
+ for(const m of pickMarks){m.index=null;m.line.hidden=true}
+ for(const el of [$('intervalHigh'),$('intervalLow')])el.hidden=true;
+ intervalExtremes=[];intervalValues=null;intervalReference.hidden=true;syncIntervalGraph();repaintBarChanges();
+ $('intervalStats').replaceChildren();
+ chooseInterval(select?0:-1);
+}
+function showInterval(open){
+ if(open===intervalOpen)return;
+ intervalOpen=open;
+ clearIntervalSelection(open);
+ intervalLayer.hidden=!open;
+ if(open)drawPickLines();
+ else cancelAnimationFrame(pickFrame);
+}
+$('intervalClose').onclick=()=>openDock('intervalPanel');
+$('intervalAgain').onclick=()=>clearIntervalSelection(true);
+$('intervalClear').onclick=()=>clearIntervalSelection(false);
+$('intervalStart').onclick=()=>chooseInterval(0);
+$('intervalEnd').onclick=()=>chooseInterval(1);
+function intervalPoint(e){
+ const x=e.clientX-intervalLayer.getBoundingClientRect().left;
+ const logical=ts.coordinateToLogical(x);
+ if(logical==null||!buckets.length)return null;
+ const bar=buckets[clamp(Math.round(logical),0,buckets.length-1)];
+ return choosing===0?bar.start:bar.end-1;
+}
+intervalLayer.onpointermove=e=>{
+ if(!intervalOpen||choosing<0||busy||pickDrag)return;
+ const i=intervalPoint(e);
+ if(i==null)return;
+ intervalCursor.hidden=false;
+ intervalCursor.style.left=pickX(i,ts.width())+'px';
+};
+intervalLayer.onpointerleave=()=>intervalCursor.hidden=true;
+intervalLayer.onpointerdown=e=>{
+ if(!intervalOpen||choosing<0||busy||e.button!==0||e.target.closest('.pickLine'))return;
+ const i=intervalPoint(e);
+ if(i==null)return;
+ e.preventDefault();
+ pickMarks[choosing].index=i;
+ if(pickMarks[0].index!=null&&pickMarks[1].index!=null&&pickMarks[0].index>pickMarks[1].index){
+  const first=pickMarks[0].index;
+  pickMarks[0].index=pickMarks[1].index;pickMarks[1].index=first;
+ }
+ chooseInterval(pickMarks.findIndex(m=>m.index==null));
+};
+function intervalIndex(which,index){
+ const other=pickMarks[1-which].index;
+ return !intervalOpen||other==null?index:which?Math.max(index,other):Math.min(index,other);
+}
+function intervalSummary(a,b){
+ const n=sourceData.length/9;
+ const price=(field,i)=>sourceData[field*n+i]/100;
+ const start=price(4,a),end=price(4,b);
+ let high=a,low=a,peak=start,trough=start,dd=0,rise=0;
+ for(let i=a;i<=b;i++){
+  if(sourceData[2*n+i]>sourceData[2*n+high])high=i;
+  if(sourceData[3*n+i]<sourceData[3*n+low])low=i;
+  const close=price(4,i);
+  peak=Math.max(peak,close);trough=Math.min(trough,close);
+  if(peak>0)dd=Math.min(dd,(close-peak)/peak);
+  if(trough>0)rise=Math.max(rise,(close-trough)/trough);
+ }
+ return {start,end,high,low,top:price(2,high),bottom:price(3,low),dd,rise};
+}
+function refreshInterval(){
+ intervalDirty=false;
+ const [a,b]=pickMarks.map(m=>m.index);
+ const complete=a!=null&&b!=null;
+ for(const button of intervalArrows){
+  const which=+button.dataset.bound,index=pickMarks[which].index;
+  button.disabled=index==null||intervalIndex(which,clamp(index+Number(button.dataset.shift),0,N-1))===index;
+ }
+ $('intervalHint').textContent=choosing>=0?'Grafikte '+(choosing?'bitiş':'başlangıç')+' barına tıkla.':complete?
+  ($('pointEnabled').checked?'İki fiyata tıklayarak ölç. Aralığı ortadaki tutamaçla taşı.':'Aralığı ortadaki tutamaçla, sınırları yan çizgilerle taşı.'):'Başlamak için bir sınır seç.';
+ for(const [j,{name,index,line}] of pickMarks.entries()){
+  const button=$(j?'intervalEnd':'intervalStart');
+  const raw=index==null?null:data.sourceIndices?.[index]??index;
+  button.setAttribute('aria-pressed',String(choosing===j));
+  button.innerHTML='<strong>'+name+'</strong><small>'+(raw==null?'Seç':'#'+int(raw))+'</small>'+
+   (raw==null?'':'<time>'+sourceStamp(raw)+'</time><b>'+fmt.format(sourceData[4*(sourceData.length/9)+raw]/100)+'</b>');
+  if(index==null)continue;
+  line.querySelector('b').textContent=textTime(index);
+  line.setAttribute('aria-valuemin',1);
+  line.setAttribute('aria-valuemax',N);
+  line.setAttribute('aria-valuenow',index+1);
+  line.setAttribute('aria-valuetext',textTime(index));
+ }
+ if(!complete)return;
+ const [first,endExclusive]=sourceInterval(a,b+1),last=endExclusive-1;
+ if(last<first)return;
+ const {start,end,high,low,top,bottom,dd,rise}=intervalSummary(first,last);
+ intervalValues={start,first,last,high};
+ repaintBarChanges();
+ syncIntervalGraph();
+ const signed=intervalSigned,percent=intervalPercent;
+ const row=(name,value,v=0)=>'<div><span>'+name+'</span><b class="'+(v>0?'positive':v<0?'negative':'')+'">'+value+'</b></div>';
+ const minutes=Math.round(sourceData[last]-sourceData[first]);
+ const elapsed=[minutes>=1440?Math.floor(minutes/1440)+'g':'',minutes%1440>=60?Math.floor(minutes%1440/60)+'sa':'',minutes%60+'dk'].filter(Boolean).join(' ');
+ const extreme=(name,value,index)=>row(name,fmt.format(value)+' · '+percent(value),value-start)+
+  '<small>'+sourceStamp(index)+' · #'+int(index)+'</small>';
+ $('intervalStats').innerHTML='<h3>Seçilen Aralık</h3>'+row('Bar sayısı',int(last-first+1))+row('Geçen süre',elapsed)+
+  '<h3>Fiyat Değişimi</h3>'+row('Kapanış farkı',signed(end-start),end-start)+row('Değişim',percent(end),end-start)+
+  '<small>Yüzdeler ilk barın kapanışına göre hesaplanır.</small><h3>Fiyat Sınırları</h3>'+
+  extreme('En yüksek',top,high)+extreme('En düşük',bottom,low)+row('Fiyat aralığı',fmt.format(top-bottom))+
+  '<h3>Kapanış Bazlı Risk</h3>'+row('Maks. geri çekilme',signed(dd*100)+'%',dd)+row('Maks. yükseliş',signed(rise*100)+'%',rise);
+ intervalExtremes=[[high,top,$('intervalHigh'),'▲ '],[low,bottom,$('intervalLow'),'▼ ']];
+ for(const [,price,el,icon] of intervalExtremes)el.textContent=icon+fmt.format(price)+
+  ($('intervalPercents').checked?' ('+percent(price)+')':'');
+}
+function positionExtremes(rect,width){
+ if(!intervalExtremes.length)return;
+ if($('intervalBase').checked)positionIntervalReference(rect,width);
+ else intervalReference.hidden=true;
+ const pane=c.panes()[priceIndex]?.getHTMLElement()?.getBoundingClientRect();
+ for(const [raw,price,el] of intervalExtremes){
+  const x=pickX(data===sourceData?raw:seek(sourceData[raw]*60),width);
+  const y=(alternate||h.series).priceToCoordinate(price);
+  el.hidden=!$('intervalPeaks').checked||!pane||x==null||x<0||x>width||y==null||y<0||y>pane.height;
+  if(el.hidden)continue;
+  const inset=el.offsetWidth/2+3;
+  el.style.left=clamp(x,inset,width-inset)+'px';
+  el.style.top=(pane.top-rect.top+y)+'px';
+ }
+}
 // Convert displayed buckets (including Renko bricks) to original, half-open bar indices.
 function sourceInterval(a,b){
  if(data===sourceData)return [a,b];
@@ -3442,6 +3920,7 @@ function sourceStamp(i){
  return day(t)+(intraday()?' '+clock(t):'');
 }
 function stopCsvPick(){
+ if(!pickingCsv)return;
  pickingCsv=false;pickDrag=null;cancelAnimationFrame(pickFrame);
  $('pickLayer').hidden=true;
  document.body.classList.remove('pickingCsv');$('pickNotice').hidden=true;
@@ -3455,6 +3934,7 @@ function presentCsv(){
  if(!$('csvDialog').open)$('csvDialog').showModal();
 }
 function startCsvPick(){
+ if(intervalOpen)openDock('intervalPanel');
  cancelZoom();
  resetTool();
  if($('replay').matches(':popover-open'))$('replay').hidePopover();
@@ -3470,12 +3950,18 @@ $('pickCancel').onclick=()=>{
  presentCsv();
 };
 window.addEventListener('keydown',e=>{
- if(!pickingCsv)return;
+ if(!pickingCsv&&!intervalOpen)return;
+ if(intervalOpen&&e.key==='Escape'){
+  if(pointMeasure)resetPointMeasure();else if(choosing>=0)chooseInterval(-1);else openDock('intervalPanel');
+  e.preventDefault();e.stopImmediatePropagation();return;
+ }
+ if(intervalOpen&&!pickMarks.some(m=>m.line===e.target))return;
  if(e.key==='Escape'){e.preventDefault();$('pickCancel').click()}
  const mark=pickMarks.find(m=>m.line===e.target);
  if(mark&&['ArrowLeft','ArrowRight'].includes(e.key)){
   e.preventDefault();
-  mark.index=clamp(mark.index+(e.key==='ArrowRight'?1:-1),0,N-1);
+  if(intervalOpen){shiftInterval(pickMarks.indexOf(mark),e.key==='ArrowRight'?1:-1);e.stopImmediatePropagation();return}
+  mark.index=intervalIndex(pickMarks.indexOf(mark),clamp(mark.index+(e.key==='ArrowRight'?1:-1),0,N-1));
   if(mark.index<viewStart||mark.index>=viewEnd)go(mark.index);
   updatePickControls();
  }
@@ -3487,6 +3973,7 @@ $('csvRange').onchange=()=>{
 };
 $('pickAgain').onclick=startCsvPick;
 function updatePickControls(){
+ if(intervalOpen){intervalDirty=true;return}
  const [a,b]=pickMarks.map(m=>m.index);
  const complete=a!=null&&b!=null;
  $('pickCapture').disabled=!complete||a>b;
@@ -3522,18 +4009,74 @@ function pickX(index,width){
  }
  return ts.logicalToCoordinate(a);
 }
+// Sol fiyat ekseni diğer panellerde açıkken çizim alanı kapsayıcının sağında başlayabilir.
+function pickPlotLeft(){
+ const pane=c.panes()[maximized?.index??priceIndex]?.getHTMLElement();
+ const plot=pane?.querySelector('td:nth-child(2) canvas');
+ return plot?.getBoundingClientRect().left??div.getBoundingClientRect().left;
+}
+const intervalMove=$('intervalMove');
+function moveBothBounds(start,end,delta){
+ const shift=clamp(delta,-start,N-1-end);
+ if(pickMarks[0].index===start+shift)return;
+ pickMarks[0].index=start+shift;
+ pickMarks[1].index=end+shift;
+ resetPointMeasure();
+ intervalTip.hidden=true;
+ intervalDirty=true;
+}
+intervalMove.onpointerdown=e=>{
+ if(!intervalOpen||choosing>=0||busy||pickDrag||e.button!==0)return;
+ const range=ts.getVisibleLogicalRange();
+ if(!range||!ts.width())return;
+ e.preventDefault();e.stopPropagation();
+ const [start,end]=pickMarks.map(m=>m.index);
+ pickDrag={id:e.pointerId,mark:intervalMove,start,end,x:e.clientX,barsPerPixel:(range.to-range.from+1)*step/ts.width()};
+ intervalMove.focus({preventScroll:true});
+ intervalMove.setPointerCapture(e.pointerId);
+};
+intervalMove.onpointermove=e=>{
+ if(pickDrag?.mark!==intervalMove||pickDrag.id!==e.pointerId||busy)return;
+ const {start,end,x,barsPerPixel}=pickDrag;
+ moveBothBounds(start,end,Math.round((e.clientX-x)*barsPerPixel));
+};
+intervalMove.onpointerup=intervalMove.onpointercancel=intervalMove.onlostpointercapture=e=>{
+ if(pickDrag?.mark===intervalMove&&pickDrag.id===e.pointerId)pickDrag=null;
+};
+intervalMove.onkeydown=e=>{
+ if(!['ArrowLeft','ArrowRight'].includes(e.key)||busy||pickDrag)return;
+ e.preventDefault();e.stopPropagation();
+ const input=$('intervalStep');
+ if(!input.reportValidity())return;
+ moveBothBounds(pickMarks[0].index,pickMarks[1].index,(e.key==='ArrowLeft'?-1:1)*input.valueAsNumber);
+};
 function drawPickLines(){
- if(!pickingCsv)return;
+ if(!pickingCsv&&!intervalOpen)return;
+ if(intervalOpen&&intervalDirty)refreshInterval();
  pickFrame=requestAnimationFrame(drawPickLines);
  const layer=$('pickLayer'),rect=h.wrapper.getBoundingClientRect(),width=ts.width();
  const height=rect.height-ts.height();
- Object.assign(layer.style,{left:rect.left+'px',top:rect.top+'px',width:width+'px',height:height+'px'});
+ Object.assign(layer.style,{left:pickPlotLeft()+'px',top:rect.top+'px',width:width+'px',height:height+'px'});
+ if(intervalOpen)positionExtremes(rect,width);
  const [left,right]=pickMarks.map(m=>pickX(m.index,width));
  const band=$('pickBand');
  band.hidden=left==null||right==null||left>=right;
  if(!band.hidden){
   band.style.left=clamp(left,0,width)+'px';
   band.style.width=(clamp(right,0,width)-clamp(left,0,width))+'px';
+ }
+ const pricePane=c.panes()[priceIndex]?.getHTMLElement()?.getBoundingClientRect();
+ if(intervalOpen)positionPointMeasure(rect,width,pricePane);
+ const visibleTop=Math.max(0,pricePane?.top-rect.top);
+ const visibleBottom=Math.min(height,pricePane?.bottom-rect.top);
+ const handleY=visibleBottom>visibleTop?(visibleTop+visibleBottom)/2:height/2;
+ const moving=pickDrag?.mark===intervalMove;
+ intervalMove.hidden=!intervalOpen||choosing>=0||left==null||right==null||(!moving&&(right<0||left>width));
+ if(!intervalMove.hidden){
+  const center=(clamp(left,0,width)+clamp(right,0,width))/2;
+  const narrow=Math.min(width,right)-Math.max(0,left)<84;
+  intervalMove.style.left=clamp(center,24,width-24)+'px';
+  intervalMove.style.top=clamp(handleY-(narrow?48:0),14,height-14)+'px';
  }
  for(const [i,mark] of pickMarks.entries()){
   const x=i?right:left,line=mark.line;
@@ -3543,6 +4086,8 @@ function drawPickLines(){
   // Keep both lines reachable when zooming out puts them on the same pixel.
   const overlap=left!=null&&right!=null&&Math.abs(left-right)<16;
   line.classList.toggle('overlap',overlap);
+  const shift=left!=null&&right!=null&&Math.abs(left-right)<30?(i?15:-15):0;
+  line.style.setProperty('--handle-y',clamp(handleY+shift,12,height-12)+'px');
   const label=line.firstElementChild,w=label.offsetWidth;
   label.style.left=(8+clamp(x-w/2,0,Math.max(0,width-w))-x)+'px';
   label.style.marginTop=i&&left!=null&&Math.abs(right-left)<w+6?'-24px':'0';
@@ -3568,8 +4113,8 @@ pickMarks.forEach((mark,i)=>{
   if(logical==null)return;
   const bar=buckets[clamp(Math.round(logical),0,buckets.length-1)];
   if(!bar)return;
-  const index=i?bar.end-1:bar.start;
-  if(index!==mark.index){mark.index=index;updatePickControls()}
+  const index=intervalIndex(i,i?bar.end-1:bar.start);
+  if(index!==mark.index){if(intervalOpen)resetPointMeasure();mark.index=index;updatePickControls()}
  };
  line.onpointerup=line.onpointercancel=line.onlostpointercapture=e=>{
   if(pickDrag?.id===e.pointerId)pickDrag=null;
@@ -4824,7 +5369,7 @@ function drawTree(){
  const el=$('treeRows'),scroll=el.scrollTop;
  el.replaceChildren(instrumentTreeRow());
  function addStudy(id){
-  if(styles[id].removed||panelById[id]&&!panelById[id].enabled)return;
+  if(panelById[id]?.temporary||styles[id].removed||panelById[id]&&!panelById[id].enabled)return;
   el.append(studyTreeRow(id));
  }
  function addCopies(target){
@@ -4889,7 +5434,7 @@ function drawData(bar,cells,i,direction){
    pair(section,name,num(value),hist&&value<0?panel.style.down:panel.style['color'+j]);
   });
  }
- for(const id of ['volume',...panels.filter(p=>p.enabled).map(p=>p.id)]){
+ for(const id of ['volume',...panels.filter(p=>p.enabled&&!p.temporary).map(p=>p.id)]){
   const style=styles[id],panel=panelById[id];
   if(style.removed)continue;
   const section=block();section.append(studyTreeRow(id));
@@ -5081,8 +5626,9 @@ function pineSize(mode){
 $('pineMin').onclick=()=>{pineSize(document.body.classList.contains('pineMini')?'':'mini');resize()};
 $('pineMax').onclick=()=>{pineSize(document.body.classList.contains('pineFull')?'':'full');resize()};
 $('pineClose').onclick=()=>openDock('pinePanel');
-const dockButtons=document.querySelectorAll('#rightTools button');
+const dockButtons=document.querySelectorAll('#rightTools button,#openInterval');
 function openDock(id){
+ if(id==='intervalPanel'&&!intervalOpen&&(!loaded||busy||pickingCsv))return;
  const open=!!id&&$(id).hidden;
  pineSize('');
  document.body.classList.toggle('pineOpen',open&&id==='pinePanel');
@@ -5092,6 +5638,7 @@ function openDock(id){
   b.setAttribute('aria-expanded',String(chosen));$(b.dataset.side).hidden=!chosen;
  }
  $('sideDock').hidden=!open;document.body.classList.toggle('sideOpen',open);
+ showInterval(open&&id==='intervalPanel');
  cancelZoom();resize();
  if(N)paint(viewStart,viewEnd);
  if(!open)return;

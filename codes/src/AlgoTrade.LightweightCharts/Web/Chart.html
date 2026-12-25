@@ -70,6 +70,9 @@
   <svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
  </button>
 </div>
+<button id="openInterval" data-side="intervalPanel" title="İki bar arasında hızlı fiyat analizi">
+ <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18M21 3v18M6 12h12M9 9l-3 3 3 3m6-6 3 3-3 3"/></svg>Aralık Analizi
+</button>
 <div class="actions" role="group" aria-label="Düzenleme geçmişi">
  <button id="undo" title="Geri al" aria-label="Geri al" disabled>↶</button>
  <button id="redo" title="İleri al" aria-label="İleri al" disabled>↷</button>
@@ -138,6 +141,23 @@
 </dialog>
 <div id="pickLayer" hidden>
  <div id="pickBand" hidden></div>
+ <button id="intervalMove" hidden title="Aralığı taşı · Sürükle veya yön tuşlarını kullan" aria-label="Seçili aralığı taşı">
+  <svg width="30" height="14" viewBox="0 0 30 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3 2 7l4 4M2 7h8m14-4 4 4-4 4m4-4h-8M13 3v8m4-8v8"/></svg>
+ </button>
+ <div id="intervalCursor" hidden></div>
+ <div id="intervalTip" hidden></div>
+ <div id="pointOverlay" hidden>
+  <svg width="100%" height="100%" aria-hidden="true">
+   <defs><marker id="pointArrowHead" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5 0 7 1.5 3.5Z" fill="currentColor"/></marker></defs>
+   <path id="pointArc" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#pointArrowHead)"/>
+   <circle id="pointOrigin" r="4" fill="#0c1420" stroke="currentColor" stroke-width="2"/>
+   <circle id="pointDestination" r="3" fill="currentColor"/>
+  </svg>
+  <b id="pointBadge"></b>
+ </div>
+ <div id="intervalReference" hidden></div>
+ <span class="intervalPeak" id="intervalHigh" hidden></span>
+ <span class="intervalPeak" id="intervalLow" hidden></span>
  <div class="pickLine" id="pickLineStart" role="slider" aria-label="Başlangıç mumu" tabindex="0" hidden><span><b></b></span></div>
  <div class="pickLine" id="pickLineEnd" role="slider" aria-label="Bitiş mumu" tabindex="0" hidden><span><b></b></span></div>
 </div>
@@ -386,6 +406,42 @@
  <button data-side="pinePanel" title="Pine Editörü" aria-label="Pine Editörü"><svg viewBox="0 0 24 24"><path d="M12 2 6 10h3L3 17h18l-6-7h3ZM12 17v5M8 22h8"/></svg></button>
 </aside>
 <aside id="sideDock" hidden>
+ <section id="intervalPanel" hidden>
+  <div class="sideBar"><strong>Aralık Analizi</strong><button class="spacer" id="intervalClose" aria-label="Kapat">×</button></div>
+  <div class="sideScroll">
+   <div id="intervalHint" role="status"></div>
+   <div id="intervalBounds">
+    <div class="intervalRow">
+     <button id="intervalStart"></button>
+     <button data-bound="0" data-shift="-1" title="Başlangıç barını geri al" aria-label="Başlangıç geri">‹</button>
+     <button data-bound="0" data-shift="1" title="Başlangıç barını ileri al" aria-label="Başlangıç ileri">›</button>
+    </div>
+    <div class="intervalRow">
+     <button id="intervalEnd"></button>
+     <button data-bound="1" data-shift="-1" title="Bitiş barını geri al" aria-label="Bitiş geri">‹</button>
+     <button data-bound="1" data-shift="1" title="Bitiş barını ileri al" aria-label="Bitiş ileri">›</button>
+    </div>
+    <label id="intervalStepLabel">Adım (N) <input id="intervalStep" type="number" min="1" step="1" value="1" required> bar</label>
+   </div>
+   <div id="intervalActions"><button id="intervalAgain">Yeniden seç</button><button id="intervalClear">Temizle</button></div>
+   <div id="pointControls">
+    <label><input type="checkbox" id="pointEnabled"> İki nokta ölçümü</label>
+    <label><input type="checkbox" id="pointArrow" disabled> Oklu yay</label>
+   </div>
+   <div id="pointResult" hidden><div><small></small><b></b></div><button id="pointReset" title="Ölçümü temizle (Esc)" aria-label="Ölçümü temizle">×</button></div>
+   <details id="intervalOptions">
+    <summary>Gösterim ayarları</summary>
+    <label><input type="checkbox" id="intervalPeaks" checked> Min/Max etiketleri</label>
+    <label><input type="checkbox" id="intervalPercents" checked> Min/Max yüzdeleri</label>
+    <label><input type="checkbox" id="intervalCandles"> Mum üstünde değişim %</label>
+    <label><input type="checkbox" id="intervalHover" checked> Fare ucunda değişim</label>
+    <label><input type="checkbox" id="intervalOverlay"> OHLC üzerinde değişim eğrisi (%)</label>
+    <label><input type="checkbox" id="intervalGraph"> Yüzdesel değişim paneli</label>
+    <label><input type="checkbox" id="intervalBase"> Başlangıç fiyat çizgisi</label>
+   </details>
+   <div id="intervalStats"></div>
+  </div>
+ </section>
  <section id="watchPanel" hidden>
   <div class="sideBar"><button id="watchTitle" aria-expanded="false" aria-controls="watchMenu"><span id="watchName">Watchlist</span><svg viewBox="0 0 20 20"><path d="M4 7l6 6 6-6"/></svg></button><button class="spacer" id="watchAdd" title="Sembol ekle">＋</button><button id="watchRefresh" title="Güncelle">↻</button><button id="watchEdit" title="Listeyi düzenle">•••</button></div>
   <div class="quote"><span>Sembol</span><span>Son</span><span>Değ</span><span>Değ%</span></div>

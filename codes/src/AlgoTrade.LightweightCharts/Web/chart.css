@@ -398,7 +398,7 @@ header,#tools,header .actions.chartControls,.toolbox.leftTools,#rightTools,foote
 #savedLayouts input:checked{background:#f1f1f1}
 #savedLayouts input::before{content:"";display:block;border-radius:50%;width:14px;height:14px;background:#222;transition:transform .15s}
 #savedLayouts input:checked::before{transform:translateX(18px)}
-@media(max-width:1450px){#activeLayoutName{max-width:105px}header{gap:2px}#period button{padding-inline:2px}#openLibrary,#openReplay,#openTemplates{gap:4px;padding-inline:4px}}
+@media(max-width:1750px){#activeLayoutName{max-width:105px}header{gap:2px}#period button{padding-inline:2px}#openLibrary,#openReplay,#openTemplates{gap:4px;padding-inline:4px}}
 #priceOverlay{position:absolute;z-index:14;left:4px;top:3px;max-width:calc(100vw - 201px);pointer-events:none;font-size:13px}
 #priceOverlay button{pointer-events:auto;padding:0 5px;height:24px;display:flex;align-items:center;gap:5px;border:none;background:#101925dd;color:#dbe4ef;border-radius:4px}
 #priceOverlay button:hover{background:#253957}
@@ -551,13 +551,65 @@ body:has(#shotMenu:popover-open) #shotButton,body:has(#csvDialog[open]) #exportB
 #pickStart{color:#52dfae}#pickEnd{color:#ff8293}
 #pickCapture:enabled{background:#246bd8;border-color:#4487f3;color:white}
 #pickPrompt{display:block;margin:4px 3px 0;color:#b0c4dd;font-size:12px}
+#openInterval{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#openInterval svg{width:19px;height:19px;stroke:currentColor;stroke-width:1.6;fill:none}
+#openInterval[aria-expanded=true]{background:#193649;color:#77d4ff}
+#pickLayer.selectInterval{pointer-events:auto;cursor:crosshair;touch-action:none}
+#intervalCursor{position:absolute;top:0;bottom:0;border-left:1px dashed currentColor;pointer-events:none}
+.intervalPeak{position:absolute;pointer-events:none;padding:2px 5px;background:#101b2b;border-radius:3px;font:600 11px "Segoe UI";white-space:nowrap}
+#intervalHigh{color:#42e6ad;transform:translate(-50%,-110%)}
+#intervalLow{color:#ff8291;transform:translate(-50%,10%)}
+#intervalPanel .sideScroll{padding:14px}
+#intervalHint{color:#a8bbcf;line-height:1.5;margin-bottom:12px}
+#intervalBounds{display:grid;gap:8px}
+#intervalBounds .intervalRow{display:grid;grid-template-columns:minmax(0,1fr) 32px 32px;gap:5px}
+#sideDock #intervalBounds [data-shift]{background:#192536;border:1px solid #2b3644;font-size:22px;padding:0}
+#sideDock #intervalBounds [data-shift]:hover:enabled{background:#284569}
+#sideDock #intervalBounds [data-shift]:disabled{opacity:.35}
+#intervalStepLabel{display:flex;align-items:center;gap:7px;justify-content:flex-end;color:#aebfd5}
+#intervalStep{width:72px;cursor:text;padding:4px 6px}
+#pointControls{display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 0}
+#pointControls label{cursor:pointer}
+#pointControls input{margin:0 4px 0 0;vertical-align:middle;accent-color:#4fb2e5}
+#pointControls label:has(:disabled){opacity:.45}
+#pointResult{display:flex;align-items:center;justify-content:space-between;padding:9px 10px;margin-bottom:12px;border-radius:6px;background:#121e2c;border-left:3px solid currentColor}
+#pointResult small{display:block;color:#bfccda;margin-bottom:4px;font-size:12px}
+#pointResult b{font-size:14px}
+#pointOverlay{position:absolute;left:0;overflow:hidden;pointer-events:none;z-index:2}
+#pointOverlay svg{display:block}
+#pointBadge{position:absolute;white-space:nowrap;background:#101c2c;border:1px solid currentColor;border-radius:5px;padding:3px 7px;font:600 12px "Segoe UI";transform:translate(-50%,-50%)}
+#intervalOptions{margin-bottom:10px;color:#b4cde6}
+#intervalOptions summary{cursor:pointer}
+#intervalOptions label{display:block;margin-top:8px;cursor:pointer}
+#intervalOptions input{vertical-align:middle;accent-color:#4fb2e5}
+#intervalReference{position:absolute;border-top:1px dashed #e9bf60;pointer-events:none}
+#intervalTip{position:fixed;pointer-events:none;background:#101b2bf5;border:1px solid #40526a;border-radius:6px;box-shadow:0 4px 16px #0005;color:#e4ecf5;padding:8px 10px;z-index:3;font:12px/1.6 "Segoe UI";font-variant-numeric:tabular-nums}
+#intervalTip div{display:flex;justify-content:space-between;gap:18px}
+#intervalTip small{color:#a0b6ce;font-size:11px}
+#sideDock #intervalBounds .intervalRow button:first-child{display:grid;grid-template-columns:1fr auto;gap:5px;text-align:left;border:1px solid #2b3644;padding:10px;background:#101822}
+#sideDock #intervalBounds .intervalRow button[aria-pressed=true]{border-color:currentColor}
+#intervalStart,#intervalStats .positive{color:#39d9a6!important}
+#intervalEnd,#intervalStats .negative{color:#ff798d!important}
+#intervalBounds small{font-size:12px;color:#b8c4d4}
+#intervalBounds time{color:#e6edf6}
+#intervalActions{display:flex;gap:6px;margin:10px 0 16px}
+#sideDock #intervalActions button{background:#1b293a;flex:1;padding:7px}
+@media(max-width:1700px){body.sideOpen footer #stamp,body.sideOpen footer #start,body.sideOpen footer #end{display:none}}
+@media(max-width:1500px){body.sideOpen footer #status{display:none}}
+#intervalStats h3{font-size:13px;border-top:1px solid #293443;padding-top:14px;color:#88bde8;margin:14px 0 7px}
+#intervalStats div{display:flex;justify-content:space-between;gap:8px;line-height:1.85}
+#intervalStats b{font-weight:500;color:#edf3fb}
+#intervalStats small{color:#91a1b7;display:block;line-height:1.6}
 #pickLayer{position:fixed;z-index:25;pointer-events:none;user-select:none}
+#intervalMove{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none;cursor:grab;z-index:3;background:#11263e;color:#90ceff;border:1px solid #579aca;padding:4px 5px;border-radius:6px}
+#intervalMove svg{display:block}
+#intervalMove:hover,#intervalMove:focus-visible{background:#20476c;color:white}
+#intervalMove:active{cursor:grabbing;background:#24547e}
 #pickBand{position:absolute;top:0;bottom:0;background:#428aff24}
 .pickLine{position:absolute;top:0;bottom:0;width:16px;margin-left:-8px;pointer-events:auto;touch-action:none;cursor:ew-resize}
 .pickLine::before{content:"";position:absolute;inset:0 auto 0 7px;width:2px;background:currentColor}
-.pickLine::after{content:"↔";position:absolute;left:50%;transform:translate(-50%,-50%);top:32%;background:#101b2b;border:1px solid currentColor;border-radius:5px;padding:1px 4px}
+.pickLine::after{content:"↔";position:absolute;left:50%;transform:translate(-50%,-50%);top:var(--handle-y,50%);background:#101b2b;border:1px solid currentColor;border-radius:5px;padding:1px 4px}
 #pickLineStart{color:#26d79e}#pickLineEnd{color:#ff6279}
-#pickLineEnd::after{top:60%}
 .pickLine span{position:absolute;top:100%;white-space:nowrap;background:currentColor;border-radius:3px;padding:3px 6px;pointer-events:none;font:600 12px "Segoe UI"}
 .pickLine span b{color:#0a1422}
 .pickLine:active,.pickLine:focus-visible{z-index:2}
@@ -567,7 +619,7 @@ body:has(#shotMenu:popover-open) #shotButton,body:has(#csvDialog[open]) #exportB
 body.pickingCsv #plotNav,body.pickingCsv #baseGrip{display:none}
 body.pickingCsv .toolbox,body.pickingCsv .studyRow,body.pickingCsv #priceOverlay button{pointer-events:none}
 #downloadNote{position:fixed;z-index:550;bottom:85px;left:50%;transform:translateX(-50%);background:#22252b;color:white;border:1px solid #454950;border-radius:8px;padding:10px 16px;pointer-events:none}
-@media(max-width:1450px){#period{min-width:0;flex-shrink:1;overflow-x:auto;scrollbar-width:thin}#period button{flex:none}}
+@media(max-width:1750px){#period{min-width:0;flex-shrink:1;overflow-x:auto;scrollbar-width:thin}#period button{flex:none}}
 :root{--dock:0px}
 body.sideOpen{--dock:clamp(330px,30vw,460px)}
 body.sideOpen #container{width:calc(100vw - 102px - var(--dock))!important}
