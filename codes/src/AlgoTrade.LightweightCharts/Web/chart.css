@@ -81,6 +81,8 @@ button:hover{background:#253957}button.on{background:#1c4156;color:#78e3ff;borde
 #panelMenu:popover-open{display:flex;flex-direction:column;gap:6px}
 #panelMenu strong{margin:0;padding:5px 8px 9px}
 #panelMenu label{padding:5px 8px}
+#panelChoices label{white-space:normal;overflow-wrap:anywhere;padding-right:14px}
+#panelChoices input{flex:none}
 #panelMenu label:has(:checked){color:#90dcff}
 #panelMenu label:has(:disabled){opacity:.45;cursor:default}
 #panelChoices label[hidden],#studies label[hidden]{display:none}
@@ -153,6 +155,43 @@ button:hover{background:#253957}button.on{background:#1c4156;color:#78e3ff;borde
 #rulerGrip.moving div{cursor:grabbing}
 .leftTools button[aria-pressed=true]{background:#2454af;color:white}
 footer{gap:9px;white-space:nowrap}
+#quickDates{display:flex;align-items:center;flex:none}
+#quickDates .datePair{display:flex;align-items:center}
+#quickDates .datePair button:first-child{padding-right:2px}
+#quickDates .datePair button:last-child{padding:5px 4px 5px 2px;color:#94a7bd}
+#quickDates button[aria-pressed=true]{color:#6acaff;background:#15314a}
+#dateChoices{width:244px;white-space:normal}
+#dateGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:5px 0}
+#dateGrid button{padding:6px 2px}
+#dateCustom{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #35465e}
+#dateCustom input{width:68px;cursor:text}
+#dividerMenu{width:330px;max-width:calc(100vw - 28px);font-size:13px}
+.dividerLine,.dividerEdit:not([hidden]),.dividerFooter{display:flex;gap:6px;align-items:center}
+#dividerMenu .dividerLine label{flex:1;gap:7px;padding:9px 4px}
+#dividerMenu .dividerLine label b{color:#9bb3cd;min-width:22px;font-weight:600}
+#dividerMenu .dividerLine label:has(:checked) b{color:#63d5ff}
+#dividerMenu .dividerLine label span{overflow:hidden;text-overflow:ellipsis}
+#dividerMenu .dividerLine label{min-width:0}
+#dividerMenu input[type=number]{width:53px;padding:4px;cursor:text}
+#dividerMenu select{padding:4px;background:#182638;color:#dbe6f5;border:1px solid #36465d;border-radius:4px}
+#dividerMenu .dividerLine select{width:49px}
+#dividerMenu .dividerLine select[hidden]{display:none}
+#dividerMenu .dividerLine button{padding:3px 6px}
+.dividerSample{width:42px;height:25px}
+.dividerSample span{display:block}
+#dividerMenu .dividerColor{width:21px;height:21px;border:1px solid #ffffff40}
+.dividerEdit:not([hidden]){padding:6px 4px;background:#0f1929;border-radius:5px}
+#dividerMenu input[type=color]{width:27px;height:25px;padding:1px}
+#dividerMenu .dividerEdit output{width:34px;text-align:right}
+#dividerMenu input[type=range]{width:78px;padding:0}
+#dividerMenu #addDivider{width:100%;margin:5px 0;color:#84d5ff}
+.dividerFooter{justify-content:space-between;border-top:1px solid #35465e;padding-top:8px;margin-top:4px}
+#quickDates button{background:transparent;border:0;color:#d8e3f0;padding:5px 6px;font-size:13px;border-radius:4px}
+#quickDates button:hover,#quickDates button:focus-visible{background:#243247;color:#8fd9ef}
+#quickDates #quickCalendar{display:flex;margin-left:5px;padding:3px 9px;border-left:1px solid #30394a;border-radius:0}
+@media(max-width:1350px){footer #start,footer #end{display:none}}
+@media(max-width:1150px){footer #stamp{display:none}}
+@media(max-width:1000px){footer #status{display:none}footer{overflow-x:auto}}
 #range{position:relative;min-width:120px;flex:1;height:30px;touch-action:none;user-select:none;cursor:pointer}
 #range:before{content:"";position:absolute;inset:6px 0;background:#1e3045;border:1px solid #324860;border-radius:6px}
 #thumb{position:absolute;top:2px;bottom:2px;display:flex;align-items:stretch;background:#175169;box-shadow:inset 0 0 0 1px #53ccde;border-radius:6px}
@@ -172,10 +211,14 @@ footer{gap:9px;white-space:nowrap}
 #errorDetails pre{font:12px/1.5 Consolas,monospace;color:#e3eaf4;white-space:pre-wrap;overflow-wrap:anywhere;max-height:32vh;overflow:auto;user-select:text}
 #errorDetails button{float:right;margin-left:6px;padding:3px 7px}
 #container{top:95px!important;bottom:45px!important;height:auto!important}
-#lastUpdate{position:absolute;transform:translateY(-100%);z-index:15;pointer-events:none;color:#c5d3e7;background:#0c1420e6;border-radius:4px;padding:3px 8px;white-space:nowrap;font-size:14px;font-weight:500;line-height:20px;font-variant-numeric:tabular-nums}
+#tools #updateClock{width:29px;height:28px;padding:0;display:grid;place-items:center}
+#tools:has(#updateInfo:popover-open) #updateClock{background:#214360;color:#95ccff}
+#updateInfo{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:220px;padding:12px 15px;border-radius:9px;border:1px solid #35465c;background:#101b2a;color:#e6efff;box-shadow:0 6px 24px #0006}
+#updateInfo strong{font-size:12px;font-weight:500;color:#9bb3ce}
+#lastUpdate{display:block;margin-top:5px;font-size:15px;font-variant-numeric:tabular-nums}
 #container .collapsedPane{display:none!important}
 .readout{position:absolute;left:4px;z-index:9;font-size:12px}
-.readout output span+span{margin-left:10px}
+.studyRow output span+span{margin-left:10px}
 @media(max-width:1050px){header,footer{gap:6px;padding:0 7px}button,input{padding:5px}#mode{display:none}}
 @media(max-width:850px){footer #stamp{display:none}}
 @media(max-width:780px){#mode{display:none}header,footer{overflow:auto;white-space:nowrap}#symbols,#period{display:flex;gap:3px}}
@@ -183,7 +226,12 @@ header{overflow-x:auto;white-space:nowrap}header>*{flex-shrink:0}
 #drawList{width:148px;background:#142235;color:#c5d3e7;border:1px solid #304056;border-radius:5px;padding:7px}
 #erase,#clear{color:#ff94a0}button:disabled{opacity:.5;cursor:default}
 @media(max-width:1400px){header{gap:5px;padding:0 7px}#drawList{width:112px}header button{padding:6px}}
-#paging{display:flex;gap:3px}
+#paging,#quickView{display:flex;gap:3px}
+#paging #alignLastBar{margin-left:4px}
+#quickView #fitUltra,#quickView #fullData{padding:6px 8px;white-space:nowrap}
+#quickView #restoreBeforeFull:disabled{opacity:.4;cursor:default}
+#paging :is(#alignLastBar,#centerPrice),#quickView :is(#zoomAtCenter,#restoreBeforeFull){width:32px;display:grid;place-items:center;padding:0}
+#paging svg,#quickView svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #tools #profileButton{display:grid;place-items:center;width:38px;height:34px;border:0;padding:0;background:transparent}
 #tools #profileButton:hover,body:has(#profileMenu:popover-open) #tools #profileButton{background:#303135}
 .profileAvatar{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#599e72;color:white;font:600 17px "Segoe UI"}
@@ -256,7 +304,7 @@ header,#tools,header .actions.chartControls,.toolbox.leftTools,#rightTools,foote
 #studyButtons svg,#library svg{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round;width:22px;height:22px;flex:none}
 #studyButtons [popovertarget]{padding:7px 4px;display:flex}
 #studyButtons [popovertarget] svg{width:15px}
-#library{box-sizing:border-box;width:min(842px,96vw);height:min(640px,94vh);margin:auto;padding:20px 20px 0;background:#141416;color:#dedee1;border:1px solid #303034;border-radius:13px;box-shadow:0 12px 44px #0009;overflow:hidden}
+#library{box-sizing:border-box;width:min(920px,96vw);height:min(700px,94vh);margin:auto;padding:20px 20px 0;background:#141416;color:#dedee1;border:1px solid #303034;border-radius:13px;box-shadow:0 12px 44px #0009;overflow:hidden}
 #library[open]{display:flex;flex-direction:column}
 #library::backdrop{background:#06091277}
 #library h2{margin:0 0 18px;font-size:20px;line-height:26px;display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -275,17 +323,39 @@ header,#tools,header .actions.chartControls,.toolbox.leftTools,#rightTools,foote
 #libraryNav h3:first-child{margin-top:0}
 #libraryNav button{height:40px;width:100%}
 #libraryNav button[aria-pressed=true]{background:#303032;font-weight:600}
-#studyFilters{display:flex;gap:5px;margin-left:23px;flex-wrap:wrap}
-#studyFilters button{background:#252528;border-radius:18px;height:29px;padding:0 12px;font-size:13px}
-#studyFilters button[aria-pressed=true]{background:#f3f3f4;color:#17171a}
-.studyColumns{display:grid;grid-template-columns:54% 23% 23%;margin:17px 0 0 23px}
+#libraryNav button small{margin-left:auto;color:#a4abb9}
+#libraryNav .studySource{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600;color:#8fbaf7;border-top:1px solid #303238;margin:12px 0 4px;padding:14px 10px 6px;cursor:pointer}
+#libraryNav .studySource input{width:15px;height:15px;margin:0;accent-color:#69b8ff}
+#libraryNav .studySource:has(:not(:checked)){color:#a7acb6}
+#libraryNav button[hidden]{display:none}
+.studyColumns,.studyEntry{display:grid;align-items:center;grid-template-columns:32px minmax(120px,1fr) minmax(90px,.87fr) 91px 79px 12px;gap:5px}
+.studyColumns{height:34px;letter-spacing:.6px}
+.studyEntry{min-height:54px;border-top:1px solid #292b31}
+.studyEntry:hover{background:#1d2026}
+.studyEntry strong,.studyEntry small{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.studyEntry strong:before{content:"";display:inline-block;width:10px;height:3px;background:var(--study);vertical-align:middle;margin-right:7px}
+.studyEntry small{color:#a2acbd;font-size:12px}
+#library .studyEntry button{font-size:12px;justify-content:center;padding:6px 4px;background:#232831;color:#b2ccf4;border-radius:6px}
+#library .studyEntry button:hover{background:#354056}
+#library .studyEntry button[aria-pressed=true]{background:#15332d;color:#65dbbc}
+#library .studyEntry .studyStar{font-size:20px;background:none;color:#8e99ac}
+#library .studyEntry .studyStar[aria-pressed=true]{color:#ffc965;background:none}
+#library .studyEntry .studyParameters{grid-column:4/6}
+#library .studyEntry button:disabled{opacity:.55}
+#library .libraryNote{color:#9ca8bb;font-size:12px;margin:4px 0 12px}
+@media(max-width:820px){
+ .studyColumns{display:none}
+ .studyEntry{grid-template-columns:26px minmax(90px,1fr) 80px 68px 10px}
+ .studyEntry small{display:none}
+ #library .studyEntry .studyParameters{grid-column:3/5}
+}
 #libraryEmpty{margin:80px 10px 0;text-align:center;color:#99999f;font-size:13px;overflow-wrap:anywhere}
 @media(max-width:710px){
  #library{padding:14px 12px 0}#library h2{font-size:17px;margin-bottom:10px}
  .libraryBody{display:flex;flex-direction:column;gap:12px}
  #libraryNav{display:flex;white-space:nowrap;flex:none;padding:0 0 6px}
- #libraryNav h3,.studyColumns{display:none}#studyFilters{margin:0}
- #libraryNav button{width:auto}#libraryEmpty{margin-top:32px}
+ #libraryNav h3,.studyColumns{display:none}
+ #libraryNav .studySource{border:0;margin:0;padding:0 10px}#libraryNav button{width:auto}#libraryEmpty{margin-top:32px}
 }
 #openLayout{display:grid;place-items:center;height:34px;width:34px;padding:0}
 #openLayout svg,#layoutMenu svg{width:21px;height:19px;fill:none;stroke:currentColor;stroke-width:1;display:block}
@@ -664,3 +734,35 @@ body.pineMini #pinePanel>:not(:first-child){display:none}
 #pinePanel .pineBar.tools{min-width:0}
 #pineInk{padding-bottom:32px;padding-right:18px}
 #pinePanel .pineBar svg{flex-shrink:0}
+
+#indicatorDialog{box-sizing:border-box;width:min(430px,94vw);max-height:90vh;color:#e5eef8;background:#16191f;border:1px solid #384353;padding:22px;border-radius:12px}
+#indicatorDialog::backdrop{background:#060a14a6}
+#indicatorDialog h2{margin:0 0 18px;font-size:18px}
+#indicatorDialog label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:9px 0}
+#indicatorDialog select,#indicatorDialog input[type=number]{box-sizing:border-box;width:45%;min-width:0;background:#202b3a;color:inherit;border:1px solid #3a4857;padding:7px;border-radius:5px;cursor:auto}
+#indicatorDialog fieldset{border:1px solid #364151;border-radius:6px;margin:14px 0}
+#indicatorDialog fieldset label{display:inline-flex;margin:6px;font-size:13px}
+#indicatorForm{display:flex;flex-direction:column;max-height:calc(90dvh - 46px)}
+.indicatorInputs{overflow:auto;min-height:0;padding-right:6px}
+.indicatorActions{display:flex;justify-content:flex-end;gap:10px;padding-top:12px;border-top:1px solid #344151}
+.indicatorActions button{padding:8px 18px}
+#indicatorStatus{color:#edbe82;font-size:13px}
+#indicatorAdd{background:#2454ac;color:white;min-width:90px}
+#indicatorAdd:disabled{opacity:.5}
+#indicatorGroup{background:#202b3a;color:#d5e5f7;border:1px solid #3a4857;padding:6px 10px;border-radius:6px;margin-bottom:8px}
+
+.studyHandle{cursor:grab;user-select:none;pointer-events:auto}
+.studyHandle:hover{text-decoration:underline;text-underline-offset:3px}
+#container>.placedStudy{position:absolute;left:4px;z-index:15;font-size:12px}
+.placedStudy[hidden],body.studiesFolded .placedStudy{display:none}
+#studyDropHint{position:fixed;z-index:1200;box-sizing:border-box;pointer-events:none;text-align:center;background:#309aff22;color:#dbedff;border:2px dashed #69afff;padding:8px;font-weight:600}
+#studyMoveDialog{width:min(360px,85vw);background:#16191f;color:#e5eef8;border:1px solid #384353;border-radius:12px;padding:20px}
+#studyMoveDialog h2{margin:0 0 18px;font-size:17px;overflow-wrap:anywhere}
+#studyMoveTarget{width:100%;background:#202b3a;color:inherit;border:1px solid #3a4857;border-radius:5px;padding:8px;margin:8px 0 18px}
+#studyMoveDialog button[value=move]{background:#2454ac;color:white}
+
+#indicatorDialog label[hidden]{display:none}
+#indicatorStyle:not(:empty){margin-top:14px;border-top:1px solid #364151;padding-top:5px}
+#indicatorStyle input[type=color]{width:45%;padding:2px 4px;height:30px}
+#library .indicatorEdit{cursor:pointer}
+#library .indicatorEdit:hover{text-decoration:underline}

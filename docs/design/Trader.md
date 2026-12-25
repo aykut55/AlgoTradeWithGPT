@@ -444,3 +444,7 @@ AlgoTrader.ConfigureCore döngüde Trader.GetNextId() ile ortak sayaçtan kimlik
 [Report Viewer](README.md#bağımsız-singletrader-report-viewer) STB v2 içindeki hazır istatistik, metrik, dönem ve işlem kayıtlarını kullanır. Motor yaşam döngüsünü başlatmaz. Mevcut TXT ve CSV üretimi korunur.
 
 Grafikteki Report Viewer düğmesi /viewer üzerinden görünür analize bağlı STB kaydını ister. Sunucu tarayıcıdan dosya yolu almaz. Düğme raporları yeniden üretmez. Bar listelerinin ortak yazım döngüsü yaklaşık on saniyede bir bar sayısı, yüzde ve geçen süreyi bildirir. Dosyalar kapatıldıktan sonra %100 mesajı verilir.
+
+## Grafik için bağımsız göstergeler
+
+IndicatorRegistry, IndicatorManager içindeki MA, Trend, Momentum, Volatility, VolumeInd, PriceAction, SupportResistance ve Utils gruplarından gösterge tanımlarını çıkarır. Toplu hesaplama ve fiyat kaynağı çözümü katalog girdisi değildir. Seçilen parametre ve çıktı adları kayıtla doğrulanır. Her istek mevcut barlara salt okunur bağlanan ayrı bir IndicatorManager kullanır. Strateji parametreleri ve sonuçları korunur. Katalog kimliği hesaplama yöntemini belirtir. Her Ekle işlemi grafik oturumunda benzersiz bir örnek kimliği üretir. Aynı parametreler ve çıktılar için bar dizileri paylaşılır. Örneklerin hedef paneli, rengi, görünürlüğü ve parametreleri bağımsızdır. Kopyala aynı örneğe yeni bir görünüm ekler. Uygula yalnızca seçilen örneği ve onun görünümlerini günceller. Sinyal dizileri 0 ve 1, yön dizileri kendi sayısal değerleriyle çizilir.

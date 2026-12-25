@@ -42,6 +42,25 @@ Ortak portföy aşamasında sermaye ve VİOP teminat kontrolü değerlendirilebi
 - [ ] Sonuçları sırala ve raporla.
 - [ ] Walk-Forward ve örneklem dışı (Out-of-Sample) testleri değerlendir.
 
+## Gösterge yol haritası — harici sağlayıcılar
+
+- [ ] Yerleşik C# göstergelerinin yanında harici kütüphanelerin göstergelerini aynı katalogdan seçilebilir hale getir. Sağlayıcı, gösterge adı, parametreler ve çıktı serileri ayrı tanımlansın. Aynı isimli göstergelerin kaynakları ayırt edilebilsin.
+- [ ] [QuanTAlib](https://mihakralj.github.io/QuanTAlib/#/)
+- [ ] [OoplesFinance.StockIndicators](https://github.com/Ooples-Finance-LLC/OoplesFinance.StockIndicators)
+- [ ] [Stock Indicators for .NET](https://github.com/facioquo/stock-indicators-dotnet)
+- [ ] [Stock Indicators for Python](https://python.stockindicators.dev/)
+- [ ] [TaLibStandard](https://github.com/phmatray/TaLibStandard)
+- [ ] Her sağlayıcının lisansını ve çalışma ortamını değerlendir. Ortak örnek veride bar hizası, başlangıç değerleri, çıktı doğruluğu ve performansı doğrula.
+
+### OnSite — TradingView GitHub örnekleri
+
+- [ ] [Lightweight Charts resmî gösterge örneklerini](https://tradingview.github.io/lightweight-charts/tutorials/analysis-indicators) incele ve uygun olanları [GitHub kaynaklarından](https://github.com/tradingview/lightweight-charts/tree/master/indicator-examples) OnSite kataloğuna uyarla. Kaynak sürümü ve lisans bildirimlerini koru. İkinci sembol gerektiren örneklerde zaman hizasını kontrol et.
+
+### OnSite — Pine Script entegrasyonu
+
+- [ ] TradingView için yazılmış Pine Script göstergelerini grafiğe eklemek üzere [LuxAlgo PineTS](https://www.luxalgo.com/pinets/) ve [Vela](https://vela.dev/pine-script/) seçeneklerini incele.
+- [ ] Yerel OHLCV ile çalışma, desteklenen Pine sürümleri, çizim türleri, lisans ve betik yalıtımını karşılaştır. Seçilen sağlayıcıyı OnSite → Göstergeler bölümüne bağla. OHLC’ye çizim kullanıcının seçimine bağlı kalsın.
+
 ## Yapay zekâ entegrasyonu
 
 - [ ] Strateji üretimi

@@ -422,21 +422,18 @@ namespace AlgoTrade.Core.Trading.Indicators.MovingAverages
             var result = new double[source.Length];
             var alpha = 1.0 / period;
 
-            // First value = SMA
-            var sum = 0.0;
-            for (int i = 0; i < Math.Min(period, source.Length); i++)
+            // Bileşik ortalamalarda ilk serinin ısınma barlarını atla.
+            int first = Array.FindIndex(source, double.IsFinite);
+            int start = first < 0 ? source.Length : first;
+            Array.Fill(result, double.NaN, 0, Math.Min(source.Length, start + period - 1));
+            if (source.Length - start >= period)
             {
-                sum += source[i];
-                if (i < period - 1)
-                    result[i] = double.NaN;
-            }
+                double sum = 0;
+                for (int i = start; i < start + period; i++)
+                    sum += source[i];
+                result[start + period - 1] = sum / period;
 
-            if (source.Length >= period)
-            {
-                result[period - 1] = sum / period;
-
-                // Wilder's smoothing
-                for (int i = period; i < source.Length; i++)
+                for (int i = start + period; i < source.Length; i++)
                 {
                     result[i] = alpha * source[i] + (1 - alpha) * result[i - 1];
                 }

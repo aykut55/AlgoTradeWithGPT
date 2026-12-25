@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Indicators · Tasarım denemesi</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1420;color:#e5edf7;font:14px system-ui}
+header,article,.bar{display:flex;align-items:center;gap:10px}header{height:60px;border-bottom:1px solid #28374b;padding:0 18px}
+button,input,select{background:#18283c;color:inherit;border:1px solid #30435c;border-radius:6px;padding:8px;font:inherit;cursor:pointer}
+button:hover,.target{border-color:#48cbb7;background:#143b41}button:disabled{opacity:.4;cursor:default}
+header button{margin-left:auto}main{display:grid;grid-template-columns:minmax(0,1fr) 330px;height:calc(100vh - 60px)}
+aside{background:#101b2b;border-left:1px solid #28374b;padding:16px;overflow:auto}
+section{overflow:auto;padding:8px}h2{font-size:18px;margin:0 0 14px}h3{font-size:12px;letter-spacing:1px;color:#92adc8;margin:22px 0 8px}
+small,p{color:#9eb2cb;line-height:1.55}input,select{width:100%;margin:5px 0}input[type=number]{width:64px}
+article{padding:10px 0;border-bottom:1px solid #24344b;cursor:grab}article b{flex:1;font-size:13px}
+.panel{border:1px solid #28374b;border-radius:7px;margin-bottom:8px;overflow:hidden}
+.panel.target,#new.target{outline:2px solid #48cbb7}.bar{padding:8px 12px;flex-wrap:wrap;background:#111e30;min-height:46px}
+.tag{cursor:grab;background:#1b2b41;border-radius:5px;padding:3px 7px;font-size:13px}.tag button{padding:1px 5px;border:0;background:transparent;color:#b8cbe1}
+#new{border:1px dashed #507088;text-align:center;padding:14px;color:#aac0da;border-radius:6px}
+#status{color:#65dfc8}a{color:#88b7f8}#reset{font-size:12px}
+@media(max-width:760px){main{display:block;height:auto}header small{display:none}aside{border:0}section{max-height:60vh}}
+</style>
+<header><b>VIP-X030-T · 1</b><small>Örnek veri / tasarım prototipi</small><button id="reset">Sıfırla</button><button id="toggle">ƒx &nbsp; Indicators</button></header>
+<main><section><div id="panels"></div><div id="new">＋ Yeni alt panel oluşturmak için buraya bırak</div></section>
+<aside><h2>Indicators</h2><input id="query" placeholder="Gösterge ara…" aria-label="Gösterge ara">
+<h3>EKLENECEK PANEL</h3><select id="dest" aria-label="Hedef panel"></select>
+<div id="list"></div>
+<p>＋ ile seçili hedefe ekle veya satırı bir panele sürükle. Grafikteki etiketi sürükleyerek taşı. × yalnızca çizimi kaldırır.</p>
+<p id="status" role="status"></p><small>Bu örnekte çizgiler temsilidir. Strateji ve hesaplama motoru çalışmaz. Grafik için <a href="https://www.tradingview.com/">TradingView</a> Lightweight Charts kullanılır.</small></aside></main>
+<script src="../../codes/src/AlgoTrade.LightweightCharts/Web/vendor/lightweight-charts.js"></script>
+<script>
+const $=id=>document.getElementById(id), L=LightweightCharts;
+const defs=[
+ {name:'SuperTrend (10, 3)',source:'Strateji',color:'#ffc363'},
+ {name:'EMA',source:'Katalog',period:20,color:'#62baff'},
+ {name:'SMA',source:'Katalog',period:50,color:'#c4a0ff'},
+ {name:'RSI',source:'Katalog',period:14,color:'#df9cff',osc:true}
+];
+let next=2,groups,charts=[],drag,uid=1;
+const bars=Array.from({length:156},(_,i)=>{
+ const open=105+i*.08+3*Math.sin(i/9)+Math.sin(i*.66),close=open+Math.sin(i*7.1);
+ return {time:1719907200+i*60,open,close,high:Math.max(open,close)+.6,low:Math.min(open,close)-.6}
+});
+function sample(d,i){
+ if(d.osc)return 50+32*Math.sin(i/d.period*1.6);
+ if(!d.period)return 105+Math.floor(i/5)*.4+3*Math.sin(Math.floor(i/5)*5/9)+(Math.cos(i/9)>0?-3:3);
+ return 105+(i-d.period/2)*.08+2*Math.sin((i-d.period/3)/9)
+}
+function entry(d){return {...d,id:uid++,label:d.name+(d.period?' ('+d.period+')':'')}}
+function reset(){
+ next=2;groups=[{id:'price',title:'OHLC',items:[]},{id:'strategy',title:'Strateji göstergeleri',items:[entry(defs[0])]}];
+ $('status').textContent='OHLC başlangıçta yalnızca mumları gösterir.';render();
+}
+function place(item,id){
+ const fresh=id==='new';
+ const target=fresh?{id:'p'+next,title:'Panel '+next,items:[]}:groups.find(g=>g.id===id);
+ if(!target)return;
+ if(target.items.some(x=>x.id===item.id))return;
+ if(target.id==='price'&&item.osc&&!confirm('RSI ayrı bir ölçekle OHLC üzerinde gösterilsin mi?'))return;
+ for(const g of groups)g.items=g.items.filter(x=>x.id!==item.id);
+ if(fresh){groups.push(target);next++}
+ target.items.push(item);$('status').textContent=item.label+' → '+target.title;
+ render();
+}
+function drop(el,id){
+ el.ondragover=e=>{e.preventDefault();el.classList.add('target')};
+ el.ondragleave=e=>{if(!el.contains(e.relatedTarget))el.classList.remove('target')};
+ el.ondrop=e=>{e.preventDefault();el.classList.remove('target');if(drag)place(drag,id);drag=null}
+}
+function draggable(el,make){
+ el.draggable=true;el.ondragstart=e=>{drag=make();e.dataTransfer.setData('text/plain',drag.label)};
+ el.ondragend=()=>{drag=null;document.querySelectorAll('.target').forEach(x=>x.classList.remove('target'))}
+}
+function catalog(){
+ $('list').replaceChildren();
+ for(const source of ['Strateji','Katalog']){
+ const heading=document.createElement('h3');heading.textContent=source==='Strateji'?'STRATEJİ · MEVCUT SERİ':'KATALOG · YENİ GÖSTERGE';$('list').append(heading);
+ for(const d of defs.filter(x=>x.source===source&&x.name.toLowerCase().includes($('query').value.toLowerCase()))){
+ const row=document.createElement('article');row.innerHTML='<b>'+d.name+'</b>'+(d.period?'<input aria-label="Periyot" type="number" min="1" max="150" value="'+d.period+'">':'')+'<button aria-label="Ekle">＋</button>';
+ const input=row.querySelector('input');
+ function make(){return entry(input?{...d,period:Math.max(1,Math.min(150,Math.round(+input.value)||d.period))}:d)}
+ row.querySelector('button').onclick=()=>place(make(),$('dest').value);draggable(row,make);$('list').append(row)
+ }
+ }
+}
+function render(){
+ for(const chart of charts)chart.remove();charts=[];$('panels').replaceChildren();
+ groups=groups.filter(g=>g.id==='price'||g.items.length);
+ $('dest').replaceChildren(new Option('Yeni alt panel','new'));
+ for(const g of groups)$('dest').add(new Option(g.title,g.id));
+
+ const chart=L.createChart($('panels'),{width:Math.max(280,$('panels').clientWidth),height:Math.max(400,innerHeight-160,groups.length*175),layout:{background:{color:'#0c1420'},textColor:'#93a4b9'},grid:{vertLines:{color:'#152236'},horzLines:{color:'#152236'}},timeScale:{timeVisible:true}});
+ charts.push(chart);chart.addSeries(L.CandlestickSeries,{upColor:'#20b69b',downColor:'#ef6271',borderVisible:false}).setData(bars);
+ groups.forEach((g,k)=>{
+ for(const item of g.items){
+ const line=chart.addSeries(L.LineSeries,{color:item.color,lineWidth:2,visible:!item.hidden,priceScaleId:item.osc&&(k===0||g.items.some(x=>!x.osc))?'left':'right',priceLineVisible:false},k);
+ line.setData(bars.map((b,i)=>({time:b.time,value:sample(item,i)})));
+ if(line.options().priceScaleId==='left')line.priceScale().applyOptions({visible:true})
+ }
+ const pane=chart.panes()[k];pane.setStretchFactor(k===0?2.5:1);
+ $('panels').style.position='relative';
+ const bar=document.createElement('div');bar.className='bar';bar.style.cssText='position:absolute;z-index:15;top:3px;left:4px;max-width:92%;background:#111e30dd;border-radius:5px;min-height:32px;padding:5px 8px';bar.textContent=g.title;
+ for(const item of g.items){
+ const tag=document.createElement('span');tag.className='tag';tag.style.color=item.color;tag.textContent=item.label;
+ const hide=document.createElement('button');hide.textContent=item.hidden?'Göster':'Gizle';hide.onclick=()=>{item.hidden=!item.hidden;render()};
+ const remove=document.createElement('button');remove.textContent='×';remove.title='Çizimi kaldır';remove.onclick=()=>{g.items=g.items.filter(x=>x!==item);render()};
+ tag.append(hide,remove);draggable(tag,()=>item);bar.append(tag)
+ }
+ drop(bar,g.id);$('panels').append(bar);
+ function align(){
+   if(!bar.isConnected)return;
+   const el=pane.getHTMLElement();
+   if(el){drop(el,g.id);bar.style.top=(el.getBoundingClientRect().top-$('panels').getBoundingClientRect().top+3)+'px'}
+ }
+ requestAnimationFrame(()=>requestAnimationFrame(align));
+ setTimeout(align,150);
+ });
+ chart.timeScale().fitContent()
+}
+drop($('new'),'new');$('query').oninput=catalog;$('reset').onclick=reset;
+$('toggle').onclick=()=>{const a=document.querySelector('aside');a.hidden=!a.hidden;document.querySelector('main').style.gridTemplateColumns=a.hidden?'1fr':'';render()};
+window.onresize=render;catalog();reset();
+</script></html>

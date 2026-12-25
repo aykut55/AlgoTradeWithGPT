@@ -577,7 +577,7 @@ namespace AlgoTrade.Core.Trading.Indicators.Momentum
                     shortStop[i] = Math.Min(shortStop[i], shortStop[i - 1]);
 
                 // Determine direction
-                if (ottMa[i] > shortStop[i - 1])
+                if (!double.IsFinite(ottMa[i - 1]) || ottMa[i] > shortStop[i - 1])
                     direction[i] = 1;
                 else if (ottMa[i] < longStop[i - 1])
                     direction[i] = -1;

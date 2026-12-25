@@ -58,7 +58,7 @@ namespace AlgoTrade.Core.Trading.Indicators.MovingAverages
                     // Calculate local CV for each sub-window
                     var localSum = 0.0;
                     var localSumSq = 0.0;
-                    var localPeriod = Math.Min(j + 1, period / 2);
+                    var localPeriod = Math.Min(i - j + 1, Math.Min(j + 1, Math.Max(1, period / 2)));
 
                     for (int k = 0; k < localPeriod; k++)
                     {

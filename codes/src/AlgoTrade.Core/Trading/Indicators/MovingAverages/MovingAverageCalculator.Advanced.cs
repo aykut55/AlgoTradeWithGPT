@@ -92,7 +92,9 @@ namespace AlgoTrade.Core.Trading.Indicators.MovingAverages
                 var cmo = (upSum + downSum) > 0 ? Math.Abs((upSum - downSum) / (upSum + downSum)) : 0;
 
                 // VIDYA
-                result[i] = source[i] * alpha * cmo + result[i - 1] * (1 - alpha * cmo);
+                result[i] = double.IsFinite(result[i - 1])
+                    ? source[i] * alpha * cmo + result[i - 1] * (1 - alpha * cmo)
+                    : source[i];
             }
 
             return result;

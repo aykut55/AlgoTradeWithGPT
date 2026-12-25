@@ -1,6 +1,7 @@
 using AlgoTrade.Core.Configuration;
 using AlgoTrade.Core.Data;
 using AlgoTrade.Core.Trading;
+using AlgoTrade.Core.Trading.Indicators;
 using AlgoTrade.Core.Trading.Traders;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -166,12 +167,14 @@ public sealed class LightweightChartsPlotter
             .Replace("__VIEWER_ENABLED__", OpenViewer != null ? "true" : "false")
             .Replace("__REPORT_OPTIONS__", JsonSerializer.Serialize(reportOptions))
             .Replace("__CHART_SETTINGS__", JsonSerializer.Serialize(settings))
+            .Replace("__INDICATORS__", JsonSerializer.Serialize(IndicatorRegistry.Catalog))
             .Replace("__CATALOG__", JsonSerializer.Serialize(catalog));
         server.MapGet("/", () => Results.Content(html, "text/html; charset=utf-8"));
         server.MapGet("/symbols", () => Results.Json(markets));
         server.MapGet("/watch", Watch);
         //Aykut Boorkmark 124 - Tarayıcıdaki bar isteklerini WriteBarsAsync ile eşleştir.
         server.MapGet("/bars", WriteBarsAsync);
+        server.MapPost("/indicator", WriteIndicatorAsync);
         server.MapPost("/rerun", RerunAsync);
         server.MapPost("/reports", GenerateReportsAsync);
         server.MapPost("/viewer", OpenViewerAsync);
@@ -240,6 +243,50 @@ public sealed class LightweightChartsPlotter
             ?? throw new FileNotFoundException(name);
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
+    }
+
+    private sealed record IndicatorRequest(string Symbol, string Tf, string Id, Dictionary<string, string> Inputs, string[] Outputs);
+    private readonly SemaphoreSlim indicatorGate = new(1, 1);
+
+    private async Task WriteIndicatorAsync(HttpContext context)
+    {
+        var response = context.Response;
+        var token = context.RequestAborted;
+        try
+        {
+            var request = await context.Request.ReadFromJsonAsync<IndicatorRequest>(token);
+            if (request == null || request.Inputs == null || request.Outputs == null ||
+                !series.TryGetValue((request.Symbol, request.Tf), out var data))
+                throw new ArgumentException("Gösterge isteği veya veri seçimi geçersiz.");
+
+            await indicatorGate.WaitAsync(token);
+            try
+            {
+                var lines = IndicatorRegistry.Calculate(data, request.Id, request.Inputs, request.Outputs);
+                response.ContentType = "application/octet-stream";
+                response.ContentLength = (long)lines.Length * data.Bars.Count * sizeof(double);
+                byte[] buffer = new byte[65536];
+                foreach (var line in lines)
+                {
+                    for (int offset = 0; offset < line.Length; offset += buffer.Length / sizeof(double))
+                    {
+                        int count = Math.Min(buffer.Length / sizeof(double), line.Length - offset);
+                        System.Runtime.InteropServices.MemoryMarshal.AsBytes(line.AsSpan(offset, count)).CopyTo(buffer);
+                        await response.Body.WriteAsync(buffer.AsMemory(0, count * sizeof(double)), token);
+                    }
+                }
+            }
+            finally
+            {
+                indicatorGate.Release();
+            }
+        }
+        catch (Exception error) when (!response.HasStarted && error is ArgumentException or JsonException or
+            InvalidOperationException or System.Reflection.TargetInvocationException)
+        {
+            response.StatusCode = StatusCodes.Status400BadRequest;
+            await response.WriteAsync(error.GetBaseException().Message, token);
+        }
     }
 
     //Aykut Boorkmark 128 - Tarayıcı /bars istediğinde ilgili seriyi bul.

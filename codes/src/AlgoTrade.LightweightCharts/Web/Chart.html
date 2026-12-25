@@ -8,11 +8,11 @@
 </head>
 <body>
 <div id="container"><div id="chartSurface"></div></div>
-<time id="lastUpdate" hidden></time>
 <nav id="drawingRail" class="toolbox leftTools"></nav>
 <input id="imageFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
 <script id="reportOptions" type="application/json">__REPORT_OPTIONS__</script>
 <script id="chartSettings" type="application/json">__CHART_SETTINGS__</script>
+<script id="indicatorCatalog" type="application/json">__INDICATORS__</script>
 <script id="catalog" type="application/json">__CATALOG__</script>
 
 <dialog id="symbolSearch" aria-label="Sembol ara">
@@ -150,22 +150,44 @@
 </div>
 <div id="downloadNote" role="status" hidden></div>
 <dialog id="library" aria-labelledby="libraryTitle">
- <h2 id="libraryTitle">Göstergeler, metrikler ve stratejiler
+ <h2 id="libraryTitle">Göstergeler ve Stratejiler
   <button id="closeLibrary" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
  </h2>
  <label class="queryBox"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="m16 16 6 6"/></svg>
-  <input type="search" id="libraryQuery" placeholder="Ara" aria-label="Gösterge, metrik veya strateji ara" autocomplete="off" autofocus>
+  <input type="search" id="libraryQuery" placeholder="Ara" aria-label="Gösterge veya strateji ara" autocomplete="off" autofocus>
  </label>
  <div class="libraryBody">
   <nav id="libraryNav" aria-label="Kategoriler"></nav>
   <section class="libraryResults" aria-label="Sonuçlar">
-   <div id="studyFilters" role="group" aria-label="Tür">
-    <button aria-pressed="true">Tümü</button><button aria-pressed="false">Göstergeler</button><button aria-pressed="false">Stratejiler</button>
-   </div>
-   <div class="studyColumns"><span>ADI</span><span>YAZAR</span><span>GÜÇLENDİRMELER</span></div>
+   <p class="libraryNote">OHLC’ye eklediğiniz çizgiler alt panelden bağımsız gösterilir.</p>
+   <select id="indicatorGroup" aria-label="Gösterge grubu" hidden><option value="">Tüm gruplar</option></select>
+   <div class="studyColumns"><span></span><span>ADI</span><span>KAYNAK</span><span>PANEL</span><span>FİYAT</span></div>
+   <div id="studyList"></div>
    <p id="libraryEmpty" role="status"></p>
   </section>
  </div>
+</dialog>
+<dialog id="studyMoveDialog">
+ <form method="dialog">
+  <h2 id="studyMoveTitle"></h2>
+  <label>Hedef panel<select id="studyMoveTarget"></select></label>
+  <div class="indicatorActions">
+   <button value="cancel">İptal</button><button value="copy">Kopyala</button><button value="move">Taşı</button>
+  </div>
+ </form>
+</dialog>
+<dialog id="indicatorDialog">
+ <form id="indicatorForm">
+  <h2 id="indicatorTitle"></h2>
+  <div class="indicatorInputs">
+  <div id="indicatorFields"></div>
+  <fieldset id="indicatorOutputs"><legend>Çizgiler</legend></fieldset>
+  <div id="indicatorStyle"></div>
+  <label id="indicatorDestination">Hedef<select id="indicatorTarget"><option value="new">Yeni alt panel</option><option value="price">OHLC</option></select></label>
+  </div>
+  <p role="status" id="indicatorStatus"></p>
+  <div class="indicatorActions"><button type="button" id="indicatorCancel">İptal</button><button type="submit" id="indicatorAdd">Ekle</button></div>
+ </form>
 </dialog>
 <div popover class="menu" id="studies"><strong>Grafikteki göstergeler</strong></div>
 <div popover class="menu" id="templates"><strong>Şablonlar</strong><p>Henüz şablon yok.</p></div>
@@ -182,10 +204,33 @@
 <label id="renkoControls" hidden>Kutu boyutu
  <input id="brickSize" type="number" min="0" step="any" style="width:94px" title="Otomatik boyut için boş bırakın">
 </label>
+<button type="button" id="updateClock" aria-label="Son güncelleme" popovertarget="updateInfo" aria-controls="updateInfo">
+ <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
+</button>
+<div id="updateInfo" popover>
+ <strong>Son güncelleme</strong>
+ <time id="lastUpdate">Veri bekleniyor…</time>
+</div>
 <select id="drawList"  aria-label="Silinecek çizim" title="Çizimi buradan veya grafikten seç"><option>Çizim yok</option></select>
 <button id="erase" disabled title="Seçilen çizimi sil (Delete)">Sil</button>
 <button id="clear" disabled title="Bu sembol ve periyottaki tüm çizimleri sil">Tümünü sil</button>
 <div id="panControls">
+ <div id="quickView" role="group" aria-label="Hızlı görünüm">
+ <button id="fitUltra" title="FitToScreen (Ultra)">FitToScreen (Ultra)</button>
+ <button id="fullData" title="Full Data · Tüm veriyi göster" aria-label="Full Data">Full Data</button>
+ <button id="restoreBeforeFull" disabled title="Full Data öncesindeki görünüme dön" aria-label="Önceki görünüm"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3 2 8l5 5M2 8h10a5 5 0 0 1 0 10H8"/></svg></button>
+ <button id="zoomAtCenter" title="Ortadaki barı koruyarak açılış yakınlaştırmasına dön" aria-label="Merkezde açılış yakınlaştırmasına dön"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M12.5 12.5 18 18M5 8h6M8 5v6"/></svg></button>
+ </div>
+ <button id="dividerButton" popovertarget="dividerMenu" title="Zaman ayraçları">Ayraçlar ▾</button>
+ <div id="dividerMenu" class="menu" popover aria-label="Zaman ayraçları">
+  <strong>Zaman Ayraçları</strong>
+  <div id="dividerRows"></div>
+  <button id="addDivider">＋ Özel ayraç ekle</button>
+  <label><input type="checkbox" id="thinDividers">Otomatik seyrekleştir</label>
+  <label><input type="checkbox" id="rememberDividers">Periyoda göre hatırla</label>
+  <label><input type="checkbox" id="labelDividers">Tarih etiketlerini göster</label>
+  <div class="dividerFooter"><button id="hideDividers">Tümünü gizle</button><button id="resetDividers">Varsayılana dön</button></div>
+ </div>
  <button id="viewerButton" data-enabled="__VIEWER_ENABLED__" title="Görüntülenen koşumu ayrı pencerede incele" hidden>Report Viewer</button>
  <button id="reportsButton" popovertarget="reportsMenu" title="Grafik koşumunun çıktıları" hidden>Reports ▾</button>
  <div id="reportsMenu" class="menu" popover aria-label="Reports">
@@ -285,6 +330,8 @@
  <button data-pages="-1" title="1 ekran geri" aria-label="1 ekran geri">&lt;|</button>
  <button data-pages="1" title="1 ekran ileri" aria-label="1 ekran ileri">|&gt;</button>
  <button data-pages="last" title="En sona git" aria-label="En sona git">&gt;&gt;</button>
+ <button id="alignLastBar" title="Son mumu sağa hizala" aria-label="Son mumu sağa hizala"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10h11m-5-5 5 5-5 5M17 3v14"/></svg></button>
+ <button id="centerPrice" title="Son görünür kapanışı dikey ortala" aria-label="Son görünür kapanışı dikey ortala"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14M10 1v6m-3-3 3 3 3-3M10 19v-6m-3 3 3-3 3 3"/></svg></button>
 </div>
 <button id="profileButton" title="Profil menüsü" aria-label="Profil menüsü" popovertarget="profileMenu"><span class="profileAvatar">A</span></button>
 </div>
@@ -422,7 +469,17 @@
  </form>
 </dialog>
 
-<footer><span id="mode"><a href="https://www.tradingview.com/" target="_blank" rel="noopener" title="Lightweight Charts™ © TradingView, Inc.">TradingView</a></span><span id="status"></span><span id="start"></span>
+<footer>
+<div id="quickDates" role="group" aria-label="Hızlı tarih aralığı">
+ <button data-span="ytd" title="Yıl başından son bara">Bu sene</button>
+ <button data-span="full" title="Full Data">Tümü</button>
+ <button id="quickCalendar" title="Tarihe git" aria-label="Tarihe git"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M2 10V4h16v13h-6M2 8h16M6 2v4m8-4v4M1 15h8m-3-3 3 3-3 3"/></svg></button>
+</div>
+<div id="dateChoices" class="menu" popover aria-label="Hızlı aralık seçimi">
+ <strong></strong><div id="dateGrid"></div>
+ <form id="dateCustom"><label>Özel <input type="number" min="1" max="9999" required aria-label="Özel aralık"></label><button>Uygula</button></form>
+</div>
+<span id="mode"><a href="https://www.tradingview.com/" target="_blank" rel="noopener" title="Lightweight Charts™ © TradingView, Inc.">TradingView</a></span><span id="status"></span><span id="start"></span>
 <div id="range" aria-label="Grafik zaman aralığı" role="group">
  <div id="thumb">
   <button id="leftGrip" class="edge" data-part="left" role="slider" aria-label="Başlangıç" title="Başlangıcı sürükle">‖</button>
