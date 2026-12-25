@@ -69,6 +69,13 @@
     "MenuTimeoutSeconds": 5,
     "SingleTraderCount": 1,
 
+    "ScriptConfig": {
+      "File": "SingleTrader.csx",
+      "ArchiveFile": "",
+      "RunOnAutomatic": false,
+      "Args": {}
+    },
+
     "StrategyConfig": {
       "File": "StrategyConfig.json",
       "Id": "SimpleStrategy",

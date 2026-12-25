@@ -37,6 +37,31 @@ public static class Viewer
                 Results.Stream(typeof(Viewer).Assembly.GetManifestResourceStream("AlgoTrade.ReportViewer.Web." + file)!, type + "; charset=utf-8"));
         }
 
+        var script = AlgoTrade.Core.Scripting.ArchiveScript.ForViewer(home);
+        app.MapGet("/archive-script/enabled", () => Results.Json(script.Enabled));
+        if (script.Enabled)
+        {
+            app.MapPost("/archive-script/{id}", async (HttpContext context, string id) =>
+            {
+                var request = context.Request;
+                if (request.Headers.Origin != "http://" + request.Host || !request.HasJsonContentType()
+                    || request.ContentLength is null or > 32)
+                    return Results.StatusCode(403);
+
+                var file = catalog.Find(id, true);
+                try
+                {
+                    string text = await script.ExecuteAsync(file.FullName, context.RequestAborted);
+                    return Results.Text(text, "text/plain; charset=utf-8");
+                }
+                catch (Exception ex) when (!context.RequestAborted.IsCancellationRequested)
+                {
+                    Console.Error.WriteLine(ex);
+                    return Results.Text("Script çalıştırılamadı. Konsol kaydını kontrol edin.", statusCode: 409);
+                }
+            });
+        }
+
         app.MapGet("/catalog", catalog.Scan);
         app.MapGet("/run/{id}", (string id) => cache.Read(catalog.Find(id, true)).Summary());
         app.MapGet("/curves/{id}", async (string id) =>

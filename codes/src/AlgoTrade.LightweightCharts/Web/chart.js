@@ -4464,6 +4464,23 @@ function notifyPeriod(message){
  note.textContent=message;note.hidden=!message;
  if(message)noteTimer=setTimeout(()=>note.hidden=true,3500);
 }
+const archiveScript=$('archiveScript');
+archiveScript.onclick=async()=>{
+ const symbol=sym,period=tf,selected=analysis,run=selected?.runId||'';
+ archiveScript.disabled=true;
+ try{
+  const query=new URLSearchParams({symbol,tf:period,run});
+  const response=await fetch('/archive-script?'+query,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const text=await response.text();
+  if(symbol===sym&&period===tf&&selected===analysis&&(analysis?.runId||'')===run){
+   if(!response.ok)throw Error(text||'Script çalıştırılamadı.');
+   const box=document.createElement('dialog'),body=document.createElement('pre'),close=document.createElement('button');
+   body.textContent=text;close.textContent='Kapat';close.onclick=()=>box.close();
+   box.onclose=()=>box.remove();box.append(body,close);document.body.append(box);box.showModal();
+  }
+ }catch(error){notifyPeriod(error.message)}
+ finally{archiveScript.disabled=false}
+};
 const viewerButton=$('viewerButton');
 viewerButton.onclick=async()=>{
  const symbol=sym,period=tf,target=reportTarget();
@@ -4482,6 +4499,7 @@ viewerButton.onclick=async()=>{
  finally{viewerButton.disabled=false}
 };
 function updateExecution(){
+ archiveScript.hidden=archiveScript.dataset.enabled!=='true'||!analysis;
  viewerButton.hidden=viewerButton.dataset.enabled!=='true'||(!analysis&&!periodJobs.has(periodKey(sym,tf)));
  const row=currentRow();
  $('reportsButton').hidden=!reportOptions||!(row.periodStrategy||row.indicators[tf]?.canRun);

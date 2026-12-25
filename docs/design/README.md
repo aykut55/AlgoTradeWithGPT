@@ -2,7 +2,7 @@
 
 [Menü 5 kod akışı](Aykut-05.md) · [Yapılacaklar](TODO.md) · [İşlem motoru kararları](Trader.md) · [refProje kaynak haritası](refProje/README.md)
 
-[Çözüm](../../codes/AlgoTrade.sln) üç uygulamadan ve iki .NET 10 kütüphanesinden oluşur. Aşağıdaki oklar proje bağımlılıklarını gösterir.
+[Çözüm](../../codes/AlgoTrade.sln) üç uygulama, iki .NET 10 kütüphanesi ve AlgoTrade.Tests test projesinden oluşur. Aşağıdaki oklar proje bağımlılıklarını gösterir.
 
 ```mermaid
 flowchart LR
@@ -32,6 +32,8 @@ flowchart LR
 
 ## Konsol menüsü
 
+[CSX koşum scriptleri, menü eşlemesi ve test planı](RunScripts.md)
+
 [Program.cs](../../codes/AlgoTrade.Console/Program.cs) logları, AppConfig ve AlgoTrader nesnesini hazırlar. Başlangıç mesajını yeşil yazar. Tek seferlik çalışmayı veya menü döngüsünü seçer. RunMenu içindeki switch her seçimin hangi işlemleri hangi sırayla başlattığını gösterir.
 
 - [MenuManager](../../codes/AlgoTrade.Console/MenuManager.cs) yalnızca menüyü çizer, geri sayımı ve klavye girişini yönetir, seçimi döndürür. Uygulama nesnelerine erişmez.
@@ -40,12 +42,12 @@ flowchart LR
 
 - Etkileşimli açılışta AppSettings.MenuTimeoutSeconds varsayılan 5 saniyedir. 0 süre sınırını kaldırır. T duraklatır veya devam ettirir. Yazmaya başlayınca sayaç durur. İlk süre dolduğunda veya boş Enter ile 5 seçilir. Menüye dönüşte tekrar sayım yapılmaz. Esc veya 0 çıkış yapar.
 - 1 seçili ReadMode ile veri yükler. 2 ve 5 mevcut SingleTrader sayısını AppSettings.SingleTraderCount değerine tamamlar. Her trader için [işlem parametreleri](Trader.md#işlem-parametreleri) etkin sembolün profilinden kopyalanır. 3 ve 6 bir MultipleTrader ekler. 2 ve 3 mevcut veriyi kullanır. 5 ve 6 önce veriyi okur, koşumdan sonra etkinse grafiği açar. 2, 3, 5 ve 6 seçeneklerinde oluşturma sonrasında Configure() tamamlanır. Program.RunTraders() sırasıyla Reset(), Init(), Run() ve Terminate() çağırır. Run() aktif serinin her barını tüm kayıtlı nesnelere iletir. SingleTrader, AppSettings.StrategyFile ile seçilen CSX stratejisini çalıştırır. Yeniden oluşturulan nesneler TraderManager'da kapanışa kadar tutulur.
-- 9c grafik açıksa bellekteki veriyi kullanır. 4, 4a ve 4b bellekteki etkin seriyle [SingleTrader optimizasyonunu](Optimization.md) çalıştırır. 7, 7a ve 7b önce veriyi okur. Her grupta sırasıyla Auto, New ve Continue uygulanır. 8, 9 ve 9b henüz uygulanmadığına ilişkin bilgi verir.
-- Menüde veri yeniden okumaya veya kapanışa kadar saklanır. Tek seferlik çalışmada RunOnce sonunda temizlenir. AppSettings.RunMode için Interactive (varsayılan) menüyü gösterir. Automatic menüyü atlar ve veriyi bir kez okur. OptimizationConfig ile çözülen RunOnAutomatic açıksa optimizasyonu çalıştırır. Kapalıysa strateji çalıştırmadan etkin grafiği gösterir. Çalışma ve grafik ayarları yalnızca AppConfig.json üzerinden seçilir. Yönlendirilmiş girişte seçimler satır satır okunur, sayaç yoktur.
+- 9c grafik açıksa bellekteki veriyi kullanır. 4, 4a ve 4b bellekteki etkin seriyle [SingleTrader optimizasyonunu](Optimization.md) çalıştırır. 7, 7a ve 7b önce veriyi okur. Her grupta sırasıyla Auto, New ve Continue uygulanır. 8, ScriptConfig.File ile seçilen CSX dosyasını çalıştırır. 9 ve 9b henüz uygulanmadığına ilişkin bilgi verir.
+- Menüde veri yeniden okumaya veya kapanışa kadar saklanır. Tek seferlik çalışmada RunOnce sonunda temizlenir. AppSettings.RunMode için Interactive (varsayılan) menüyü gösterir. Automatic menüyü atlar. ScriptConfig.RunOnAutomatic açıksa veri okuma dahil tüm adımları script belirler. Bu seçenek kapalıysa veri bir kez okunur. OptimizationConfig ile çözülen RunOnAutomatic açıksa optimizasyonu çalıştırır. Kapalıysa strateji çalıştırmadan etkin grafiği gösterir. Çalışma ve grafik ayarları yalnızca AppConfig.json üzerinden seçilir. Yönlendirilmiş girişte seçimler satır satır okunur, sayaç yoktur.
 
 ## Verileri grafikte gösterme
 
-`codes` dizininde `dotnet run --project AlgoTrade.Console` çalıştırılır. Her iki modda da `AppSettings.ChartConfig.Enabled` değeri `0` ise veriler okunur ve grafik açılmaz. `1` ise başarılı okumanın ardından `Provider` ile seçilen grafik açılır. `SingleData` ve `SingleSymbolSinglePeriod` için CSV başlığındaki tek periyot seçilir. Çoklu sembol modlarında `DefaultSymbol` ile aktif sembol seçilir. `MultiSymbolSinglePeriod` için tek periyot `"Period": "05"` biçiminde yazılır. Eski tek elemanlı Periods dizisi de okunur. İki alan birlikte kullanılamaz. Birden fazla periyot varsa `DefaultPeriod` başlangıç periyodunu belirler. Seçimler ilgili listelerde bulunmalıdır. Belirtilmeyen seçim için listenin ilk öğesi kullanılır. Grafik ve SingleTrader aynı seriyle başlar. Grafikte daha sonra yapılan seçim henüz analizi tetiklemez. Grafik her sembol için bellekteki periyot listesini alır. 12 standart periyot her zaman görünür. Yalnızca seçili sembolde verisi bulunanlar etkinleşir. Standart liste dışındaki yüklü periyotlar da eklenir.
+`codes` dizininde `dotnet run --project AlgoTrade.Console` çalıştırılır. Script dışındaki varsayılan veri okuma akışında `AppSettings.ChartConfig.Enabled` değeri `0` ise veriler okunur ve grafik açılmaz. `1` ise başarılı okumanın ardından `Provider` ile seçilen grafik açılır. `SingleData` ve `SingleSymbolSinglePeriod` için CSV başlığındaki tek periyot seçilir. Çoklu sembol modlarında `DefaultSymbol` ile aktif sembol seçilir. `MultiSymbolSinglePeriod` için tek periyot `"Period": "05"` biçiminde yazılır. Eski tek elemanlı Periods dizisi de okunur. İki alan birlikte kullanılamaz. Birden fazla periyot varsa `DefaultPeriod` başlangıç periyodunu belirler. Seçimler ilgili listelerde bulunmalıdır. Belirtilmeyen seçim için listenin ilk öğesi kullanılır. Grafik ve SingleTrader aynı seriyle başlar. Grafikte daha sonra yapılan seçim henüz analizi tetiklemez. Grafik her sembol için bellekteki periyot listesini alır. 12 standart periyot her zaman görünür. Yalnızca seçili sembolde verisi bulunanlar etkinleşir. Standart liste dışındaki yüklü periyotlar da eklenir.
 
 - ChartConfig.json içindeki `Charts` altında her grafik motoru için ayrı bir ayar bölümü bulunur. Yalnızca `LightweightCharts` uygulanmıştır. `DearImGuiBundleDataPlotter` ve `DearPyGuiDataPlotter` gelecekteki ayarlar için ayrılmıştır. Grafik etkinse desteklenmeyen bir motor seçildiğinde hata bildirilir.
 - OHLC yanındaki **Filigran** düğmesi fiyat panelinin ortasındaki yarı saydam sembol ve periyot bilgisini açıp kapatır. Başlangıç görünürlüğünü ChartConfig.json içindeki LightweightCharts profilinin `ShowWatermark` alanı belirler. `0` gizli, `1` görünür anlamına gelir. Düğme her zaman görünür. Periyot değiştiğinde filigran güncellenir.

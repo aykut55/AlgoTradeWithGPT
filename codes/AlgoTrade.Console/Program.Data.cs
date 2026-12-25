@@ -7,13 +7,13 @@ using AlgoTrade.Core.Trading;
 using System.Collections.Concurrent;
 using System.Text;
 
-internal static partial class Program
+internal sealed partial class Program
 {
-    private static bool IsSingle => algoTrader.Settings.ReadData.ReadMode is
+    private bool IsSingle => algoTrader.Settings.ReadData.ReadMode is
         ReadMode.SingleData or ReadMode.SingleSymbolSinglePeriod;
 
     //Aykut Boorkmark 032 - Program.ReadData ile okuma akışına gir.
-    private static bool ReadData()
+    private bool ReadData()
     {
         //Aykut Boorkmark 033 - Önceki veri bağlantılarını temizle.
         algoTrader.ClearAllData();
@@ -46,7 +46,7 @@ internal static partial class Program
     }
 
     //Aykut Boorkmark 038 - Tek CSV dosyasını oku.
-    private static bool ReadSingleData(ReadDataSettings settings)
+    private bool ReadSingleData(ReadDataSettings settings)
     {
         try
         {
@@ -67,7 +67,7 @@ internal static partial class Program
         }
     }
 
-    private static void UseSingleSample()
+    private void UseSingleSample()
     {
         // Aktif veriyi kullanma örneği
         var active = algoTrader.GetData();
@@ -97,7 +97,7 @@ internal static partial class Program
         }*/
     }
 
-    private static bool ReadMultipleData(ReadMultipleDataSettings settings)
+    private bool ReadMultipleData(ReadMultipleDataSettings settings)
     {
         // Çoklu sembol ve periyot okuma
         var symbols = settings.Symbols;
@@ -110,6 +110,7 @@ internal static partial class Program
 
         foreach (var file in files)
         {
+            token.ThrowIfCancellationRequested();
             var fileSettings = settings.ForFile(file.FullName);
             try
             {
@@ -141,7 +142,7 @@ internal static partial class Program
         return loaded == expected;
     }
 
-    private static void UseMultipleSample()
+    private void UseMultipleSample()
     {
         // Bellekteki verilere sembol ve periyot ile erişim örneği
         if (algoTrader.HasData("VIP-X030-T", "05") &&

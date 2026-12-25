@@ -1,6 +1,13 @@
 # Yapılacaklar
 
-## Kaldığımız yer — 23.12.2026
+## Yakın dönem — 25.12.2026
+
+1. [x] SingleTrader ve SingleTraderOptimization için [CSX çalıştırma, menü 8 ve otomatik koşum](RunScripts.md) desteği eklendi. Motor ve entegrasyon testleri AlgoTrade.Tests altında.
+2. [ ] Ardından optimizasyon sonuçlarını incelemek için OptimizationViewer geliştir.
+
+MultipleTrader, MultipleTraderOptimizer, paralel çalışma ve Walk-Forward / Out-of-Sample testleri uzun vadeye ertelendi. Bu işler için tarih belirlenmedi.
+
+## Önceki kararlar
 
 24.12.2026 güncellemesi. Grafikten SingleTrader koşumu eklendi. Sabit lot yeterli. Pozisyon artırma (pyramiding) ve parçalı kapatma ileride değerlendirilebilir. Sermaye ve teminat kontrolü ile risk bazlı miktar için karar verilmedi.
 
@@ -21,7 +28,7 @@ Ertelendi. Mevcut SteppedExit koruma seviyesini ilerletir. Parçalı kapatma ve 
 
 FX ve kripto işleri [Piyasa desteği](#piyasa-desteği), log biçimi [Loglama](#loglama) bölümünde izlenir.
 
-## MultipleTrader
+## MultipleTrader (uzun vadede)
 
 Ortak portföy aşamasında sermaye ve VİOP teminat kontrolü değerlendirilebilir. Sentetik veri kullanılmayacak.
 
@@ -35,11 +42,15 @@ Ortak portföy aşamasında sermaye ve VİOP teminat kontrolü değerlendirilebi
 
 ## Optimizasyon
 
-- [ ] SingleTraderOptimizer geliştir.
+- [x] SingleTraderOptimizer ilk sürümünü geliştir.
+- [x] Sabit parametreleri ve taranacak kombinasyonları yönet.
+- [x] Sonuçları sırala ve raporla.
+- [ ] [Optimizasyon belgesini](Optimization.md) örnek koşumlar ve devam karar tablosuyla genişlet.
+
+### Uzun vadeye ertelenen optimizasyon işleri
+
 - [ ] MultipleTraderOptimizer geliştir.
-- [ ] Parametre kombinasyonlarını yönet.
 - [ ] Paralel optimizasyon desteği ekle.
-- [ ] Sonuçları sırala ve raporla.
 - [ ] Walk-Forward ve örneklem dışı (Out-of-Sample) testleri değerlendir.
 
 ## Gösterge yol haritası — harici sağlayıcılar

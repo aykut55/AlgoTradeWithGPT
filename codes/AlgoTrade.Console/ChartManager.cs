@@ -8,6 +8,7 @@ internal sealed class ChartManager
 {
     private readonly AlgoTrader trader;
 
+    public required AlgoTrade.Core.Scripting.ArchiveScript ArchiveScript { get; init; }
     public bool Enabled { get; }
     public bool Interactive { get; set; }
     public bool ExitRequested { get; private set; }
@@ -22,6 +23,7 @@ internal sealed class ChartManager
     private string inputPath = "";
     private readonly Func<bool, string> binaryDirectory;
     private readonly string chartLogs;
+    private readonly Action<string> openViewer;
 
     public void SetAnalysis(LoadedStockData data, TraderLists lists, Lazy<SavedRun>? saved, string inputPath)
     {
@@ -32,10 +34,11 @@ internal sealed class ChartManager
     }
 
     //Aykut Boorkmark 018 - Grafik etkinliğini JSON ayarından al.
-    public ChartManager(AlgoTrader trader, Func<bool, string> binaryDirectory, string chartLogs)
+    public ChartManager(AlgoTrader trader, Func<bool, string> binaryDirectory, string chartLogs, Action<string> openViewer)
     {
         this.binaryDirectory = binaryDirectory;
         this.chartLogs = chartLogs;
+        this.openViewer = openViewer;
         this.trader = trader;
         Enabled = trader.Settings.ChartSettings.Enabled == 1;
     }
@@ -95,7 +98,8 @@ internal sealed class ChartManager
                 chart.Add(primary);
             else
                 chart.AddMultiple(trader, primary);
-            chart.OpenViewer = Program.OpenReportViewer;
+            chart.OpenViewer = openViewer;
+            chart.ArchiveScript = ArchiveScript;
             chart.SetAnalysis(primary, lists, archive != null
                 ? archive.Value.WriteReports
                 : trader.TraderManager.GetSingleTrader(0).CreateReportWriter(primary), inputPath);

@@ -1,0 +1,103 @@
+using AlgoTrade.Core.Configuration;
+using AlgoTrade.Core.Trading;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Scripting;
+using Microsoft.CodeAnalysis.Scripting;
+using System.Text.Json;
+
+namespace AlgoTrade.Core.Scripting;
+
+public sealed record DataSummary(string Symbol, string Period, int Bars);
+public sealed record TraderSummary(long Id, string Symbol, string Period, int Bars, int ClosedTrades,
+    double NetProfit, double NetReturnPercent, double MaxDrawdownPercent, double Commission, double FinalCapital);
+
+// Uygulama kendi oturumunu sağlar. Script motoru Console veya UI sınıflarına bağımlı değildir.
+public interface IWorkflowSession
+{
+    DataSummary ReadData();
+    IReadOnlyList<TraderSummary> SingleTrader();
+    OptimizationSummary Optimize(string startMode = "");
+    void MultipleTrader();
+    void Chart();
+    void LastChart();
+    void ArchiveChart(string path);
+    void WriteReports(string path);
+    void ReportViewer(string path = "");
+    T WithSettings<T>(object settings, Func<IWorkflowSession, T> action);
+    void Exit();
+}
+
+public sealed class WorkflowGlobals(IWorkflowSession session, JsonElement args, Action<string> log, CancellationToken token)
+{
+    public IWorkflowSession Run { get; } = session;
+    public JsonElement Args { get; } = args;
+    public CancellationToken Token { get; } = token;
+    public void Log(string message) => log(message);
+}
+
+public static class WorkflowScript
+{
+    public static async Task<object?> ExecuteAsync(string directory, ScriptSettings settings,
+        IWorkflowSession session, Action<string> log, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var execute = await CompileAsync<object?>(directory, settings.File, typeof(WorkflowGlobals), token).ConfigureAwait(false);
+        var globals = new WorkflowGlobals(session, settings.Args, log, token);
+        var result = await execute(globals, token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
+        return result;
+    }
+
+    internal static async Task<ScriptRunner<T>> CompileAsync<T>(string directory, string file, Type globals, CancellationToken token)
+    {
+        var sources = new WorkflowSources(Path.GetFullPath(directory));
+        string path = sources.Entry(file);
+        var options = ScriptOptions.Default.WithFilePath(path).WithSourceResolver(sources)
+            .AddReferences(typeof(IWorkflowSession).Assembly, typeof(JsonElement).Assembly, typeof(Enumerable).Assembly)
+            .AddImports("System", "System.Collections.Generic", "System.Linq", "System.Text.Json",
+                "System.Threading", "System.Threading.Tasks", "AlgoTrade.Core.Scripting", "AlgoTrade.Core.Trading");
+        string code = await File.ReadAllTextAsync(path, token).ConfigureAwait(false);
+        var script = CSharpScript.Create<T>(code, options, globals);
+        return script.CreateDelegate(token);
+    }
+
+    // #load kaynakları için de aynı kök geçerlidir. Güvenilen CSX tam yetkili C# çalıştırır.
+    private sealed class WorkflowSources(string root) : SourceReferenceResolver
+    {
+        public string Entry(string file)
+        {
+            if (Path.IsPathRooted(file)) throw new InvalidDataException("ScriptConfig.File must be relative.");
+            return ResolveReference(file, null) ?? throw new FileNotFoundException($"Invalid or missing run script: {file}");
+        }
+
+        public override string? NormalizePath(string path, string? baseFilePath)
+        {
+            string full = Path.GetFullPath(path, Path.GetDirectoryName(baseFilePath) ?? root);
+            string relative = Path.GetRelativePath(root, full);
+            bool inside = !Path.IsPathRooted(relative) && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                && full.EndsWith(".csx", StringComparison.OrdinalIgnoreCase);
+            return inside ? full : null;
+        }
+
+        public override string? ResolveReference(string path, string? baseFilePath)
+        {
+            string? full = NormalizePath(path, baseFilePath);
+            if (full != null && File.Exists(full))
+            {
+                string current = root;
+                foreach (var part in Path.GetRelativePath(root, full).Split(Path.DirectorySeparatorChar))
+                {
+                    current = Path.Combine(current, part);
+                    if (File.GetAttributes(current).HasFlag(FileAttributes.ReparsePoint))
+                        throw new InvalidDataException($"Linked script path: {current}");
+                }
+            }
+            else full = null;
+            return full;
+        }
+
+        public override Stream OpenRead(string resolvedPath) => File.OpenRead(resolvedPath);
+        public override bool Equals(object? other) => ReferenceEquals(this, other);
+        public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
+    }
+}

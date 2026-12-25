@@ -102,6 +102,22 @@ async function openRun(){
  }catch(e){if(request===runRequest){show(logs.length?7:0);fail(e)}}
 }
 archive.onchange=openRun;$('refresh').onclick=refresh;
+const scriptButton=$('archiveScript');
+get('/archive-script/enabled').then(enabled=>{scriptButton.hidden=!enabled}).catch(()=>{scriptButton.hidden=true});
+scriptButton.onclick=async()=>{
+ const id=archive.value,request=runRequest;
+ if(!run||!id)return;
+ scriptButton.disabled=true;
+ try{
+  const response=await fetch('/archive-script/'+encodeURIComponent(id),{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const text=await response.text();
+  if(request===runRequest&&id===archive.value){
+   if(!response.ok)throw Error(text||'Script çalıştırılamadı.');
+   const box=$('scriptResult');box.querySelector('pre').textContent=text;box.showModal();
+  }
+ }catch(error){if(request===runRequest)fail(error)}
+ finally{scriptButton.disabled=false}
+};
 function reportLine(groups,source){
  const names=groups.flatMap(group=>['Csv','Txt'].map(format=>run.reportNames[group+format])).filter(Boolean);
  const content=names.length?'İlgili raporlar · '+names.map(esc).join(' · '):'STB · results.json / '+esc(source);

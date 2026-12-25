@@ -8,9 +8,12 @@ using System.Diagnostics;
 
 namespace AlgoTrade.Core.Trading;
 
+public sealed record OptimizationSummary(long First, long Last, long Total, long Completed, long Skipped,
+    long Errors, string Folder, string Decision);
+
 public partial class AlgoTrader
 {
-    public void RunOptimization(string root, Action<string> progress, Action<SingleTrader> showChart,
+    public OptimizationSummary RunOptimization(string root, Action<string> progress, Action<SingleTrader> showChart,
         CancellationToken cancellationToken = default, string startMode = "")
     {
         lock (_lifecycleLock)
@@ -33,7 +36,7 @@ public partial class AlgoTrader
             profile = OptimizationPlan.PrepareProfile(profile);
             var factory = StrategyManager.Load(profile.StrategyFile, profile.StrategyArgs);
             var optimizer = new SingleTraderOptimizer(this, profile, factory, inheritedArgs);
-            optimizer.Run(root, progress, showChart, cancellationToken);
+            return optimizer.Run(root, progress, showChart, cancellationToken);
         }
         finally
         {
@@ -47,7 +50,7 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
     private readonly OptimizationSettings _options = profile.Optimization;
     private readonly SingleTrader _trader = new() { OptEnabled = true };
 
-    internal void Run(string root, Action<string> progress, Action<SingleTrader> showChart, CancellationToken token)
+    internal OptimizationSummary Run(string root, Action<string> progress, Action<SingleTrader> showChart, CancellationToken token)
     {
         var data = engine.GetData();
         using var indicators = new IndicatorManager(data);
@@ -158,6 +161,7 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
                     performance.Write(store.Next - 1, "FinalSort", 0, 0, 0, sortMs, 0);
             }
         }
+        return new(start, store.Next - 1, plan.Total, completed, skipped, errors, store.Folder, store.StartDecision);
     }
 
     private void RunCandidate(CancellationToken token)

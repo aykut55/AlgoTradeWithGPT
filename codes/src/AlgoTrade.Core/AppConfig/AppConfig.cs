@@ -6,6 +6,14 @@ namespace AlgoTrade.Core.Configuration;
 
 public sealed record AppConfig(AppSettings AppSettings);
 
+public sealed record ScriptSettings
+{
+    public string File { get; init; } = "SingleTrader.csx";
+    public string ArchiveFile { get; init; } = "";
+    public bool RunOnAutomatic { get; init; }
+    public JsonElement Args { get; init; } = JsonSerializer.SerializeToElement(new { });
+}
+
 public sealed record AppSettings(
     IReadOnlyDictionary<string, string> DataDirectories,
     ReadDataConfig ReadData,
@@ -24,6 +32,7 @@ public sealed record AppSettings(
     public string StrategyVersionName { get; init; } = "";
     public string ChartId { get; init; } = "";
     public OptimizationSettings Optimization { get; init; } = new();
+    public ScriptSettings ScriptConfig { get; init; } = new();
     public JsonElement StrategyArgs { get; init; }
     internal IReadOnlyDictionary<string, AppSettings> Profiles { get; init; } = new Dictionary<string, AppSettings>();
 

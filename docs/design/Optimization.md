@@ -10,7 +10,7 @@
 
 Menü seçimi yalnızca o koşum için StartMode alanını belirler. JSON dosyası ve sonraki koşumların ayarları değişmez. New, OptimizationFrom değerinden başlar. Continue için uyumlu kayıt gerekir. Çoklu periyotta yalnızca etkin seri taranır. Filtreyi değiştirdiğinde uygulamayı yeniden başlatıp [7a] ile yeni veri üzerinden başlayabilirsin.
 
-- Etkileşimsiz kullanımda ayrı bir derleme kopyasında AppSettings.RunMode alanını Automatic, ChartConfig.Enabled alanını 0, OptimizationConfig.Args.RunOnAutomatic alanını true yap. Uygulama argümansız başlar. RunOnAutomatic kapalıysa önceki otomatik veri okuma akışı korunur.
+- Etkileşimsiz kullanımda ayrı bir derleme kopyasında AppSettings.RunMode alanını Automatic, ChartConfig.Enabled alanını 0, OptimizationConfig.Args.RunOnAutomatic alanını true yap. Uygulama argümansız başlar. Alternatif olarak [CSX koşumu](RunScripts.md) için OptimizationConfig.Args.RunOnAutomatic kapalı, ScriptConfig.RunOnAutomatic açık ve ScriptConfig.File değeri SingleTraderOptimization.csx olmalıdır. İkisi de kapalıysa otomatik veri okuma akışı korunur.
 - Ctrl+C mevcut adayın yürütülmesini kesebilir. Kaydedilmemiş aday Continue ile baştan çalışır. Açık oturumda askıya alma yoktur.
 
 ## Profil ve sıra
@@ -157,4 +157,4 @@ Tanı dosyası devam kararında kullanılmaz. Auto ve Continue mevcut dosyaya ek
 
 ## Sonraki çalışmalar
 
-Paralel çalışanlar, script üzerinden koşum başlatma ve optimizasyon arşivi için görüntüleyici bu sürümde uygulanmadı. Paralel çalışma öncesinde çalışan başına bellek ve gösterge önbelleği ölçülmeli.
+Paralel çalışanlar ve optimizasyon arşivi için görüntüleyici bu sürümde uygulanmadı. Paralel çalışma öncesinde çalışan başına bellek ve gösterge önbelleği ölçülmeli.

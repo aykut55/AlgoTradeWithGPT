@@ -2,6 +2,10 @@
 
 [AppConfig.json](AppConfig.json) uygulamanın başlangıç ayarlarını ve diğer dosyalardan hangi profillerin kullanılacağını belirler. Tüm alanlar `AppSettings` altındadır.
 
+## Koşum scriptleri
+
+Menü 8, `ScriptConfig.File` ile seçilen dosyayı `inputs/scripts/runs` altından çalıştırır. Varsayılan dosya `SingleTrader.csx`. `Args` bir JSON nesnesidir. Otomatik script için `RunMode` değerini `Automatic`, `ScriptConfig.RunOnAutomatic` değerini true, `OptimizationConfig.Args.RunOnAutomatic` değerini false yap. `ArchiveFile` boşsa grafik ve ReportViewer üzerindeki CSX seçeneği kapalıdır. [Örnekler ve sonuç dosyası](../../../../docs/design/RunScripts.md)
+
 ## Hangi ayar nerede?
 
 | Değiştirmek istediğim ayar | Rehber |

@@ -32,6 +32,7 @@ public sealed class LightweightChartsPlotter
     public const string MenuHint = "Grafik açık. Konsolda çıkmak için ESC, ana menüye dönmek için ENTER.";
     public Action? ExitApplication { get; set; }
     public Action<string>? OpenViewer { get; set; }
+    public AlgoTrade.Core.Scripting.ArchiveScript? ArchiveScript { get; set; }
     private readonly Dictionary<LoadedStockData, string> primaryArchives = new(ReferenceEqualityComparer.Instance);
     private sealed record ChartResult(string Id, string Kind, Action<string, ReportSettings> Write, string ArchivePath = "");
     private readonly System.Collections.Concurrent.ConcurrentDictionary<(string, string), ChartResult> currentResults = new();
@@ -165,6 +166,7 @@ public sealed class LightweightChartsPlotter
         } : null;
         string html = Resource("Chart.html")
             .Replace("__VIEWER_ENABLED__", OpenViewer != null ? "true" : "false")
+            .Replace("__SCRIPT_ENABLED__", ArchiveScript is { Enabled: true } ? "true" : "false")
             .Replace("__REPORT_OPTIONS__", JsonSerializer.Serialize(reportOptions))
             .Replace("__CHART_SETTINGS__", JsonSerializer.Serialize(settings))
             .Replace("__INDICATORS__", JsonSerializer.Serialize(IndicatorRegistry.Catalog))
@@ -177,7 +179,9 @@ public sealed class LightweightChartsPlotter
         server.MapPost("/indicator", WriteIndicatorAsync);
         server.MapPost("/rerun", RerunAsync);
         server.MapPost("/reports", GenerateReportsAsync);
-        server.MapPost("/viewer", OpenViewerAsync);
+        server.MapPost("/viewer", (HttpContext context) => UseArchiveAsync(context, false));
+        if (ArchiveScript is { Enabled: true })
+            server.MapPost("/archive-script", (HttpContext context) => UseArchiveAsync(context, true));
         server.MapGet("/favicon.ico", () => Results.NoContent());
         foreach (string file in new[] { "chart.js", "chart.css", "vendor/lightweight-charts.js", "vendor/drawing.js" })
         {
@@ -484,7 +488,7 @@ public sealed class LightweightChartsPlotter
     }
 
     // Yalnızca grafiğin kaydettiği STB seçilir. TXT/CSV yazım kuyruğunu bekleme.
-    private async Task OpenViewerAsync(HttpContext context)
+    private async Task UseArchiveAsync(HttpContext context, bool script)
     {
         var request = context.Request;
         var response = context.Response;
@@ -511,14 +515,23 @@ public sealed class LightweightChartsPlotter
             {
                 try
                 {
-                    await Task.Run(() => open(path), context.RequestAborted);
-                    response.StatusCode = 202;
+                    if (script)
+                    {
+                        var text = await ArchiveScript!.ExecuteAsync(path, context.RequestAborted);
+                        response.ContentType = "text/plain; charset=utf-8";
+                        await response.WriteAsync(text, context.RequestAborted);
+                    }
+                    else
+                    {
+                        await Task.Run(() => open(path), context.RequestAborted);
+                        response.StatusCode = 202;
+                    }
                 }
                 catch (Exception ex) when (!context.RequestAborted.IsCancellationRequested)
                 {
                     Console.Error.WriteLine(ex.Message);
                     response.StatusCode = 500;
-                    await response.WriteAsync("Report Viewer açılamadı. Konsol kaydını kontrol edin.");
+                    await response.WriteAsync(script ? "Script çalıştırılamadı. Konsol kaydını kontrol edin." : "Report Viewer açılamadı. Konsol kaydını kontrol edin.");
                 }
             }
         }

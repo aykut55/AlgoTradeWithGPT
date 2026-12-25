@@ -6,14 +6,9 @@ using AlgoTrade.Core.Trading.Traders;
 using System.Text;
 using AlgoTrade.LightweightCharts;
 
-internal static partial class Program
+internal sealed partial class Program(AlgoTrader algoTrader, string rootDirectory, CancellationToken token = default)
 {
     private static readonly LogManager logger = LogManager.GetInstance();
-    private static readonly string rootDirectory = GetRootDirectory();
-#nullable disable
-    private static AlgoTrader algoTrader = null;
-#nullable restore
-
     private static void Main()
     {
         try
@@ -21,29 +16,15 @@ internal static partial class Program
             Console.OutputEncoding = Encoding.UTF8;
 
             //Aykut Boorkmark 001 - Başlangıçta loglamayı hazırla.
-            InitializeLogger();
+            string rootDirectory = GetRootDirectory();
+            InitializeLogger(rootDirectory);
 
             //Aykut Boorkmark 006 - JSON ayarlarını yükle.
-            AppConfig appConfig = LoadConfig();
+            AppConfig appConfig = LoadConfig(rootDirectory);
 
             //Aykut Boorkmark 013 - AlgoTrader nesnesini oluştur.
-            algoTrader = new AlgoTrader(appConfig);
-            //Aykut Boorkmark 017 - Grafik yöneticisini oluştur.
-            var chartManager = new ChartManager(algoTrader, input => BinaryDirectory(algoTrader.Settings.Reports, input),
-                Path.Combine(rootDirectory, "outputs", "logs", "chart"));
-            //Aykut Boorkmark 019 - Menü yöneticisini oluştur.
-            var menuManager = new MenuManager(appConfig.AppSettings.MenuTimeoutSeconds);
-
-            //Aykut Boorkmark 021 - Interactive için aşağıdaki RunMenu çağrısına geç.
-            if (appConfig.AppSettings.RunMode == RunMode.Automatic)
-            {
-                RunOnce(chartManager);
-            }
-            else
-            {
-                //Aykut Boorkmark 022 - Menü döngüsünü başlat.
-                RunMenu(menuManager, chartManager);
-            }
+            using var engine = new AlgoTrader(appConfig);
+            new Program(engine, rootDirectory).Start();
         }
         catch (Exception ex)
         {
@@ -54,10 +35,6 @@ internal static partial class Program
         }
         finally
         {
-            if (algoTrader != null)
-                //Aykut Boorkmark 134 - Main içindeki finally bloğunda kaynakları bırak.
-                algoTrader.Dispose();
-
             logger.WriteLine();
 
             logger.WriteLine(1 == 1, "Program finished.");
@@ -68,14 +45,23 @@ internal static partial class Program
         }
     }
 
+    internal void Start(Func<string>? select = null)
+    {
+        var charts = CreateChartManager();
+        if (algoTrader.Settings.RunMode == RunMode.Automatic)
+            RunOnce(charts);
+        else
+            RunMenu(select ?? new MenuManager(algoTrader.Settings.MenuTimeoutSeconds).ShowMainMenu, charts);
+    }
+
     //Aykut Boorkmark 023 - Program.RunMenu içinde seçimleri işle.
-    private static void RunMenu(MenuManager menuManager, ChartManager chartManager)
+    private void RunMenu(Func<string> select, ChartManager chartManager)
     {
         chartManager.Interactive = true;
         while (!chartManager.ExitRequested)
         {
             //Aykut Boorkmark 024 - Menüyü göster ve seçimi al.
-            string selection = menuManager.ShowMainMenu();
+            string selection = select();
             try
             {
                 LogManager.LogRaw($"[Menu] Selection={selection}", LogSinks.Log);
@@ -141,6 +127,8 @@ internal static partial class Program
                         }
                         break;
                     case "8":
+                        RunScript(chartManager);
+                        break;
                     case "9":
                     case "9b":
                         Console.WriteLine("This option is not implemented yet.");
@@ -161,7 +149,7 @@ internal static partial class Program
     }
 
     // [9g] çalışan görüntüleyicinin derleme çıktılarını kilitlemesini önle.
-    internal static void OpenReportViewer(string archivePath = "")
+    internal void OpenReportViewer(string archivePath = "")
     {
         var info = PrepareReportViewer(AppContext.BaseDirectory, rootDirectory);
         try
@@ -185,6 +173,8 @@ internal static partial class Program
         }
     }
 
+    private static readonly string[] ViewerLibraries = ["AlgoTrade.Core.dll", "Microsoft.CodeAnalysis.dll",
+        "Microsoft.CodeAnalysis.CSharp.dll", "Microsoft.CodeAnalysis.Scripting.dll", "Microsoft.CodeAnalysis.CSharp.Scripting.dll"];
     private static readonly string[] ViewerExtensions = [".exe", ".dll", ".deps.json", ".runtimeconfig.json"];
 
     private static System.Diagnostics.ProcessStartInfo PrepareReportViewer(string source, string home)
@@ -194,7 +184,8 @@ internal static partial class Program
         string target = Path.Combine(folder.FullName, name);
         try
         {
-            File.Copy(Path.Combine(source, "AlgoTrade.Core.dll"), Path.Combine(folder.FullName, "AlgoTrade.Core.dll"));
+            foreach (string library in ViewerLibraries)
+                File.Copy(Path.Combine(source, library), Path.Combine(folder.FullName, library));
             foreach (string extension in ViewerExtensions)
                 File.Copy(Path.Combine(source, name + extension), target + extension);
         }
@@ -232,7 +223,8 @@ internal static partial class Program
                 foreach (string extension in ViewerExtensions)
                     File.Delete(Path.Combine(folder.FullName, "AlgoTrade.ReportViewer" + extension));
                 File.Delete(Path.ChangeExtension(executable, ".selection"));
-                File.Delete(Path.Combine(folder.FullName, "AlgoTrade.Core.dll"));
+                foreach (string library in ViewerLibraries)
+                    File.Delete(Path.Combine(folder.FullName, library));
                 folder.Delete();
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -243,7 +235,7 @@ internal static partial class Program
     }
 
     //Aykut Boorkmark 067 - Program.RunSingleTrader içinde veriyi kontrol et.
-    private static void RunSingleTrader(ChartManager chartManager)
+    private void RunSingleTrader(ChartManager chartManager)
     {
         if (HasData())
         {
@@ -303,7 +295,7 @@ internal static partial class Program
         }
     }
 
-    private static void ShowChartAndWriteReports(ChartManager chartManager, List<Action> exports)
+    private void ShowChartAndWriteReports(ChartManager chartManager, List<Action> exports)
     {
         // Önce varsayılan grafik, ardından diğer periyotlar. Kuyruğa yalnızca arşiv okuma işleri girer.
         var settings = algoTrader.Settings;
@@ -421,7 +413,7 @@ internal static partial class Program
         });
     }
 
-    private static void RunMultipleTrader()
+    private void RunMultipleTrader()
     {
         if (!HasData())
             return;
@@ -434,7 +426,7 @@ internal static partial class Program
         Console.WriteLine($"MultipleTrader created. Traders: {manager.Count}. MultipleTrader consensus is not implemented yet.");
     }
 
-    private static List<Action> RunTraders(AlgoTrader engine, string runName, out Lazy<SavedRun>? archive, out string inputPath, bool perPeriod = false)
+    private List<Action> RunTraders(AlgoTrader engine, string runName, out Lazy<SavedRun>? archive, out string inputPath, bool perPeriod = false)
     {
         archive = null;
         inputPath = "";
@@ -451,7 +443,7 @@ internal static partial class Program
 
             logger.WriteLine("        Run() started.");
             //Aykut Boorkmark 095 - Bar döngüsünü başlat.
-            engine.Run();
+            engine.Run(token);
 
             string logs = Path.Combine(rootDirectory, "outputs", "logs", "singleTrader");
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -522,7 +514,7 @@ internal static partial class Program
         }
     }
 
-    private static string BinaryDirectory(ReportSettings settings, bool input)
+    private string BinaryDirectory(ReportSettings settings, bool input)
     {
         string path = Path.GetFullPath(input ? settings.BinaryInputDirectory : settings.BinaryDirectory, rootDirectory);
         string root = Path.Combine(rootDirectory, input ? "inputs" : "outputs", "binaries");
@@ -532,7 +524,7 @@ internal static partial class Program
         return path;
     }
 
-    private static void ShowSavedRun(bool latest, ChartManager chartManager, bool reportsOnly)
+    private void ShowSavedRun(bool latest, ChartManager chartManager, bool reportsOnly, string? scriptPath = null)
     {
         var settings = algoTrader.Settings.Reports;
         if (!settings.LoadBinary)
@@ -542,7 +534,7 @@ internal static partial class Program
         else
         {
             string root = BinaryDirectory(settings, true);
-            string path = settings.BinaryFilePath;
+            string path = scriptPath ?? settings.BinaryFilePath;
             if (latest || string.IsNullOrWhiteSpace(path))
             {
                 var files = Directory.Exists(root)
@@ -566,6 +558,7 @@ internal static partial class Program
 
             if (string.IsNullOrWhiteSpace(path))
             {
+                if (scriptPath != null) throw new FileNotFoundException("No matching SingleTrader archive.");
                 if (latest) Console.WriteLine("Kayıtlı SingleTrader koşumu bulunamadı.");
             }
             else
@@ -591,6 +584,7 @@ internal static partial class Program
                     chart.Add(run.Data);
                     chart.ExitApplication = chartManager.RequestExit;
                     chart.OpenViewer = OpenReportViewer;
+                    chart.ArchiveScript = chartManager.ArchiveScript;
                     chart.SetAnalysis(run.Data, run.Lists, archivePath: run.ArchivePath);
                     chart.ShowAsync(algoTrader.Settings.ChartSettings.Charts.LightweightCharts.OpenBrowser == 1)
                         .GetAwaiter().GetResult();
@@ -599,7 +593,7 @@ internal static partial class Program
         }
     }
 
-    private static bool HasData()
+    private bool HasData()
     {
         if (algoTrader.IsDataReady)
             return true;
@@ -608,7 +602,20 @@ internal static partial class Program
         return false;
     }
 
-    private static void RunOptimization(ChartManager chartManager, string startMode)
+    private OptimizationSummary Optimize(ChartManager chartManager, string startMode, CancellationToken cancellation)
+    {
+        return algoTrader.RunOptimization(rootDirectory, Console.WriteLine, trader =>
+            {
+                var options = algoTrader.Settings.ForSymbol(algoTrader.SymbolName).ChartSettings.Charts.LightweightCharts;
+                var chart = new LightweightChartsPlotter(options);
+                chart.Add(trader.Data);
+                chart.ExitApplication = chartManager.RequestExit;
+                chart.SetAnalysis(trader.Data, trader.Lists);
+                chart.ShowAsync(options.OpenBrowser == 1).GetAwaiter().GetResult();
+            }, cancellation, startMode);
+    }
+
+    private void RunOptimization(ChartManager chartManager, string startMode)
     {
         using var stop = new CancellationTokenSource();
         void Cancel(object? sender, ConsoleCancelEventArgs e)
@@ -619,15 +626,7 @@ internal static partial class Program
         Console.CancelKeyPress += Cancel;
         try
         {
-            algoTrader.RunOptimization(rootDirectory, Console.WriteLine, trader =>
-            {
-                var options = algoTrader.Settings.ForSymbol(algoTrader.SymbolName).ChartSettings.Charts.LightweightCharts;
-                var chart = new LightweightChartsPlotter(options);
-                chart.Add(trader.Data);
-                chart.ExitApplication = chartManager.RequestExit;
-                chart.SetAnalysis(trader.Data, trader.Lists);
-                chart.ShowAsync(options.OpenBrowser == 1).GetAwaiter().GetResult();
-            }, stop.Token, startMode);
+            Optimize(chartManager, startMode, stop.Token);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
@@ -640,10 +639,16 @@ internal static partial class Program
         }
     }
 
-    private static void RunOnce(ChartManager chartManager)
+    private void RunOnce(ChartManager chartManager)
     {
         try
         {
+            if (algoTrader.Settings.ScriptConfig.RunOnAutomatic)
+            {
+                RunScript(chartManager);
+                return;
+            }
+
             if (!ReadData())
             {
                 Environment.ExitCode = 1;
@@ -672,15 +677,15 @@ internal static partial class Program
     #region Başlangıç
 
     //Aykut Boorkmark 002 - Log ayarlarını burada kur.
-    private static void InitializeLogger()
+    private static void InitializeLogger(string rootDirectory)
     {
         //Aykut Boorkmark 005 - Ortak log hedeflerini bağla.
         logger.RegisterSink(new ConsoleSink());
         logger.RegisterSink(new TraceSink());
         //Aykut Boorkmark 003 - Uygulama günlüklerini yalnızca açılışta temizle.
-        var logs = OutputFolder("logs");
+        var logs = OutputFolder(rootDirectory, "logs");
         ClearContents(logs);
-        ClearContents(OutputFolder("binaries", "singleTrader"));
+        ClearContents(OutputFolder(rootDirectory, "binaries", "singleTrader"));
         string logDirectory = logs.FullName;
         logger.RegisterSink(new DebugSink(logDirectory));
         logger.RegisterSink(new ErrorSink(logDirectory));
@@ -692,7 +697,7 @@ internal static partial class Program
     }
 
     //Aykut Boorkmark 007 - AppConfig.json yolunu belirle.
-    private static AppConfig LoadConfig()
+    private static AppConfig LoadConfig(string rootDirectory)
     {
         var configPath = Path.Combine(rootDirectory, "inputs", "configs", "appConfig", "AppConfig.json");
         //Aykut Boorkmark 008 - Dosyayı merkezi yükleyiciye ver.
@@ -716,15 +721,15 @@ internal static partial class Program
     #region Dizin işlemleri
 
     //Aykut Boorkmark 004 - Menü geçişinde uygulama günlüklerine dokunma.
-    private static void ClearSingleTraderOutputs()
+    private void ClearSingleTraderOutputs()
     {
-        ClearContents(OutputFolder("logs", "singleTrader"));
-        ClearContents(OutputFolder("binaries", "singleTrader"));
+        ClearContents(OutputFolder(rootDirectory, "logs", "singleTrader"));
+        ClearContents(OutputFolder(rootDirectory, "binaries", "singleTrader"));
     }
 
-    private static DirectoryInfo OutputFolder(string category, string child = "")
+    private static DirectoryInfo OutputFolder(string rootDirectory, string category, string child = "")
     {
-        if ((category, child) is not (("logs", "") or ("logs", "singleTrader") or ("binaries", "singleTrader")))
+        if ((category, child) is not (("scripts", "") or ("logs", "") or ("logs", "singleTrader") or ("binaries", "singleTrader")))
             throw new IOException("Invalid output folder.");
 
         var folder = new DirectoryInfo(rootDirectory);

@@ -10,7 +10,9 @@ namespace AlgoTrade.Core.Configuration;
 public static partial class AppConfigLoader
 {
     //Aykut Boorkmark 009 - JSON dosyasını aç.
-    public static AppConfig Load(string configPath)
+    public static AppConfig Load(string configPath) => Load(configPath, default);
+
+    public static AppConfig Load(string configPath, JsonElement overrides)
     {
         var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         var bytes = File.ReadAllBytes(configPath);
@@ -24,6 +26,15 @@ public static partial class AppConfigLoader
 
         //Aykut Boorkmark 010 - AppSettings altındaki okuma ayarlarını çöz.
         var settings = config.RootElement.GetProperty("AppSettings");
+        if (overrides.ValueKind != JsonValueKind.Undefined)
+        {
+            foreach (var field in overrides.EnumerateObject())
+                if (field.Name is not ("ReadData" or "TradeParamsConfig" or "StrategyConfig" or "OptimizationConfig"
+                    or "MarketConfig" or "ChartConfig" or "ReportConfig" or "SingleTraderCount"))
+                    throw new InvalidDataException($"Unsupported script setting: {field.Name}");
+            settings = Overlay(settings, overrides, recursive: true);
+            files[Path.GetFileName(configPath)] = JsonSerializer.SerializeToUtf8Bytes(new { AppSettings = settings });
+        }
         var directories = ReadDirectories(settings.GetProperty("DataDirectories"), configPath);
         var readData = settings.GetProperty("ReadData");
         var mode = ReadMode.SingleSymbolMultiPeriod;
@@ -76,6 +87,9 @@ public static partial class AppConfigLoader
         //Aykut Boorkmark 012 - AppConfig nesnesini Program.LoadConfig metoduna döndür.
         var app = new AppSettings(directories, selection, new ChartSettings(), timeout, ReadRunMode(settings), singleTraderCount)
         {
+            ScriptConfig = settings.TryGetProperty("ScriptConfig", out var script)
+                ? script.Deserialize<ScriptSettings>(TradeOptions) ?? throw new InvalidDataException("Invalid ScriptConfig.")
+                : new ScriptSettings(),
             Optimization = ReadOptimization(files, settings, Path.GetFullPath(configPath)),
             ConfigLinks = settings.EnumerateObject()
                 .Where(p => p.Name is "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "OptimizationConfig" or "ChartConfig" or "ReportConfig")
@@ -84,6 +98,10 @@ public static partial class AppConfigLoader
             Reports = ReadReports(files, settings, Path.GetFullPath(configPath)),
             TradeParams = ReadTradeParams(files, settings, Path.GetFullPath(configPath), out var tradeOverrides)
         };
+        if (app.ScriptConfig.Args.ValueKind != JsonValueKind.Object || string.IsNullOrWhiteSpace(app.ScriptConfig.File))
+            throw new InvalidDataException("ScriptConfig requires a file and an Args object.");
+        if (app.RunMode == RunMode.Automatic && app.ScriptConfig.RunOnAutomatic && app.Optimization.RunOnAutomatic)
+            throw new InvalidDataException("Select only one automatic job: ScriptConfig or OptimizationConfig.");
         return new AppConfig(LoadProfiles(app, settings, Path.GetFullPath(configPath), tradeOverrides));
     }
 

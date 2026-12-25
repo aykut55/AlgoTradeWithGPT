@@ -1,0 +1,109 @@
+# C# koşum scriptleri
+
+25 Aralık 2026 · Uygulama öncesi tasarım ve kabul ölçütleri. Alttaki doğrulama kaydı uygulanmış kısmı belirtir.
+
+## Amaç ve kapsam
+
+Kullanıcı menüde yapabildiği bir işi aynı ayar ve aynı veriyle CSX içinden yapabilmeli. Agent otomatik koşumda klavye beklemeden sonuç alabilmeli. Grafik ve rapor uygulamaları aynı yürütücüyü farklı bağlamlarla kullanabilmeli. Mevcut strateji CSX dosyaları bar başına sinyal üretir. Koşum CSX dosyası veri, trader, optimizasyon ve çıktı adımlarını sıraya koyar. Strateji koduna menü veya dosya yönetimi taşınmaz.
+
+## Kaynak incelemesi
+
+[refProje notları](refProje/Senaryolar.md) içindeki ScriptExecutor, ScriptGlobals ve 01/03 örnekleri incelendi. Dosyadan çalışma, yardımcı dosya yükleme, ayarların paylaşılması, ilerleme, geri dönüş ve iptal yararlı. Büyük scriptlerde tekrar kurulan başlangıç, sinyal, çıktı ve kapanış adımları zamanla menüyle ayrışabiliyor. Örneğin 03 betiği sinyal izinlerini tekrar kuruyor. Bizde profil çözümü AppConfigLoader içinde kalmalı. refProje Python grafik editörü ayrı bir yürütme ortamıdır.
+
+## Tasarım öncesinde saptanan eksikler
+
+- Program statik motor tutuyor. Bir scriptin geçici değişikliğinin sonraki menü seçimine taşınma riski var. Her oturum kendi motoruna ve grafik yöneticisine sahip olmalı.
+- Menüde 8, 9 ve 9b yer tutucu. 3 ve 6 yalnızca MultipleTrader iskeleti. Bunların kapsamı açıkça bildirilir.
+- Automatic veri örneklerine veya optimizasyona gidiyor. Script seçimi veri okumadan önce yapılmalı. İki farklı otomatik iş aynı anda seçilirse başlangıçta hata verilmeli.
+- Arşiv seçimi klavye bekliyor. Script dosya yolunu doğrudan vermeli. Arşiv kökü ve grafik izinleri korunmalı.
+- Konsola basılan sayılar test sözleşmesi olamaz. SingleTrader ve optimizasyon sonuçları değişmez sayısal özetlerle dönmeli. Sonraki Reset geçmiş sonucu değiştirmemeli.
+- SingleTrader çalışırken çıktı işleri arka planda sürebilir. Yeni Reset öncesinde bu işler bitmeli. Tek oturumda aynı anda tek işlem çalışır.
+- Uygulamanın açılış ve menü temizlikleri ortak çıktı yollarını kullanıyor. Agent bağımsız çalışma kopyası kullanmalı. Script adımları arasında kendiliğinden toplu silme yapılmamalı. Ayrı süreçlerde ortak dizine paralel yazma bu çalışmanın kapsamı dışında.
+
+## Katmanlar ve akış
+
+1. AppSettings.ScriptConfig, inputs/scripts/runs altındaki dosyayı, RunOnAutomatic seçimini ve Args nesnesini belirler. Varsayılan kapalı. Komut satırı parametresi eklenmez.
+2. Core içindeki yürütücü Roslyn ile dosyayı derler. Kaynak yolu, satır ve sütun tanıları korunur. Yardımcı CSX dosyaları göreli #load ile yüklenir. Her çağrı yeni globals ve iptal belirteci kullanır. İlk sürümde derleme koşum başına bir kez yapılır. Optimizasyon adayları scripti yeniden derlemez.
+3. Core içindeki oturum sözleşmesi UI türlerine bağlı olmaz. Console, mevcut veri ve rapor akışlarını bu sözleşmeye bağlar. Script menüye tuş göndermez. Normal script mevcut oturumun yüklü verisini kullanabilir. Geçici profilde yeni motor ayrı veri yükler ve kapanışta bırakılır.
+4. Script aynı dosyada ardışık koşumlar, koşullar, döngüler ve karşılaştırmalar yapar. Args salt okunur JSON girdisidir. Geçici profil değişiklikleri sadece bellekte AppConfigLoader üzerinden çözülür. Optimizasyon sabitleri, tarama aralıkları ve devam kontrolü olağan akışı kullanır.
+5. Her script sonunda durum, süre, hata veya dönüş değeri JSON ile bildirilir. Başarısız derleme hiçbir adımı başlatmaz. İşlem ortasında hata olursa tamamlanmış kayıtlar korunur. Sonuçlar günlüklerden ayrılır.
+
+## Menü eşlemesi
+
+| Menü | CSX işi | Koşul |
+| --- | --- | --- |
+| 1 | ReadData | Önceki veri seçimi sıfırlanır. Okuma başarısızsa koşum durur. |
+| 2, 5 | SingleTrader ve gerekirse önce ReadData | Aynı Reset, Init, Run, Terminate, arşiv, grafik ve rapor akışı |
+| 3, 6 | MultipleTrader ve gerekirse önce ReadData | Var olan iskelet. Çoklu işlem motoru ertelendi. |
+| 4, 4a, 4b | Optimize ile Auto, New veya Continue | Bellekte veri olmalı. |
+| 7, 7a, 7b | ReadData ardından Optimize | New arşivler, Continue doğrular, Auto kayıt durumuna bakar. |
+| 8 | Seçilen koşum CSX dosyasını başlat | Ortak yardımcılar #load ile paylaşılır. |
+| 9, 9b | Gelecekteki grafik sağlayıcıları | Menüde henüz uygulama yok. |
+| 9c | Chart | Yüklü veri ve etkin grafik gerekir. |
+| 9d, 9e | Son veya seçilen STB grafiği | İzinli SingleTrader arşivinden açılır. |
+| 9f | STB üzerinden rapor yaz | Grafik açmadan da çalışmalı. |
+| 9g | ReportViewer | İsteğe bağlı arşiv seçimi |
+| 0 | Script sonunda dönüş veya açık çıkış isteği | Uygulama kaynaklarını çağıran kapatır. |
+
+## Güven ve hata sınırları
+
+CSX tam yetkili yerel C# kodudur. Yalnız güvenilen dosyalar çalıştırılır. Kaynak yolunu doğrulamak izolasyon sağlamaz. Tarayıcıdan kaynak metni, çalıştırılabilir dosya yolu veya derleyici referansı kabul edilmez. İptal işbirliklidir. Bar döngüsü, aday döngüsü ve uzun script döngüleri aynı belirteci denetler. Devam eden eşzamanlı CSV okuması, rapor yazımı veya pencere kapanışı beklenebilir. Güvenilmeyen kodu sonlandırmak için süreç izolasyonu ayrı bir tasarım gerektirir.
+
+## Chart ve ReportViewer için hedefler
+
+Grafik isteği seçili sembol, periyot, parametreler ve veri sürümünü taşımalı. Görüntüleyici arşiv kimliği ve seçili koşumu aktarmalı. Yerel kayıtlı senaryo kimliği güvenilen bir dosyaya eşlenmeli. UI olayından doğrudan keyfi C# çalıştırılmamalı. Uzun işler arka planda kuyruğa alınmalı. UI iş parçacığı bloke edilmemeli. Eski sürüme ait sonuç daha yeni grafiğin üzerine yazılmamalı. Rapor görüntüleyici ayrı süreç olduğu için çalışan Console nesnesini paylaşamaz. İlk bağlam sadece okuma ve seçili arşivden rapor üretimi olabilir. UI düğmeleri, yetenek seçimi ve süreçler arası haberleşme ayrıca doğrulanacak.
+
+## Test planı
+
+- Birim testleri motoru ve saf sınıfları doğrudan çağırır. SingleTrader için Reset ve Init sonrası temiz durum, komisyon ve pozisyon geçişleri, optimizasyon için kombinasyon sırası, geçersiz aday, sabit ayar çakışması ve başlangıç kararı sınanır.
+- CSX testleri entegrasyon testidir. Küçük sabit veriyle menü ile aynı tekil koşumun sonuçları ve tek adaylı optimizasyon karşılaştırılır. Süre ve çalışma kimliği eşitlik ölçütü değildir.
+- Automatic ve etkileşimli 8, bozuk kaynak, bulunamayan dosya, parametre aktarımı, iptal, tekrar çalışma, arşivden rapor, New ve Continue ayrı senaryolardır. Kullanıcının config, durum ve çıktıları testte kullanılmaz.
+- Gelecek UI testlerinde grafik ve görüntüleyicinin seçimi, iptal ve eski sonuçların elenmesi ayrıca sınanır.
+
+## Uygulanan ilk sürüm ve kullanım
+
+**F5 → 8** ile [SingleTrader.csx](../../codes/inputs/scripts/runs/SingleTrader.csx) veriyi okur ve normal trader akışını başlatır. Varsayılan menü süresi ve seçimi değişmedi. Başka bir dosya seçmek için [AppConfig.json](../../codes/inputs/configs/appConfig/AppConfig.json) içindeki AppSettings.ScriptConfig bölümünü değiştirip yeniden başlat. Scriptler [runs](../../codes/inputs/scripts/runs) altındadır. Menü 8 her seçimde kaynak dosyayı yeniden derler.
+
+### Agent ile otomatik optimizasyon
+
+Ayrı çalışma kopyasında AppSettings.RunMode değerini Automatic, ChartConfig.Enabled değerini 0, OptimizationConfig.Args.RunOnAutomatic değerini false yap. AppSettings içindeki ScriptConfig değerini aşağıdaki nesneyle değiştir. Uygulamayı argümansız başlat. İlk denemede OptimizationConfig.Args.OptimizationTo alanıyla aday sayısını sınırla.
+
+```json
+{
+  "File": "SingleTraderOptimization.csx",
+  "ArchiveFile": "",
+  "RunOnAutomatic": true,
+  "Args": { "ReadData": true, "StartMode": "Auto" }
+}
+```
+
+- Her iki trader örneğinde ReadData verilmezse veri okunur. false yalnızca menüde veri zaten yüklüyse anlamlıdır.
+- StartMode verilmezse [optimizasyon ayarı](Optimization.md) geçerlidir. New mevcut taramayı arşivler, Continue uyumlu kayıt gerektirir. Auto devam kararını durum ve çıktı dosyalarına göre verir.
+- `outputs/scripts/LastRun.json` her çağrıda yeni Id ile önce Running, sonra Completed, Failed, CompilationFailed veya Cancelled olur. Dosya geçici kopya üzerinden değiştirilir. Süre ElapsedMs, hata Error, JSON olarak yazılabilen dönüş değeri Result alanındadır. Önceki Id veya kapanıştan kalan Running başarı sayılmaz. Otomatik script çıkış kodları başarıda 0, hatada 1, Ctrl+C ile iptalde 130.
+- Optimizasyon özeti First, Last, Total, Completed, Skipped, Errors, Folder ve Decision içerir. Sayaçlar bu çağrıya aittir. ContinueOnError açıksa script tamamlanmış olsa bile Result.Errors kontrol edilir.
+- Program açılışında normal günlük ve SingleTrader çıktı temizliği geçerlidir. Aynı kökte farklı oturumların dosya yolları ortaktır. Geçici ayarlar çıktı klasörlerini ayırmaz.
+
+### Kendi koşumunu yazma
+
+[Oturum sözleşmesi](../../codes/src/AlgoTrade.Core/Scripting/WorkflowScript.cs) ve [konsol uygulaması](../../codes/AlgoTrade.Console/Program.Scripts.cs) aynı işlemleri menü ve CSX için sunar. Run işlem oturumudur. Args bir JsonElement, Log metin yazan işlev, Token iptal belirtecidir. Örnek bir dosya aşağıdaki gibi iki sonucu birlikte döndürebilir.
+
+```csharp
+var data = Run.ReadData();
+var normal = Run.SingleTrader();
+Token.ThrowIfCancellationRequested();
+var opt = Run.Optimize("Auto");
+return new { data, normal, opt };
+```
+
+Ortak dosyalar `#load "Helper.csx"` ile eklenebilir. Run.Exit() dönüşte menüden çıkış ister. Run.WithSettings her çağrıda disk üzerindeki ayarları temel alır, değişiklikleri bellekte birleştirir ve bağımsız bir motor açar. İç işlev senkron olmalıdır. İşlev bitince motor bırakılır. ReadData, TradeParamsConfig, StrategyConfig, OptimizationConfig, MarketConfig, ChartConfig, ReportConfig ve SingleTraderCount değiştirilebilir.
+
+- CompareModes.csx için `"Args": { "Modes": [0, 1] }` ver. Her mod için BuyModeIndex ve SellModeIndex birlikte ayarlanır. Grafik ve rapor kapatılır. Sonuç dizisi verilen sırada ilk trader özetlerini içerir.
+- Archive.csx için `"Args": { "Action": "WriteReports", "Path": "SingleTrader.stb" }` seçili STB üzerinden raporları üretir. Path ikili girdi dizinine göredir. LoadBinary ile istenen raporların açık olması gerekir. Diğer Action değerleri Chart, LastChart, ArchiveChart ve ReportViewer. Chart bellekte veri gerektirir. ReportViewer için Path isteğe bağlıdır.
+
+### Grafik ve ReportViewer
+
+ScriptConfig.ArchiveFile varsayılan olarak boştur. ArchiveSummary.csx seçip uygulamayı yeniden başlattığında CSX düğmesi seçili STB için sunucuda bir metin özeti üretir. Bu dosyada Archive, Args ve Token bulunur. Menüdeki File ayrı kalır. Arşiv yürütücüsü aynı anda bir isteği işler ve derlenmiş kodu saklar. Kaynak değiştiğinde ilgili sunucuyu yeniden başlat. Grafik üzerinde kod düzenleme veya çalışan trader motorunu ReportViewer ile paylaşma uygulanmadı.
+
+### Doğrulama kaydı
+
+[AlgoTrade.Tests](../../codes/tests/AlgoTrade.Tests/WorkflowTests.cs) içinde iki motor testi ve sekiz entegrasyon testi geçti. Gerçek CSV gerektiren testler SingleData.StockDataFile içinden 512 barı geçici klasöre kopyalar. Dosya yoksa ilgili testler sonuçsuz işaretlenir. Menü 5 ve 8, aynı veriyi tekrar kullanma, geçici modlar, tekil sonuç ile 130. adayın eşitliği, 131. adaydan devam, New ile atlanan aday, yardımcı dosya ve hata yolları, iptal, otomatik iş çakışması, STB özeti ve rapor yazımı doğrulandı. İki web arayüzünün JavaScript sözdizimi kontrol edildi. Tarayıcıda düğmeler ve tam ölçekli optimizasyon denenmedi. Yukarıdaki test planının diğer maddeleri açık kalıyor.
