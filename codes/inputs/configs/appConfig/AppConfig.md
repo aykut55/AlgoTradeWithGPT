@@ -41,6 +41,9 @@
 
 - `All` tüm barları okur.
 - `FirstN` ve `LastN` baştan veya sondan `N1` bar seçer.
+- `FirstPercent` baştan, `LastPercent` sondan `P1` yüzdesini seçer. İlk %25 için FirstPercent ve P1=25, son %30 için LastPercent ve P1=30 kullanılır. P2 bu iki modda okunmaz. P1 sıfırdan büyük ve en fazla 100 olmalıdır.
+- `PercentRange` için 0 ≤ P1 < P2 ≤ 100 olmalıdır. Örneğin P1=25 ve P2=70, ilk %25 ile son %30 arasında kalan kısmı seçer. Yüzdeler ondalıklı olabilir.
+- Her dosyanın geçerli bar sayısı esas alınır. Sınır indeksleri aşağı yuvarlanır. Başlangıç dahildir, bitiş sonraki dilime aittir. 101 barda ilk %25, %25–70 arası ve son %30 sırasıyla 25, 45 ve 31 bar içerir. Çok dar bir aralık boş olabilir.
 - `IndexRange` için `N1` ve `N2` kullanılır.
 - Tarih seçenekleri `AfterDateTime`, `BeforeDateTime` ve `DateTimeRange` değerleridir. Tarih biçimi `yyyy.MM.dd HH:mm:ss` şeklindedir.
 

@@ -689,7 +689,7 @@ internal sealed partial class SingleTraderReport
         return (enKotuGun, enKotuGunTarih, gunBasina, karliGunOrani, ddGun, ddIslemGunu, ddBaslangic, ddBitis);
     }
 
-    private void Hesapla(int secilenBarNumarasi)
+    private void Hesapla(int secilenBarNumarasi, Optimization.OptimizationStatistics? selection = null)
     {
         int firstBarIndex = 0;
         int lastBarIndex  = Data.Bars.Count - 1;
@@ -744,118 +744,63 @@ internal sealed partial class SingleTraderReport
         OrtGunlukIslemSayisi    = ToplamGecenSureGun > 0 ? 1.0 * IslemSayisi / ToplamGecenSureGun : 0;
         OrtSaatlikIslemSayisi   = ToplamGecenSureSaat > 0 ? 1.0 * IslemSayisi / ToplamGecenSureSaat : 0;
 
-        HesaplaIslemGunuKapsami();
-        HesaplaIslemIciZarar();
-        HesaplaDonemselGetiriler();
-        HesaplaGunlukSonuclarVeDDSuresi();
-
-        var maxDDPuan           = CalculateMaxDD(Lists.GrossBalancePointsList, IlkBakiyePuan);
-        var maxDDFiyat          = CalculateMaxDD(Lists.GrossEquityAmountList, IlkBakiyeFiyat);
-        var maxDDNet            = CalculateMaxDD(Lists.NetEquityAmountList, IlkBakiyeFiyat);
-
-        GetiriMaxDDPuan         = maxDDPuan.maxDDYuzde;
-        GetiriMaxDDPuanTarih    = maxDDPuan.maxDDTarih;
-        GetiriMaxKayipPuan      = maxDDPuan.maxDD;
-
-        GetiriMaxDD             = maxDDFiyat.maxDDYuzde;
-        GetiriMaxDDTarih        = maxDDFiyat.maxDDTarih;
-        GetiriMaxKayip          = maxDDFiyat.maxDD;
-
-        GetiriMaxDDNet          = maxDDNet.maxDDYuzde;
-        GetiriMaxDDNetTarih     = maxDDNet.maxDDTarih;
-        GetiriMaxKayipNet       = maxDDNet.maxDD;
-
-        MaxKarPuan              = 0.0;
-        MaxZararPuan            = 0.0;
-        MinBakiyePuan           = IlkBakiyePuan;
-        MaxBakiyePuan           = IlkBakiyePuan;
-
-        MaxKarFiyat             = 0.0;
-        MaxZararFiyat           = 0.0;
-        MinBakiyeFiyat          = IlkBakiyeFiyat;
-        MaxBakiyeFiyat          = IlkBakiyeFiyat;
-
-        MaxKarFiyatNet          = 0.0;
-        MaxZararFiyatNet        = 0.0;
-        MinBakiyeFiyatNet       = IlkBakiyeFiyat;
-        MaxBakiyeFiyatNet       = IlkBakiyeFiyat;
+        if (selection == null || selection.TradingDays) HesaplaIslemGunuKapsami();
+        if (selection == null || selection.TradeLoss) HesaplaIslemIciZarar();
+        if (selection == null || selection.Extended) HesaplaDonemselGetiriler();
+        if (selection == null || selection.Daily) HesaplaGunlukSonuclarVeDDSuresi();
 
         KomisyonFiyat = lastBarIndex >= 0 ? Lists.TotalCommissionAmountList[lastBarIndex] : 0.0;
         KomisyonBrutKarPayiYuzde = GetiriFiyat > 0 ? 100.0 * KomisyonFiyat / GetiriFiyat : -1.0;
 
-        for (int i = 0; i < Data.Bars.Count; i++)
+        bool extremes = selection == null || selection.Extremes;
+        bool drawdown = selection == null || selection.Drawdown;
+        bool factors = selection == null || selection.ProfitFactors;
+        if (extremes || drawdown || factors)
         {
-            if (Lists.GrossUnrealizedProfitPointsList[i] > MaxKarPuan)
+            // Seriler hesaplanan görünümlerdir. Her barın bakiyesini bir kez oku.
+            var points = new EquityStatistics(IlkBakiyePuan);
+            var gross = new EquityStatistics(IlkBakiyeFiyat);
+            var net = new EquityStatistics(IlkBakiyeFiyat);
+            for (int i = 0; i <= lastBarIndex; i++)
             {
-                MaxKarPuan = Lists.GrossUnrealizedProfitPointsList[i];
-                MaxKarPuanIndex = i;
-            }
-            if (Lists.GrossUnrealizedProfitPointsList[i] < MaxZararPuan)
-            {
-                MaxZararPuan = Lists.GrossUnrealizedProfitPointsList[i];
-                MaxZararPuanIndex = i;
-            }
-
-            if (Lists.GrossBalancePointsList[i] < MinBakiyePuan)
-            {
-                MinBakiyePuan = Lists.GrossBalancePointsList[i];
-                MinBakiyePuanIndex = i;
-            }
-            if (Lists.GrossBalancePointsList[i] > MaxBakiyePuan)
-            {
-                MaxBakiyePuan = Lists.GrossBalancePointsList[i];
-                MaxBakiyePuanIndex = i;
+                points.Record(i, Lists.GrossBalancePointsList[i], drawdown, factors, extremes);
+                gross.Record(i, Lists.GrossEquityAmountList[i], drawdown, factors, extremes);
+                net.Record(i, Lists.NetEquityAmountList[i], drawdown, factors, extremes);
+                if (extremes)
+                {
+                    points.RecordProfit(i, Lists.GrossUnrealizedProfitPointsList[i]);
+                    gross.RecordProfit(i, Lists.GrossUnrealizedProfitAmountList[i]);
+                    net.RecordProfit(i, Lists.NetUnrealizedProfitAmountList[i]);
+                }
             }
 
-            if (Lists.GrossUnrealizedProfitAmountList[i] > MaxKarFiyat)
-            {
-                MaxKarFiyat = Lists.GrossUnrealizedProfitAmountList[i];
-                MaxKarFiyatIndex = i;
-            }
-            if (Lists.GrossUnrealizedProfitAmountList[i] < MaxZararFiyat)
-            {
-                MaxZararFiyat = Lists.GrossUnrealizedProfitAmountList[i];
-                MaxZararFiyatIndex = i;
-            }
+            string Date(int index) => index < 0 ? "" : Data.Bars[index].DateTime.ToString("yyyy.MM.dd HH:mm:ss");
+            GetiriMaxDDPuan = points.DrawdownPercent;
+            GetiriMaxDDPuanTarih = Date(points.DrawdownIndex);
+            GetiriMaxKayipPuan = points.Drawdown;
+            GetiriMaxDD = gross.DrawdownPercent;
+            GetiriMaxDDTarih = Date(gross.DrawdownIndex);
+            GetiriMaxKayip = gross.Drawdown;
+            GetiriMaxDDNet = net.DrawdownPercent;
+            GetiriMaxDDNetTarih = Date(net.DrawdownIndex);
+            GetiriMaxKayipNet = net.Drawdown;
 
-            if (Lists.GrossEquityAmountList[i] < MinBakiyeFiyat)
-            {
-                MinBakiyeFiyat = Lists.GrossEquityAmountList[i];
-                MinBakiyeFiyatIndex = i;
-            }
-            if (Lists.GrossEquityAmountList[i] > MaxBakiyeFiyat)
-            {
-                MaxBakiyeFiyat = Lists.GrossEquityAmountList[i];
-                MaxBakiyeFiyatIndex = i;
-            }
-
-            double karZararFiyatNet = Lists.NetUnrealizedProfitAmountList[i];
-
-            if (karZararFiyatNet > MaxKarFiyatNet)
-            {
-                MaxKarFiyatNet = karZararFiyatNet;
-            }
-            if (karZararFiyatNet < MaxZararFiyatNet)
-            {
-                MaxZararFiyatNet = karZararFiyatNet;
-            }
-
-            if (Lists.NetEquityAmountList[i] < MinBakiyeFiyatNet)
-            {
-                MinBakiyeFiyatNet = Lists.NetEquityAmountList[i];
-                MinBakiyeFiyatNetIndex = i;
-            }
-            if (Lists.NetEquityAmountList[i] > MaxBakiyeFiyatNet)
-            {
-                MaxBakiyeFiyatNet = Lists.NetEquityAmountList[i];
-                MaxBakiyeFiyatNetIndex = i;
-            }
+            (MinBakiyePuan, MinBakiyePuanIndex) = points.Minimum;
+            (MaxBakiyePuan, MaxBakiyePuanIndex) = points.Peak;
+            (MinBakiyeFiyat, MinBakiyeFiyatIndex) = gross.Minimum;
+            (MaxBakiyeFiyat, MaxBakiyeFiyatIndex) = gross.Peak;
+            (MinBakiyeFiyatNet, MinBakiyeFiyatNetIndex) = net.Minimum;
+            (MaxBakiyeFiyatNet, MaxBakiyeFiyatNetIndex) = net.Peak;
+            (MaxKarPuan, MaxKarPuanIndex) = points.Best;
+            (MaxZararPuan, MaxZararPuanIndex) = points.Worst;
+            (MaxKarFiyat, MaxKarFiyatIndex) = gross.Best;
+            (MaxZararFiyat, MaxZararFiyatIndex) = gross.Worst;
+            MaxKarFiyatNet = net.Best.Value;
+            MaxZararFiyatNet = net.Worst.Value;
+            ProfitFactorPuan = points.Factor;
+            ProfitFactor = gross.Factor;
+            ProfitFactorNet = net.Factor;
         }
-
-        var profitFactors      = CalculateProfitFactors();
-        ProfitFactorPuan       = profitFactors.profitFactorPuan;
-        ProfitFactor           = profitFactors.profitFactorFiyat;
-        ProfitFactorNet        = profitFactors.profitFactorNet;
 
         KarliIslemOrani = Trader.Statistics.All.GrossWinRate ?? 0;
 
@@ -872,109 +817,75 @@ internal sealed partial class SingleTraderReport
         ScoreFiyat    = GetiriMaxDD     != 0 ? GetiriFiyatYuzde    / GetiriMaxDD     : 0;
         ScorePuan     = GetiriMaxDDPuan != 0 ? GetiriPuanYuzde     / GetiriMaxDDPuan : 0;
 
-        AssignToMap();
+        AssignToMap(selection);
 
-        StatisticsMap["MarketGroup"] = Trader.MarketGroup;
-        StatisticsMap["MarketType"] = Trader.MarketType;
-        StatisticsMap["Currency"] = Trader.TradeParams.Currency;
-        StatisticsMap["ExecutionMode"] = Trader.TradeParams.ExecutionMode.ToString();
-        StatisticsMap["Unit"] = Trader.Unit.ToString();
-        StatisticsMap["OpenPositions"] = Trader.IsOpen ? "1" : "0";
-        StatisticsMap["ClosedTrades"] = Trader.TradeHistory.Count.ToString(CultureInfo.InvariantCulture);
-        StatisticsMap["GrossMaxDrawdownAmount"] = F(Lists.MaxDrawdownAmount, "0.##########");
-        StatisticsMap["GrossMaxDrawdownPercent"] = F(Lists.MaxDrawdownPercent, "0.##########");
-        AddMetrics();
-        StatisticsMap[SEPARATOR + "LastBar"] = "";
-        foreach (var column in RunColumns())
-            StatisticsMap["LastBar." + column.Name] = column.Read(Last);
-        AssignToMapMinimal();
-
+        if (selection == null || selection.Extended)
+        {
+            StatisticsMap["MarketGroup"] = Trader.MarketGroup;
+            StatisticsMap["MarketType"] = Trader.MarketType;
+            StatisticsMap["Currency"] = Trader.TradeParams.Currency;
+            StatisticsMap["ExecutionMode"] = Trader.TradeParams.ExecutionMode.ToString();
+            StatisticsMap["Unit"] = Trader.Unit.ToString();
+            StatisticsMap["OpenPositions"] = Trader.IsOpen ? "1" : "0";
+            StatisticsMap["ClosedTrades"] = Trader.TradeHistory.Count.ToString(CultureInfo.InvariantCulture);
+            StatisticsMap["GrossMaxDrawdownAmount"] = F(Lists.MaxDrawdownAmount, "0.##########");
+            StatisticsMap["GrossMaxDrawdownPercent"] = F(Lists.MaxDrawdownPercent, "0.##########");
+            AddMetrics();
+            StatisticsMap[SEPARATOR + "LastBar"] = "";
+            foreach (var column in RunColumns())
+                StatisticsMap["LastBar." + column.Name] = column.Read(Last);
         }
 
-    private (double maxDDYuzde, double maxDD, string maxDDTarih) CalculateMaxDD(IReadOnlyList<double> bakiyeList, double ilkBakiye)
+        if (selection == null) AssignToMapMinimal();
+    }
+
+    private sealed class EquityStatistics(double initial)
     {
-        if (Data.Bars == null || bakiyeList == null)
+        private double _previous, _gain, _loss;
+        public (double Value, int Index) Peak { get; private set; } = (initial, 0);
+        public (double Value, int Index) Minimum { get; private set; } = (initial, 0);
+        public (double Value, int Index) Best { get; private set; }
+        public (double Value, int Index) Worst { get; private set; }
+        public double Drawdown { get; private set; }
+        public double DrawdownPercent { get; private set; }
+        public int DrawdownIndex { get; private set; } = -1;
+        public double Factor => _loss < 0 ? _gain / -_loss : 0;
+
+        public void Record(int index, double value, bool drawdown, bool factors, bool extremes)
         {
-            return (0.0, 0.0, "");
-        }
-
-        int count = Math.Min(Data.Bars.Count, bakiyeList.Count);
-        if (count <= 0)
-        {
-            return (0.0, 0.0, "");
-        }
-
-        double maxBakiye = ilkBakiye;
-        double maxDD = 0.0;
-        double maxDDYuzde = 0.0;
-        string maxDDTarih = "";
-
-        for (int i = 0; i < count; i++)
-        {
-            double mevcutBakiye = bakiyeList[i];
-
-            if (mevcutBakiye > maxBakiye)
+            if ((drawdown || extremes) && value > Peak.Value) Peak = (value, index);
+            if (extremes && value < Minimum.Value) Minimum = (value, index);
+            if (drawdown && Peak.Value > 0)
             {
-                maxBakiye = mevcutBakiye;
+                double drop = Peak.Value - value;
+                double percent = drop / Peak.Value * 100;
+                if (percent > DrawdownPercent)
+                {
+                    Drawdown = drop;
+                    DrawdownPercent = percent;
+                    DrawdownIndex = index;
+                }
             }
-
-            double drawdown = maxBakiye - mevcutBakiye;
-            double drawdownYuzde = maxBakiye > 0 ? (drawdown / maxBakiye) * 100.0 : 0.0;
-
-            if (drawdownYuzde > maxDDYuzde)
+            if (factors)
             {
-                maxDDYuzde = drawdownYuzde;
-                maxDD = drawdown;
-                maxDDTarih = Data.Bars[i].DateTime.ToString("yyyy.MM.dd HH:mm:ss");
+                if (index > 0)
+                {
+                    double delta = value - _previous;
+                    if (delta >= 0) _gain += delta;
+                    else _loss += delta;
+                }
+                _previous = value;
             }
         }
 
-        return (maxDDYuzde, maxDD, maxDDTarih);
-    }
-
-    private static double CalculateProfitFactor(double toplamKar, double toplamZarar)
-    {
-        return Math.Abs(toplamZarar) > 0 ? toplamKar / Math.Abs(toplamZarar) : 0.0;
-    }
-
-    private (double profitFactorFiyat, double profitFactorPuan, double profitFactorNet) CalculateProfitFactors()
-    {
-        double toplamKarFiyat      = 0.0;
-        double toplamZararFiyat    = 0.0;
-        double toplamKarPuan       = 0.0;
-        double toplamZararPuan     = 0.0;
-        double toplamKarFiyatNet   = 0.0;
-        double toplamZararFiyatNet = 0.0;
-
-        int count = Math.Min(
-            Math.Min(Lists.GrossEquityAmountList.Count, Lists.GrossBalancePointsList.Count),
-            Lists.NetEquityAmountList.Count
-        );
-
-        for (int i = 1; i < count; i++)
+        public void RecordProfit(int index, double profit)
         {
-
-            double deltaFiyat = Lists.GrossEquityAmountList[i] - Lists.GrossEquityAmountList[i - 1];
-            if (deltaFiyat >= 0) toplamKarFiyat   += deltaFiyat;
-            else                 toplamZararFiyat += deltaFiyat;
-
-            double deltaPuan = Lists.GrossBalancePointsList[i] - Lists.GrossBalancePointsList[i - 1];
-            if (deltaPuan >= 0) toplamKarPuan   += deltaPuan;
-            else                toplamZararPuan += deltaPuan;
-
-            double deltaFiyatNet = Lists.NetEquityAmountList[i] - Lists.NetEquityAmountList[i - 1];
-            if (deltaFiyatNet >= 0) toplamKarFiyatNet   += deltaFiyatNet;
-            else                    toplamZararFiyatNet += deltaFiyatNet;
+            if (profit > Best.Value) Best = (profit, index);
+            if (profit < Worst.Value) Worst = (profit, index);
         }
-
-        double profitFactorFiyat = CalculateProfitFactor(toplamKarFiyat,    toplamZararFiyat);
-        double profitFactorPuan  = CalculateProfitFactor(toplamKarPuan,     toplamZararPuan);
-        double profitFactorNet   = CalculateProfitFactor(toplamKarFiyatNet, toplamZararFiyatNet);
-
-        return (profitFactorFiyat, profitFactorPuan, profitFactorNet);
     }
 
-    private void AssignToMap()
+    private void AssignToMap(Optimization.OptimizationStatistics? selection)
     {
         int keyId = 0;
 
@@ -982,12 +893,14 @@ internal sealed partial class SingleTraderReport
 
         void Add(string key, object value, string format = "")
         {
-            if (value == null || (value is string s && string.IsNullOrEmpty(s)))
+            if (selection == null || selection.Includes(key))
             {
-                StatisticsMap[key] = "...";
-                return;
+                if (value == null || value is string { Length: 0 })
+                    StatisticsMap[key] = "...";
+                else
+                    StatisticsMap[key] = string.Format(CultureInfo.InvariantCulture,
+                        string.IsNullOrEmpty(format) ? "{0}" : "{0:" + format + "}", value);
             }
-            StatisticsMap[key] = string.IsNullOrEmpty(format) ? string.Format(CultureInfo.InvariantCulture, "{0}", value) : string.Format(CultureInfo.InvariantCulture, "{0:" + format + "}", value);
         }
 
         Add("TraderId", Id);

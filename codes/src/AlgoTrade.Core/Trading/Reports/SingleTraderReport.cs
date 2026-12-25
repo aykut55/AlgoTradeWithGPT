@@ -24,6 +24,13 @@ internal sealed partial class SingleTraderReport
         StrategyName = trader.Lists.StrategyName;
     }
 
+    internal Dictionary<string, string> CalculateSelected(Optimization.OptimizationStatistics selection)
+    {
+        if (selection.Executions) FindLastExecutions();
+        Hesapla(Last, selection);
+        return StatisticsMap;
+    }
+
     private void FindLastExecutions()
     {
         for (int i = 0; i <= Last; i++)

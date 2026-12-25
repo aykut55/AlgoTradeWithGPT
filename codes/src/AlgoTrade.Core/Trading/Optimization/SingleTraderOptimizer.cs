@@ -1,0 +1,180 @@
+using AlgoTrade.Core.Configuration;
+using AlgoTrade.Core.Logging;
+using AlgoTrade.Core.Trading.Indicators;
+using AlgoTrade.Core.Trading.Optimization;
+using AlgoTrade.Core.Trading.Strategies;
+using AlgoTrade.Core.Trading.Traders;
+using System.Diagnostics;
+
+namespace AlgoTrade.Core.Trading;
+
+public partial class AlgoTrader
+{
+    public void RunOptimization(string root, Action<string> progress, Action<SingleTrader> showChart,
+        CancellationToken cancellationToken = default, string startMode = "")
+    {
+        lock (_lifecycleLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_state != RunState.Idle || GetData().Bars.Count == 0)
+                throw new InvalidOperationException("Load data and finish the current run before optimizing.");
+            _state = RunState.Optimizing;
+        }
+        try
+        {
+            var profile = Settings.ForSymbol(SymbolName);
+            // Menü seçimi yalnızca o koşumun profil kopyasına uygulanır.
+            if (startMode.Length > 0)
+                profile = profile with { Optimization = profile.Optimization with { StartMode = startMode } };
+            var options = profile.Optimization;
+            if (options.Id != profile.StrategyId || options.StartMode is not ("New" or "Continue" or "Auto"))
+                throw new InvalidDataException("Check OptimizationConfig.Id and StartMode.");
+            var factory = StrategyManager.Load(profile.StrategyFile, profile.StrategyArgs);
+            var optimizer = new SingleTraderOptimizer(this, profile, factory);
+            optimizer.Run(root, progress, showChart, cancellationToken);
+        }
+        finally
+        {
+            lock (_lifecycleLock) _state = RunState.Idle;
+        }
+    }
+}
+
+internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profile, Func<IStrategy> factory)
+{
+    private readonly OptimizationSettings _options = profile.Optimization;
+    private readonly SingleTrader _trader = new() { OptEnabled = true };
+
+    internal void Run(string root, Action<string> progress, Action<SingleTrader> showChart, CancellationToken token)
+    {
+        var data = engine.GetData();
+        using var indicators = new IndicatorManager(data);
+        _trader.SetData(data);
+        _trader.SetIndicators(indicators, engine.GetIndicators);
+        _trader.SetTradeParams(profile.TradeParams.Copy());
+        if (_options.SaveReports) _trader.Reports = profile.Reports;
+        var initial = (StrategyBase)factory();
+        _trader.SetStrategy(initial);
+        var plan = new OptimizationPlan(_options, initial);
+        long end = _options.OptimizationTo == -1 ? plan.Total : _options.OptimizationTo;
+        if (end < 1 || end > plan.Total || plan.Total == long.MaxValue ||
+            (_options.StartMode != "Continue" && (_options.OptimizationFrom < 1 || _options.OptimizationFrom > end)))
+            throw new InvalidDataException($"Invalid optimization interval. Total={plan.Total}.");
+
+        var results = new OptimizationResults(_options, plan.Names, data.Bars);
+        var table = new OptimizationConsole(_options, plan, progress);
+        using var store = new OptimizationStore(root, profile, data, initial.ScriptSource, plan.Total, results);
+        table.Start(engine, profile, store.Folder, store.Next, end, store.StartDecision);
+        using var performance = new OptimizationPerformanceLog(store.Folder, _options.SavePerformanceLog, progress);
+        bool finalSortStarted = false;
+        long start = store.Next;
+        long completed = 0, skipped = 0, errors = 0;
+        try
+        {
+            if (start <= end && _options.ShowProgress && (_options.ShowRemainingTime || _options.ShowEstimatedEndTime))
+                store.Progress.EstimateWork(plan, _trader, initial, profile, start, end, token);
+
+            for (long n = start; n <= end; n++)
+            {
+                token.ThrowIfCancellationRequested();
+                var values = plan.Values(n);
+                var timer = Stopwatch.StartNew();
+                double traderMs = 0, statsMs = 0;
+                string status = "Completed", message = "", details = "";
+                IReadOnlyDictionary<string, string> statistics = new Dictionary<string, string>();
+                double?[] metrics = new double?[_options.ResultFields.Length];
+                try
+                {
+                    using var scope = _options.WriteRunLogs ? null : LogManager.GetInstance().SuppressRunLogs();
+                    if (indicators.GetCacheStats()["CacheSize"] >= 8)
+                        indicators.ClearCache();
+                    message = plan.Apply(_trader, (StrategyBase)factory(), profile, values);
+                    if (message.Length > 0)
+                    {
+                        status = "Skipped";
+                        skipped++;
+                    }
+                    else
+                    {
+                        long phase = Stopwatch.GetTimestamp();
+                        try
+                        {
+                            RunCandidate(token);
+                        }
+                        finally
+                        {
+                            traderMs = Stopwatch.GetElapsedTime(phase).TotalMilliseconds;
+                        }
+                        phase = Stopwatch.GetTimestamp();
+                        try
+                        {
+                            metrics = results.Read(_trader);
+                            if (results.Detailed)
+                                statistics = results.Statistics.Calculate(_trader);
+                        }
+                        finally
+                        {
+                            statsMs = Stopwatch.GetElapsedTime(phase).TotalMilliseconds;
+                        }
+                        if (_options.SaveReports)
+                            _trader.SaveLogs(Path.Combine(store.Folder, "Reports", n.ToString()));
+                        completed++;
+                    }
+                }
+                catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+                {
+                    status = "Error";
+                    message = ex.Message;
+                    details = ex.ToString();
+                    errors++;
+                    indicators.ClearCache();
+                }
+                timer.Stop();
+                var row = new OptimizationRow(n, status, values.Select(v => v.GetRawText()).ToArray(),
+                    metrics, timer.ElapsedMilliseconds, message);
+                long writeStart = Stopwatch.GetTimestamp();
+                store.Append(row, _trader, details, statistics);
+                double writeMs = Stopwatch.GetElapsedTime(writeStart).TotalMilliseconds;
+                finalSortStarted = n == end || (status == "Error" && !_options.ContinueOnError);
+                double sortMs = results.Update(store.Folder, finalSortStarted);
+                performance.Write(n, status, traderMs, statsMs, writeMs, sortMs, timer.Elapsed.TotalMilliseconds);
+                table.Write(row, _trader, start, end, store.Progress);
+                if (status == "Error" && !_options.ContinueOnError)
+                    throw new InvalidOperationException($"Optimization stopped at {n}: {message}");
+                if (status == "Completed" && _options.ShowChart && profile.ChartSettings.Enabled == 1)
+                    showChart(_trader);
+            }
+        }
+        finally
+        {
+            _trader.ReleaseRunData();
+            progress($"Optimization | Completed={completed} Skipped={skipped} Errors={errors} Last={store.Next - 1}");
+            if (!finalSortStarted)
+            {
+                double sortMs = results.Update(store.Folder, true);
+                if (sortMs > 0)
+                    performance.Write(store.Next - 1, "FinalSort", 0, 0, 0, sortMs, 0);
+            }
+        }
+    }
+
+    private void RunCandidate(CancellationToken token)
+    {
+        try
+        {
+            _trader.Init();
+            int count = _trader.Data.Bars.Count;
+            for (int i = 0; i < count; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                _trader.Run(i, i == 0, i == count - 1);
+            }
+        }
+        finally
+        {
+            _trader.Terminate();
+        }
+        if (!_trader.AnalysisCompleted)
+            throw new InvalidOperationException("Incomplete SingleTrader analysis.");
+    }
+}

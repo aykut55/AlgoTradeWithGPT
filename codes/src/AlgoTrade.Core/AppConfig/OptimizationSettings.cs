@@ -1,0 +1,120 @@
+using System.Text.Json;
+
+
+namespace AlgoTrade.Core.Configuration;
+
+public sealed record SortRule(string Field, string Direction, int TopN = -1, bool Enabled = true);
+
+public sealed record OptimizationSettings
+{
+    public string Id { get; init; } = "";
+    public string Version { get; init; } = "";
+    public bool RunOnAutomatic { get; init; }
+    public string StartMode { get; init; } = "Auto";
+    public long OptimizationFrom { get; init; } = 1;
+    public long OptimizationTo { get; init; } = -1;
+    public bool ContinueOnError { get; init; } = true;
+    public bool ShowProgress { get; init; } = true;
+    public int ShowProgressEveryN { get; init; } = 1;
+    public bool ShowProgressBar { get; init; } = true;
+    public bool ShowElapsedTime { get; init; } = true;
+    public bool ShowRemainingTime { get; init; } = true;
+    public bool ShowEstimatedEndTime { get; init; } = true;
+    public bool ShowAverageExecutionTime { get; init; } = true;
+    public bool ShowMemoryUsage { get; init; } = true;
+    public bool WriteRunLogs { get; init; }
+    public bool SaveReports { get; init; }
+    public bool ShowChart { get; init; }
+    public bool SaveTxt { get; init; } = true;
+    public bool SaveCsv { get; init; } = true;
+    public bool SaveBinary { get; init; }
+    public string[] ConsoleFields { get; init; } = [];
+    public bool SavePerformanceLog { get; init; }
+    public bool IncludeStatistics { get; init; }
+    public string StatisticsProfile { get; init; } = "";
+    internal string[] StatisticsFields { get; init; } = ["*"];
+    public string[] ResultFields { get; init; } = [];
+    public int SortEveryN { get; init; }
+    public int SortIntervalSeconds { get; init; }
+    public SortRule[] Sorting { get; init; } = [];
+    public Dictionary<string, ParameterRange> StrategyParameters { get; init; } = [];
+    public Dictionary<string, ParameterRange> TradeParams { get; init; } = [];
+}
+
+public sealed record ParameterRange(decimal? Min, decimal? Max, decimal? Step, JsonElement[]? Values)
+{
+    internal int Count(string key)
+    {
+        int count;
+        if (Values != null && Values.Length > 0 && Min == null && Max == null && Step == null)
+            count = Values.Length;
+        else if (Values == null && Min.HasValue && Max >= Min && Step > 0)
+            count = checked((int)decimal.Floor((Max.Value - Min.Value) / Step.Value) + 1);
+        else
+            throw new InvalidDataException($"Invalid range {key}. Use Min/Max/Step or nonempty Values.");
+        return count;
+    }
+
+    internal JsonElement At(int index)
+    {
+        JsonElement result;
+        if (Values != null)
+            result = Values[index];
+        else
+        {
+            decimal number = Min!.Value + Step!.Value * index;
+            result = number == decimal.Truncate(number) && number is >= int.MinValue and <= int.MaxValue
+                ? JsonSerializer.SerializeToElement((int)number)
+                : JsonSerializer.SerializeToElement(number);
+        }
+        return result;
+    }
+}
+
+public static partial class AppConfigLoader
+{
+    private static OptimizationSettings ReadOptimization(Dictionary<string, byte[]> files, JsonElement settings, string path)
+    {
+        var options = new OptimizationSettings();
+        if (settings.TryGetProperty("OptimizationConfig", out var link))
+        {
+            var file = new ProfileFile(files, link, path, "Optimizations");
+            var merged = file.OptimizationDefaults;
+            foreach (var layer in new[] { file.Selected.GetProperty("Overrides"), file.VersionOverrides, file.Args })
+            {
+                if (layer.ValueKind == JsonValueKind.Undefined)
+                    continue;
+                // Aynı aralık yeniden tanımlandığında Values ile Min/Max/Step birbirine karışmasın.
+                var fields = layer.EnumerateObject().ToDictionary(p => p.Name, p => p.Value);
+                foreach (var group in new[] { "StrategyParameters", "TradeParams" })
+                    if (fields.TryGetValue(group, out var ranges) && merged.TryGetProperty(group, out var previous)
+                        && ranges.EnumerateObject().Any())
+                        fields[group] = Overlay(previous, ranges);
+                merged = Overlay(merged, JsonSerializer.SerializeToElement(fields));
+            }
+            options = merged.Deserialize<OptimizationSettings>(TradeOptions)! with
+            {
+                Id = Required(file.Selected, "Id"), Version = file.Version
+            };
+            if (options.IncludeStatistics && options.StatisticsProfile.Length > 0)
+            {
+                const string name = "OptimizationStatisticsConfig.json";
+                var bytes = File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(file.FileName)!, name));
+                files.Add(name, bytes);
+                using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions
+                {
+                    CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true
+                });
+                var profiles = document.RootElement.GetProperty("Profiles");
+                if (!profiles.TryGetProperty(options.StatisticsProfile, out var selected) ||
+                    selected.ValueKind != JsonValueKind.Array || selected.GetArrayLength() == 0)
+                    throw new InvalidDataException($"Missing or empty statistics profile: {options.StatisticsProfile}");
+                var columns = selected.Deserialize<string[]>()!;
+                if (columns.Any(string.IsNullOrWhiteSpace) || columns.Distinct().Count() != columns.Length)
+                    throw new InvalidDataException($"Empty or duplicate statistics field in {options.StatisticsProfile}");
+                options = options with { StatisticsFields = columns };
+            }
+        }
+        return options;
+    }
+}

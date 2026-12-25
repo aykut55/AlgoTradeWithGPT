@@ -6,6 +6,8 @@ namespace AlgoTrade.Core.Trading.Traders;
 
 public class SingleTrader : Trader
 {
+    public bool OptEnabled { get; internal init; }
+
     private static readonly bool LogPositionChanges = false;
     private readonly LogManager _logger = LogManager.GetInstance();
 

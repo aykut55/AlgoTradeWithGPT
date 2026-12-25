@@ -124,7 +124,22 @@ internal static partial class Program
                         chartManager.Show();
                         break;
                     case "4":
+                    case "4a":
+                    case "4b":
                     case "7":
+                    case "7a":
+                    case "7b":
+                        if (selection[0] == '4' || ReadData())
+                        {
+                            string startMode = selection switch
+                            {
+                                "4a" or "7a" => "New",
+                                "4b" or "7b" => "Continue",
+                                _ => "Auto"
+                            };
+                            RunOptimization(chartManager, startMode);
+                        }
+                        break;
                     case "8":
                     case "9":
                     case "9b":
@@ -593,6 +608,38 @@ internal static partial class Program
         return false;
     }
 
+    private static void RunOptimization(ChartManager chartManager, string startMode)
+    {
+        using var stop = new CancellationTokenSource();
+        void Cancel(object? sender, ConsoleCancelEventArgs e)
+        {
+            e.Cancel = true;
+            stop.Cancel();
+        }
+        Console.CancelKeyPress += Cancel;
+        try
+        {
+            algoTrader.RunOptimization(rootDirectory, Console.WriteLine, trader =>
+            {
+                var options = algoTrader.Settings.ForSymbol(algoTrader.SymbolName).ChartSettings.Charts.LightweightCharts;
+                var chart = new LightweightChartsPlotter(options);
+                chart.Add(trader.Data);
+                chart.ExitApplication = chartManager.RequestExit;
+                chart.SetAnalysis(trader.Data, trader.Lists);
+                chart.ShowAsync(options.OpenBrowser == 1).GetAwaiter().GetResult();
+            }, stop.Token, startMode);
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested)
+        {
+            Console.WriteLine("Optimization stopped. Use Continue to resume from the last saved result.");
+            if (algoTrader.Settings.RunMode == RunMode.Automatic) Environment.ExitCode = 130;
+        }
+        finally
+        {
+            Console.CancelKeyPress -= Cancel;
+        }
+    }
+
     private static void RunOnce(ChartManager chartManager)
     {
         try
@@ -603,6 +650,11 @@ internal static partial class Program
                 return;
             }
 
+            if (algoTrader.Settings.Optimization.RunOnAutomatic)
+            {
+                RunOptimization(chartManager, algoTrader.Settings.Optimization.StartMode);
+                return;
+            }
             if (chartManager.Enabled)
                 chartManager.Show();
 

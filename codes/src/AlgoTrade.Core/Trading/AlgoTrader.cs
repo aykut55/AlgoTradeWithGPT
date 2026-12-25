@@ -17,7 +17,7 @@ public partial class AlgoTrader : IDisposable
     private readonly Dictionary<LoadedStockData, IndicatorManager> _indicators = new();
     private readonly Lock _lifecycleLock = new();
     private int _barCount;
-    private enum RunState { Idle, Configuring, Configured, Resetting, Initializing, Ready, Running, Finished, Terminating }
+    private enum RunState { Idle, Configuring, Configured, Resetting, Initializing, Ready, Running, Optimizing, Finished, Terminating }
     private RunState _state;
     private bool _disposed;
 #nullable disable

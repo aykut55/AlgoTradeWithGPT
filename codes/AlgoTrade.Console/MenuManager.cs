@@ -33,11 +33,15 @@ internal sealed class MenuManager
         Divider("Trader");
         Row("[2]  SingleTrader");
         Row("[3]  MultipleTrader");
-        Row("[4]  SingleTraderOptimizer");
+        Row("[4]  SingleTraderOptimizer                (Auto)");
+        Row("[4a] SingleTraderOptimizer                (New)");
+        Row("[4b] SingleTraderOptimizer                (Continue)");
         Divider("Read Data + Run");
         Row("[5]  Read Data + SingleTrader");
         Row("[6]  Read Data + MultipleTrader");
-        Row("[7]  Read Data + SingleTraderOptimizer");
+        Row("[7]  Read Data + SingleTraderOptimizer    (Auto)");
+        Row("[7a] Read Data + SingleTraderOptimizer    (New)");
+        Row("[7b] Read Data + SingleTraderOptimizer    (Continue)");
         Divider("Script");
         Row("[8]  Run Script");
         Divider("DataPlotter");

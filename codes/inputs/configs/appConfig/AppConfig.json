@@ -13,6 +13,8 @@
         "FilterMode": "All",
         "N1": 100000,
         "N2": 100000,
+        "P1": 30,
+        "P2": 30,
         "Dt1": "2020.01.01 00:00:00",
         "Dt2": "2025.12.31 23:59:59"
       },
@@ -69,15 +71,29 @@
 
     "StrategyConfig": {
       "File": "StrategyConfig.json",
-      "Id": "SimpleSuperTrendStrategy",
+      "Id": "SimpleStrategy",
       "Version": "v1",
       "Args": {}
+    },
+
+    "OptimizationConfig": {
+      "File": "OptimizationConfig.json",
+      "Id": "SimpleStrategy",
+      "Version": "v1",
+      "Args": {
+        "RunOnAutomatic": false,
+        "StartMode": "Auto",
+        "OptimizationFrom": 1,
+        "OptimizationTo": -1
+      }
     },
 
     "TradeParamsConfig": {
       "File": "TradeParamsConfig.json",
       "Id": 1,
-      "Args": {}
+      "Args": {
+        "Signals": { "BuyEnabled": true, "SellEnabled": true }
+      }
     },
 
     "MarketConfig": {

@@ -23,6 +23,7 @@ public sealed record AppSettings(
     public string StrategyVersion { get; init; } = "";
     public string StrategyVersionName { get; init; } = "";
     public string ChartId { get; init; } = "";
+    public OptimizationSettings Optimization { get; init; } = new();
     public JsonElement StrategyArgs { get; init; }
     internal IReadOnlyDictionary<string, AppSettings> Profiles { get; init; } = new Dictionary<string, AppSettings>();
 

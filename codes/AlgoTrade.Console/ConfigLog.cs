@@ -58,6 +58,10 @@ internal static class ConfigLog
             yield return Row("N1", filter.N1);
         if (filter.Mode == FilterMode.IndexRange)
             yield return Row("N2", filter.N2);
+        if (filter.Mode is FilterMode.FirstPercent or FilterMode.LastPercent or FilterMode.PercentRange)
+            yield return Row("P1", $"{filter.P1}%");
+        if (filter.Mode == FilterMode.PercentRange)
+            yield return Row("P2", $"{filter.P2}%");
         if (filter.Dt1 is DateTime start)
             yield return Row("Dt1", $"{start:yyyy.MM.dd HH:mm:ss}");
         if (filter.Dt2 is DateTime end)

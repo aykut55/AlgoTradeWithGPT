@@ -1,0 +1,67 @@
+{
+  "Default": {
+    "RunOnAutomatic": false,
+    "StartMode": "Auto",
+    "OptimizationFrom": 1,
+    "OptimizationTo": -1,
+    "ContinueOnError": true,
+    "ShowProgress": true,
+    "ShowProgressEveryN": 1,
+    "ShowProgressBar": true,
+    "ShowElapsedTime": true,
+    "ShowRemainingTime": true,
+    "ShowEstimatedEndTime": true,
+    "ShowAverageExecutionTime": true,
+    "ShowMemoryUsage": true,
+    "WriteRunLogs": false,
+    "SaveReports": false,
+    "ShowChart": false,
+    "SaveTxt": true,
+    "SaveCsv": true,
+    "SaveBinary": false,
+    "ConsoleFields": [
+      "NetScore", "NetReturnPercent", "GrossReturnPercent", "PointsReturnPercent",
+      "Trades", "WinRate", "ProfitFactor", "MaxDrawdownPercent", "GrossMaxDrawdownPercent",
+      "CommissionCount", "Commission", "Milliseconds"
+    ],
+    "SavePerformanceLog": true,
+    "IncludeStatistics": true,
+    "StatisticsProfile": "Custom",
+    "ResultFields": [
+      "NetProfit", "NetReturnPercent", "MaxDrawdown", "MaxDrawdownPercent",
+      "ProfitFactor", "WinRate", "ClosedTrades"
+    ],
+    "SortEveryN": 100,
+    "SortIntervalSeconds": 60,
+    "Sorting": [
+      { "Field": "NetProfit", "Direction": "Descending", "TopN": -1, "Enabled": true },
+      { "Field": "NetReturnPercent", "Direction": "Descending", "TopN": -1, "Enabled": true },
+      { "Field": "MaxDrawdownPercent", "Direction": "Ascending", "TopN": -1, "Enabled": true }
+    ]
+  },
+  "Optimizations": [
+    {
+      "Id": "SimpleStrategy",
+      "Overrides": {
+        "StrategyParameters": {
+          "FastEmaPeriod": { "Min": 5, "Max": 200, "Step": 5 },
+          "SlowEmaPeriod": { "Min": 5, "Max": 200, "Step": 5 }
+        },
+        "TradeParams": {}
+      },
+      "Versions": [
+        { "Id": "v1", "Name": "OnlyBuySell", "Overrides": {} },
+        {
+          "Id": "v2",
+          "Name": "BuySellModes",
+          "Overrides": {
+            "TradeParams": {
+              "Signals.BuyModeIndex": { "Values": [0, 1] },
+              "Signals.SellModeIndex": { "Values": [0, 1] }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

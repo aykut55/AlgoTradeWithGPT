@@ -76,8 +76,9 @@ public static partial class AppConfigLoader
         //Aykut Boorkmark 012 - AppConfig nesnesini Program.LoadConfig metoduna döndür.
         var app = new AppSettings(directories, selection, new ChartSettings(), timeout, ReadRunMode(settings), singleTraderCount)
         {
+            Optimization = ReadOptimization(files, settings, Path.GetFullPath(configPath)),
             ConfigLinks = settings.EnumerateObject()
-                .Where(p => p.Name is "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "ChartConfig" or "ReportConfig")
+                .Where(p => p.Name is "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "OptimizationConfig" or "ChartConfig" or "ReportConfig")
                 .ToDictionary(p => p.Name, p => p.Value.Clone()).AsReadOnly(),
             ConfigFiles = files,
             Reports = ReadReports(files, settings, Path.GetFullPath(configPath)),
@@ -362,8 +363,8 @@ public static partial class AppConfigLoader
         if (string.IsNullOrWhiteSpace(file))
             throw new InvalidDataException("AppSettings.ReadData.ReadSingleData.SingleData.StockDataFile is required.");
 
-        var (mode, n1, n2, dt1, dt2) = ReadFilters(data, "ReadData.ReadSingleData.SingleData");
-        return new ReadDataSettings(file, mode, n1, n2, dt1, dt2);
+        var (mode, n1, n2, dt1, dt2, p1, p2) = ReadFilters(data, "ReadData.ReadSingleData.SingleData");
+        return new ReadDataSettings(file, mode, n1, n2, dt1, dt2, p1, p2);
     }
 
     private static SingleSymbolSettings ReadSymbolSettings(JsonElement data)
@@ -373,8 +374,8 @@ public static partial class AppConfigLoader
         if (string.IsNullOrWhiteSpace(symbol) || string.IsNullOrWhiteSpace(period))
             throw new InvalidDataException("ReadSingleData.SingleSymbolSinglePeriod requires Symbol and Period.");
 
-        var (mode, n1, n2, dt1, dt2) = ReadFilters(data, "ReadData.ReadSingleData.SingleSymbolSinglePeriod");
-        return new SingleSymbolSettings(symbol.Trim(), StockPeriod.Normalize(period.Trim()), mode, n1, n2, dt1, dt2);
+        var (mode, n1, n2, dt1, dt2, p1, p2) = ReadFilters(data, "ReadData.ReadSingleData.SingleSymbolSinglePeriod");
+        return new SingleSymbolSettings(symbol.Trim(), StockPeriod.Normalize(period.Trim()), mode, n1, n2, dt1, dt2, p1, p2);
     }
 
     private static ReadMultipleDataSettings ReadMultipleSettings(JsonElement data, ReadMode readMode)
@@ -393,8 +394,8 @@ public static partial class AppConfigLoader
         }
         else
             periods = ReadList(data, section, "Periods").Select(StockPeriod.Normalize).Distinct().ToArray();
-        var (mode, n1, n2, dt1, dt2) = ReadFilters(data, section);
-        var settings = new ReadMultipleDataSettings(symbols, periods, mode, n1, n2, dt1, dt2);
+        var (mode, n1, n2, dt1, dt2, p1, p2) = ReadFilters(data, section);
+        var settings = new ReadMultipleDataSettings(symbols, periods, mode, n1, n2, dt1, dt2, p1, p2);
         string defaultSymbol = symbols[0];
         if (data.TryGetProperty("DefaultSymbol", out var selected))
         {
@@ -438,7 +439,7 @@ public static partial class AppConfigLoader
         return values.Select(value => value.Trim()).ToArray();
     }
 
-    private static (FilterMode Mode, int N1, int N2, DateTime? Dt1, DateTime? Dt2)
+    private static (FilterMode Mode, int N1, int N2, DateTime? Dt1, DateTime? Dt2, decimal P1, decimal P2)
         ReadFilters(JsonElement data, string section)
     {
         var name = data.TryGetProperty("FilterMode", out var filter) ? filter.GetString() : "All";
@@ -447,6 +448,19 @@ public static partial class AppConfigLoader
 
         DateTime ReadDate(string key) => DateTime.ParseExact(
             data.GetProperty(key).GetString() ?? "", "yyyy.MM.dd HH:mm:ss", CultureInfo.InvariantCulture);
+
+        decimal ReadPercent(string key)
+        {
+            if (!data.TryGetProperty(key, out var value) || value.ValueKind != JsonValueKind.Number ||
+                !value.TryGetDecimal(out decimal percent))
+                throw new InvalidDataException($"{section}.{key} must be a percentage.");
+            return percent;
+        }
+
+        decimal p1 = mode is FilterMode.FirstPercent or FilterMode.LastPercent or FilterMode.PercentRange
+            ? ReadPercent("P1") : 0;
+        decimal p2 = mode == FilterMode.PercentRange ? ReadPercent("P2") : 0;
+        StockDataReader.StockDataReader.ValidatePercentages(mode, p1, p2, section);
 
         int n1 = mode is FilterMode.FirstN or FilterMode.LastN or FilterMode.IndexRange
             ? data.GetProperty("N1").GetInt32() : 0;
@@ -457,6 +471,6 @@ public static partial class AppConfigLoader
         if (n1 < 0 || (mode == FilterMode.IndexRange && n2 < n1) || dt2 < dt1)
             throw new InvalidDataException($"Invalid {section} range for {mode}.");
 
-        return (mode, n1, n2, dt1, dt2);
+        return (mode, n1, n2, dt1, dt2, p1, p2);
     }
 }

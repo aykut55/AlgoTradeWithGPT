@@ -94,7 +94,20 @@ namespace AlgoTrade.Core.Logging
         /// Master switch - false yapılırsa tüm loglama durur
         /// </summary>
         private volatile bool _enabled = true;
-        public bool IsEnabled { get => _enabled; set => _enabled = value; }
+        private readonly AsyncLocal<bool> _quiet = new();
+        public bool IsEnabled { get => _enabled && !_quiet.Value; set => _enabled = value; }
+
+        internal IDisposable SuppressRunLogs()
+        {
+            bool previous = _quiet.Value;
+            _quiet.Value = true;
+            return new LogScope(() => _quiet.Value = previous);
+        }
+
+        private sealed class LogScope(Action restore) : IDisposable
+        {
+            public void Dispose() => restore();
+        }
 
         /// <summary>
         /// Buffer max boyutu

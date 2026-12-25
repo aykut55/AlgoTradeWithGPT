@@ -117,6 +117,8 @@ public static partial class AppConfigLoader
                     throw new InvalidDataException($"Expected Default.Args in {FileName}.");
                 _strategyDefaults = shared.Clone();
             }
+            if (group == "Optimizations")
+                OptimizationDefaults = root.GetProperty("Default").Clone();
             string listName = group;
             if (group == "TradeParams")
             {
@@ -166,7 +168,7 @@ public static partial class AppConfigLoader
             if (!(group == "Markets" && _defaultId == "Auto") && !_items.ContainsKey(_defaultId))
                 throw new InvalidDataException($"Unknown Id '{_defaultId}' in {FileName}.");
 
-            if (group == "Strategies" && (Selected.TryGetProperty("Versions", out _) || link.TryGetProperty("Version", out _)))
+            if ((group == "Strategies" || group == "Optimizations") && (Selected.TryGetProperty("Versions", out _) || link.TryGetProperty("Version", out _)))
             {
                 string id = link.TryGetProperty("Version", out _) ? Required(link, "Version") : "v1";
                 var version = FindVersion(id);
@@ -196,6 +198,8 @@ public static partial class AppConfigLoader
             return selected;
         }
 
+        internal JsonElement OptimizationDefaults { get; }
+        internal JsonElement VersionOverrides => _versionOverrides;
         internal JsonElement Selected => _items[_defaultId];
 
         internal (JsonElement Defaults, JsonElement Groups) ResolveTradeParams()

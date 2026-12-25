@@ -16,7 +16,10 @@ namespace AlgoTrade.Core.StockDataReader
             IndexRange,
             AfterDateTime,
             BeforeDateTime,
-            DateTimeRange
+            DateTimeRange,
+            FirstPercent,
+            LastPercent,
+            PercentRange
         }
 
         private readonly ConcurrentDictionary<string, string> _metaData = new();
@@ -119,12 +122,13 @@ namespace AlgoTrade.Core.StockDataReader
         }
 
         //Aykut Boorkmark 051 - Paralel CSV okumasını başlat.
-        public List<StockData> ReadDataFast(string filePath, FilterMode mode = FilterMode.All, int n1 = 0, int n2 = 0, DateTime? dt1 = null, DateTime? dt2 = null)
+        public List<StockData> ReadDataFast(string filePath, FilterMode mode = FilterMode.All, int n1 = 0, int n2 = 0, DateTime? dt1 = null, DateTime? dt2 = null, decimal p1 = 0, decimal p2 = 0)
         {
             if (!File.Exists(filePath))
                 throw new FileNotFoundException("The specified data file was not found.", filePath);
 
             var culture = CultureInfo.GetCultureInfo("tr-TR");
+            ValidatePercentages(mode, p1, p2, nameof(ReadDataFast));
             int.TryParse(_metaData.GetValueOrDefault("BarCount"), out int declared);
             int capacity = (int)Math.Clamp(declared, 0L, new FileInfo(filePath).Length / 20);
             var sorted = new List<StockData>(capacity);
@@ -175,7 +179,7 @@ namespace AlgoTrade.Core.StockDataReader
             if (unordered)
                 sorted.Sort((x, y) => x.Id.CompareTo(y.Id));
 
-            var filtered = ApplyFilter(sorted, mode, n1, n2, dt1, dt2);
+            var filtered = ApplyFilter(sorted, mode, n1, n2, dt1, dt2, p1, p2);
             _data = filtered;
             // IsDataRead = true;  // [MarketDataProvider] _data.Count > 0 oldugu icin otomatik true olur
             //Aykut Boorkmark 057 - Son sayıyı bildir, ardından OnReadData çağır.
@@ -184,11 +188,31 @@ namespace AlgoTrade.Core.StockDataReader
             return filtered;
         }
 
-        private static List<StockData> ApplyFilter(List<StockData> data, FilterMode mode, int n1, int n2, DateTime? dt1, DateTime? dt2)
+        internal static void ValidatePercentages(FilterMode mode, decimal p1, decimal p2, string section)
+        {
+            if (mode is FilterMode.FirstPercent or FilterMode.LastPercent && (p1 <= 0 || p1 > 100))
+                throw new InvalidDataException($"{section}.{mode} requires 0 < P1 <= 100.");
+            if (mode == FilterMode.PercentRange && (p1 < 0 || p1 >= p2 || p2 > 100))
+                throw new InvalidDataException($"{section}.{mode} requires 0 <= P1 < P2 <= 100.");
+        }
+
+        private static List<StockData> PercentSlice(List<StockData> data, decimal from, decimal to)
+        {
+            // Ortak sınırı aşağı yuvarla. Bitiş indeksi sonraki dilime aittir.
+            int start = (int)(data.Count * from / 100m);
+            int end = (int)(data.Count * to / 100m);
+            return start == 0 && end == data.Count ? data : data.GetRange(start, end - start);
+        }
+
+        private static List<StockData> ApplyFilter(List<StockData> data, FilterMode mode, int n1, int n2,
+            DateTime? dt1, DateTime? dt2, decimal p1, decimal p2)
         {
             return mode switch
             {
                 FilterMode.All => data,
+                FilterMode.FirstPercent => PercentSlice(data, 0, p1),
+                FilterMode.LastPercent => PercentSlice(data, 100 - p1, 100),
+                FilterMode.PercentRange => PercentSlice(data, p1, p2),
                 FilterMode.LastN => data.TakeLast(n1).ToList(),
                 FilterMode.FirstN => data.Take(n1).ToList(),
                 FilterMode.IndexRange => n1 >= 0 && n2 >= n1 && n1 < data.Count

@@ -35,7 +35,7 @@ public partial class AlgoTrader
         reader.ReStartTimer();
         var dt1 = settings.Mode == FilterMode.BeforeDateTime ? settings.Dt2 ?? settings.Dt1 : settings.Dt1;
         //Aykut Boorkmark 050 - Seçilen filtre ile barları oku.
-        reader.ReadDataFast(filePath, settings.Mode, settings.N1, settings.N2, dt1, settings.Dt2);
+        reader.ReadDataFast(filePath, settings.Mode, settings.N1, settings.N2, dt1, settings.Dt2, settings.P1, settings.P2);
         reader.StopTimer();
         PrintElapsed(reader.GetElapsedTimeMsec());
 
