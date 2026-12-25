@@ -63,6 +63,11 @@ public class SingleTrader : Trader
     }
 
     //Aykut Boorkmark 073 - Kimliği temel Trader kurucusuna ilet.
+    public SingleTrader(ReportSettings reports) : this()
+    {
+        Reports = reports;
+    }
+
     public SingleTrader(long id) : base(id)
     {
     }

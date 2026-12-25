@@ -32,6 +32,7 @@ public sealed record AppSettings(
     public string StrategyVersionName { get; init; } = "";
     public string ChartId { get; init; } = "";
     public OptimizationSettings Optimization { get; init; } = new();
+    public int SingleTraderProgressEveryPercent { get; init; } = 5;
     public ScriptSettings ScriptConfig { get; init; } = new();
     public JsonElement StrategyArgs { get; init; }
     internal IReadOnlyDictionary<string, AppSettings> Profiles { get; init; } = new Dictionary<string, AppSettings>();

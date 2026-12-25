@@ -235,12 +235,12 @@ public partial class AlgoTrader : IDisposable
     }
 
     //Aykut Boorkmark 096 - AlgoTrader.Run içinde koşum durumunu kontrol et.
-    public void Run(CancellationToken cancellationToken = default)
+    public void Run(CancellationToken cancellationToken = default, BarProgress? progress = null)
     {
-        Run(0, _barCount - 1, cancellationToken);
+        Run(0, _barCount - 1, cancellationToken, progress);
     }
 
-    public void Run(int startBarIndex, int endBarIndex, CancellationToken cancellationToken = default)
+    public void Run(int startBarIndex, int endBarIndex, CancellationToken cancellationToken = default, BarProgress? progress = null)
     {
         lock (_lifecycleLock)
         {
@@ -276,6 +276,7 @@ public partial class AlgoTrader : IDisposable
                 bool isLastBar = i == endBarIndex;
                 TraderManager.Run(i, isFirstBar, isLastBar);
                 processed++;
+                if (progress != null) progress.Report(processed, totalBars);
             }
 
             _logger.WriteDetail($"[AlgoTrader] Bar scanning completed | Bars={processed}");
@@ -359,6 +360,18 @@ public partial class AlgoTrader : IDisposable
         if (periods.TryGetValue(key, out var previous) && !ReferenceEquals(previous, data))
             ReleaseIndicators(previous);
         periods[key] = data;
+    }
+
+    // CSX oturumu kendi gösterge önbelleğini kullanır. Bar dizilerini kopyalamadan paylaş.
+    public void ShareDataWith(AlgoTrader target)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (!IsDataReady || target.IsDataReady || ReferenceEquals(this, target))
+            throw new InvalidOperationException("Share loaded data with a new, empty trader.");
+        foreach (var periods in _symbols.Values.Distinct())
+            foreach (var data in periods.Values)
+                target.SetData(data);
+        target.SetData(LoadedData);
     }
 
     public LoadedStockData GetData() => LoadedData;

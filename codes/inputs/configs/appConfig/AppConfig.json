@@ -68,6 +68,7 @@
     "RunMode": "Interactive",
     "MenuTimeoutSeconds": 5,
     "SingleTraderCount": 1,
+    "SingleTraderProgressEveryPercent": 5,
 
     "ScriptConfig": {
       "File": "SingleTrader.csx",

@@ -53,7 +53,7 @@ internal sealed class MenuManager
         Row("[9f]  Write Reports From SingleTrader File (.stb)");
         Row("[9g]  SingleTrader Report Viewer");
         Divider();
-        Row("[0]  Exit");
+        Row("[0]  Exit (Q / Esc)");
         Row();
         Console.WriteLine("╚════════════════════════════════════════════════════════════════════╝");
         Console.WriteLine();
@@ -118,6 +118,13 @@ internal sealed class MenuManager
         }
 
         Console.Write("Selection: ");
+        return ReadKeys(Console.ReadKey(intercept: true));
+    }
+
+    internal static string ReadSubmenuInput()
+    {
+        if (Console.IsInputRedirected)
+            return Console.ReadLine()?.Trim() ?? "0";
         return ReadKeys(Console.ReadKey(intercept: true));
     }
 

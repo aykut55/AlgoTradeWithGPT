@@ -2,7 +2,7 @@
 
 ## Başlatma
 
-| Başlangıç | Bellekteki etkin seri | Önce ReadData ile oku |
+| Başlangıç | Veri yoksa oku | Her zaman yeniden oku |
 |---|---|---|
 | Auto | [4] | [7] |
 | New | [4a] | [7a] |
@@ -11,6 +11,7 @@
 Menü seçimi yalnızca o koşum için StartMode alanını belirler. JSON dosyası ve sonraki koşumların ayarları değişmez. New, OptimizationFrom değerinden başlar. Continue için uyumlu kayıt gerekir. Çoklu periyotta yalnızca etkin seri taranır. Filtreyi değiştirdiğinde uygulamayı yeniden başlatıp [7a] ile yeni veri üzerinden başlayabilirsin.
 
 - Etkileşimsiz kullanımda ayrı bir derleme kopyasında AppSettings.RunMode alanını Automatic, ChartConfig.Enabled alanını 0, OptimizationConfig.Args.RunOnAutomatic alanını true yap. Uygulama argümansız başlar. Alternatif olarak [CSX koşumu](RunScripts.md) için OptimizationConfig.Args.RunOnAutomatic kapalı, ScriptConfig.RunOnAutomatic açık ve ScriptConfig.File değeri SingleTraderOptimization.csx olmalıdır. İkisi de kapalıysa otomatik veri okuma akışı korunur.
+- [03 detaylı script](../../codes/inputs/scripts/runs/03_RunSingleTraderOptWithProgressAsync.csx) aday ve bar döngüsünü yönetir. OptimizationLoop.Evaluate sıralı çalışır. Adayın hazırlanması, tek trader kullanımı, doğrulama, ölçüm, kayıt ve sıralama menüyle ortaktır. Detaylı scriptin CSX kaynakları (yardımcı dosyalar dahil) ve StartMode ile ReadData dışındaki Args değerleri devam denetimine katılır. Detaylı taramayı aynı kaynaklarla sürdür. Aralığı uzatmak için OptimizationTo alanını AppConfig.json üzerinden değiştir. Menü veya kısa scriptle açılmış taramanın devamında aynı kısa yolu kullan.
 - Ctrl+C mevcut adayın yürütülmesini kesebilir. Kaydedilmemiş aday Continue ile baştan çalışır. Açık oturumda askıya alma yoktur.
 
 ## Profil ve sıra
@@ -108,7 +109,7 @@ Automatic modunda AppConfig.json içindeki OptimizationConfig.Args.StartMode kul
 
 - Auto, yarım kalmış uyumlu taramada son kayıt numarasının bir sonrasından devam eder. Mevcut dosyalara yalnızca bu doğrulamadan sonra ekleme yapılır. Konsolda seçilen yol ve nedeni görünür.
 - Durum dosyası silinmişse, sonuç klasörü yoksa ya da boşsa veya tüm ana sonuç dosyaları silinmişse Auto yeni koşum açar. Archive içinden eski durum aranmaz. İlk aday OptimizationFrom değeridir (varsayılan 1).
-- Tamamlanmış tarama ya da sonuna ulaşılmış seçili aralık yeniden başlatılır. OptimizationTo artırılırsa tamamlanmamış tarama yeni sınıra kadar sürer. Yarım kalan taramada başlangıç, veri veya parametreler değişmişse ya da sonuçların yalnızca bir kısmı kayıpsa Auto durur. Bilerek sıfırdan başlatmak için New seçilebilir.
+- Tamamlanmış tarama ya da sonuna ulaşılmış seçili aralık yeniden başlatılır. OptimizationTo artırılırsa tamamlanmamış tarama yeni sınıra kadar sürer. Yarım kalan taramada başlangıç, veri, parametreler, kombinasyon sayısı veya strateji kaynağı değişmişse Auto önceki sonuçları arşivleyip OptimizationFrom değerinden yeni tarama başlatır. Sonuç dosyalarının yalnızca bir kısmı kayıpsa Auto durur. Bilerek sıfırdan başlatmak için New seçilebilir.
 - Açıkça Continue seçildiğinde durum veya sonuçlar eksikse yeni dosya açılmaz. Hata bildirilir.
 
 New her seferinde yeni bir RunId üretir. Editörde outputs/optimization/Current/Optimization.txt veya Optimization.csv açılır. Current yoksa ya da boşsa arşiv oluşturulmaz. Doluysa önceki koşum Run.json kimliğiyle Archive/<RunId> altına taşınır ve Current yeniden oluşturulur. Taşıma başarısız olursa eski dosyalara ekleme yapılmaz. Continue arşivleme yapmadan Current üzerinde çalışır. Önceki sürümden kalan tarihli klasörler yerinde korunur ve durum dosyasının işaret ettiği eski koşuma özgün yolundan devam edilebilir. Config altına yapılandırma ve strateji kaynağı kopyalanır. Önceki klasörler korunur. inputs/optimization/OptimizationState.json yalnızca son başlatılan koşumu işaret eder. Aynı kökte eşzamanlı yazmayı kilit dosyası engeller.

@@ -2,9 +2,11 @@
 
 [AppConfig.json](AppConfig.json) uygulamanın başlangıç ayarlarını ve diğer dosyalardan hangi profillerin kullanılacağını belirler. Tüm alanlar `AppSettings` altındadır.
 
+`SingleTraderProgressEveryPercent` menü [2] ve [5] için yüzde adımıdır. 1–100 arası tam sayı kullanılır. Varsayılan 5 ile %5, %10, …, %100 yazılır. Son bar her zaman bildirilir.
+
 ## Koşum scriptleri
 
-Menü 8, `ScriptConfig.File` ile seçilen dosyayı `inputs/scripts/runs` altından çalıştırır. Varsayılan dosya `SingleTrader.csx`. `Args` bir JSON nesnesidir. Otomatik script için `RunMode` değerini `Automatic`, `ScriptConfig.RunOnAutomatic` değerini true, `OptimizationConfig.Args.RunOnAutomatic` değerini false yap. `ArchiveFile` boşsa grafik ve ReportViewer üzerindeki CSX seçeneği kapalıdır. [Örnekler ve sonuç dosyası](../../../../docs/design/RunScripts.md)
+Menü 8 doğrudan dosya veya klasör yolu kabul eder. Boş Enter ile `inputs/scripts/runs` listesinden seçim yapılır. Otomatik çalışmada `ScriptConfig.File` kullanılır. Varsayılan dosya `SingleTrader.csx`. `Args` bir JSON nesnesidir. Otomatik script için `RunMode` değerini `Automatic`, `ScriptConfig.RunOnAutomatic` değerini true, `OptimizationConfig.Args.RunOnAutomatic` değerini false yap. `ArchiveFile` boşsa grafik ve ReportViewer üzerindeki CSX seçeneği kapalıdır. [Örnekler ve sonuç dosyası](../../../../docs/design/RunScripts.md)
 
 ## Hangi ayar nerede?
 
@@ -32,7 +34,7 @@ Menü 8, `ScriptConfig.File` ile seçilen dosyayı `inputs/scripts/runs` altınd
 
 ## Çoklu periyotlarda koşum seçimi
 
-`AppSettings → ReadData → ReadMultipleData` içinde hem `SingleSymbolMultiPeriod` hem de `MultiSymbolMultiPeriod` kendi `UseDefaultPeriod` ayarını kullanır. Çoklu sembolde koşum `DefaultSymbol` ile sınırlıdır. [2] okunan veriyi kullanır. [5] önce veriyi okur.
+`AppSettings → ReadData → ReadMultipleData` içinde hem `SingleSymbolMultiPeriod` hem de `MultiSymbolMultiPeriod` kendi `UseDefaultPeriod` ayarını kullanır. Çoklu sembolde koşum `DefaultSymbol` ile sınırlıdır. [2], [4], [4a] ve [4b] veri yoksa okur, varsa etkin seriyi kullanır. [5], [7], [7a] ve [7b] önce veriyi yeniden okur.
 
 | UseDefaultPeriod | Konsolda çalıştırılan periyotlar |
 |---|---|

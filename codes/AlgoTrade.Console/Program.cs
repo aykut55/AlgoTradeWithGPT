@@ -51,11 +51,11 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
         if (algoTrader.Settings.RunMode == RunMode.Automatic)
             RunOnce(charts);
         else
-            RunMenu(select ?? new MenuManager(algoTrader.Settings.MenuTimeoutSeconds).ShowMainMenu, charts);
+            RunMenu(select ?? new MenuManager(algoTrader.Settings.MenuTimeoutSeconds).ShowMainMenu, charts, select);
     }
 
     //Aykut Boorkmark 023 - Program.RunMenu içinde seçimleri işle.
-    private void RunMenu(Func<string> select, ChartManager chartManager)
+    private void RunMenu(Func<string> select, ChartManager chartManager, Func<string>? readScriptInput)
     {
         chartManager.Interactive = true;
         while (!chartManager.ExitRequested)
@@ -75,7 +75,8 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                         ReadData();
                         break;
                     case "2":
-                        RunSingleTrader(chartManager);
+                        if (EnsureData())
+                            RunSingleTrader(chartManager);
                         break;
                     case "3":
                         RunMultipleTrader();
@@ -115,7 +116,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                     case "7":
                     case "7a":
                     case "7b":
-                        if (selection[0] == '4' || ReadData())
+                        if (selection[0] == '4' ? EnsureData() : ReadData())
                         {
                             string startMode = selection switch
                             {
@@ -127,14 +128,14 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                         }
                         break;
                     case "8":
-                        RunScript(chartManager);
+                        SelectScript(chartManager, readScriptInput);
                         break;
                     case "9":
                     case "9b":
                         Console.WriteLine("This option is not implemented yet.");
                         break;
-                    //Aykut Boorkmark 133 - [0] veya Esc seçilince menüden çık.
-                    case "0":
+                    //Aykut Boorkmark 133 - 0, Esc veya Q ile menüden çık.
+                    case "q" or "Q" or "0":
                         return;
                     default:
                         Console.WriteLine("Invalid selection.");
@@ -250,7 +251,12 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
             //Aykut Boorkmark 076 - Göstergeleri, stratejileri ve SingleTrader grubunu sırayla hazırla.
             algoTrader.ConfigureSingleTraders(targetCount);
 
-            var exports = RunTraders(algoTrader, "SingleTrader", out Lazy<SavedRun>? archive, out string inputPath);
+            var progress = new BarProgress(algoTrader.Settings.SingleTraderProgressEveryPercent, Console.WriteLine)
+            {
+                SeparateBlocks = true
+            };
+            var exports = RunTraders(algoTrader, "SingleTrader", out Lazy<SavedRun>? archive, out string inputPath,
+                progress: progress);
             elapsed.Stop();
             logger.WriteDetail($"RunSingleTrader elapsed time: {elapsed.ElapsedMilliseconds} msec.");
 
@@ -426,10 +432,9 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
         Console.WriteLine($"MultipleTrader created. Traders: {manager.Count}. MultipleTrader consensus is not implemented yet.");
     }
 
-    private List<Action> RunTraders(AlgoTrader engine, string runName, out Lazy<SavedRun>? archive, out string inputPath, bool perPeriod = false)
+    private List<Action> RunTraders(AlgoTrader engine, string runName, out Lazy<SavedRun>? archive, out string inputPath, bool perPeriod = false,
+        BarProgress? progress = null)
     {
-        archive = null;
-        inputPath = "";
         var binaries = new List<Action>();
         var exports = new List<Action>();
         try
@@ -443,56 +448,10 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
 
             logger.WriteLine("        Run() started.");
             //Aykut Boorkmark 095 - Bar döngüsünü başlat.
-            engine.Run(token);
+            engine.Run(token, progress);
 
-            string logs = Path.Combine(rootDirectory, "outputs", "logs", "singleTrader");
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var trader in engine.TraderManager.GetTraders().OfType<SingleTrader>())
-            {
-                string symbol = trader.Data.Metadata.GetValueOrDefault("GrafikSembol", "Unknown").Split('\'')[^1];
-                string period = AlgoTrade.Core.Data.StockPeriod.Normalize(trader.Data.Metadata.GetValueOrDefault("GrafikPeriyot", "Unknown"));
-                string directory = Path.Combine(logs, FolderName(symbol), FolderName(period));
-                if (!seen.Add(directory))
-                    directory = Path.Combine(directory, $"Trader-{trader.Id}");
-                if (trader.Reports.Enabled && trader.Lists.BarCount > 0 && trader.Lists.IsFinalized)
-                {
-                    var options = trader.Reports;
-                    Lazy<SavedRun>? saved = null;
-                    if (options.SaveBinary)
-                    {
-                        var snapshot = new SingleTraderBinary(trader, engine.Settings.ForSymbol(symbol));
-                        string fileName = options.BinaryFileName;
-                        if (perPeriod)
-                            fileName = $"{Path.GetFileNameWithoutExtension(fileName)}_{FolderName(symbol)}_{FolderName(period)}.stb";
-                        if (binaries.Count > 0)
-                            fileName = $"{Path.GetFileNameWithoutExtension(fileName)}_Trader{binaries.Count + 1}.stb";
-                        string path = Path.Combine(BinaryDirectory(options, false), fileName);
-                        string copy = Path.Combine(BinaryDirectory(options, true), fileName);
-                        if (binaries.Count == 0)
-                            inputPath = copy;
-                        if (options.LoadBinary)
-                        {
-                            saved = new Lazy<SavedRun>(() => SingleTraderBinary.LoadBinary(copy));
-                            if (binaries.Count == 0)
-                                archive = saved;
-                        }
-                        binaries.Add(() =>
-                        {
-                            logger.WriteLine($"        Saving binary    : {path}");
-                            snapshot.SaveBinary(path, copy);
-                            logger.WriteLine($"        Input copy       : {copy}");
-                        });
-                    }
-                    if (trader.Reports.HasReports)
-                    {
-                        // Grafik ve rapor aynı arşivi yalnızca bir kez çözer.
-                        if (saved != null)
-                            exports.Add(() => saved.Value.WriteReports(directory, options));
-                        else
-                            exports.Add(trader.PrepareLogExport(directory));
-                    }
-                }
-            }
+            PrepareOutputs(engine, engine.TraderManager.GetTraders().OfType<SingleTrader>(), perPeriod,
+                binaries, exports, out archive, out inputPath);
         }
         finally
         {
@@ -500,10 +459,70 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
             engine.Terminate();
         }
 
+        SaveBinaries(binaries);
+        return exports;
+    }
+
+    private static void SaveBinaries(List<Action> binaries)
+    {
         // Grafik ilk trader'ın güncel girdi kopyasını açmadan önce iki kayıt da hazır olmalı.
         foreach (var save in binaries)
             save();
-        return exports;
+    }
+
+    private void PrepareOutputs(AlgoTrader engine, IEnumerable<SingleTrader> traders, bool perPeriod,
+        List<Action> binaries, List<Action> exports, out Lazy<SavedRun>? archive, out string inputPath, bool cacheable = true)
+    {
+        archive = null;
+        inputPath = "";
+        string logs = Path.Combine(rootDirectory, "outputs", "logs", "singleTrader");
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var trader in traders)
+        {
+            string symbol = trader.Data.Metadata.GetValueOrDefault("GrafikSembol", "Unknown").Split('\'')[^1];
+            string period = AlgoTrade.Core.Data.StockPeriod.Normalize(trader.Data.Metadata.GetValueOrDefault("GrafikPeriyot", "Unknown"));
+            string directory = Path.Combine(logs, FolderName(symbol), FolderName(period));
+            if (!seen.Add(directory))
+                directory = Path.Combine(directory, $"Trader-{trader.Id}");
+            if (trader.Reports.Enabled && trader.Lists.BarCount > 0 && trader.Lists.IsFinalized)
+            {
+                var options = trader.Reports;
+                Lazy<SavedRun>? saved = null;
+                if (options.SaveBinary)
+                {
+                    var snapshot = new SingleTraderBinary(trader, engine.Settings.ForSymbol(symbol), cacheable);
+                    string fileName = options.BinaryFileName;
+                    if (perPeriod)
+                        fileName = $"{Path.GetFileNameWithoutExtension(fileName)}_{FolderName(symbol)}_{FolderName(period)}.stb";
+                    if (binaries.Count > 0)
+                        fileName = $"{Path.GetFileNameWithoutExtension(fileName)}_Trader{binaries.Count + 1}.stb";
+                    string path = Path.Combine(BinaryDirectory(options, false), fileName);
+                    string copy = Path.Combine(BinaryDirectory(options, true), fileName);
+                    if (binaries.Count == 0)
+                        inputPath = copy;
+                    if (options.LoadBinary)
+                    {
+                        saved = new Lazy<SavedRun>(() => SingleTraderBinary.LoadBinary(copy));
+                        if (binaries.Count == 0)
+                            archive = saved;
+                    }
+                    binaries.Add(() =>
+                    {
+                        logger.WriteLine($"        Saving binary    : {path}");
+                        snapshot.SaveBinary(path, copy);
+                        logger.WriteLine($"        Input copy       : {copy}");
+                    });
+                }
+                if (trader.Reports.HasReports)
+                {
+                    // Grafik ve rapor aynı arşivi yalnızca bir kez çözer.
+                    if (saved != null)
+                        exports.Add(() => saved.Value.WriteReports(directory, options));
+                    else
+                        exports.Add(trader.PrepareLogExport(directory));
+                }
+            }
+        }
 
         static string FolderName(string value)
         {
@@ -549,8 +568,8 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                 {
                     for (int i = 0; i < files.Length; i++)
                         Console.WriteLine($"[{i + 1}] {Path.GetRelativePath(root, files[i].FullName)}  {files[i].LastWriteTime:yyyy-MM-dd HH:mm:ss}");
-                    Console.Write("Dosya numarası veya .stb yolu (Enter iptal): ");
-                    path = (Console.ReadLine() ?? "").Trim().Trim('"');
+                    Console.Write("Dosya numarası veya .stb yolu (Enter/Esc iptal): ");
+                    path = MenuManager.ReadSubmenuInput().Trim('"');
                     if (int.TryParse(path, out int index))
                         path = index >= 1 && index <= files.Length ? files[index - 1].FullName : "";
                 }
@@ -593,6 +612,8 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
         }
     }
 
+    private bool EnsureData() => algoTrader.IsDataReady || ReadData();
+
     private bool HasData()
     {
         if (algoTrader.IsDataReady)
@@ -602,7 +623,8 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
         return false;
     }
 
-    private OptimizationSummary Optimize(ChartManager chartManager, string startMode, CancellationToken cancellation)
+    private OptimizationSummary Optimize(ChartManager chartManager, string startMode, CancellationToken cancellation,
+        Action<OptimizationLoop>? loop = null, string sourceIdentity = "")
     {
         return algoTrader.RunOptimization(rootDirectory, Console.WriteLine, trader =>
             {
@@ -612,7 +634,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                 chart.ExitApplication = chartManager.RequestExit;
                 chart.SetAnalysis(trader.Data, trader.Lists);
                 chart.ShowAsync(options.OpenBrowser == 1).GetAwaiter().GetResult();
-            }, cancellation, startMode);
+            }, cancellation, startMode, loop, sourceIdentity);
     }
 
     private void RunOptimization(ChartManager chartManager, string startMode)

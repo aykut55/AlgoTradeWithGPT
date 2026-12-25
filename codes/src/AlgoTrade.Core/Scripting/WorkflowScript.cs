@@ -1,5 +1,6 @@
 using AlgoTrade.Core.Configuration;
 using AlgoTrade.Core.Trading;
+using AlgoTrade.Core.Trading.Traders;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Scripting;
 using Microsoft.CodeAnalysis.Scripting;
@@ -14,7 +15,12 @@ public sealed record TraderSummary(long Id, string Symbol, string Period, int Ba
 // Uygulama kendi oturumunu sağlar. Script motoru Console veya UI sınıflarına bağımlı değildir.
 public interface IWorkflowSession
 {
+    AlgoTrader Engine { get; }
+    AppConfig LoadConfig(object settings);
+    T WithEngine<T>(AlgoTrader engine, Func<IWorkflowSession, T> action);
     DataSummary ReadData();
+    void Publish(IReadOnlyList<SingleTrader> traders);
+    OptimizationSummary Optimize(string startMode, string sourceIdentity, Action<OptimizationLoop> loop);
     IReadOnlyList<TraderSummary> SingleTrader();
     OptimizationSummary Optimize(string startMode = "");
     void MultipleTrader();
@@ -27,8 +33,9 @@ public interface IWorkflowSession
     void Exit();
 }
 
-public sealed class WorkflowGlobals(IWorkflowSession session, JsonElement args, Action<string> log, CancellationToken token)
+public sealed class WorkflowGlobals(IWorkflowSession session, JsonElement args, Action<string> log, CancellationToken token, string sourceIdentity)
 {
+    public string SourceIdentity { get; } = sourceIdentity;
     public IWorkflowSession Run { get; } = session;
     public JsonElement Args { get; } = args;
     public CancellationToken Token { get; } = token;
@@ -41,14 +48,20 @@ public static class WorkflowScript
         IWorkflowSession session, Action<string> log, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var execute = await CompileAsync<object?>(directory, settings.File, typeof(WorkflowGlobals), token).ConfigureAwait(false);
-        var globals = new WorkflowGlobals(session, settings.Args, log, token);
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        var execute = await CompileAsync<object?>(directory, settings.File, typeof(WorkflowGlobals), token, hash).ConfigureAwait(false);
+        // Başlatma ve veri okuma şekli değişebilir. Özel script girdileri ise adayı değiştirebilir.
+        var inputs = settings.Args.EnumerateObject().Where(p => p.Name is not ("StartMode" or "ReadData"))
+            .OrderBy(p => p.Name, StringComparer.Ordinal).ToDictionary(p => p.Name, p => p.Value);
+        hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(inputs));
+        var globals = new WorkflowGlobals(session, settings.Args, log, token, Convert.ToHexString(hash.GetHashAndReset()));
         var result = await execute(globals, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         return result;
     }
 
-    internal static async Task<ScriptRunner<T>> CompileAsync<T>(string directory, string file, Type globals, CancellationToken token)
+    internal static async Task<ScriptRunner<T>> CompileAsync<T>(string directory, string file, Type globals, CancellationToken token,
+        System.Security.Cryptography.IncrementalHash? hash = null)
     {
         var sources = new WorkflowSources(Path.GetFullPath(directory));
         string path = sources.Entry(file);
@@ -58,7 +71,18 @@ public static class WorkflowScript
                 "System.Threading", "System.Threading.Tasks", "AlgoTrade.Core.Scripting", "AlgoTrade.Core.Trading");
         string code = await File.ReadAllTextAsync(path, token).ConfigureAwait(false);
         var script = CSharpScript.Create<T>(code, options, globals);
-        return script.CreateDelegate(token);
+        var compiled = script.CreateDelegate(token);
+        if (hash != null)
+        {
+            // Derlenen kaynak ve #load içerikleri değişmişse eski taramaya ekleme yapılmaz.
+            foreach (var tree in script.GetCompilation().SyntaxTrees)
+            {
+                byte[] bytes = System.Text.Encoding.UTF8.GetBytes(tree.GetText(token).ToString());
+                hash.AppendData(BitConverter.GetBytes(bytes.Length));
+                hash.AppendData(bytes);
+            }
+        }
+        return compiled;
     }
 
     // #load kaynakları için de aynı kök geçerlidir. Güvenilen CSX tam yetkili C# çalıştırır.

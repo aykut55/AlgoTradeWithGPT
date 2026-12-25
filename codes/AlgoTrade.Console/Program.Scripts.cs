@@ -18,9 +18,74 @@ internal sealed partial class Program
 
     internal IWorkflowSession CreateWorkflow(ChartManager? charts = null) => new ConsoleWorkflow(this, charts ?? CreateChartManager(), token);
 
-    private void RunScript(ChartManager charts)
+    private string RunDirectory => Path.Combine(rootDirectory, "inputs", "scripts", "runs");
+
+    private void SelectScript(ChartManager charts, Func<string>? inputReader)
+    {
+        Func<string> read = inputReader ?? MenuManager.ReadSubmenuInput;
+        bool mainMenu = false;
+        while (!mainMenu && !charts.ExitRequested)
+        {
+            Console.Write($"Script file or directory [Enter = {RunDirectory}] [0/Esc = Back]: ");
+            string input = read().Trim().Trim('"');
+            if (input == "0")
+                break;
+
+            string path = Path.GetFullPath(input.Length == 0 ? "." : input, RunDirectory);
+            if (Directory.Exists(path))
+            {
+                while (!mainMenu && !charts.ExitRequested)
+                {
+                    var files = Directory.GetFiles(path, "*.csx")
+                        .OrderBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase).ToArray();
+                    if (files.Length == 0)
+                    {
+                        Console.WriteLine($"No CSX files in {path}");
+                        break;
+                    }
+                    Console.WriteLine("Available scripts:");
+                    for (int i = 0; i < files.Length; i++)
+                        Console.WriteLine($"  [{i + 1}] {Path.GetFileName(files[i])}");
+                    Console.Write("Your selection [0/Esc = Back]: ");
+                    string choice = read().Trim();
+                    if (choice is "0" or "")
+                    {
+                        Console.WriteLine();
+                        break;
+                    }
+                    if (int.TryParse(choice, out int number) && number >= 1 && number <= files.Length)
+                        mainMenu = RunSelectedScript(files[number - 1]);
+                    else
+                        Console.WriteLine("Invalid selection.");
+                }
+            }
+            else if (File.Exists(path) && path.EndsWith(".csx", StringComparison.OrdinalIgnoreCase))
+                mainMenu = RunSelectedScript(path);
+            else
+                Console.WriteLine($"CSX file not found: {path}");
+        }
+
+        bool RunSelectedScript(string file)
+        {
+            string key = "";
+            do
+            {
+                RunScript(charts, Path.GetDirectoryName(file)!, Path.GetFileName(file));
+                if (charts.ExitRequested) break;
+                Console.Write("[Enter] Main menu   [R] Reload and run again   [0/Esc] Back: ");
+                key = read();
+            } while (key.Equals("r", StringComparison.OrdinalIgnoreCase));
+            if (key == "0")
+                Console.WriteLine();
+            return key != "0";
+        }
+    }
+
+    private void RunScript(ChartManager charts, string directory = "", string file = "")
     {
         var settings = algoTrader.Settings.ScriptConfig;
+        if (directory.Length == 0) directory = RunDirectory;
+        else settings = settings with { File = file };
         var output = OutputFolder(rootDirectory, "scripts").FullName;
         Directory.CreateDirectory(output);
         var destination = Path.Combine(output, "LastRun.json");
@@ -56,7 +121,7 @@ internal sealed partial class Program
             Console.WriteLine($"[Script] {settings.File} | Ctrl+C");
             var session = new Program(algoTrader, rootDirectory, stop.Token);
             var run = session.CreateWorkflow(charts);
-            var value = WorkflowScript.ExecuteAsync(Path.Combine(rootDirectory, "inputs", "scripts", "runs"),
+            var value = WorkflowScript.ExecuteAsync(directory,
                 settings, run, Console.WriteLine, stop.Token).GetAwaiter().GetResult();
             Save("Completed", "", value);
             Console.WriteLine($"[Script] Completed | {timer.ElapsedMilliseconds} ms | {destination}");
@@ -84,7 +149,7 @@ internal sealed partial class Program
 
     private sealed class ConsoleWorkflow(Program app, ChartManager charts, CancellationToken cancellation) : IWorkflowSession
     {
-        private AlgoTrader Engine => app.Engine;
+        public AlgoTrader Engine => app.Engine;
         private int _busy;
 
         private T Execute<T>(Func<T> action)
@@ -126,6 +191,27 @@ internal sealed partial class Program
                 new TraderSummary(t.Id, Engine.SymbolName, Engine.SymbolPeriod, t.Lists.BarCount, t.TradeHistory.Count,
                     t.Metrics.NetProfit, t.Metrics.TotalReturnPercent, t.Metrics.MaximumDrawdownPercent,
                     t.Metrics.TotalCommission, t.Metrics.FinalCapital)).ToArray();
+        });
+
+        public void Publish(IReadOnlyList<SingleTrader> traders) => Execute(() =>
+        {
+            RequireData();
+            if (traders.Count == 0 || traders.Any(t => !t.AnalysisCompleted || t.Data != Engine.GetData()))
+                throw new InvalidOperationException("Complete the analysis on the active data before publishing.");
+            List<Action> binaries = [], exports = [];
+            // Bar döngüsü değiştirilebilir. CSX arşivi normal grafik koşumunun önbelleğine girmemeli.
+            app.PrepareOutputs(Engine, traders, false, binaries, exports, out var archive, out var inputPath, cacheable: false);
+            SaveBinaries(binaries);
+            charts.SetAnalysis(Engine.GetData(), traders[0].Lists, archive, inputPath);
+            app.ShowChartAndWriteReports(charts, exports);
+        });
+
+        public OptimizationSummary Optimize(string startMode, string sourceIdentity, Action<OptimizationLoop> loop) => Execute(() =>
+        {
+            RequireData();
+            ArgumentException.ThrowIfNullOrWhiteSpace(sourceIdentity);
+            ArgumentNullException.ThrowIfNull(loop);
+            return app.Optimize(charts, startMode, cancellation, loop, sourceIdentity);
         });
 
         public OptimizationSummary Optimize(string startMode = "") => Execute(() =>
@@ -175,17 +261,31 @@ internal sealed partial class Program
             app.OpenReportViewer(full);
         });
 
-        public T WithSettings<T>(object settings, Func<IWorkflowSession, T> action) => Execute(() =>
+        public AppConfig LoadConfig(object settings)
         {
             string path = Path.Combine(app.Home, "inputs", "configs", "appConfig", "AppConfig.json");
-            var config = AppConfigLoader.Load(path, JsonSerializer.SerializeToElement(settings));
-            using var worker = new AlgoTrader(config);
-            var child = new Program(worker, app.Home, cancellation);
+            return AppConfigLoader.Load(path, JsonSerializer.SerializeToElement(settings));
+        }
+
+        public T WithSettings<T>(object settings, Func<IWorkflowSession, T> action)
+        {
+            using var worker = new AlgoTrader(LoadConfig(settings));
+            return WithEngine(worker, action);
+        }
+
+        public T WithEngine<T>(AlgoTrader engine, Func<IWorkflowSession, T> action) => Execute(() =>
+        {
+            var child = new Program(engine, app.Home, cancellation);
             var view = child.CreateChartManager();
             view.Interactive = charts.Interactive;
-            var result = action(child.CreateWorkflow(view));
-            if (view.ExitRequested) charts.RequestExit();
-            return result;
+            try
+            {
+                return action(child.CreateWorkflow(view));
+            }
+            finally
+            {
+                if (view.ExitRequested) charts.RequestExit();
+            }
         });
 
         public void Exit() => Execute(charts.RequestExit);

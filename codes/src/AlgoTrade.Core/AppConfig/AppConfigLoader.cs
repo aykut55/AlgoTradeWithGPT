@@ -30,7 +30,7 @@ public static partial class AppConfigLoader
         {
             foreach (var field in overrides.EnumerateObject())
                 if (field.Name is not ("ReadData" or "TradeParamsConfig" or "StrategyConfig" or "OptimizationConfig"
-                    or "MarketConfig" or "ChartConfig" or "ReportConfig" or "SingleTraderCount"))
+                    or "MarketConfig" or "ChartConfig" or "ReportConfig" or "SingleTraderCount" or "SingleTraderProgressEveryPercent"))
                     throw new InvalidDataException($"Unsupported script setting: {field.Name}");
             settings = Overlay(settings, overrides, recursive: true);
             files[Path.GetFileName(configPath)] = JsonSerializer.SerializeToUtf8Bytes(new { AppSettings = settings });
@@ -83,10 +83,16 @@ public static partial class AppConfigLoader
             (count.ValueKind != JsonValueKind.Number || !count.TryGetInt32(out singleTraderCount) || singleTraderCount < 1))
             throw new InvalidDataException("AppSettings.SingleTraderCount must be a positive integer.");
 
+        int progressStep = 5;
+        if (settings.TryGetProperty("SingleTraderProgressEveryPercent", out var step) &&
+            (step.ValueKind != JsonValueKind.Number || !step.TryGetInt32(out progressStep) || progressStep is < 1 or > 100))
+            throw new InvalidDataException("SingleTraderProgressEveryPercent must be an integer from 1 to 100.");
+
         var selection = new ReadDataConfig(mode, single, multiple);
         //Aykut Boorkmark 012 - AppConfig nesnesini Program.LoadConfig metoduna döndür.
         var app = new AppSettings(directories, selection, new ChartSettings(), timeout, ReadRunMode(settings), singleTraderCount)
         {
+            SingleTraderProgressEveryPercent = progressStep,
             ScriptConfig = settings.TryGetProperty("ScriptConfig", out var script)
                 ? script.Deserialize<ScriptSettings>(TradeOptions) ?? throw new InvalidDataException("Invalid ScriptConfig.")
                 : new ScriptSettings(),

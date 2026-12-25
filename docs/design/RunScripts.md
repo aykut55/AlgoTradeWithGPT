@@ -35,7 +35,7 @@ Kullanıcı menüde yapabildiği bir işi aynı ayar ve aynı veriyle CSX içind
 | 1 | ReadData | Önceki veri seçimi sıfırlanır. Okuma başarısızsa koşum durur. |
 | 2, 5 | SingleTrader ve gerekirse önce ReadData | Aynı Reset, Init, Run, Terminate, arşiv, grafik ve rapor akışı |
 | 3, 6 | MultipleTrader ve gerekirse önce ReadData | Var olan iskelet. Çoklu işlem motoru ertelendi. |
-| 4, 4a, 4b | Optimize ile Auto, New veya Continue | Bellekte veri olmalı. |
+| 4, 4a, 4b | Optimize ile Auto, New veya Continue | Bellekte veri yoksa menü önce ReadData çalıştırır. |
 | 7, 7a, 7b | ReadData ardından Optimize | New arşivler, Continue doğrular, Auto kayıt durumuna bakar. |
 | 8 | Seçilen koşum CSX dosyasını başlat | Ortak yardımcılar #load ile paylaşılır. |
 | 9, 9b | Gelecekteki grafik sağlayıcıları | Menüde henüz uygulama yok. |
@@ -62,7 +62,26 @@ Grafik isteği seçili sembol, periyot, parametreler ve veri sürümünü taşı
 
 ## Uygulanan ilk sürüm ve kullanım
 
-**F5 → 8** ile [SingleTrader.csx](../../codes/inputs/scripts/runs/SingleTrader.csx) veriyi okur ve normal trader akışını başlatır. Varsayılan menü süresi ve seçimi değişmedi. Başka bir dosya seçmek için [AppConfig.json](../../codes/inputs/configs/appConfig/AppConfig.json) içindeki AppSettings.ScriptConfig bölümünü değiştirip yeniden başlat. Scriptler [runs](../../codes/inputs/scripts/runs) altındadır. Menü 8 her seçimde kaynak dosyayı yeniden derler.
+### Menüden seçim
+
+Visual Studio’da F5 ile uygulamayı aç. **8 → Enter → boş Enter** ile [runs](../../codes/inputs/scripts/runs) altındaki tüm CSX dosyalarını alfabetik sırada listele. Dosya adında numara bulunması gerekmez. Ekrandaki sıra numarasını girip Enter tuşuna bas. Varsayılan listede ilk üç sıra 01 SingleTrader, 02 MultipleTrader (boş dosya) ve 03 SingleTraderOpt şeklindedir. Dosya eklenip kaldırıldığında liste numaraları değişebilir. 0 veya Esc ile seçimden vazgeçebilirsin.
+
+- İsteme doğrudan dosya veya klasör yolu da girilebilir. Göreli yol runs kökünden çözülür. Elle seçilen dosyanın dizini #load kökü olur. Yalnızca güvendiğin dosyaları seç.
+- Çalışma sırasında Ctrl+C iptal ister. Bitince R ve Enter seçili dosyanın yeni içeriğini çalıştırır. Boş Enter ana menüye döner. Esc veya 0 ile bir seviye geri gidilir. Listeden çalıştırdıysan önce listeye, ardından dosya veya klasör istemine, son olarak ana menüye dönersin. Doğrudan dosya seçtiysen liste adımı atlanır. Menü seçimi ScriptConfig.File alanını değiştirmez.
+- ScriptConfig.Args menü oturumu açıldığında okunur. Uygulama ayarlarını değiştirdiysen yeniden başlat. Otomatik koşumda dosya ve numara sorulmaz.
+- ArchiveSummary.csx grafik ve ReportViewer için Archive bağlamı bekler. Archive.csx ve CompareModes.csx örnekleri aşağıdaki Args alanlarını bekler.
+
+### Düzenlenebilir yaşam döngüsü
+
+[01_RunSingleTraderWithProgressAsync.csx](../../codes/inputs/scripts/runs/01_RunSingleTraderWithProgressAsync.csx) içinde Run.LoadConfig ile profil alanlarını geçici olarak değiştir. Her koşumun kendi AlgoTrader nesnesi ve gösterge önbelleği vardır. ReadData false ise yüklü barlar referansla paylaşılır. Bu durumda veri filtresi tekrar çalışmaz.
+
+1. Strateji fabrikası, gösterge yöneticisi, sinyal ayarları ve her trader için bağımsız TradeParams kopyası hazırlanır.
+2. Reset ve Init sonrasında BeforeBar, trader.Run ve AfterBar her barda sırayla çağrılır. Özel kodu bu fonksiyonlara veya doğrudan döngüye yaz. Varsayılan adım menü 2 ve 5 ile aynı SingleTraderProgressEveryPercent ayarından gelir. Args.ProgressEveryPercent ile bu koşumda değiştirilebilir. Geçerli aralık 1–100, varsayılan 5. Veri tarihleri, Reset, Init, bar sayısı ve yüzdesi, Terminate, süre, işlem sonuçları ile çıktı aşamaları görünür. Barların %100 olması raporların yazımının tamamlandığı anlamına gelmez.
+3. Terminate, başlatılan trader’lar için hata ve iptalde de çağrılır. Tamamlanan analiz için performans ve metrikler burada hesaplanır. Publish profilin STB, rapor ve grafik ayarlarını uygular. Tüm yazma işleri beklendikten sonra motor bırakılır. Özel döngüden çıkan STB doğrudan açılabilir, standart grafik hesabının önbelleğinde kullanılmaz.
+
+[03_RunSingleTraderOptWithProgressAsync.csx](../../codes/inputs/scripts/runs/03_RunSingleTraderOptWithProgressAsync.csx) içinde tarama aralıkları, sabit değerler, aday döngüsü ve RunCandidate içindeki bar döngüsü düzenlenebilir. Motor tek trader kullanır. Parametreleri bağlar, Reset yapar ve geçersiz adayları RunCandidate çağırmadan Skipped yazar. Script geçerli adayda Init, Run ve Terminate çağırır. Kayıt ve sıralamayı ortak motor yapar. [Devam koşullarına](Optimization.md) dikkat et. Kaynak değiştiğinde eski sonuçlara ekleme yapılmaz.
+
+Dosya adları refProje ile uyumludur. İşlem döngüleri senkron çalışır. RefProje’deki ayrı Config_01 ve Config_03 yerine AppConfig.json profilleri kullanılır. Standart görevler için SingleTrader.csx ve SingleTraderOptimization.csx korunmuştur.
 
 ### Agent ile otomatik optimizasyon
 

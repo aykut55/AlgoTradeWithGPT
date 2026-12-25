@@ -29,7 +29,7 @@ public sealed class LightweightChartsPlotter
     public string OutputDirectory { get; set; } = "";
     public string ReportDirectory { get; set; } = "";
     private Task pendingReports = Task.CompletedTask;
-    public const string MenuHint = "Grafik açık. Konsolda çıkmak için ESC, ana menüye dönmek için ENTER.";
+    public const string MenuHint = "Grafik açık. Konsolda geri dönmek için Esc veya Enter, çıkmak için Q.";
     public Action? ExitApplication { get; set; }
     public Action<string>? OpenViewer { get; set; }
     public AlgoTrade.Core.Scripting.ArchiveScript? ArchiveScript { get; set; }
@@ -222,9 +222,9 @@ public sealed class LightweightChartsPlotter
                     while (!Console.KeyAvailable)
                         await Task.Delay(75, server.Lifetime.ApplicationStopping);
                     key = Console.ReadKey(intercept: true).Key;
-                } while (key != ConsoleKey.Enter && key != ConsoleKey.Escape);
+                } while (key is not (ConsoleKey.Enter or ConsoleKey.Escape or ConsoleKey.Q));
 
-                if (key == ConsoleKey.Escape)
+                if (key == ConsoleKey.Q)
                     ExitApplication();
                 Console.WriteLine("Grafik kapatılıyor. Bekleyen raporlar tamamlanacak.");
             }

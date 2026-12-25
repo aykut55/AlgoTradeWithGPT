@@ -76,8 +76,11 @@ public sealed class SingleTraderBinary
     private readonly string script;
 
     // Terminate veri bağlantısını bırakmadan önce alınır. Yazma analiz tamamlandıktan sonra yapılır.
-    public SingleTraderBinary(SingleTrader trader, AppSettings settings)
+    private readonly bool cacheable;
+
+    public SingleTraderBinary(SingleTrader trader, AppSettings settings, bool cacheable = true)
     {
+        this.cacheable = cacheable;
         this.trader = trader;
         this.settings = settings;
         data = trader.Data;
@@ -109,7 +112,7 @@ public sealed class SingleTraderBinary
                 var header = new Header(Version, data.Bars.Count, lists.InitialCapital, new(data.Metadata),
                     lists.StrategyName, lists.StrategyParameters.Select(Parameter.From).ToArray(), lists.PlotIndicators.Keys.ToArray(),
                     lists.PlotSeries.Select(p => new Plot(p.Panel, p.Name, p.IsSignal)).ToArray(), settings.ChartSettings,
-                    trader.ReportIndicators.Keys.ToArray(), RunCache.Key(data, settings, script));
+                    trader.ReportIndicators.Keys.ToArray(), cacheable ? RunCache.Key(data, settings, script) : "");
                 foreach (var (name, bytes) in settings.ConfigFiles)
                 {
                     using var config = Entry("configs/" + name);

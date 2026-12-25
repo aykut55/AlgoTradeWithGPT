@@ -81,7 +81,7 @@ internal sealed class OptimizationStore : IDisposable
     private const string Binary = "Optimization.stb";
 
     public OptimizationStore(string root, AppSettings profile, LoadedStockData data, string script,
-        long total, OptimizationResults results)
+        long total, OptimizationResults results, string sourceIdentity = "")
     {
         _results = results;
         var settings = profile.Optimization;
@@ -92,6 +92,8 @@ internal sealed class OptimizationStore : IDisposable
         {
             string symbol = data.Metadata["GrafikSembol"], period = data.Metadata["GrafikPeriyot"];
             string compactFingerprint = Fingerprint(profile, data, script);
+            if (sourceIdentity.Length > 0)
+                compactFingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(compactFingerprint + "\n" + sourceIdentity)));
             string fingerprint = results.Detailed
                 ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(compactFingerprint + "\n" + results.FileHeader(true))))
                 : compactFingerprint;
@@ -223,7 +225,7 @@ internal sealed class OptimizationStore : IDisposable
                 else if (saved.FirstCombination != settings.OptimizationFrom ||
                          (saved.Fingerprint != fresh.Fingerprint && saved.Fingerprint != compactFingerprint) ||
                          saved.TotalCombinations != fresh.TotalCombinations)
-                    throw new InvalidDataException("Unfinished optimization has different settings. Restore them or select New.");
+                    choice = (fresh, current, false, "Auto → New (veri, ayarlar veya kaynak değişti)");
                 else if (saved.LastCompletedCombination >= end)
                     choice = (fresh, current, false, "Auto → New (seçilen aralık tamamlandı)");
                 else

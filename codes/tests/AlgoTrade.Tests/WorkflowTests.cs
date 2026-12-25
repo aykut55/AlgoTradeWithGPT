@@ -89,6 +89,7 @@ public sealed class WorkflowTests
         App["RunMode"] = "Automatic";
         App["ChartConfig"]!["Enabled"] = 0;
         App["SingleTraderCount"] = 1;
+        App["SingleTraderProgressEveryPercent"] = 5;
         App["ScriptConfig"] = JsonSerializer.SerializeToNode(new { File = "SingleTrader.csx", RunOnAutomatic = true, Args = new { } });
         App["StrategyConfig"]!["Id"] = "SimpleStrategy";
         App["StrategyConfig"]!["Version"] = "v1";
@@ -147,7 +148,7 @@ public sealed class WorkflowTests
         {
             Environment.ExitCode = 0;
             using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
-            var keys = new Queue<string>(["8", "0"]);
+            var keys = new Queue<string>(["8", file, "", "0"]);
             new global::Program(engine, _home).Start(keys.Dequeue);
             var result = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(Path.Combine(_home, "outputs/scripts/LastRun.json")));
             Assert.AreEqual(expected, result.GetProperty("Status").GetString(), result.GetProperty("Error").GetString());
@@ -189,6 +190,183 @@ public sealed class WorkflowTests
         App["ScriptConfig"]!["Args"]!["StartMode"] = "Continue";
         Assert.AreEqual(131L, Execute("SingleTraderOptimization.csx").GetProperty("First").GetInt64());
         Assert.AreEqual(2, File.ReadLines(index).Count());
+    }
+
+    [TestMethod]
+    public void DetailedSingleTraderMatchesShortScriptAndCanBeEdited()
+    {
+        CopyRealData();
+        var normal = Execute("SingleTrader.csx")[0];
+        const string file = "01_RunSingleTraderWithProgressAsync.csx";
+        var detailed = Execute(file)[0];
+        foreach (var field in normal.EnumerateObject().Where(p => p.Name != "Id"))
+            Assert.AreEqual(field.Value.GetRawText(), detailed.GetProperty(field.Name).GetRawText(), field.Name);
+        string path = Path.Combine(Runs, file);
+        string script = File.ReadAllText(path).Replace("// signals.BuyModeIndex = index;", "signals.BuyModeIndex = 1;")
+            .Replace("// signals.SellModeIndex = index;", "signals.SellModeIndex = 1;");
+        File.WriteAllText(path, script);
+        var edited = Execute(file)[0];
+        Assert.AreNotEqual(normal.GetProperty("ClosedTrades").GetInt32(), edited.GetProperty("ClosedTrades").GetInt32());
+        Assert.AreEqual(normal.GetProperty("ClosedTrades").GetInt32(), Execute("SingleTrader.csx")[0].GetProperty("ClosedTrades").GetInt32());
+    }
+
+    [TestMethod]
+    public void AutoArchivesIncompatibleRunAndResumesOnlyMatchingRun()
+    {
+        CopyRealData();
+        var filter = App["ReadData"]!["DefaultFilter"]!;
+        filter["FilterMode"] = "LastPercent";
+        filter["P1"] = 30;
+        filter["P2"] = 30;
+        const string normal = "SingleTraderOptimization.csx";
+        const string detailed = "03_RunSingleTraderOptWithProgressAsync.csx";
+        string root = Path.Combine(_home, "outputs/optimization");
+        string index = Path.Combine(root, "Current/Results.jsonl");
+        string state = Path.Combine(_home, "inputs/optimization/OptimizationState.json");
+        Execute(normal);
+
+        void VerifyFreshStart(string file)
+        {
+            var saved = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(state));
+            string id = saved.GetProperty("RunId").GetString()!;
+            byte[] rows = File.ReadAllBytes(index);
+            var result = Execute(file);
+            Assert.AreEqual(1L, result.GetProperty("First").GetInt64());
+            StringAssert.StartsWith(result.GetProperty("Decision").GetString()!, "Auto → New");
+            CollectionAssert.AreEqual(rows, File.ReadAllBytes(Path.Combine(root, "Archive", id, "Results.jsonl")));
+            Assert.AreEqual(4, File.ReadLines(index).Count());
+        }
+
+        filter["FilterMode"] = "All";
+        App["OptimizationConfig"]!["Args"]!["OptimizationTo"] = 4;
+        VerifyFreshStart(normal);
+        VerifyFreshStart(detailed);
+
+        App["OptimizationConfig"]!["Args"]!["OptimizationTo"] = 5;
+        Assert.AreEqual(5L, Execute(detailed).GetProperty("First").GetInt64());
+        Assert.AreEqual(5, File.ReadLines(index).Count());
+    }
+
+    [TestMethod]
+    public void DetailedOptimizationResumesOnlyWithSameSource()
+    {
+        CopyRealData();
+        const string file = "03_RunSingleTraderOptWithProgressAsync.csx";
+        string index = Path.Combine(_home, "outputs/optimization/Current/Results.jsonl");
+        Execute("SingleTraderOptimization.csx");
+        var normal = File.ReadLines(index).Select(line => JsonSerializer.Deserialize<JsonElement>(line)
+            .GetProperty("Metrics").GetRawText()).ToArray();
+        App["ScriptConfig"]!["Args"]!["StartMode"] = "New";
+        var first = Execute(file);
+        var detailed = File.ReadLines(index).Select(line => JsonSerializer.Deserialize<JsonElement>(line)
+            .GetProperty("Metrics").GetRawText()).ToArray();
+        CollectionAssert.AreEqual(normal, detailed);
+        Assert.AreEqual(1L, first.GetProperty("Skipped").GetInt64());
+        Assert.AreEqual(2L, first.GetProperty("Completed").GetInt64());
+        App["ScriptConfig"]!["Args"]!["StartMode"] = "Continue";
+        App["OptimizationConfig"]!["Args"]!["OptimizationTo"] = 4;
+        var resumed = Execute(file);
+        Assert.AreEqual(4L, resumed.GetProperty("First").GetInt64());
+        Assert.AreEqual(1L, resumed.GetProperty("Completed").GetInt64());
+        App["OptimizationConfig"]!["Args"]!["OptimizationTo"] = 5;
+        File.AppendAllText(Path.Combine(Runs, file), "// changed\r\n");
+        Execute(file, "Failed");
+        Assert.AreEqual(4, File.ReadLines(index).Count());
+    }
+
+    [TestMethod]
+    public void ScriptMenuIncludesUnnumberedScriptsInAlphabeticalOrder()
+    {
+        App["RunMode"] = "Interactive";
+        File.WriteAllText(ConfigPath, _config.ToJsonString());
+        string folder = Directory.CreateDirectory(Path.Combine(Runs, "Examples")).FullName;
+        File.WriteAllText(Path.Combine(folder, "Zebra.csx"), "return 3;\r\n");
+        File.WriteAllText(Path.Combine(folder, "Alpha.csx"), "return 2;\r\n");
+        File.WriteAllText(Path.Combine(folder, "01_Test.csx"), "return 1;\r\n");
+        File.WriteAllText(Path.Combine(folder, "00_Notes.txt"), "notes\r\n");
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        var choices = new Queue<string>(["8", "Examples", "2", "", "0"]);
+        new global::Program(engine, _home).Start(choices.Dequeue);
+        var json = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(Path.Combine(_home, "outputs/scripts/LastRun.json")));
+        Assert.AreEqual("Alpha.csx", json.GetProperty("File").GetString());
+        Assert.AreEqual(2, json.GetProperty("Result").GetInt32());
+        Assert.AreEqual(0, choices.Count);
+    }
+
+    [TestMethod]
+    public void MenuListsFilesAndReloadsSelectionFromDisk()
+    {
+        App["RunMode"] = "Interactive";
+        File.WriteAllText(ConfigPath, _config.ToJsonString());
+        string script = Path.Combine(Runs, "00_Test.csx");
+        string output = Path.Combine(_home, "outputs/scripts/LastRun.json");
+        File.WriteAllText(script, "return 1;\r\n");
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        var choices = new Queue<string>(["8", "", "1", "R", "0", "0", "0", "0"]);
+        var values = new List<int>();
+        string Select()
+        {
+            string choice = choices.Dequeue();
+            if (choices.Count is 4 or 3)
+            {
+                values.Add(JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(output)).GetProperty("Result").GetInt32());
+                if (choice == "R") File.WriteAllText(script, "return 2;\r\n");
+            }
+            return choice;
+        }
+        new global::Program(engine, _home).Start(Select);
+        Assert.AreEqual(0, choices.Count);
+        CollectionAssert.AreEqual(new[] { 1, 2 }, values);
+        Assert.AreEqual("SingleTrader.csx", engine.Settings.ScriptConfig.File);
+    }
+
+    [TestMethod]
+    public void DetailedScriptUsesExistingBarsAndExportsArchive()
+    {
+        CopyRealData();
+        App["RunMode"] = "Interactive";
+        App["ScriptConfig"]!["File"] = "01_RunSingleTraderWithProgressAsync.csx";
+        App["ScriptConfig"]!["Args"]!["ReadData"] = false;
+        App["ReportConfig"]!["Args"]!["Enabled"] = true;
+        File.WriteAllText(ConfigPath, _config.ToJsonString());
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        var choices = new Queue<string>(["1", "8", Runs, "1", "", "0"]);
+        new global::Program(engine, _home).Start(choices.Dequeue);
+        var json = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(Path.Combine(_home, "outputs/scripts/LastRun.json")));
+        Assert.AreEqual("Completed", json.GetProperty("Status").GetString(), json.GetProperty("Error").GetString());
+        Assert.AreEqual("01_RunSingleTraderWithProgressAsync.csx", json.GetProperty("File").GetString());
+        var saved = SingleTraderBinary.LoadBinary(Path.Combine(_home, "inputs/binaries/SingleTrader.stb"));
+        Assert.AreEqual(512, saved.Data.Bars.Count);
+        Assert.IsNull(RunCache.Find(Path.Combine(_home, "inputs/binaries"), engine.GetData(),
+            engine.Settings.ForSymbol(engine.SymbolName)));
+        Assert.AreEqual(512, engine.Bars.Count);
+        Assert.AreEqual(0, engine.TraderManager.Count);
+        Assert.IsTrue(Directory.EnumerateFiles(Path.Combine(_home, "outputs/logs"), "SingleTraderMetrics.csv", SearchOption.AllDirectories).Any());
+    }
+
+    [TestMethod]
+    public async Task DetailedScriptReportsStagesAndBarProgress()
+    {
+        CopyRealData();
+        App["ScriptConfig"]!["File"] = "01_RunSingleTraderWithProgressAsync.csx";
+        App["ScriptConfig"]!["Args"]!["ProgressEveryPercent"] = 25;
+        File.WriteAllText(ConfigPath, _config.ToJsonString());
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        var messages = new List<string>();
+        var session = new global::Program(engine, _home).CreateWorkflow();
+        await WorkflowScript.ExecuteAsync(Runs, engine.Settings.ScriptConfig, session, messages.Add);
+        var progress = messages.Where(m => m.StartsWith("Progress:")).ToArray();
+        Assert.AreEqual(4, progress.Length);
+        StringAssert.Contains(progress[0], "128/512");
+        StringAssert.Contains(progress[3], "512/512");
+        int previous = -1;
+        foreach (string stage in new[] { "Total Bars", "Reset()", "Init()", "Run() started", "512/512",
+            "Terminate()", "Closed Trades", "Net Profit", "Output processing completed" })
+        {
+            int index = messages.FindIndex(m => m.Contains(stage));
+            Assert.IsTrue(index > previous, stage);
+            previous = index;
+        }
     }
 
     [TestMethod]
@@ -237,11 +415,72 @@ public sealed class WorkflowTests
     }
 
     [TestMethod]
+    public void MainMenuAcceptsExitKeys()
+    {
+        App["RunMode"] = "Interactive";
+        File.WriteAllText(ConfigPath, _config.ToJsonString());
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        foreach (string key in new[] { "Q", "q", "0" })
+        {
+            var choices = new Queue<string>([key, "0"]);
+            new global::Program(engine, _home).Start(choices.Dequeue);
+            Assert.AreEqual(1, choices.Count);
+        }
+    }
+
+    [TestMethod]
+    public void TraderAndOptimizerLoadMissingBarsAndReuseTheSameSeries()
+    {
+        CopyRealData();
+        App["RunMode"] = "Interactive";
+        File.WriteAllText(ConfigPath, _config.ToJsonString());
+        foreach (string first in new[] { "2", "4" })
+        {
+            using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+            var keys = new Queue<string>([first, first == "2" ? "4" : "2", "0"]);
+            var series = new List<AlgoTrade.Core.Data.LoadedStockData>();
+            string Select()
+            {
+                if (engine.IsDataReady) series.Add(engine.GetData());
+                return keys.Dequeue();
+            }
+            new global::Program(engine, _home).Start(Select);
+            Assert.AreEqual(2, series.Count);
+            Assert.AreSame(series[0], series[1]);
+            Assert.AreEqual(512, engine.TraderManager.GetSingleTrader(0).ProcessedBarCount);
+            Assert.AreEqual(3, File.ReadLines(Path.Combine(_home, "outputs/optimization/Current/Results.jsonl")).Count());
+        }
+    }
+
+    [TestMethod]
     public void AutomaticJobsMustNotConflict()
     {
         App["OptimizationConfig"]!["Args"]!["RunOnAutomatic"] = true;
         File.WriteAllText(ConfigPath, _config.ToJsonString());
         Assert.ThrowsExactly<InvalidDataException>(() => AppConfigLoader.Load(ConfigPath));
+    }
+
+    [TestMethod]
+    public void LoadedSingleTraderReportsConfiguredIntervalsAndFinalBar()
+    {
+        CopyRealData();
+        App["RunMode"] = "Interactive";
+        App["SingleTraderProgressEveryPercent"] = 30;
+        File.WriteAllText(ConfigPath, _config.ToJsonString());
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        var keys = new Queue<string>(["1", "2", "0"]);
+        var console = Console.Out;
+        using var output = new StringWriter();
+        try
+        {
+            Console.SetOut(output);
+            new global::Program(engine, _home).Start(keys.Dequeue);
+        }
+        finally { Console.SetOut(console); }
+        var progress = output.ToString().Split(Environment.NewLine).Where(line => line.StartsWith("Progress:")).ToArray();
+        Assert.AreEqual(4, progress.Length);
+        StringAssert.Contains(progress[0], "154/512");
+        StringAssert.Contains(progress[^1], "512/512");
     }
 
     [TestMethod]
@@ -258,7 +497,21 @@ public sealed class WorkflowTests
         File.WriteAllText(ConfigPath, _config.ToJsonString());
         using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
         var keys = new Queue<string>(["5", "0"]);
-        new global::Program(engine, _home).Start(keys.Dequeue);
+        var console = Console.Out;
+        using var output = new StringWriter();
+        try
+        {
+            Console.SetOut(output);
+            new global::Program(engine, _home).Start(keys.Dequeue);
+        }
+        finally { Console.SetOut(console); }
+        var progress = output.ToString().Split(Environment.NewLine).Where(line => line.StartsWith("Progress:")).ToArray();
+        Assert.AreEqual(20, progress.Length);
+        string blank = Environment.NewLine + Environment.NewLine;
+        StringAssert.Contains(output.ToString(), blank + string.Join(Environment.NewLine, progress[..^1]) + blank);
+        StringAssert.Contains(output.ToString(), blank + progress[^1] + blank);
+        StringAssert.Contains(progress[0], "26/512");
+        StringAssert.Contains(progress[^1], "512/512");
         var trader = engine.TraderManager.GetSingleTrader(0);
         Assert.AreEqual(runs[0].GetProperty("NetProfit").GetDouble(), trader.Metrics.NetProfit);
         Assert.AreEqual(runs[0].GetProperty("ClosedTrades").GetInt32(), trader.TradeHistory.Count);
