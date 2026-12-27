@@ -10,6 +10,7 @@ public sealed record ZigZagSettings(double[] DeviationPercents, bool IncludeUnco
     int LeftBarCount = 2, int RightBarCount = 2,
     bool WriteNeighborTxt = true, bool WriteNeighborCsv = true, bool SaveBinary = true)
 {
+    public double[] DefaultVisiblePercents { get; init; } = [1, 2, 3, 4, 5];
     public ZigZagQualitySettings Quality { get; init; } = new();
 }
 
@@ -39,6 +40,8 @@ public static partial class ZigZagAnalysis
         if (values == null || values.Length == 0 || values.Any(x => !double.IsFinite(x) || x <= 0)
             || values.Distinct().Count() != values.Length)
             throw new InvalidDataException("DeviationPercents must contain distinct positive numbers.");
+        if (settings.DefaultVisiblePercents == null || settings.DefaultVisiblePercents.Any(x => !double.IsFinite(x) || x <= 0))
+            throw new InvalidDataException("DefaultVisiblePercents must contain positive numbers.");
         if (settings.LeftBarCount < 0 || settings.RightBarCount < 0)
             throw new InvalidDataException("LeftBarCount and RightBarCount must be non-negative.");
         if (!(settings.WriteCsv || settings.WriteTxt || settings.WritePivotCsv || settings.WritePivotTxt

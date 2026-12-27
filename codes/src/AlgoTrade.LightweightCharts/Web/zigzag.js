@@ -1,25 +1,30 @@
 // Sadece ZigZag grafiği tarafından yüklenir. BarNo her zaman özgün serinin indeksidir.
 window.createZigZag = function(api){
  const $=id=>document.getElementById(id);
- const {profiles,left,right,count,archived,quality:defaultsQuality}=JSON.parse($('zzConfig').textContent);
+ const {profiles,defaultVisible,left,right,count,archived,quality:defaultsQuality}=JSON.parse($('zzConfig').textContent);
  const dips=new Uint32Array(count),peaks=new Uint32Array(count);
  const colors=['#46dacc','#ffbd58','#b799ff','#77baff','#f981b6','#d5ed72','#ffb347','#7feab0','#f38b82','#8ae4fa','#fad889','#a5a3ff','#d39aff','#92dc85','#ffc0dc','#5ee4ff','#eb9370','#87edbd','#f3b3ff','#d2a376','#86d8ce','#b6ceff','#edf581'];
- const active=new Set(profiles.map((v,k)=>[1,2,3,4,5].includes(v)?k:-1).filter(k=>k>=0));
- if(!active.size)active.add(0);
- let series=[],selected=-1,focus=[...active][0],markers=true;
+ function defaultSelection(){
+  const selected=profiles.flatMap((v,k)=>defaultVisible.includes(v)?[k]:[]);
+  if(defaultVisible.length&&!selected.length)selected.push(0);
+  return selected;
+ }
+ const active=new Set(defaultSelection());
+ let series=[],selected=-1,focus=[...active][0]??-1,markers=true;
  const bar=document.createElement('section');
  bar.id='zzBar';
  bar.innerHTML='<b>ZigZag</b><small>'+(archived?'Arşiv':'Koşum')+'</small>'+
   '<button id="zzMenu" aria-controls="zzOptions">ZigZag Profilleri</button><div id="zzKeys"></div>'+
-  '<button id="zzQuality" disabled>Kalite</button>'+
+  '<button id="zzOverview">Genel Değerlendirme</button><button id="zzQuality" disabled>Kalite</button><button id="zzTrend">Trend</button>'+
+  '<button id="zzStats">İstatistikler</button><button id="zzReversals">Dönüş Analizi</button>'+
   '<label>En az <input id="zzMin" type="number" value="1" min="1" max="'+profiles.length+'"> profil</label>'+
   '<button id="zzPrev" title="Önceki dönüş">◀</button><button id="zzNext" title="Sonraki dönüş">▶</button>'+
   '<label>Bar <input id="zzNumber" type="number" min="0" max="'+(count-1)+'" placeholder="No"></label>'+
   '<button id="zzGo">Git</button><button id="zzDetail">Komşular</button><span id="zzStatus">Dönüşler yükleniyor…</span>';
  const options=document.createElement('section');
  options.id='zzOptions';options.popover='auto';
- options.innerHTML='<div class="zzGrip"><strong>ZigZag Profilleri</strong><span id="zzCount"></span><button id="zzDismiss" aria-label="Kapat">×</button></div>'+
-  '<div id="zzBulk"><button id="zzAll">Tümünü Göster</button><button id="zzNone">Tümünü Gizle</button>'+
+ options.innerHTML='<div class="chartGrip"><strong>ZigZag Profilleri</strong><span id="zzCount"></span><button id="zzDismiss" aria-label="Kapat">×</button></div>'+
+  '<div id="zzBulk"><button id="zzDefaults" title="Yapılandırmadaki görünür profillere dön">Defaults</button><button id="zzAll">Tümünü Göster</button><button id="zzNone">Tümünü Gizle</button>'+
   '<button id="zzFilter" aria-controls="zzFilterForm" aria-expanded="false">Filtre</button><button id="zzExport">Export</button></div>'+
   '<form id="zzFilterForm" hidden><label>Sapma (%) <select id="zzCompare">'+
   '<option value="lt">Altı (&lt;)</option><option value="le">Altı veya eşit (≤)</option>'+
@@ -30,51 +35,57 @@ window.createZigZag = function(api){
   '<button type="submit" id="zzApply">Grafiğe uygula</button><button type="button" id="zzClear">Temizle</button>'+
   '<output id="zzMatches" aria-live="polite"></output></form><div id="zzList"></div>'+
   '<label><input id="zzMarkers" type="checkbox" checked> Dip ve tepe işaretleri</label>'+
-  '<p>Alt panel tüm profillerde kalite filtresini geçen dönüşleri sayar. Yeşil dipler sıfırın altında, kırmızı tepeler üstündedir. Birleştirilmiş mumlarda her yönün en yüksek sayısı gösterilir.</p>';
+  '<p>Alt panelde tüm profilleri veya yalnızca OHLC üzerinde görünür profilleri sayabilirsiniz. Kalite filtresi iki seçimde de uygulanır. Yeşil dipler sıfırın altında, kırmızı tepeler üstündedir. Birleştirilmiş mumlarda her yönün en yüksek sayısı gösterilir.</p>';
  const info=document.createElement('section');
  info.id='zzInfo';info.hidden=true;
  const rowsPerColumn=15;
  options.style.setProperty('--zzColumns',Math.ceil(profiles.length/rowsPerColumn));
  options.style.setProperty('--zzRows',Math.min(profiles.length,rowsPerColumn));
  document.body.append(bar,options,info);
+ const trend=document.createElement('dialog');
+ trend.id='zzTrendDialog';
+ trend.innerHTML=`<div class="zqHead chartGrip"><strong></strong><button type="button" id="zzTrendClose" aria-label="Kapat" title="Kapat">×</button></div>
+  <output></output><div id="zzTrendRows"></div>
+  <small>Son iki teyitli tepe ve dip karşılaştırılır. HH + HL yükseliş, LH + LL düşüş.
+  BOS trend yönünde, CHoCH ters yönde kapanışla kırılımdır. Kalite filtreleri uygulanmaz.</small>`;
+ document.body.append(trend);
+ $('zzTrendClose').onclick=()=>trend.close();
+ $('zzTrend').onclick=async()=>{
+  if(!api.ready()||!series.length)return;
+  const n=selected<0?count-1:selected;
+  const summary=trend.querySelector('output'),body=$('zzTrendRows');
+  trend.querySelector('strong').textContent='Trend · #'+n+' · '+api.date(n);
+  summary.textContent='Hesaplanıyor…';body.replaceChildren();trend.showModal();
+  $('zzTrend').disabled=true;
+  try{
+   const response=await fetch('/zigzag/trend?bar='+n,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(profiles)});
+   const rows=await response.json();
+   if(!response.ok)throw Error(rows);
+   const names={Up:'Yükseliş',Down:'Düşüş',Flat:'Yatay','':'—'};
+   const up=rows.filter(r=>r.direction==='Up').length,down=rows.filter(r=>r.direction==='Down').length;
+   const flat=rows.filter(r=>r.direction==='Flat').length;
+   const net=up-down;
+   summary.textContent=(net>0?'Yükseliş':net<0?'Düşüş':'Yön yok')+' · Güç %'+(100*Math.abs(net)/rows.length).toFixed(1)+
+    ' · '+up+' ↑   '+down+' ↓   '+flat+' yatay · '+(rows.length-up-down-flat)+' yetersiz';
+   summary.title='Güç = 100 × |yükselen − düşen| / toplam profil';
+   body.innerHTML='<table><thead><tr><th>Profil</th><th>Tepe</th><th>Dip</th><th>Trend</th><th>Süre (bar)</th><th>Son kırılım</th></tr></thead><tbody>'+
+    rows.map(r=>'<tr><td>%'+r.profile+'</td><td>'+(r.peak||'—')+'</td><td>'+(r.dip||'—')+'</td><td class="zt'+r.direction+'">'+
+     names[r.direction]+'</td><td>'+(r.duration||'—')+'</td><td>'+(r.breakBar==null?'—':r.lastBreak+' #'+r.breakBar)+'</td></tr>').join('')+'</tbody></table>';
+  }catch(error){summary.textContent=error.message;}
+  finally{$('zzTrend').disabled=false;}
+ };
  $('zzMenu').onclick=()=>options.togglePopover();
  $('zzDismiss').onclick=()=>options.hidePopover();
  options.addEventListener('beforetoggle',e=>{
   if(e.newState==='open')for(const prop of ['left','top','right','bottom','margin'])options.style.removeProperty(prop);
  });
- function draggable(panel){
-  let drag=null;
-  function place(x,y){
-   panel.style.right=panel.style.bottom='auto';panel.style.margin='0';
-   panel.style.left=Math.max(0,Math.min(x,innerWidth-panel.offsetWidth))+'px';
-   panel.style.top=Math.max(0,Math.min(y,innerHeight-panel.offsetHeight))+'px';
-  }
-  panel.addEventListener('pointerdown',e=>{
-   if(!e.isPrimary||e.button!==0||!e.target.closest('.zzGrip')||e.target.closest('button'))return;
-   const box=panel.getBoundingClientRect();
-   drag={id:e.pointerId,x:e.clientX-box.left,y:e.clientY-box.top};
-   panel.setPointerCapture(e.pointerId);
-   e.preventDefault();
-  });
-  panel.addEventListener('pointermove',e=>{
-   if(drag?.id===e.pointerId)place(e.clientX-drag.x,e.clientY-drag.y);
-  });
-  panel.addEventListener('lostpointercapture',()=>{drag=null;});
-  new ResizeObserver(()=>{
-   if(panel.offsetWidth&&panel.style.left)place(panel.offsetLeft,panel.offsetTop);
-  }).observe(panel);
-  window.addEventListener('resize',()=>{
-   if(panel.offsetWidth&&panel.style.left)place(panel.offsetLeft,panel.offsetTop);
-  });
- }
- draggable(options);draggable(info);
  const original=profiles.slice();
  const styles=profiles.map((v,k)=>({color:colors[k]??'#'+((k*1375687)&0xffffff).toString(16).padStart(6,'0'),width:2,line:0,markers:true}));
  const defaults=structuredClone(styles);
  const color=k=>styles[k].color;
  const settings=document.createElement('section');
  settings.id='zzSettings';settings.popover='auto';
- settings.innerHTML='<form><strong class="zzGrip"></strong>'+
+ settings.innerHTML='<form><strong class="chartGrip"></strong>'+
   '<label>Sapma (%) <input name="deviation" type="number" min="0" step="any" required></label>'+
   '<label>Renk <input type="color" name="color"></label>'+
   '<label>Kalınlık (px) <input name="width" type="number" min="1" max="6" step="1" required></label>'+
@@ -82,7 +93,7 @@ window.createZigZag = function(api){
   '<label>Dip ve tepe işaretleri <input name="markers" type="checkbox"></label>'+
   '<small>Yalnızca bu grafik değişir. Kayıtlı analiz korunur.</small><output></output>'+
   '<div class="zzFooter"><button type="button">Sıfırla</button><button type="button">İptal</button><button type="submit">Uygula</button></div></form>';
- document.body.append(settings);draggable(settings);
+ document.body.append(settings);
  const form=settings.firstChild,fields=form.elements,message=form.querySelector('output');
  let editing=-1,saving=false;
  function fill(v,style){
@@ -99,13 +110,30 @@ window.createZigZag = function(api){
  const buttons=form.querySelectorAll('button');
  buttons[0].onclick=()=>fill(original[editing],defaults[editing]);
  buttons[1].onclick=()=>settings.hidePopover();
- const quality=window.createZigZagQuality(profiles,defaultsQuality,next=>{
-  series=next;dips.fill(0);peaks.fill(0);
-  for(const s of series){
+ const countScope=document.createElement('select');
+ countScope.id='zzCountScope';
+ countScope.setAttribute('aria-label','Dip ve tepe sayımına katılan profiller');
+ countScope.add(new Option('Tüm profiller','all'));
+ countScope.add(new Option('Görünür profiller','visible'));
+ countScope.title='Görünür profiller yalnızca OHLC üzerinde açık çizgileri sayar.';
+ countScope.onkeydown=e=>e.stopPropagation();
+ countScope.onchange=()=>{recount();show();};
+ const visibleOnly=()=>countScope.value==='visible';
+ const visible=k=>!groupHidden&&active.has(k);
+ function recount(){
+  dips.fill(0);peaks.fill(0);
+  series.forEach((s,k)=>{
+   if(visibleOnly()&&!visible(k))return;
    for(let j=0;j<s.length;j+=2)(s[j]>0?peaks:dips)[Math.abs(s[j])-1]++;
-  }
-  if(api.ready()){api.recount();refresh();api.refreshCopies();}
+  });
+  if(api.ready()){api.recount();api.refreshCopies();}
+ }
+ const quality=window.createZigZagQuality(profiles,defaultsQuality,next=>{
+  series=next;
+  if(api.ready())refresh(true);
+  else recount();
  });
+ window.setupZigZagAnalysis(api,profiles,quality,()=>selected<0?count-1:selected,select);
  form.onsubmit=async e=>{
   e.preventDefault();if(saving)return;
   const k=editing,v=fields.deviation.valueAsNumber;
@@ -141,7 +169,8 @@ window.createZigZag = function(api){
  }
  const rows=[],removed=new Set();
  let groupHidden=false,group;
- function refresh(){
+ function refresh(force=false){
+  if(force||visibleOnly())recount();
   selectedLines=[];hover([]);keys();syncRows();refreshTree();show();api.redraw();
  }
  function selectAll(on){
@@ -178,7 +207,7 @@ window.createZigZag = function(api){
  const dialog=document.createElement('dialog');
  dialog.id='zzExportDialog';dialog.setAttribute('aria-labelledby','zzExportTitle');
  dialog.innerHTML=`<form>
-  <strong id="zzExportTitle">ZigZag Export</strong>
+  <strong class="chartGrip" id="zzExportTitle">ZigZag Export</strong>
   <label>Profiller<select id="zzScope"><option value="all">Tüm profiller</option>
    <option value="active">OHLC üzerinde görünür profiller</option><option value="filtered">Filtreye uyan profiller</option></select></label>
   <label>Bar aralığı<select id="zzRange"><option value="all">Tüm barlar</option>
@@ -202,7 +231,7 @@ window.createZigZag = function(api){
  let exporting=false;
  start.max=end.max=count-1;
  function selection(){
-  const chosen=profiles.filter((_,k)=>scope.value==='all'||(scope.value==='active'?!groupHidden&&active.has(k):!rows[k].row.hidden));
+  const chosen=profiles.filter((_,k)=>scope.value==='all'||(scope.value==='active'?visible(k):!rows[k].row.hidden));
   return {profiles:chosen,startBar:start.valueAsNumber,endBar:end.valueAsNumber,
    lists:$('zzLists').checked,pivots:$('zzPivots').checked,neighbors:$('zzNeighbors').checked,
    csv:$('zzCsv').checked,txt:$('zzTxt').checked,
@@ -277,10 +306,14 @@ window.createZigZag = function(api){
   e.preventDefault();
   const selected=filterProfiles();
   if($('zzApply').disabled)return;
+  showSelection(selected);
+ };
+ function showSelection(selected){
   active.clear();groupHidden=false;
   for(const k of selected){active.add(k);removed.delete(k);}
-  focus=selected[0];refresh();
- };
+  focus=selected[0]??-1;refresh();
+ }
+ $('zzDefaults').onclick=()=>{clearFilter();showSelection(defaultSelection());};
  $('zzAll').onclick=()=>{clearFilter();selectAll(true);};
  $('zzNone').onclick=()=>selectAll(false);
  function setVisible(k,on){
@@ -406,7 +439,7 @@ window.createZigZag = function(api){
   $('zzStatus').textContent='#'+n+(quality.filtered()?' · Geçen ':' · ')+dips[n]+'D / '+peaks[n]+'T · Skor '+(peaks[n]-dips[n]);
   if(info.hidden)return;
   const events=[];
-  for(const k of active){
+  if(!groupHidden)for(const k of active){
    const s=series[k];if(!s)continue;
    for(let j=lower(s,n);j<s.length/2&&index(s,j)===n;j++){
     const high=s[2*j]>0,confirm=s[2*j+1];
@@ -414,7 +447,7 @@ window.createZigZag = function(api){
      ' · '+(confirm<0?'Teyitsiz':'Teyit #'+confirm+' (+'+(confirm-n)+')')+'</div>'+quality.details(s,j));
    }
   }
-  let html='<div class="zzTitle zzGrip"><strong>#'+n+' · '+api.date(n)+'</strong><button id="zzClose">×</button></div>'+
+  let html='<div class="zzTitle chartGrip"><strong>#'+n+' · '+api.date(n)+'</strong><button id="zzClose">×</button></div>'+
    (selectedLines.length?'<div class="zzLines">'+lineNames(selectedLines)+'</div>':'')+
    (events.join('')||'<small>Görünür profillerde bu barda dönüş yok.</small>')+
    '<table><thead><tr><th>Bar</th><th>No</th><th>Low</th><th>Close</th><th>High</th></tr></thead><tbody>';
@@ -422,7 +455,7 @@ window.createZigZag = function(api){
    html+='<tr'+(i===n?' class="origin"':'')+'><td>'+(i>n?'+':'')+(i-n)+'</td><td>'+i+'</td>'+
     [3,4,2].map(field=>'<td>'+api.num(api.value(field,i))+'</td>').join('')+'</tr>';
   }
-  info.innerHTML=html+'</tbody></table><small>Dip '+dips[n]+' · Tepe '+peaks[n]+' · '+profiles.length+' profil</small>';
+  info.innerHTML=html+'</tbody></table><small>Dip '+dips[n]+' · Tepe '+peaks[n]+' · '+(visibleOnly()?(groupHidden?0:active.size):profiles.length)+' profil</small>';
   $('zzClose').onclick=()=>{info.hidden=true;};
  }
  function select(i,center,lines=[]){
@@ -549,6 +582,6 @@ window.createZigZag = function(api){
   for(let i=bar.start;i<bar.end;i++)best=Math.max(best,(line?peaks:dips)[i]);
   return api.raw()?(!line&&best?-best:best):NaN;
  }
- return {load,beginPane,draw,near,hover,select,setVisible,edit,bucketValue,mountRows,updateRows,eachProfile,counts:[['Dip','#23c6a4',i=>api.raw()?(-dips[i]||0):NaN,true],
+ return {countScope,load,beginPane,draw,near,hover,select,setVisible,edit,bucketValue,mountRows,updateRows,eachProfile,counts:[['Dip','#23c6a4',i=>api.raw()?(-dips[i]||0):NaN,true],
   ['Tepe','#fa6578',i=>api.raw()?peaks[i]:NaN,true]]};
 };

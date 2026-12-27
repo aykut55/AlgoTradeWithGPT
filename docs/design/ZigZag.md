@@ -7,6 +7,7 @@ Ana menüde **[9] ZigZag Analysis** doğrudan koşumu başlatır. Alternatif ola
 [ZigZagConfig.json](../../codes/inputs/configs/appConfig/ZigZagConfig.json) her script çağrısında tekrar okunur.
 
 - DeviationPercents yüzde cinsinden pozitif, benzersiz eşiklerdir. 0.05 değeri yüzde 0,05 anlamına gelir. Listedeki sıra tablo sırasıdır. Varsayılan liste refProje’de etkin 23 profili kapsar.
+- DefaultVisiblePercents grafikte başlangıçta görünecek yüzdeleri belirler. Varsayılan liste [1, 2, 3, 4, 5]. **ZigZag Profilleri → Defaults** sapma liste filtresini temizler, bu yüzdelerdeki mevcut profilleri açar ve diğerlerini gizler. Boş liste tümünü gizler. Dolu listenin hiçbiri grafikte bulunmuyorsa ilk profil açılır. Grafik açıldığında [9i] de güncel yapılandırmayı kullanır. Okunamazsa arşivin ayarlarına döner. Renkler, düzenlenmiş sapmalar ve kalite ayarları korunur.
 - IncludeUnconfirmedLastPivot varsayılan olarak false. True olduğunda her profilin son açık ucu tabloya ve sayılara girer. Bu durumda ayrıntı dosyasında Confirmed 0 ve ConfirmationBarNo boş olur.
 - LeftBarCount ve RightBarCount merkez barın solunda ve sağında kaç bar gösterileceğini bağımsız belirler. Sıfır veya pozitif tam sayı girilir. Varsayılan değerler 2 ve 2’dir.
 - WriteTxt ve WriteCsv bar matrisini, WritePivotCsv ve WritePivotTxt dönüş listesini, WriteNeighborTxt ve WriteNeighborCsv ayrı komşu tablolarını yönetir. SaveBinary varsayılan olarak açıktır. En az bir çıktı etkin olmalıdır.
@@ -16,18 +17,35 @@ Ana menüde **[9] ZigZag Analysis** doğrudan koşumu başlatır. Alternatif ola
 - **[9] ZigZag Analysis** tarihli arşiv ve etkinse yedek hazır olduğunda bellekteki barları ve dönüşleri açar. Güncel dosyalar Current altına aynı anda arka planda kopyalanır. Menüye dönmeden önce kopyalama beklenir. Grafik sunucusunun adresi konsola ve loga yazılır. Bu, koşumun anlık görüntüsüdür. Yeni fiyat akışı yoktur. AppConfig.json içindeki AppSettings.ChartConfig.Enabled 0 ise yalnızca dosya üretilir. ChartConfig.json içindeki LightweightCharts ayarları tarayıcı açılışını ve panel ölçülerini belirler.
 - **[9i] Plot ZigZag Archive** geçmiş koşumları yeniden hesaplamadan açar. Enter en yeniyi, sıra numarası ilgili koşumu seçer. 0 menüye döner. Archive altındaki ve önceki sürümlerde doğrudan kökte tutulan tarihli klasörler taranır. Current sabit kopya olduğu için listede ayrıca gösterilmez. Çıktı ve yedek koşum kimliği ile birleştirilir. Sırasıyla tarihli klasördeki ZigZag.zzb, inputs/binaries/zigzag altındaki koşum kimlikli .zzb ve eski CSV çifti denenir. CSV yolu aynı klasörde ZigZagPivotLists.csv, ZigZagPivots.csv, Summary.json ve ZigZagConfig.json gerektirir.
 - [ZigZagChartData](../../codes/src/AlgoTrade.Core/Trading/Analysis/ZigZagChartData.cs) ZZB1 sürümünde üst bilgiyi, ayarları, barları ve profil başına işaretli (BarNo + 1) ile teyit indeksini saklar. Eksi işareti dip, artı işareti tepedir. Teyit indeksi −1 açık uçtur. SaveBinary kapalıysa bellekteki grafik çalışır. Daha sonra açabilmek için iki CSV çıktısını da etkin tut.
-- Grafik ortak LightweightCharts şablonunun ZigZag görünümünü ve ayrı yerleşim anahtarını kullanır. SingleTrader grafiği ZigZag kaynaklarını yüklemez. OHLC üstünde başlangıçta mevcut olan %1, %2, %3, %4 ve %5 çizilir. Hiçbiri yoksa ilk profil seçilir. Profiller düğmesi çizgileri ve işaretleri yönetir. Renkli yüzde düğmesi okların izleyeceği profili seçer. En az profil filtresi aynı yönü bildiren profil sayısına göre çizgileri ve gezinmeyi sınırlar. Ham kayıtlar değişmez.
-- Alt panel tüm profillerin dip sayısını negatif (yeşil), tepe sayısını pozitif (kırmızı) gösterir. Birleştirilmiş mumlarda her yönün en yüksek sayısı kullanılır. Muma tıklayarak veya Bar alanına numara girerek komşuları, fiyatları ve teyit bilgisini incele. Bar numaraları özgün seriye aittir. Renko dönüşümünde özgün indeks eşleşmediği için ZigZag gizlenir.
+- Grafik ortak LightweightCharts şablonunun ZigZag görünümünü ve ayrı yerleşim anahtarını kullanır. SingleTrader grafiği ZigZag kaynaklarını yüklemez. OHLC üzerindeki ilk seçim DefaultVisiblePercents alanına göre yapılır. Profiller düğmesi çizgileri ve işaretleri yönetir. Renkli yüzde düğmesi okların izleyeceği profili seçer. En az profil filtresi aynı yönü bildiren profil sayısına göre çizgileri ve gezinmeyi sınırlar. Ham kayıtlar değişmez.
+- Alt panel başlığında **Tüm profiller** (varsayılan) veya **Görünür profiller** seçilir. İkinci seçenek OHLC üzerinde açık olan profilleri sayar, grup gizliyken sayaçlar sıfırdır. Seçim bar ayrıntısındaki sayılara ve skora da uygulanır. Kalite ölçümlerinin referans profilleri değişmez. Panel dip sayısını negatif (yeşil), tepe sayısını pozitif (kırmızı) gösterir. Birleştirilmiş mumlarda her yönün en yüksek sayısı kullanılır. Muma tıklayarak veya Bar alanına numara girerek komşuları, fiyatları ve teyit bilgisini incele. Bar numaraları özgün seriye aittir. Renko dönüşümünde özgün indeks eşleşmediği için ZigZag gizlenir.
+
+Trend, Kalite, İstatistikler, Dönüş Analizi ve Export pencerelerini üst başlığından sürükleyebilirsin. Ortak grafik pencereleri de aynı davranışı kullanır. Sembol aramasında büyüteçten tutabilirsin. Pencere konumu ekran sınırları içinde tutulur.
 
 ### Profil kontrolleri
 
 - ZigZag görünümünde hacim başlangıçta gizlidir. Hacim satırının gözüyle tekrar açılabilir. Altında tek ZigZag satırı bulunur. Grup gözü seçili çizgileri geçici olarak gizler ve aynı seçimi geri getirir. Başlık, ayar düğmesi ve araç çubuğundaki Profiller düğmesi aynı ortalanmış paneli açar. Profiller yapılandırmadaki sırayla sütun başına 15 satır halinde gösterilir. 16. profil sağdaki sütunun ilk satırında başlar. 23 profilin her biri için göz, ayarlar ve kaldır düğmeleri bulunur. Kaldırılan profil artı düğmesiyle geri eklenebilir. Tümünü göster ve Tümünü gizle toplu seçim yapar.
-- Tümünü Gizle yanındaki Filtre, sapma yüzdesi için <, ≤, =, ≥, > veya iki ucu dahil aralık seçer. Virgül ve nokta kabul edilir. Yazarken yalnızca liste süzülür. Grafiğe uygula eşleşen OHLC çizgilerini seçer. Temizle listeyi sıfırlar, çizgi seçimi korunur. Tümünü Göster süzgeci temizler ve tüm çizgileri açar. Alt panel sayıları bütün profillere aittir.
+- Tümünü Gizle yanındaki Filtre, sapma yüzdesi için <, ≤, =, ≥, > veya iki ucu dahil aralık seçer. Virgül ve nokta kabul edilir. Yazarken yalnızca liste süzülür. Grafiğe uygula eşleşen OHLC çizgilerini seçer. Temizle listeyi sıfırlar, çizgi seçimi korunur. Tümünü Göster süzgeci temizler ve tüm çizgileri açar. Alt panel sayıları seçilen sayım kapsamına bağlıdır.
 - Paneldeki D ve T imlecin bulunduğu bara kadar kaydedilmiş son dip ve tepe fiyatlarını gösterir. Nokta dönüşün o barda olduğunu belirtir. Teyit gecikmesi Komşular penceresinden izlenir. Profiller, Komşular ve Ayarlar başlıklarından taşınabilir.
 - İmleç çizgiye yaklaştığında isabet eden profiller kendi renkleriyle en yakından başlayarak listelenir. Seçim ekranda çizilmiş doğru parçalarına göre yapılır. Tıklama eşleşmeleri Komşular penceresine ekler ve OHLC üzerindeki en yakın etkin profili gezinme için seçer.
 - Dönüş etiketi BarNo, fiyat ve yüzde değişimini gösterir. Değişim aynı profilin bir önceki ham dönüşüne göre 100 × (yeni fiyat − önceki fiyat) / |önceki fiyat| olarak hesaplanır. Örneğin 100’den 100,25’e geçiş +0.25% olur. İlk noktada ve önceki fiyat sıfırsa yüzde gösterilmez. Yakınlaştırma veya ekrandaki fiyat aralığı yüzdeyi değiştirmez.
 - Başlığa veya ayar simgesine tıklayarak sapma, renk, kalınlık, çizgi biçimi ve işaretler değiştirilebilir. Grafik `/zigzag/quality` isteğinde açık profillerle birlikte gizli profillerin de güncel sapmalarını gönderir. Kayıtta bulunan eşiklerin dönüşleri yeniden kullanılır. Diğer eşikler için PriceAction.ZigZag tam seride çalışır. Önizleme alt paneli ve ortak dönüşleri günceller. Değişiklikler açık grafikle sınırlıdır. CSV, ZZB ve yapılandırma korunur.
 - Başlığı başka panele sürüklemek profili taşır. Ctrl ile sürüklemek kopyalar. Aynı profilin kopyaları parametre ve çizgi ayarlarını paylaşır. Alt panelde fiyat için ayrı ölçek kullanılır.
+
+## Genel Değerlendirme
+
+[ZigZagOverview](../../codes/src/AlgoTrade.Core/Trading/Analysis/ZigZagOverview.cs) seçili bar kapanışını, seçim yoksa son kapanışı özetler. Kısa ölçek %1 ve altını, orta ölçek %1 ile %5 arasını, uzun ölçek %5 ve üstünü kapsar. Aynı periyottaki tüm profiller kullanılır. Her grupta yükselen ve düşen profil sayıları karşılaştırılır. Genel yorum bu farkın yönüyle Dönüş Analizi puanının yönünü karşılaştırır. Destek, direnç ve yön puanı Dönüş Analizi ile aynıdır.
+
+Tablo yalnızca bu kapanışta yeni teyit edilen dip ve tepeleri listeler. Bağlantı dönüşün oluştuğu bara gider. Güç hesabında aynı bar ve yönde yalnızca o ana kadar teyit veren profiller sayılır. Bu yüzden geçmişin tamamını kullanan Kalite penceresindeki puan farklı olabilir. Grafik filtreleri ve tolerans bu özeti etkilemez.
+
+## Trend
+
+**[9] veya [9i] → Trend** seçili bar kapanışını gösterir. Bar seçilmediyse son bar kullanılır. [ZigZagTrend](../../codes/src/AlgoTrade.Core/Trading/Analysis/ZigZagTrend.cs) yalnızca düğmeye basıldığında çalışır. Güncel sapmaların tamamını kullanır. Kalite filtresi, profil görünürlüğü ve alt panel sayım seçimi trend hesabını etkilemez. Yalnızca seçili bara kadar teyit edilen dönüşler hesaba katılır. Örneğin #566476 barında görülen %1 tepe ancak #566493 itibarıyla trend hesabına girer.
+
+- Her profil için son iki teyitli tepe karşılaştırılır. Daha yükseği HH, daha düşüğü LH, eşiti EQH olur. Diplerde sırasıyla HL, LL ve EQL kullanılır.
+- HH ve HL yükseliş, LH ve LL düşüş, diğer tamamlanmış çiftler yatay kabul edilir. Eksik veri çizgiyle gösterilir. Süre, yönün oluştuğu teyit barı dahil geçen bar sayısıdır.
+- Önceki bar sonunda bilinen son tepenin üstünde veya son dibin altında ilk kapanış izlenir. Yönlü trendde aynı yönde kırılım BOS, karşı yönde kırılım CHoCH olarak kaydedilir. Yeni seviye teyit edilene kadar aynı kırılım tekrarlanmaz. Son kırılımın barı tabloda kalır. Tek başına bir kırılım yapısal yönü değiştirmez.
+- Ortak yönü yükseliş ve düşüş bildiren profil sayılarının farkı belirler. Eşitlikte yön yoktur. Güç, bu farkın mutlak değerinin toplam profil sayısına oranının yüzdesidir. Bu basit ölçü profillerin yön konusunda ne kadar uzlaştığını gösterir. Pivot Strength ayrı bir ölçümdür.
 
 ## Kalite filtreleri
 
@@ -49,6 +67,32 @@ Ana menüde **[9] ZigZag Analysis** doğrudan koşumu başlatır. Alternatif ola
 | MaePct | Dip için en düşük Low ile düşüş, tepe için en yüksek High ile yükseliş yüzdesi. |
 
 MFE ve MAE dönüş fiyatına göre hesaplanır. Yalnızca dönüşten sonraki 1 ile ForwardBars arasındaki barlar kullanılır. Hareket ilgili yönde oluşmazsa sonuç sıfırdır. Pencere tamamlanmadığında veya dönüş fiyatı sıfırsa iki değer de boştur. **Gelecekteki barları kullanan bu ölçümler geçmişi incelemek içindir.** Toleransın sağ tarafı ve dönüş teyidi de merkez barda henüz bilinmeyebilir. Güç puanı bir başarı olasılığı vermez.
+
+## İstatistikler
+
+[ZigZagStatistics](../../codes/src/AlgoTrade.Core/Trading/Analysis/ZigZagStatistics.cs) açık grafiğin güncel sapmalarını kullanır. Hesap düğmeye basıldığında yapılır. Görünür profil sayısı sonucu değiştirmez. Bu pencereler arşive ek veri yazmaz.
+
+- **Profiller** tüm seride kalite koşullarından geçen teyitli dönüşleri içerir. Mesafe ve teyit gecikmesi bar ortalamasıdır. Yükseliş ve düşüş, önceki ham dönüşten itibaren hesaplanan pozitif ve negatif hareketlerin ayrı ortalamalarıdır. Sıfır değişim bu iki ortalamaya girmez.
+- **Başarı**, teyit kapanışından ForwardBars sonra dip için daha yüksek, tepe için daha düşük kapanış görülen örneklerin oranıdır. Eşit kapanış başarılı sayılmaz. Pencere tamamlanmamışsa dönüş sayıya girer, ölçülen örnek sayısına girmez. Bu ölçümde işlem, komisyon veya pozisyon modeli yoktur.
+- **Güç grupları** tüm profillerdeki ölçülebilir dönüşleri 0–25, 25–50, 50–75, 75–100 olarak ayırır. Alt sınırlar dahil, üst sınırlardan yalnızca 100 dahildir. Geçmişe dönük filtreler sonucu etkileyebilir.
+- **MFE / MAE** teyit yerine dönüş fiyatını başlangıç alır. Tam pencerelerin sıralı değerlerinde yukarı yuvarlanan yüzde 50 ve yüzde 90 sıraları gösterilir.
+- **Erken teyit** seçili bar kapanışına kadar ham teyitleri kullanır. Bar seçilmediyse son bar alınır. Hedef başlangıçta varsa %5, yoksa en büyük sapmadır. Küçük profil aynı BarNo ve yöndeki dönüşü hedeften önce teyit ettiğinde eşleşme oluşur. Aynı anda gelen teyitler erken sayılmaz. Yakalama oranının paydası hedef dönüş sayısı, isabet oranının paydası küçük profilin uyarı sayısıdır. Ortalamada yalnızca eşleşen teyitlerin bar farkı kullanılır. Henüz kesinleşmemiş hedefler isabet oranını etkileyebilir.
+- **Erken dönüş adayları** yalnızca seçili kapanışta yeni teyit veren küçük profillerdir. Hedef aynı dönüşü o ana kadar teyit etmişse listeden çıkarılır. İleri pencere, tolerans ve kalite filtresi kullanılmaz. Bar bağlantısı grafikte ilgili dönüşü açar.
+
+## Dönüş Analizi
+
+[ZigZagReversals](../../codes/src/AlgoTrade.Core/Trading/Analysis/ZigZagReversals.cs) seçili bar dahil o ana kadar olan OHLC ve hacim verisini kullanır. Bar seçilmediyse son bar alınır. Tablodaki Bar ve Teyit bağlantıları ilgili mumlara gider. Aşağıdaki değerler ilk sürüm için seçilmiş sabit yöntem tanımlarıdır.
+
+| Yöntem | Hesap |
+|---|---|
+| Fractal ve Swing | Son 250 barda iki tarafta sırasıyla 2 ve 5 komşudan kesin yüksek tepe veya düşük dip aranır. Teyit sağ pencerenin sonunda gelir. Aynı mum iki yönü de verirse oy sıfırdır. |
+| ATR ZigZag | İlk geçerli ATR kapanışından itibaren 2 × ATR(14) kadar kapanış hareketiyle yön başlar. İzlenen uçtan ters yönde güncel eşiğe ulaşan kapanış dönüşü teyit eder. |
+| Donchian | Seçili kapanış önceki 20 barın en yüksek High veya en düşük Low sınırının dışındaysa ilgili yönde oy verir. |
+| RSI ve MACD uyumsuzluğu | Ardışık aynı yönlü Fractal noktalarında daha düşük dip ile yükselen gösterge veya daha yüksek tepe ile düşen gösterge aranır. RSI(14) ve MACD(12,26) çizgisi ayrı değerlendirilir. |
+| Hacim | Önceki 20 barın pozitif hacim ortalamasının en az 1,5 katında kapanış değişiminin yönü kullanılır. |
+| Destek / direnç | Dip ve tepeler ayrı sıralanır. İlk seviyeden en çok yarım ATR uzaklıktaki noktalar kümelenir. En az iki noktanın ortalaması alınır. Kapanışın altında en yakın destek, üstünde en yakın direnç seçilir. Mum yarım ATR içinde yalnızca bir bölgeye temas ettiğinde ilgili oy verilir. |
+
+Son 20 barda teyit edilen en güncel Fractal, Swing, ATR ve iki uyumsuzluk sonucu oy verir. Diğer üç yöntem seçili bara bakar. Yukarı +1, aşağı −1 ve eksik veya nötr sonuç 0 sayılır. −8 ile +8 arasındaki deneysel toplam, yöntemlerin yön birliğini gösterir. Yöntemler birbirinden bağımsız değildir. Puan bir olasılık veya doğrulanmış işlem sinyali değildir.
 
 ## Grafikten dışa aktarma
 
@@ -82,10 +126,14 @@ Ayrı uygulama kopyasında VIP-X030-T, 05, All ile 567.983 bar ve 23 profil işl
 
 Kalite alanı bulunmayan eski bir ZZB1 kaydında üç senaryo bağımsız hesapla karşılaştırıldı. Varsayılanlarla 1.260.141 dönüş korundu. ±2 bar tolerans, 10 ileri bar, en az 5 profil ve en az 5 bar mesafeyle 18.109 dip ve 18.846 tepe kaldı. ±5 bar, 1 ileri bar, en az 3 profil ve en az 0 bar mesafeyle 1.164.925 dönüş kaldı. 4900–5099 aralığında beş görünür profille ikinci senaryoda 200 bar ve 11 dönüş dışa aktarıldı. [Otomatik testler](../../codes/tests/AlgoTrade.Tests/ZigZagQualityTests.cs) eski başlıkları, yönleri, sınırları ve dosya tutarlılığını kapsar.
 
+### 28 Aralık 2026
+
+567.983 barlık ayrı grafik testinde 23 profil ve 253 profil çifti bağımsız hesapla karşılaştırıldı. #566476 için tüm profillerde 6, varsayılan görünür profillerde 1 tepe görüldü. Özel görünürlük listesiyle Defaults ve sürükleme denendi. [Trend testleri](../../codes/tests/AlgoTrade.Tests/ZigZagTrendTests.cs) ve [rapor testleri](../../codes/tests/AlgoTrade.Tests/ZigZagReportTests.cs) teyit zamanını, eşleşmeleri, gelecek barların etkisini ve kısa serileri kapsar.
+
 ## Sonraki aşamalar
 
 1. Aynı bar içindeki çift olaylar için filtre kararını görsel örneklerle doğrula.
-2. Trend yönü ve trend dönüşlerini incelemek için tamamlayıcı yöntemleri değerlendir.
+2. Yön puanının ve erken adayların farklı sembol ve periyotlardaki tutarlılığını incele.
 3. Dönüş çevresinde −2, −1, 0, +1, +2 ve AL/SAT etiketlerini üret. Çakışan pencereleri ve seri sınırlarını ele al. Etiketleri grafikte göster.
 4. OHLC, hacim ve geçmişe dayalı göstergelerle eğitim verisi oluştur. Zaman sıralı ayırma, model eğitimi ve SingleTrader testlerini planla.
 

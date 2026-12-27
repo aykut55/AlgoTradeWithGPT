@@ -1,6 +1,8 @@
 # Yapılacaklar
 
-## [ZigZag yol haritası](ZigZag.md) — 27.12.2026
+## [ZigZag yol haritası](ZigZag.md) — 28.12.2026
+
+- [ ] **ZigZag’a dönünce ilk iş** — Genel Değerlendirme’de mevcut trendi, olası dip/tepe adayını ve teyit edilmiş dönüşü ayrı değerlendir. İlk örnek VIP-X030-T 5 dk, 30.10.2026 18:00, #563341. Düşüş trendinde RSI ve MACD pozitif uyumsuzluklarını yalnızca o kapanışta bilinen verilerle incele. Sonradan gelen teyitleri ayır. #563342 kapanışından #563343 açılışına oluşan %4,70 fiyat boşluğunun kontrat geçişiyle ilişkisini doğrula.
 
 - [x] Bağımsız CSX, JSON profilleri, gerçek veri koşumu, bar matrisi ve dönüş dosyaları.
 - [x] Profil bazlı komşu tabloları, ZigZag çizgileri, teyitler ve ortak dönüş sayıları.
@@ -8,7 +10,14 @@
 - [x] Ortak profil sayısı, ağırlıklı katılım, bar toleransı, fiyat değişimi, bar mesafesi, teyit gecikmesi, güç, MFE ve MAE.
 - [x] Grafikte kalite paneli, aralık filtreleri, eşleşme sayıları, dönüş ayrıntıları ve sıfırlama.
 - [x] Filtreli CSV/TXT, dışa aktarma ayarları, koşum varsayılanları, eski ZZB uyumluluğu ve testler.
-- [ ] Mevcut trend yönünü ve dönüşleri inceleyen tamamlayıcı yöntemleri değerlendir.
+- [x] Alt panelde tüm profiller ve OHLC üzerinde görünür profiller arasında seçim.
+- [x] Trend tablosu (41–50). HH, HL, LH, LL, trend yönü ve süresi, BOS, CHoCH, ortak yön ve güç.
+- [x] Sürüklenebilir grafik pencereleri ve yapılandırılabilir Defaults düğmesi.
+- [x] Dönüş istatistikleri (61–68). Profil bazında hareketler, mesafe ve teyit süreleri, MFE/MAE, güç ve erken tespit.
+- [x] Tamamlayıcı yöntemler (51–60). Fractal, Swing, ATR ZigZag, Donchian, uyumsuzluk, hacim, destek/direnç, kümeler ve dönüş puanı.
+
+- [x] Genel Değerlendirme penceresi ve teyit zamanına ilişkin testler.
+- [ ] Erken adayların ve yön puanının tutarlılığını farklı sembol ve periyotlarda incele.
 
 ### Uzun vadeli ML çalışmaları — ertelendi
 

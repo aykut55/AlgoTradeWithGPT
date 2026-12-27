@@ -136,6 +136,10 @@ public sealed class ZigZagQuality
         }
     }
 
+    // Deneysel puan. Hareket, profil eşiğinin iki katında doygunluğa ulaşır.
+    internal static double Strength(int votes, int count, double weighted, double change, double deviation) =>
+        50.0 * votes / count + 0.25 * weighted + 25 * Math.Min(1, Math.Abs(change) / deviation / 2);
+
     private double Price(int code) => code > 0 ? bars[code - 1].High : bars[-code - 1].Low;
 
     // offset, [±(BarNo+1), teyit] çiftinin ilk elemanının indeksidir.
@@ -158,9 +162,7 @@ public sealed class ZigZagQuality
             if (basis != 0)
             {
                 change = (price - basis) / Math.Abs(basis) * 100;
-                // Deneysel puan. Hareket, profil eşiğinin iki katında doygunluğa ulaşır.
-                strength = 50.0 * consensus / profileCount + 0.25 * weighted
-                    + 25 * Math.Min(1, Math.Abs(change.Value) / deviation / 2);
+                strength = Strength(consensus, profileCount, weighted, change.Value, deviation);
             }
         }
         if (price != 0 && Filter.ForwardBars < bars.Count - index)

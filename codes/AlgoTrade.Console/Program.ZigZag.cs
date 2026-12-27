@@ -3,6 +3,22 @@ using System.Text.Json;
 
 internal sealed partial class Program
 {
+    private void ShowArchivedZigZag(ChartManager charts, ZigZagChartData data)
+    {
+        // Görünürlük kullanıcı tercihidir. Arşivin hesap ve kalite ayarlarını koru.
+        try
+        {
+            var defaults = ZigZagAnalysis.Load(rootDirectory).DefaultVisiblePercents;
+            data = data with { Settings = data.Settings with { DefaultVisiblePercents = defaults } };
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException
+            or UnauthorizedAccessException or ArgumentException)
+        {
+            Console.WriteLine($"[ZigZag] Arşivdeki profil görünürlüğü kullanılacak. {ex.Message}");
+        }
+        charts.ShowZigZag(data, true);
+    }
+
     private void SelectZigZagArchive(ChartManager charts, Func<string> read)
     {
         if (!charts.Enabled)
@@ -87,14 +103,14 @@ internal sealed partial class Program
                             Console.WriteLine($"[ZigZag] {file} | {ex.Message}");
                             continue;
                         }
-                        charts.ShowZigZag(chart, true);
+                        ShowArchivedZigZag(charts, chart);
                         opened = true;
                         break;
                     }
                     if (!opened && item.Csv.Length > 0)
                     {
                         Console.WriteLine($"[ZigZag] CSV | {item.Csv}");
-                        charts.ShowZigZag(ZigZagChartData.LoadCsv(item.Csv), true);
+                        ShowArchivedZigZag(charts, ZigZagChartData.LoadCsv(item.Csv));
                     }
                     else if (!opened) Console.WriteLine("No readable ZigZag archive found.");
                 }

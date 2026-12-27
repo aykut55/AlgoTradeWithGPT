@@ -170,7 +170,7 @@ public sealed class ZigZagQualityTests
         {
             var chart = Sample();
             var filter = new ZigZagQualitySettings { ToleranceBars = 2, ForwardBars = 4, Consensus = new(2, 3) };
-            var settings = chart.Settings with { Quality = filter };
+            var settings = chart.Settings with { Quality = filter, DefaultVisiblePercents = [1, 5] };
             var folder = dir.CreateSubdirectory("inputs/configs/appConfig");
             File.WriteAllText(Path.Combine(folder.FullName, "ZigZagConfig.json"), JsonSerializer.Serialize(settings));
             var loaded = ZigZagAnalysis.Load(dir.FullName);
@@ -179,6 +179,7 @@ public sealed class ZigZagQualityTests
             (chart with { Settings = loaded }).Save(file);
             var saved = ZigZagChartData.Load(file);
             Assert.AreEqual(filter, saved.Settings.Quality);
+            CollectionAssert.AreEqual(new double[] { 1, 5 }, saved.Settings.DefaultVisiblePercents);
             var preview = saved.WithProfiles([5, 0.75, 1], default);
             Assert.AreSame(saved.Events[2], preview.Events[0]);
             CollectionAssert.AreEqual(saved.Preview(0.75), preview.Events[1]);
@@ -201,6 +202,7 @@ public sealed class ZigZagQualityTests
             int length = BitConverter.ToInt32(bytes, 4);
             var header = JsonNode.Parse(bytes.AsSpan(8, length))!;
             header["Settings"]!.AsObject().Remove("Quality");
+            header["Settings"]!.AsObject().Remove("DefaultVisiblePercents");
             var legacy = JsonSerializer.SerializeToUtf8Bytes(header);
             using (var writer = new BinaryWriter(File.Create(file)))
             {
@@ -211,6 +213,7 @@ public sealed class ZigZagQualityTests
             }
             var restored = ZigZagChartData.Load(file);
             Assert.AreEqual(new ZigZagQualitySettings(), restored.Settings.Quality);
+            CollectionAssert.AreEqual(new double[] { 1, 2, 3, 4, 5 }, restored.Settings.DefaultVisiblePercents);
             for (int i = 0; i < chart.Events.Length; i++)
                 CollectionAssert.AreEqual(chart.Events[i], restored.Events[i]);
         }

@@ -826,3 +826,7 @@ body.pineMini #pinePanel>:not(:first-child){display:none}
 #indicatorStyle input[type=color]{width:45%;padding:2px 4px;height:30px}
 #library .indicatorEdit{cursor:pointer}
 #library .indicatorEdit:hover{text-decoration:underline}
+
+.chartGrip{cursor:grab;touch-action:none;user-select:none}
+.chartGrip:active{cursor:grabbing}
+dialog .chartGrip button{cursor:pointer}

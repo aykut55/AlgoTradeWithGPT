@@ -181,13 +181,13 @@ public sealed class LightweightChartsPlotter
             {
                 profiles = zigzag.Settings.DeviationPercents, left = zigzag.Settings.LeftBarCount,
                 right = zigzag.Settings.RightBarCount, archived = ZigZagArchive, count = zigzag.Data.Bars.Count,
-                quality = zigzag.Settings.Quality
+                defaultVisible = zigzag.Settings.DefaultVisiblePercents, quality = zigzag.Settings.Quality
             });
             html = html.Replace("<title>AlgoTrade · Grafik</title>", "<title>AlgoTrade · ZigZag</title>")
                 .Replace("</head>", "<link rel=\"stylesheet\" href=\"/zigzag.css\"></head>")
                 .Replace("<script src=\"/chart.js\">",
                     $"<script id=\"zzConfig\" type=\"application/json\">{config}</script><script src=\"/zigzag.js\"></script><script src=\"/chart.js\">");
-            string js = Resource("zigzag-quality.js") + "\r\n" + Resource("zigzag.js"), css = Resource("zigzag.css");
+            string js = Resource("zigzag-quality.js") + "\r\n" + Resource("zigzag-analysis.js") + "\r\n" + Resource("zigzag.js"), css = Resource("zigzag.css");
             server.MapGet("/zigzag.js", () => Results.Content(js, "text/javascript; charset=utf-8"));
             server.MapGet("/zigzag.css", () => Results.Content(css, "text/css; charset=utf-8"));
             if (OutputDirectory.Length > 0)
@@ -218,7 +218,7 @@ public sealed class LightweightChartsPlotter
                     return response;
                 });
             }
-            server.MapPost("/zigzag/quality", async Task<IResult> (ZigZagQualityRequest request, HttpContext context) =>
+            async Task<IResult> Analyze(HttpContext context, Func<CancellationToken, IResult> calculate)
             {
                 var token = context.RequestAborted;
                 IResult response;
@@ -226,22 +226,34 @@ public sealed class LightweightChartsPlotter
                     response = Results.Conflict("Başka bir işlem devam ediyor.");
                 else
                 {
-                    try
-                    {
-                        var stream = await Task.Run(() => ZigZagQualityFeed.Create(zigzag, request, token), token);
-                        response = Results.Stream(stream, "application/octet-stream");
-                    }
-                    catch (ArgumentException ex)
-                    {
-                        response = Results.BadRequest(ex.Message);
-                    }
-                    finally
-                    {
-                        executionGate.Release();
-                    }
+                    try { response = calculate(token); }
+                    catch (ArgumentException ex) { response = Results.BadRequest(ex.Message); }
+                    finally { executionGate.Release(); }
                 }
                 return response;
-            });
+            }
+
+            ZigZagChartData ProfilesAt(int bar, double[] profiles, CancellationToken token)
+            {
+                if (bar < 0 || bar >= zigzag.Data.Bars.Count || profiles == null || profiles.Length != zigzag.Events.Length)
+                    throw new ArgumentException("Bar veya profil sayısı geçersiz.");
+                return zigzag.WithProfiles(profiles, token);
+            }
+
+            server.MapPost("/zigzag/overview", (int bar, double[] profiles, HttpContext context) =>
+                Analyze(context, token => Results.Ok(ZigZagOverview.At(ProfilesAt(bar, profiles, token), bar, token))));
+            server.MapPost("/zigzag/trend", (int bar, double[] profiles, HttpContext context) =>
+                Analyze(context, token => Results.Ok(ZigZagTrend.At(ProfilesAt(bar, profiles, token), bar, token))));
+            server.MapPost("/zigzag/quality", (ZigZagQualityRequest request, HttpContext context) =>
+                Analyze(context, token => Results.Stream(ZigZagQualityFeed.Create(zigzag, request, token), "application/octet-stream")));
+            server.MapPost("/zigzag/statistics", (int bar, ZigZagQualityRequest request, HttpContext context) =>
+                Analyze(context, token =>
+                {
+                    if (request.Quality == null) throw new ArgumentException("Kalite ayarları gerekli.");
+                    return Results.Ok(ZigZagStatistics.Calculate(ProfilesAt(bar, request.Profiles, token), request.Quality, bar, token));
+                }));
+            server.MapGet("/zigzag/reversals", (int bar, HttpContext context) =>
+                Analyze(context, token => Results.Ok(ZigZagReversals.At(zigzag, bar, token))));
         }
         // HTTP isteklerinde konsolun ExecutionContext'i otomatik taşınmaz.
         var operation = RunStop.Current;

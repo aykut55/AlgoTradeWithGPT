@@ -15,7 +15,7 @@ window.createZigZagQuality=function(profiles,defaults,commit){
  const panel=document.createElement('dialog');
  panel.id='zzQualityDialog';panel.setAttribute('aria-labelledby','zzQualityTitle');
  panel.innerHTML=`<form>
-  <div class="zqHead"><strong id="zzQualityTitle">ZigZag Kalite Filtreleri</strong>
+  <div class="zqHead chartGrip"><strong id="zzQualityTitle">ZigZag Kalite Filtreleri</strong>
    <button type="button" id="zqClose" aria-label="Kapat">×</button></div>
   <div id="zqCounts" aria-live="polite"></div>
   <div class="zqWindow">

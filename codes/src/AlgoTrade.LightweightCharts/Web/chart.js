@@ -13,6 +13,45 @@ const zz=window.createZigZag?.({
  recount:()=>{const panel=panelById.pane15;if(panel.enabled)plotPanel(panel);label(lastVisible);},
  redraw:()=>{for(const primitive of dividerPanes.values())primitive.redraw?.();}
 });
+// Ortak grafik pencereleri ve ZigZag açılır panelleri aynı başlık davranışını kullanır.
+document.querySelectorAll('dialog h2,dialog .symbolBar').forEach(head=>head.classList.add('chartGrip'));
+function placePanel(panel,x,y){
+ panel.style.right=panel.style.bottom='auto';
+ panel.style.margin='0';
+ panel.style.left=Math.max(0,Math.min(x,innerWidth-panel.offsetWidth))+'px';
+ panel.style.top=Math.max(0,Math.min(y,innerHeight-panel.offsetHeight))+'px';
+}
+function keepPanelVisible(panel){
+ if(panel.offsetWidth&&panel.style.left){
+  const box=panel.getBoundingClientRect();
+  placePanel(panel,box.left,box.top);
+ }
+}
+const movedPanels=new ResizeObserver(entries=>entries.forEach(entry=>keepPanelVisible(entry.target)));
+window.addEventListener('resize',()=>document.querySelectorAll('.chartMoved').forEach(keepPanelVisible));
+document.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary||e.button!==0||e.target.closest('button,input,select,textarea,a,label'))return;
+ const panel=e.target.closest('.chartGrip')?.closest('dialog,[popover],#zzInfo');
+ if(!panel)return;
+ const box=panel.getBoundingClientRect(),dx=e.clientX-box.left,dy=e.clientY-box.top;
+ const move=event=>{
+  if(event.pointerId!==e.pointerId)return;
+  if(!panel.classList.contains('chartMoved')){
+   panel.classList.add('chartMoved');
+   movedPanels.observe(panel);
+  }
+  placePanel(panel,event.clientX-dx,event.clientY-dy);
+ };
+ const stop=event=>{
+  if(event.pointerId!==e.pointerId)return;
+  panel.removeEventListener('pointermove',move);
+  panel.removeEventListener('lostpointercapture',stop);
+ };
+ panel.setPointerCapture(e.pointerId);
+ panel.addEventListener('pointermove',move);
+ panel.addEventListener('lostpointercapture',stop);
+ e.preventDefault();
+});
 const panelNames=['RSI','MACD','Stochastic','Momentum','Signals','PnL','PnLPercent','NetReturn','NetReturnPercent',
  'GrossReturn','GrossReturnPercent','TotalCommission','RealizedPnL','RealizedPnLPercent','StrategyIndicators'];
 function panelRule(id){
@@ -2852,6 +2891,7 @@ function registerStudyRow(id){
   panel.tag.append(row,eqRow);
  }
  row.append(title,actions,output);
+ if(panel&&isZigZagPanel(panel))row.append(zz.countScope);
  if(!panel)$('chartStudies').append(row);
  studyRows[id]={row,title,output,eye,remove};syncStudyRow(id);
  if(panel&&!panel.analysis)draggableStudy(title,()=>studyList().find(item=>item.id===id),id);
@@ -4522,7 +4562,10 @@ archiveScript.onclick=async()=>{
    if(!response.ok)throw Error(text||'Script çalıştırılamadı.');
    const box=document.createElement('dialog'),body=document.createElement('pre'),close=document.createElement('button');
    body.textContent=text;close.textContent='Kapat';close.onclick=()=>box.close();
-   box.onclose=()=>box.remove();box.append(body,close);document.body.append(box);box.showModal();
+   const heading=document.createElement('h2');
+   heading.className='chartGrip';heading.textContent='Script sonucu';
+   box.onclose=()=>{movedPanels.unobserve(box);box.remove();};
+   box.append(heading,body,close);document.body.append(box);box.showModal();
   }
  }catch(error){notifyPeriod(error.message)}
  finally{archiveScript.disabled=false}
