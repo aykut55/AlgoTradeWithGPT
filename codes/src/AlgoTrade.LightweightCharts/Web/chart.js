@@ -197,7 +197,7 @@ if(analysisMode){
 }
 if(zz){
  panelNames[15]='ZigZag';
- panels.push({id:'pane15',name:'ZigZag · Dip (+) / Tepe (−)',levels:[0],lines:zz.counts});
+ panels.push({id:'pane15',name:'ZigZag · Dip (−) / Tepe (+)',levels:[0],lines:zz.counts});
 }
 const panelById=Object.fromEntries(panels.map((p,i)=>{
  p.id??='pane'+i;
@@ -218,14 +218,15 @@ const panelById=Object.fromEntries(panels.map((p,i)=>{
  if(p.equity)p.style.showEquity=p.separateScale;
  return [p.id,p];
 }));
+function isZigZagPanel(p){return zz&&p.id==='pane15'}
 function plotPanel(p){
  if(p.temporary){plotInterval(p);return}
  p.series.forEach((s,j)=>{
   if(p.equity&&j===1&&!p.style.showEquity){s.setData([]);return}
   const [,,read,hist]=p.lines[j],points=[];
   for(const bar of buckets){
-   const value=zz&&p.id==='pane15'?zz.bucketValue(j,bar):read(bar.end-1);
-   if(Number.isFinite(value))points.push(hist?{time:bar.time,value,color:(value>=0?p.style.color0:p.style.down)+'99'}:{time:bar.time,value});
+   const value=isZigZagPanel(p)?zz.bucketValue(j,bar):read(bar.end-1);
+   if(Number.isFinite(value))points.push(hist?{time:bar.time,value,color:(isZigZagPanel(p)?p.style['color'+j]:value>=0?p.style.color0:p.style.down)+'99'}:{time:bar.time,value});
   }
   s.setData(points);
  });
@@ -782,7 +783,7 @@ function updateStudyValues(output,p,index,onlyLine=null){
   const text=count>1?name+' '+formatted:formatted;
   const span=output.children[k]??output.appendChild(document.createElement('span'));
   if(span.textContent!==text)span.textContent=text;
-  span.style.color=hist&&value<0?p.style.down:p.style['color'+j];
+  span.style.color=hist&&!isZigZagPanel(p)&&value<0?p.style.down:p.style['color'+j];
  }
  if(p.equity&&p.style.showEquity)p.equityRow.output.textContent=num(p.lines[1][2](index));
 }
@@ -2126,7 +2127,7 @@ function refreshPlacements(){
    const j=indices[k];
    s.applyOptions({visible:!copy.hidden,lastValueVisible:p.style.axis,color:p.style['color'+j],lineWidth:p.style['width'+j]??p.style.width});
   });
-  plotPanel({series:copy.series,lines:indices.map(j=>p.lines[j]),style:p.style});
+  plotPanel({id:p.id,series:copy.series,lines:indices.map(j=>p.lines[j]),style:p.style});
  }
  requestAnimationFrame(positionTags);
 }
@@ -2729,8 +2730,9 @@ function studyMenu(id,button,more,lineIndex=null,placement=null){
  }else if(panelById[id]){
   if(panelById[id].equity)field('showEquity',panelById[id].lines[1][0]+' çizgisini göster','checkbox');
   panelById[id].lines.forEach(([name,,,hist],j)=>{
-   field('color'+j,hist?'Pozitif histogram':name+' rengi','color');
-   if(hist)field('down','Negatif histogram','color');
+   const signed=hist&&!isZigZagPanel(panelById[id]);
+   field('color'+j,signed?'Pozitif histogram':name+' rengi','color');
+   if(signed)field('down','Negatif histogram','color');
   });
   field('width','Çizgi kalınlığı','number',1,4);
  }else if(id==='volume'){
@@ -5509,7 +5511,7 @@ function drawData(bar,cells,i,direction){
   panel.lines.forEach(([name,,read,hist],j)=>{
    if(index!=null&&index!==j)return;
    const value=read(i);
-   pair(section,name,num(value),hist&&value<0?panel.style.down:panel.style['color'+j]);
+   pair(section,name,num(value),hist&&!isZigZagPanel(panel)&&value<0?panel.style.down:panel.style['color'+j]);
   });
  }
  for(const id of ['volume',...panels.filter(p=>p.enabled&&!p.temporary).map(p=>p.id)]){
@@ -5522,7 +5524,7 @@ function drawData(bar,cells,i,direction){
    if(panel.strategy&&(!analysis?.indicators.has(indicatorNames[j])||style['hidden'+j]))return;
    if(panel.equity&&(j===1?!style.showEquity:style.hidden))return;
    const value=read(i);
-   pair(section,name,Number.isFinite(value)?(panel===panels[1]?value.toFixed(3).replace('.',','):num(value)):'—',hist&&value<0?style.down:style['color'+j]);
+   pair(section,name,Number.isFinite(value)?(panel===panels[1]?value.toFixed(3).replace('.',','):num(value)):'—',hist&&!isZigZagPanel(panel)&&value<0?style.down:style['color'+j]);
   });
  }
  el.replaceChildren(fragment);el.scrollTop=scroll;

@@ -30,7 +30,7 @@ window.createZigZag = function(api){
   '<button type="submit" id="zzApply">Grafiğe uygula</button><button type="button" id="zzClear">Temizle</button>'+
   '<output id="zzMatches" aria-live="polite"></output></form><div id="zzList"></div>'+
   '<label><input id="zzMarkers" type="checkbox" checked> Dip ve tepe işaretleri</label>'+
-  '<p>Alt panel tüm profillerde kalite filtresini geçen dönüşleri sayar. Yeşil dip, kırmızı tepedir. Birleştirilmiş mumlarda her yönün en yüksek sayısı gösterilir.</p>';
+  '<p>Alt panel tüm profillerde kalite filtresini geçen dönüşleri sayar. Yeşil dipler sıfırın altında, kırmızı tepeler üstündedir. Birleştirilmiş mumlarda her yönün en yüksek sayısı gösterilir.</p>';
  const info=document.createElement('section');
  info.id='zzInfo';info.hidden=true;
  const rowsPerColumn=15;
@@ -547,8 +547,8 @@ window.createZigZag = function(api){
  function bucketValue(line,bar){
   let best=0;
   for(let i=bar.start;i<bar.end;i++)best=Math.max(best,(line?peaks:dips)[i]);
-  return api.raw()?(line&&best?-best:best):NaN;
+  return api.raw()?(!line&&best?-best:best):NaN;
  }
- return {load,beginPane,draw,near,hover,select,setVisible,edit,bucketValue,mountRows,updateRows,eachProfile,counts:[['Dip','#23c6a4',i=>api.raw()?dips[i]:NaN,true],
-  ['Tepe','#fa6578',i=>api.raw()?(-peaks[i]||0):NaN,true]]};
+ return {load,beginPane,draw,near,hover,select,setVisible,edit,bucketValue,mountRows,updateRows,eachProfile,counts:[['Dip','#23c6a4',i=>api.raw()?(-dips[i]||0):NaN,true],
+  ['Tepe','#fa6578',i=>api.raw()?peaks[i]:NaN,true]]};
 };
