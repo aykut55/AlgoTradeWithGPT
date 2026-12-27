@@ -4,6 +4,8 @@
     "StartMode": "Auto",
     "OptimizationFrom": 1,
     "OptimizationTo": -1,
+    "ParallelEnabled": true,
+    "ThreadCount": 16,
     "ContinueOnError": true,
     "ShowProgress": true,
     "ShowProgressEveryN": 1,

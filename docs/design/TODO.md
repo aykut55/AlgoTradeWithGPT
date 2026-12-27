@@ -1,12 +1,20 @@
 # Yapılacaklar
 
+## Optimizasyon öncelikleri — 27.12.2026
+
+1. [x] Optimization Viewer’a [HeatMap](OptimizationViewer.md) eklendi.
+2. [x] [Paralel optimizasyon](Optimization.md) için ParallelEnabled ve ThreadCount eklendi.
+3. [ ] HeatMap görünümünü tarayıcıda ve paralel sonuç eşdeğerliğini ayrı koşumda doğrula.
+
+Aday Dağılımı için bağımsız X/Y eksen seçimi ileride değerlendirilecek. 3D grafik planlanmıyor.
+
 ## Yakın dönem — 25.12.2026
 
 1. [x] SingleTrader ve SingleTraderOptimization için [CSX çalıştırma, menü 8 ve otomatik koşum](RunScripts.md) desteği eklendi. Motor ve entegrasyon testleri AlgoTrade.Tests altında.
 2. [x] [OptimizationViewer](OptimizationViewer.md) ilk sürümü geliştirildi. Canlı ve arşiv taramaları, karşılaştırma, örneklenmiş getiri eğrileri ve seçili adayın yeniden çalıştırılması eklendi.
-3. [ ] Canlı açılışı ve görünümü F5 ile doğrula. Büyük taramalarda bellek ve yanıt süresini ölç. Heatmap ve 3D yüzey grafiklerini en son değerlendir.
+3. [ ] Canlı açılışı ve görünümü F5 ile doğrula. Büyük taramalarda bellek ve yanıt süresini ölç.
 
-MultipleTrader, MultipleTraderOptimizer, paralel çalışma ve Walk-Forward / Out-of-Sample testleri uzun vadeye ertelendi. Bu işler için tarih belirlenmedi.
+MultipleTrader, MultipleTraderOptimizer ve Walk-Forward / Out-of-Sample testleri uzun vadeye ertelendi. Bu işler için tarih belirlenmedi.
 
 ## Önceki kararlar
 
@@ -51,7 +59,7 @@ Ortak portföy aşamasında sermaye ve VİOP teminat kontrolü değerlendirilebi
 ### Uzun vadeye ertelenen optimizasyon işleri
 
 - [ ] MultipleTraderOptimizer geliştir.
-- [ ] Paralel optimizasyon desteği ekle.
+- [x] SingleTraderOptimizer için paralel çalışma ayarları eklendi.
 - [ ] Walk-Forward ve örneklem dışı (Out-of-Sample) testleri değerlendir.
 
 ## Gösterge yol haritası — harici sağlayıcılar

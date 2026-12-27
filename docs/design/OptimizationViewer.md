@@ -1,5 +1,14 @@
 # OptimizationViewer
 
+## HeatMap
+
+Sol menüde Getiri Eğrileri ile Koşum Bilgisi arasındadır. En az iki taranan parametre gerekir. İlk parametre satırları (Y), ikinci parametre sütunları (X) oluşturur. SimpleStrategy v1 için FastEmaPeriod satırda ve SlowEmaPeriod sütundadır. İlk renk metriği varsa NetReturnPercent olur. Diğer parametreler tek bir değere sabitlenir. Örneğin v2’de alış ve satış modlarını seçerek aynı EMA çiftini farklı modlarda inceleyebilirsin. Aday Dağılımı değişmedi.
+
+- Renk listesinden veya hemen altındaki 12 hızlı seçim düğmesinden metriği seç. Seçili düğme vurgulanır. Sabit parametre ve filtre seçimlerine uyan sayısal değeri olmayan düğmeler pasiftir. Renk değişince eksenler, yakınlaştırma ve diğer sayfaların sıralaması korunur. Getiri ve kâr sıfır çevresinde kırmızıdan sarıya ve yeşile geçer. Komisyon, düşüş ve sürede düşük değerler yeşildir. Otomatik renk ölçeğini kapatınca o anki sınırlar sabit kalır. Metrik değişince ölçek yeniden hesaplanır.
+- Geçersiz, hatalı, filtre dışında kalan, metriği eksik ve kaydı olmayan hücreler ayrı gösterilir. Kaydı olmayan hücre henüz çalışmamış veya seçilen aralığın dışında olabilir. Getiri ve komisyon filtreleri eksenleri daraltmaz.
+- Tekerlek ve ± ile yakınlaştır, sürükleyerek gez, Sığdır ile başlangıca dön. Yeterli alan varsa hücre değerleri yazılır. Hücrenin üzerine gelince değerler grafiğin altında görünür. Sol tık karşılaştırma seçimini değiştirir. Sağ tık tek adayı Karşılaştırma sayfasında açar.
+- Canlı ve arşiv sonuçları aynı görünümü kullanır. Yeni taramalarda Viewer.json içindeki Ranges etkin aralıkları saklar. Eski kayıtlarda Config altındaki profil kullanılır. Profil yoksa veya aday sırasıyla uyuşmuyorsa yalnızca kayıtlarda görülen değerler kullanılır. Getiri eğrisi dosyası gerekmez.
+
 ## Tasarım ve ilk kapsam
 
 ReportViewer işlemi içinde ayrı bir sayfa kullanılır. Yerel sunucu ve tema ortaktır. Konsolun [9h] seçimi ve tarama sırasında V bu sayfayı ayrı süreçte açar. Report Viewer başlığından da geçilebilir. İzleme optimizasyon motoruna, grafik açılmasına veya SaveBinary ayarına bağlı değildir.

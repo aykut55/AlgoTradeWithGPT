@@ -253,6 +253,50 @@ public sealed class OptimizationViewer(string home)
         return "Optimization/" + filename;
     }
 
+    // Eski arşivlerde yalnızca taramayla birlikte saklanmış profili kullan.
+    private static Dictionary<string, JsonElement> ArchivedRanges(string folder, JsonElement meta)
+    {
+        var ranges = new Dictionary<string, JsonElement>();
+        string app = Path.Combine(folder, "AppConfig.json");
+        string config = Path.Combine(folder, "OptimizationConfig.json");
+        if (Regular(app) && Regular(config))
+        {
+            try
+            {
+                var link = Json(app).GetProperty("AppSettings").GetProperty("OptimizationConfig");
+                var root = Json(config);
+                var profile = root.GetProperty("Optimizations").EnumerateArray()
+                    .First(p => p.GetProperty("Id").GetString() == link.GetProperty("Id").GetString());
+                var version = profile.GetProperty("Versions").EnumerateArray()
+                    .First(v => v.GetProperty("Id").GetString() == link.GetProperty("Version").GetString());
+                var layers = new[] { root.GetProperty("Default"), profile.GetProperty("Overrides"),
+                    version.GetProperty("Overrides"), link.TryGetProperty("Args", out var args) ? args : default };
+                foreach (string group in new[] { "StrategyParameters", "TradeParams" })
+                {
+                    var part = new Dictionary<string, JsonElement>();
+                    foreach (var layer in layers)
+                    {
+                        if (layer.ValueKind != JsonValueKind.Object || !layer.TryGetProperty(group, out var fields)) continue;
+                        if (!fields.EnumerateObject().Any()) part.Clear();
+                        foreach (var field in fields.EnumerateObject())
+                        {
+                            if (field.Value.ValueKind == JsonValueKind.Null) part.Remove(field.Name);
+                            else part[field.Name] = field.Value;
+                        }
+                    }
+                    foreach (var item in part)
+                        ranges[(group == "TradeParams" ? "TradeParams." : "") + item.Key] = item.Value;
+                }
+                if (link.GetProperty("Id").GetString() != meta.GetProperty("StrategyId").GetString()) ranges.Clear();
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException or IOException)
+            {
+                ranges.Clear();
+            }
+        }
+        return ranges;
+    }
+
     public object Read(string run, long offset, long binary, string? columns = null, bool detail = false, string? previous = null)
     {
         if (offset < 0 || binary < 0) throw new InvalidDataException("Geçersiz konum.");
@@ -355,7 +399,7 @@ public sealed class OptimizationViewer(string home)
                 // Tablo sütunu gizlendiğinde grafik için yalnızca eksik hızlı metrikleri ekle.
                 string[] quick = ["NetReturnPercent", "GrossReturnPercent", "NetScore", "Commission",
                     "MaxDrawdown", "MaxDrawdownPercent", "WinRate", "ProfitFactor", "GrossProfitFactor", "Trades"];
-                hidden = quick.Intersect(fields).Except(selected).ToArray();
+                hidden = quick.Concat(parameters).Intersect(fields).Except(selected).ToArray();
                 hiddenMap = hidden.Select(MapColumn).ToArray();
                 if (row.ConsoleCells == null)
                 {
@@ -425,6 +469,8 @@ public sealed class OptimizationViewer(string home)
         if (current && Json(PathOf("Run.json")).GetProperty("RunId").GetString() != id)
             throw new IOException("Koşum değişti.");
         return new { id, start, offset, end, plannedEnd, legacy, hasCurves, binary = bin?.Position ?? 0, hasBinary = bin != null,
-            meta, fields, parameters, selected, hidden, rows };
+            meta, fields, parameters, selected, hidden, rows,
+            ranges = offset == 0 && !meta.TryGetProperty("Ranges", out _) && Regular(PathOf("Config"))
+                ? ArchivedRanges(PathOf("Config"), meta) : null };
     }
 }

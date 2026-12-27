@@ -18,7 +18,7 @@ manager.Remove(single);
 manager.Clear();
 ```
 
-Create metotları nesneyi oluşturup kaydeder. Dışarıda oluşturulan bir trader Add ile kaydedilebilir. Aynı nesne ikinci kez eklenirse false döner. Count, Add, Remove, GetTraders, Clear ve Dispose aynı kilidi kullanır. GetTraders o andaki referansları ayrı bir diziye alır. Barlar kopyalanmaz. Bu koruma kayıt koleksiyonu içindir. Trader iç durumunun paralel yürütülmesi henüz uygulanmadı.
+Create metotları nesneyi oluşturup kaydeder. Dışarıda oluşturulan bir trader Add ile kaydedilebilir. Aynı nesne ikinci kez eklenirse false döner. Count, Add, Remove, GetTraders, Clear ve Dispose aynı kilidi kullanır. GetTraders o andaki referansları ayrı bir diziye alır. Barlar kopyalanmaz. Bu koruma kayıt koleksiyonu içindir. Tek bir trader içinde barlar sıralı işlenir. [Paralel optimizasyon](Optimization.md) farklı adayları bağımsız SingleTrader nesnelerinde çalıştırır.
 
 Remove ve Clear yalnızca kayıtları kaldırır. AlgoTrader.Dispose yöneticiyi kapatır. Sonrasında Count sıfırdır ve kayıt işlemleri ObjectDisposedException üretir. Henüz otomatik trader başlatma ve çocuk trader yönetimi yok.
 

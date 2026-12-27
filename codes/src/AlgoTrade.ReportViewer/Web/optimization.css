@@ -101,7 +101,7 @@ tr.chosen, tr.chosen td:first-child{background:#14312e}
 #region button:hover{color:var(--up)}
 @container (max-width:660px){#curveCount{display:none}.previewOptions{overflow-x:auto}}
 #previewPlot .empty{padding:12px}
-.distribution,#resultMetrics{container-type:inline-size}
+.distribution,#resultMetrics,#heatMetrics{container-type:inline-size}
 #resultMetrics .quickMetrics{margin:0 0 15px}
 .quickMetrics{
  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;
@@ -147,3 +147,12 @@ tr.chosen, tr.chosen td:first-child{background:#14312e}
 .nearRows button:hover,.nearRows button:focus-visible{background:#16363a;border-color:#448379}
 .nearRows strong{text-align:right;font-weight:500}
 .nearRows small{grid-column:1/-1;overflow-wrap:anywhere}
+
+.heat .actions,.heatLegend{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.heat select{max-width:200px}
+.heatLegend{font-size:12px;color:#b7c7d7;margin:16px 0 6px}
+.heatLegend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;border:1px solid #607386}
+.heatScale{width:140px;height:9px;border-radius:5px}
+#heatPlot{height:clamp(360px,calc(100vh - 388px),1100px);touch-action:none;cursor:crosshair}
+#heatPlot:active{cursor:grabbing}
+#hinfo{margin-top:12px;min-height:20px;overflow-wrap:anywhere}

@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const pages = ['Genel Bakış','Sonuçlar','Karşılaştırma','Getiri Eğrileri','Koşum Bilgisi','Konsol'];
-const icons = ['◫','≡','⇄','∿','⚙','›_'];
+const pages = ['Genel Bakış','Sonuçlar','Karşılaştırma','Getiri Eğrileri','HeatMap','Koşum Bilgisi','Konsol'];
+const icons = ['◫','≡','⇄','∿','▦','⚙','›_'];
 const palette = ['#5ce0bd','#87b5ff','#ffbb70','#ff8293','#bb9dfa','#80d8ff','#f2df79','#ff97d1','#aada78','#dfac90'];
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = v => v==null || String(v).trim()==='' ? NaN : Number(v);
@@ -186,7 +186,7 @@ function reset(keep=false){
  epoch++; followed.clear(); busy=false; offset=binary=page=0; rows=[]; sort=[]; keys=[]; chart=null;
  if(!keep){
   $('follow').value='all';$('curveType').value='netPct';hasCurves=false;hasBinary=false;direction=-1;$('direction').textContent='En Yüksek ↓';
-  fields=[]; projected=null; parameters=[]; id=''; meta={}; chosen.clear();
+  heat={size:0,labels:true,fixed:{}}; fields=[]; projected=null; parameters=[]; id=''; meta={}; chosen.clear();
   $('metric').replaceChildren(); $('min').value=$('max').value=$('status').value='';
  }
  $('visibleCount').textContent='';$('info').textContent=''; $('view').innerHTML='<article>Sonuçlar okunuyor…</article>';
@@ -199,6 +199,7 @@ function url(at,bin,detail=false){
 }
 function setup(data){
  keys=data.selected; fields=data.fields; parameters=data.parameters.filter(k=>keys.includes(k));
+ heat.names=data.parameters; heat.ranges=data.meta.Ranges || data.ranges || {};
  const old=metric();
  hiddenMetrics=data.hidden || [];
  const options=[...new Set([...profits,...hiddenMetrics,...keys.filter(k=>!['Number','Status','Message'].includes(k))])];
@@ -234,7 +235,9 @@ async function read(){
    $('error').hidden=true;
    $('updated').textContent='Son kontrol '+new Date().toLocaleTimeString('tr-TR');
    if(!allRows.length || changed && (offset>=d.end || performance.now()-lastPaint>700)){
-    if(chart?.dragging)chart.pendingPaint=true;else render(); lastPaint=performance.now();
+    if(chart?.dragging)chart.pendingPaint=true;
+    else if(tab===4 && $('heatPlot')?.hasAttribute('data-moving'))heat.pending=true;
+    else render(); lastPaint=performance.now();
    }
    if(!changed || offset>=d.end) break;
   }while(seq===epoch);
@@ -267,16 +270,17 @@ function render(){
  $('visibleCount').textContent=gate?fmt(completedRows.length)+' / '+fmt(totalCompleted)+' aday · Koşum sonu':'Filtre kapalı';
  $('positive').classList.toggle('focus',!!gate&&gate.some(c=>c.field!=='Commission'&&c.limit===0&&c.op==='gt'));
  if(!allRows.length) box.innerHTML='<article>İlk adayın kaydedilmesi bekleniyor.</article>';
- else if(!rows.length && tab!==4 && tab!==0)box.innerHTML='<article>Filtreye uyan aday yok. Sınırı değiştirin veya Tümünü Göster’i seçin.</article>';
+ else if(!rows.length && tab!==5 && tab!==4 && tab!==0)box.innerHTML='<article>Filtreye uyan aday yok. Sınırı değiştirin veya Tümünü Göster’i seçin.</article>';
  else if(tab===0) overview(total);
  else if(tab===1) results();
  else if(tab===2) comparison();
  else if(tab===3) curves();
- else if(tab===5)consoleView();
+ else if(tab===4) heatMap();
+ else if(tab===6)consoleView();
  else settings();
  const next=box.querySelector('.scroll');
  if(next){next.scrollLeft=left; next.scrollTop=top;}
- if(tab===5 && consolePage<0){
+ if(tab===6 && consolePage<0){
   const last=box.querySelector('.terminal:last-child');
   if(last)last.scrollTop=last.scrollHeight;
  }
@@ -453,9 +457,201 @@ function comparison(){
  '<tr><td>Yeniden Çalıştır</td>'+picks.map(n=>'<td>'+replayAction(n)+'</td>').join('')+'</tr>'+
  names.map(k=>'<tr><td>'+esc(k)+'</td>'+entries.map(d=>'<td class="wrap">'+fmt(d.info[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></article>';
 }
+let heat={};
+function heatAxes(names){
+ const axes=new Map();
+ let total=1;
+ for(const k of names){
+  const r=heat.ranges[k];
+  const count=r?.Values?.length || Math.floor((r?.Max-r?.Min)/r?.Step+1e-9)+1;
+  if(!Number.isInteger(count)||count<1||count>100000)return observedAxes(names);
+  const labels=r.Values?.map(v=>JSON.stringify(v)) ||
+   Array.from({length:count},(_,i)=>String(+(r.Min+i*r.Step).toPrecision(14)));
+  axes.set(k,labels);
+  total*=count;
+ }
+ // Özel script aralıkları arşivdeki profilden farklı olabilir.
+ if(total!==meta.TotalCombinations)return observedAxes(names);
+ for(const row of allRows){
+  let n=number(row)-1;
+  for(let j=names.length-1;j>=0;j--){
+   const k=names[j],a=axes.get(k),i=n%a.length,v=String(val(row,k));
+   if(a[i]!==v && num(a[i])!==num(v))return observedAxes(names);
+   a[i]=v;
+   n=Math.floor(n/a.length);
+  }
+ }
+ return axes;
+}
+function observedAxes(names){
+ return new Map(names.map(k=>[k,[...new Set(allRows.map(r=>String(val(r,k))))].sort((a,b)=>num(a)-num(b)||a.localeCompare(b,'tr',{numeric:true}))]));
+}
+function heatMap(){
+ const names=heat.names,box=$('view');
+ if(names.length<2){
+  box.innerHTML=empty('İki tarama parametresi gerekiyor','Bu taramada yalnızca bir parametre değişiyor.');
+  return;
+ }
+ const axes=heatAxes(names);
+ if(heat.scale&&heat.scale.key!==heat.key)heat.scale=null;
+ const metrics=[...new Set(['NetReturnPercent',...shortcuts.map(s=>s[0]),...hiddenMetrics,...keys])]
+  .filter(k=>!names.includes(k)&&!['Number','Status','Message'].includes(k)&&
+   (keys.includes(k)||hiddenMetrics.includes(k)||profits.includes(k)));
+ heat.x??=names[1];heat.y??=names[0];
+ if(!metrics.includes(heat.key)){heat.key=metrics[0];heat.scale=null;}
+ const {x,y,key}=heat, xs=axes.get(x),ys=axes.get(y);
+ const extra=names.filter(k=>k!==x&&k!==y);
+ const select=(label,id,values)=>'<label>'+esc(label)+' <select id="'+id+'">'+values.map(v=>option(v)).join('')+'</select></label>';
+ box.innerHTML='<article class="heat"><div class="actions">'+select('X','hx',names)+select('Y','hy',names)+
+  select('Renk','hkey',metrics)+extra.map((k,i)=>select(k,'fixed'+i,axes.get(k))).join('')+
+  '<label class="toggle"><input id="hlabels" type="checkbox"> Değerler</label>'+
+  '<label class="toggle"><input id="hauto" type="checkbox"> Otomatik renk ölçeği</label>'+
+  '<button id="hminus">−</button><button id="hplus">+</button><button id="hfit">Sığdır</button></div>'+
+  '<div id="heatMetrics"></div><div class="heatLegend" id="hlegend"></div><canvas id="heatPlot" aria-label="Parametre ısı haritası"></canvas>'+
+  '<div id="hinfo" class="hint"></div></article>';
+ for(const k of ['x','y','key']){
+  const el=$('h'+k);el.value=heat[k];
+  el.onchange=()=>{
+   if(k!=='key'){
+    const other=k==='x'?'y':'x';
+    if(heat[other]===el.value)heat[other]=heat[k];
+    heat.size=0;
+   }
+   if(k==="key")heat.scale=null;
+   heat[k]=el.value;render();
+  };
+ }
+ extra.forEach((k,i)=>{
+  if(!axes.get(k).includes(heat.fixed[k]))heat.fixed[k]=axes.get(k)[0];
+  const el=$('fixed'+i);el.value=heat.fixed[k];
+  el.onchange=()=>{heat.fixed[k]=el.value;render();};
+ });
+ const visible=[];
+ const cells=new Map(),indices=a=>new Map(a.map((v,i)=>[v,i])),ix=indices(xs),iy=indices(ys);
+ let lo=Infinity,hi=-Infinity;
+ for(const r of allRows){
+  if(extra.some(k=>String(val(r,k))!==heat.fixed[k]))continue;
+  const i=ix.get(String(val(r,x))),j=iy.get(String(val(r,y))),v=num(val(r,key));
+  let state=val(r,'Status');
+  if(completed(r)){
+   if(!matchesFilters(r))state='Filtered';
+   else {
+    visible.push(r);
+    if(!Number.isFinite(v))state='Missing';
+    else {lo=Math.min(lo,v);hi=Math.max(hi,v);}
+   }
+  }
+  cells.set(j*xs.length+i,{r,v,state});
+ }
+ $('heatMetrics').innerHTML=quickMetrics(visible,key);
+ $('hauto').checked=!heat.scale;
+ $('hauto').disabled=lo>hi&&!heat.scale;
+ $('hauto').onchange=e=>{heat.scale=e.target.checked?null:{lo,hi,key};render();};
+ if(heat.scale){lo=heat.scale.lo;hi=heat.scale.hi;}
+ const lower=/drawdown|commission|milliseconds/i.test(key);
+ const signed=!lower&&/profit$|return|score/i.test(key);
+ const colors={Skipped:'#0b111a',Error:'#bd82fc',Filtered:'#354454',Missing:'#71879c',Pending:'#c2ced9'};
+ const labels={Skipped:'Geçersiz',Error:'Hata',Filtered:'Filtre dışı',Missing:'Veri yok',Pending:'Kayıt yok'};
+ function color(v){
+  v=clamp(v,signed?Math.min(0,lo):lo,signed?Math.max(0,hi):hi);
+  const t=hi===lo ? .5:(v-lo)/(hi-lo);
+  const score=signed?(v<0?v/Math.max(-lo,0.000000001):v/(hi||1)):lower?1-2*t:2*t-1;
+  const end=score<0?[226,76,92]:[25,188,143];
+  return 'rgb('+[248,205,105].map((c,i)=>Math.round(c+(end[i]-c)*Math.abs(score))).join(',')+')';
+ }
+ $('hlegend').innerHTML='<strong>'+xs.length+' × '+ys.length+'</strong>'+
+  (lo<=hi?fmt(lo)+'<span class="heatScale" style="background:linear-gradient(90deg,'+
+   Array.from({length:21},(_,i)=>color(lo+(hi-lo)*i/20)).join(',')+')"></span>'+fmt(hi):'Sayısal sonuç bekleniyor')+
+  Object.keys(colors).map(k=>'<span><i style="background:'+colors[k]+'"></i>'+labels[k]+'</span>').join('');
+ const canvas=$('heatPlot'),ctx=canvas.getContext('2d'),left=68,top=29;
+ let w,h,cw,ch,dragging;
+ const hint='Tekerlekle yakınlaştırın · Sürükleyerek gezinin · Sol tıkla seçin · Sağ tıkla ayrıntıları açın';
+ $('hinfo').textContent=hint;
+ function paint(){
+  w=canvas.clientWidth;h=canvas.clientHeight;
+  const ratio=window.devicePixelRatio||1;
+  canvas.width=w*ratio;canvas.height=h*ratio;ctx.scale(ratio,ratio);
+  cw=Math.max(2,(w-left)/xs.length)* (heat.size||1);
+  ch=Math.max(2,(h-top)/ys.length)* (heat.size||1);
+  heat.left=clamp(heat.left||0,0,Math.max(0,xs.length*cw-w+left));
+  heat.top=clamp(heat.top||0,0,Math.max(0,ys.length*ch-h+top));
+  const a=Math.floor(heat.left/cw),b=Math.floor(heat.top/ch);
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='11px system-ui';
+  ctx.save();ctx.beginPath();ctx.rect(left,top,w-left,h-top);ctx.clip();
+  for(let j=b;j<ys.length&&j*ch-heat.top<h-top;j++){
+   for(let i=a;i<xs.length&&i*cw-heat.left<w-left;i++){
+    const cell=cells.get(j*xs.length+i),u=left+i*cw-heat.left,v=top+j*ch-heat.top;
+    ctx.fillStyle=colors[cell?.state||'Pending']||color(cell.v);
+    ctx.fillRect(u,v,cw-1,ch-1);
+    if(cell?.state==='Completed'&&heat.labels&&cw>=24&&ch>=13){
+     ctx.fillStyle='#0a1520';ctx.fillText(cell.v.toFixed(cw>=55?2:0),u+cw/2,v+ch/2,cw-4);
+    }
+    if(cell&&chosen.has(number(cell.r))){
+     ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(u+1,v+1,cw-3,ch-3);
+    }
+   }
+  }
+  ctx.restore();ctx.fillStyle='#bfcedc';
+  for(let i=a;i<xs.length&&i*cw-heat.left<w-left;i+=Math.ceil(29/cw))
+   ctx.fillText(xs[i],left+(i+.5)*cw-heat.left,14,Math.max(26,cw-2));
+  for(let j=b;j<ys.length&&j*ch-heat.top<h-top;j+=Math.ceil(15/ch))
+   ctx.fillText(ys[j],left/2,top+(j+.5)*ch-heat.top,left-5);
+ }
+ function magnify(factor,u=(w-left)/2,v=(h-top)/2){
+  const old=heat.size||1;
+  heat.size=clamp(old*factor,1,32);
+  heat.left=(heat.left+u)*heat.size/old-u;heat.top=(heat.top+v)*heat.size/old-v;
+  paint();
+ }
+ $('hlabels').checked=heat.labels;
+ $('hlabels').onchange=e=>{heat.labels=e.target.checked;paint();};
+ $('hfit').onclick=()=>{heat.size=heat.left=heat.top=0;paint();};
+ $('hplus').onclick=()=>magnify(1.4);$('hminus').onclick=()=>magnify(1/1.4);
+ canvas.onwheel=e=>{e.preventDefault();magnify(e.deltaY<0?1.2:1/1.2,e.offsetX-left,e.offsetY-top);};
+ function hit(e){
+  if(e.offsetX<left||e.offsetY<top)return;
+  const i=Math.floor((e.offsetX-left+heat.left)/cw),j=Math.floor((e.offsetY-top+heat.top)/ch);
+  if(i<xs.length&&j<ys.length)return {i,j,cell:cells.get(j*xs.length+i)};
+ }
+ canvas.onpointerdown=e=>{
+  if(e.button===0){canvas.dataset.moving="1";canvas.setPointerCapture(e.pointerId);dragging={x:e.clientX,y:e.clientY,l:heat.left,t:heat.top};}
+ };
+ canvas.onpointermove=e=>{
+  if(dragging){
+   const dx=dragging.x-e.clientX,dy=dragging.y-e.clientY;
+   if(Math.abs(dx)+Math.abs(dy)>3)dragging.moved=true;
+   if(dragging.moved){heat.left=dragging.l+dx;heat.top=dragging.t+dy;paint();}
+  }else{
+   const p=hit(e),c=p?.cell;
+   $('hinfo').innerHTML=!p?hint:esc(x+' = '+xs[p.i]+' · '+y+' = '+ys[p.j])+' · '+
+    (!c?labels.Pending:'#'+number(c.r)+' · '+(labels[c.state]||esc(key)+' = '+fmt(c.v)+
+     (key==='NetReturnPercent'?'':' · Net % '+fmt(val(c.r,'NetReturnPercent')))+
+     (key==='MaxDrawdownPercent'?'':' · MaxDD % '+fmt(val(c.r,'MaxDrawdownPercent')))));
+  }
+ };
+ canvas.onlostpointercapture=()=>{
+  delete canvas.dataset.moving;dragging=null;
+  if(heat.pending&&tab===4){heat.pending=false;render();}
+ };
+ canvas.onpointerup=e=>{
+  const click=dragging&&!dragging.moved;dragging=null;
+  const c=hit(e)?.cell;
+  if(click&&c&&matchesFilters(c.r)){
+   const n=number(c.r);
+   if(chosen.delete(n))render();
+   else if(chosen.size<8)pick([n]).catch(handleError);
+   else $('hinfo').textContent='En fazla sekiz aday seçilebilir.';
+  }
+ };
+ canvas.oncontextmenu=e=>{
+  e.preventDefault();const c=hit(e)?.cell;
+  if(c&&matchesFilters(c.r))pick([number(c.r)],true,2).catch(handleError);
+ };
+ paint();
+}
 function settings(){
  const info=flatten(meta);
- for(const k of ['Fingerprint','Files','Header','ResultFields']) for(const name in info) if(name.startsWith(k)) delete info[name];
+ for(const k of ['Fingerprint','Files','Header','ResultFields','Ranges']) for(const name in info) if(name.startsWith(k)) delete info[name];
  $('view').innerHTML='<div class="halves"><article><h2>Tarama</h2>'+Object.entries(info).map(([k,v])=>pair(k,fmt(v))).join('')+
  '</article><article><h2>Kayıtlar</h2>'+pair('Kaynak',esc($('run').value))+pair('Optimization.stb',hasBinary?'Var':'Yok')+pair('ReturnCurves.bin',hasCurves?'Var':'Yok')+pair('Alan Sayısı',fields.length)+pair('Taranan Parametreler',parameters.map(esc).join('<br>'))+'</article></div>';
 }
@@ -1234,8 +1430,9 @@ document.addEventListener('click',e=>{
  if(d.zoom){if(chart?.zoom)chart.zoom(d.zoom);return;}
  if(d.region){if(chart?.pin)chart.pin(+d.region);return;}
  if(d.metric){
-  $('metric').value=d.metric;
-  $('metric').onchange();
+  const selector=$(tab===4?'hkey':'metric');
+  selector.value=d.metric;
+  selector.onchange();
   $(tab===1?'resultMetrics':'view').querySelector('[data-metric="'+d.metric+'"]')?.focus({preventScroll:true});
   return;
  }
@@ -1303,7 +1500,7 @@ $('reset').onclick=()=>{sort=[];page=0;$('min').value=$('max').value=$('status')
 $('run').onchange=()=>{$('live').disabled=!isCurrent();$('live').checked=isCurrent();reset();read();};
 $('live').onchange=()=>{updateNav();if($('live').checked)read();};
 $('refresh').onclick=async()=>{try{await catalog();reset();await read();}catch(e){handleError(e);}};
-window.onresize=draw;
+window.onresize=()=>{if(tab===4)render();else draw();};
 reset();
 catalog().then(read).catch(handleError);
 setInterval(()=>{if($('live').checked && !document.hidden)read();},2000);

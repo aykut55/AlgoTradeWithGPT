@@ -140,6 +140,8 @@ internal sealed class OptimizationStore : IDisposable
                     _state.RunId, _state.StrategyId, _state.StrategyVersion, _state.Symbol, _state.Period,
                     _state.TotalCombinations, _state.FirstCombination, settings.OptimizationTo, results.Header, SourceIdentity = sourceIdentity,
                     settings.ResultFields, settings.FixedStrategyParameters, settings.FixedTradeParams,
+                    Ranges = settings.StrategyParameters.Concat(settings.TradeParams.Select(pair =>
+                        KeyValuePair.Create("TradeParams." + pair.Key, pair.Value))).ToDictionary(),
                     CurveSamples = samples, Bars = data.Bars.Count, Start = data.Bars[0].DateTime, End = data.Bars[^1].DateTime
                 })));
                 string config = Directory.CreateDirectory(Path.Combine(Folder, "Config")).FullName;

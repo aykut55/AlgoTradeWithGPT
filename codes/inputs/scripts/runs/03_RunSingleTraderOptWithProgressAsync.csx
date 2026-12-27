@@ -39,13 +39,8 @@ OptimizationSummary ExecuteOptimization(IWorkflowSession session)
     var result = session.Optimize(startMode, SourceIdentity, range =>
     {
         Log($"Running [{range.First}-{range.Last}]");
-        for (long number = range.First; number <= range.Last && !RunStop.Check(); number++)
-        {
-            if (Token.IsCancellationRequested && RunStop.Current == null) Token.ThrowIfCancellationRequested();
-            // Aynı trader kullanılır. Motor parametreleri bağlar, Reset yapar ve geçersiz adayı Skipped yazar.
-            range.Evaluate(number, RunCandidate);
-            // Bu noktada adayın sonucu ve devam kaydı disktedir.
-        }
+        // Paralel modda RunCandidate eşzamanlı çağrılır. Durumu trader içinde tut.
+        range.EvaluateAll(RunCandidate);
     });
 
     // 4. Son sıralama ve dosya kapanışı tamamlandı.

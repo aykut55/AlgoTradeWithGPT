@@ -30,9 +30,11 @@ internal sealed class OptimizationProgress
     {
         _first = first;
         // Eski durum dosyalarında etkin süre yoktur. JSONL satırlarındaki süreler kullanılabilir.
-        _previousMs = Math.Max(previousMs, _rowMs);
+        _previousMs = previousMs > 0 ? previousMs : _rowMs;
         _clock.Start();
     }
+
+    public int Workers { get; set; } = 1;
 
     public double Percent(long number, long end) => 100.0 * (number - _first + 1) / (end - _first + 1);
 
@@ -74,8 +76,8 @@ internal sealed class OptimizationProgress
                 left *= (double)_remainingValid[index] / (samples - index);
         }
 
-        double overhead = (double)Math.Max(0, ElapsedMilliseconds - _completedMs) / (number - _first + 1);
-        double? ms = left == 0 ? 0 : left * AverageMilliseconds;
+        double overhead = (double)Math.Max(0, ElapsedMilliseconds - _completedMs / Workers) / (number - _first + 1);
+        double? ms = left == 0 ? 0 : Math.Ceiling(left / Workers) * AverageMilliseconds;
         ms += overhead * (end - number);
         TimeSpan? result = null;
         if (ms.HasValue && ms.Value < TimeSpan.MaxValue.TotalMilliseconds)

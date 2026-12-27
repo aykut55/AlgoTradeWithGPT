@@ -399,4 +399,4 @@ Reports menüsü, canlı strateji grafiğindeki yeni hesaplamaların rapor seçi
 
 ### Optimizasyon sonuçları
 
-[OptimizationViewer](OptimizationViewer.md), ReportViewer işleminin ayrı bir sayfasıdır. 9h veya etkileşimli tarama sırasında V ile açılır. Sonuç takibi motoru yeniden çalıştırmaz. Kullanıcının seçtiği tek aday için Core içindeki OptimizationReplay güncel ayarlarla yeniden koşum yapabilir.
+[OptimizationViewer](OptimizationViewer.md), ReportViewer işleminin ayrı bir sayfasıdır. 9h veya etkileşimli tarama sırasında V ile açılır. Sonuç takibi motoru yeniden çalıştırmaz. HeatMap sayfası iki tarama parametresine göre kayıtlı metrikleri gösterir. İsteğe bağlı paralel optimizasyonda her çalışan ayrı SingleTrader kullanır ve sonuçları motor aday sırasıyla kaydeder. Kullanıcının seçtiği tek aday için Core içindeki OptimizationReplay güncel ayarlarla yeniden koşum yapabilir.

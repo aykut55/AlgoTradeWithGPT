@@ -11,10 +11,11 @@ namespace AlgoTrade.Core.Trading;
 public sealed record OptimizationSummary(long First, long Last, long Total, long Completed, long Skipped,
     long Errors, string Folder, string Decision);
 
-// CSX döngüyü yönetir. Sıra, geçersiz adaylar, ölçüm ve dosya yazımı ortak kalır.
+// Evaluate tek adayı sıralı işler. EvaluateAll yapılandırılan eşzamanlılık sınırını uygular.
 public sealed class OptimizationLoop
 {
     private readonly Func<long, Action<SingleTrader>, bool> _evaluate;
+    private readonly Func<long, Action<SingleTrader>, long> _evaluateAll;
     private readonly int _thread = Environment.CurrentManagedThreadId;
     private bool _active = true;
     private bool _busy;
@@ -22,11 +23,13 @@ public sealed class OptimizationLoop
     public long Last { get; }
     public long Next { get; private set; }
 
-    internal OptimizationLoop(long first, long last, Func<long, Action<SingleTrader>, bool> evaluate)
+    internal OptimizationLoop(long first, long last, Func<long, Action<SingleTrader>, bool> evaluate,
+        Func<long, Action<SingleTrader>, long> evaluateAll)
     {
         First = Next = first;
         Last = last;
         _evaluate = evaluate;
+        _evaluateAll = evaluateAll;
     }
 
     public void Evaluate(long number, Action<SingleTrader> run)
@@ -38,6 +41,22 @@ public sealed class OptimizationLoop
         try
         {
             if (_evaluate(number, run)) Next++;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    public void EvaluateAll(Action<SingleTrader> run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        if (!_active || _busy || Environment.CurrentManagedThreadId != _thread)
+            throw new InvalidOperationException("Invalid optimization loop context.");
+        _busy = true;
+        try
+        {
+            Next = _evaluateAll(Next, run);
         }
         finally
         {
@@ -88,9 +107,45 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
     private readonly OptimizationSettings _options = profile.Optimization;
     private readonly SingleTrader _trader = new() { OptEnabled = true, ValidateTrader = profile.Optimization.ValidateTrader };
 
+    private sealed record Candidate(OptimizationRow Row, string Details, IReadOnlyDictionary<string, string> Statistics,
+        double TraderMs, double StatsMs, double TotalMs, bool Interrupted);
+
+    private sealed class Worker : IDisposable
+    {
+        public SingleTrader Trader { get; }
+        private readonly Dictionary<(string, string), IndicatorManager> _other = new();
+
+        public Worker(AlgoTrader engine, AppSettings profile)
+        {
+            var data = engine.GetData();
+            Trader = new SingleTrader { OptEnabled = true, ValidateTrader = profile.Optimization.ValidateTrader };
+            Trader.SetData(data);
+            Trader.SetTradeParams(profile.TradeParams.Copy());
+            if (profile.Optimization.SaveReports) Trader.Reports = profile.Reports;
+            Trader.SetIndicators(new IndicatorManager(data), (symbol, period) =>
+            {
+                if (!_other.TryGetValue((symbol, period), out var manager))
+                {
+                    manager = new IndicatorManager(engine.GetData(symbol, period));
+                    _other.Add((symbol, period), manager);
+                }
+                return manager;
+            });
+        }
+
+        public void Dispose()
+        {
+            foreach (var manager in _other.Values) manager.Dispose();
+            Trader.Indicators.Dispose();
+            Trader.ReleaseRunData();
+        }
+    }
+
     internal OptimizationSummary Run(string root, Action<string> progress, Action<SingleTrader> showChart, CancellationToken token,
         Action<OptimizationLoop>? loop, string sourceIdentity)
     {
+        if (_options.ThreadCount < 1)
+            throw new InvalidDataException("OptimizationConfig.ThreadCount must be positive.");
         var data = engine.GetData();
         using var indicators = new IndicatorManager(data);
         _trader.SetData(data);
@@ -108,12 +163,15 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
         var results = new OptimizationResults(_options, plan.Names, data.Bars);
         var table = new OptimizationConsole(_options, plan, progress);
         using var store = new OptimizationStore(root, profile, data, initial.ScriptSource, plan.Total, results, sourceIdentity);
+        int width = _options.ParallelEnabled ? (int)Math.Min(_options.ThreadCount, Math.Max(1, end - store.Next + 1)) : 1;
+        store.Progress.Workers = width;
+        progress($"Optimization | ParallelEnabled={_options.ParallelEnabled} ThreadCount={_options.ThreadCount} Workers={width}");
         table.Start(engine, profile, store.Folder, store.Next, end, store.StartDecision);
         using var performance = new OptimizationPerformanceLog(store.Folder, _options.SavePerformanceLog, progress);
         bool finalSortStarted = false;
         long start = store.Next;
         long completed = 0, skipped = 0, errors = 0;
-        var range = new OptimizationLoop(start, end, Evaluate);
+        var range = new OptimizationLoop(start, end, Evaluate, EvaluateAll);
         try
         {
             if (start <= end && _options.ShowProgress && (_options.ShowRemainingTime || _options.ShowEstimatedEndTime))
@@ -122,8 +180,7 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
             if (loop == null)
             {
                 void RunDefault(SingleTrader trader) => RunCandidate(trader, token);
-                for (long n = start; n <= end && !RunStop.Check(); n++)
-                    range.Evaluate(n, RunDefault);
+                range.EvaluateAll(RunDefault);
             }
             else
             {
@@ -147,9 +204,52 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
         }
         return new(start, store.Next - 1, plan.Total, completed, skipped, errors, store.Folder, store.StartDecision);
 
-        bool Evaluate(long n, Action<SingleTrader> run)
+        bool Evaluate(long n, Action<SingleTrader> run) => Publish(_trader, Calculate(_trader, n, run));
+
+        long EvaluateAll(long first, Action<SingleTrader> run)
+        {
+            if (width == 1)
+            {
+                for (long n = first; n <= end && !RunStop.Check(); n++)
+                    if (!Evaluate(n, run)) break;
+            }
+            else
+            {
+                // Trader yeniden kullanılmadan önce tüm çıktıları tek yazıcıya sırayla aktar.
+                var workers = new List<Worker>();
+                try
+                {
+                    for (long n = first; n <= end && !RunStop.Check();)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        int count = (int)Math.Min(width, end - n + 1);
+                        while (workers.Count < count) workers.Add(new Worker(engine, profile));
+                        long batchStart = n;
+                        var jobs = Enumerable.Range(0, count).Select(i =>
+                            Task.Run(() => Calculate(workers[i].Trader, batchStart + i, run), token)).ToArray();
+                        var batch = Task.WhenAll(jobs).GetAwaiter().GetResult();
+                        for (int i = 0; i < count; i++)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            if (!Publish(workers[i].Trader, batch[i])) break;
+                            n++;
+                        }
+                        if (n - batchStart < count) break;
+                    }
+                }
+                finally
+                {
+                    foreach (var worker in workers) worker.Dispose();
+                }
+            }
+            return store.Next;
+        }
+
+        Candidate Calculate(SingleTrader trader, long n, Action<SingleTrader> run)
         {
             token.ThrowIfCancellationRequested();
+            var cache = trader.Indicators;
+            bool interrupted = false;
             var values = plan.Values(n);
             var timer = Stopwatch.StartNew();
             double traderMs = 0, statsMs = 0;
@@ -159,42 +259,41 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
             try
             {
                 using var scope = _options.WriteRunLogs ? null : LogManager.GetInstance().SuppressRunLogs();
-                if (indicators.GetCacheStats()["CacheSize"] >= 8)
-                    indicators.ClearCache();
-                message = plan.Apply(_trader, (StrategyBase)factory(), profile, values);
+                if (cache.GetCacheStats()["CacheSize"] >= 8)
+                    cache.ClearCache();
+                message = plan.Apply(trader, (StrategyBase)factory(), profile, values);
                 if (message.Length > 0)
                 {
                     status = "Skipped";
-                    skipped++;
                 }
                 else
                 {
                     long phase = Stopwatch.GetTimestamp();
                     try
                     {
-                        run(_trader);
-                        if (!_trader.AnalysisCompleted && RunStop.Check()) return false;
-                        if (!_trader.AnalysisCompleted)
+                        run(trader);
+                        interrupted = !trader.AnalysisCompleted && RunStop.Check();
+                        if (!trader.AnalysisCompleted && !interrupted)
                             throw new InvalidOperationException("Incomplete SingleTrader analysis.");
                     }
                     finally
                     {
                         traderMs = Stopwatch.GetElapsedTime(phase).TotalMilliseconds;
                     }
-                    phase = Stopwatch.GetTimestamp();
-                    try
+                    if (!interrupted)
                     {
-                        metrics = results.Read(_trader);
-                        if (results.Detailed)
-                            statistics = results.Statistics.Calculate(_trader);
+                        phase = Stopwatch.GetTimestamp();
+                        try
+                        {
+                            metrics = results.Read(trader);
+                            if (results.Detailed)
+                                statistics = results.Statistics.Calculate(trader);
+                        }
+                        finally
+                        {
+                            statsMs = Stopwatch.GetElapsedTime(phase).TotalMilliseconds;
+                        }
                     }
-                    finally
-                    {
-                        statsMs = Stopwatch.GetElapsedTime(phase).TotalMilliseconds;
-                    }
-                    if (_options.SaveReports && !RunStop.Check())
-                        _trader.SaveLogs(Path.Combine(store.Folder, "Reports", n.ToString()));
-                    completed++;
                 }
             }
             catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
@@ -202,26 +301,53 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
                 status = "Error";
                 message = ex.Message;
                 details = ex.ToString();
-                errors++;
-                indicators.ClearCache();
+                cache.ClearCache();
             }
             timer.Stop();
             var row = new OptimizationRow(n, status, values.Select(v => v.GetRawText()).ToArray(),
                 metrics, timer.ElapsedMilliseconds, message);
-            long writeStart = Stopwatch.GetTimestamp();
-            store.Progress.Record(row);
-            row = table.Capture(row, _trader, start, end, store.Progress);
-            store.Append(row, _trader, details, statistics);
-            double writeMs = Stopwatch.GetElapsedTime(writeStart).TotalMilliseconds;
-            finalSortStarted = n == end || (status == "Error" && !_options.ContinueOnError);
-            double sortMs = results.Update(store.Folder, finalSortStarted);
-            performance.Write(n, status, traderMs, statsMs, writeMs, sortMs, timer.Elapsed.TotalMilliseconds, _trader.Timings);
-            table.Write(row);
-            if (status == "Error" && !_options.ContinueOnError)
-                throw new InvalidOperationException($"Optimization stopped at {n}: {message}");
-            if (!RunStop.Check() && status == "Completed" && _options.ShowChart && profile.ChartSettings.Enabled == 1)
-                showChart(_trader);
-            return true;
+            return new Candidate(row, details, statistics, traderMs, statsMs, timer.Elapsed.TotalMilliseconds, interrupted);
+        }
+
+        bool Publish(SingleTrader trader, Candidate candidate)
+        {
+            bool saved = !candidate.Interrupted;
+            if (saved)
+            {
+                var row = candidate.Row;
+                long n = row.Number;
+                if (row.Status == "Completed" && _options.SaveReports && !RunStop.Check())
+                {
+                    try
+                    {
+                        using var scope = _options.WriteRunLogs ? null : LogManager.GetInstance().SuppressRunLogs();
+                        trader.SaveLogs(Path.Combine(store.Folder, "Reports", n.ToString()));
+                    }
+                    catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+                    {
+                        row = row with { Status = "Error", Message = ex.Message };
+                        candidate = candidate with { Details = ex.ToString() };
+                    }
+                }
+                string status = row.Status;
+                if (status == "Completed") completed++;
+                else if (status == "Skipped") skipped++;
+                else errors++;
+                long writeStart = Stopwatch.GetTimestamp();
+                store.Progress.Record(row);
+                row = table.Capture(row, trader, start, end, store.Progress);
+                store.Append(row, trader, candidate.Details, candidate.Statistics);
+                double writeMs = Stopwatch.GetElapsedTime(writeStart).TotalMilliseconds;
+                finalSortStarted = n == end || (status == "Error" && !_options.ContinueOnError);
+                double sortMs = results.Update(store.Folder, finalSortStarted);
+                performance.Write(n, status, candidate.TraderMs, candidate.StatsMs, writeMs, sortMs, candidate.TotalMs, trader.Timings);
+                table.Write(row);
+                if (status == "Error" && !_options.ContinueOnError)
+                    throw new InvalidOperationException($"Optimization stopped at {n}: {row.Message}");
+                if (!RunStop.Check() && status == "Completed" && _options.ShowChart && profile.ChartSettings.Enabled == 1)
+                    showChart(trader);
+            }
+            return saved;
         }
     }
 

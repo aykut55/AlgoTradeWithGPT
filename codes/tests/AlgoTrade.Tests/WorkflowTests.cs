@@ -241,11 +241,54 @@ public sealed class WorkflowTests
     }
 
     [TestMethod]
-    public void StoppedScriptDoesNotCommitPartialCandidate()
+    public void ParallelOptimizationKeepsOrderMetricsCurvesAndResumePoint()
+    {
+        CopyRealData();
+        const string file = "SingleTraderOptimization.csx";
+        var args = App["OptimizationConfig"]!["Args"]!;
+        args["ParallelEnabled"] = false;
+        args["OptimizationTo"] = 7;
+        args["SaveReturnCurves"] = true;
+        string folder = Path.Combine(_home, "outputs/optimization/Current");
+        string curves = Path.Combine(folder, "ReturnCurves.bin");
+        string[] Results() => File.ReadLines(Path.Combine(folder, "Results.jsonl")).Select(line =>
+        {
+            var row = JsonSerializer.Deserialize<JsonElement>(line);
+            return string.Join("|", new[] { "Number", "Status", "Parameters", "Metrics" }
+                .Select(key => row.GetProperty(key).GetRawText()));
+        }).ToArray();
+
+        Execute(file);
+        var sequential = Results();
+        var samples = File.ReadAllBytes(curves);
+        args["ParallelEnabled"] = true;
+        args["ThreadCount"] = 3;
+        App["ScriptConfig"]!["Args"]!["StartMode"] = "New";
+        var summary = Execute(file);
+        Assert.AreEqual(6L, summary.GetProperty("Completed").GetInt64());
+        CollectionAssert.AreEqual(sequential, Results());
+        CollectionAssert.AreEqual(samples, File.ReadAllBytes(curves));
+        var snapshot = JsonSerializer.SerializeToElement(new OptimizationViewer(_home).Read("Current", 0, 0));
+        Assert.AreEqual(200, snapshot.GetProperty("meta").GetProperty("Ranges")
+            .GetProperty("SlowEmaPeriod").GetProperty("Max").GetInt32());
+
+        args["ThreadCount"] = 2;
+        args["OptimizationTo"] = 9;
+        App["ScriptConfig"]!["Args"]!["StartMode"] = "Continue";
+        Assert.AreEqual(8L, Execute(file).GetProperty("First").GetInt64());
+        Assert.AreEqual(9, Results().Length);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void StoppedScriptDoesNotCommitPartialCandidate(bool parallel)
     {
         CopyRealData();
         const string file = "03_RunSingleTraderOptWithProgressAsync.csx";
         string path = Path.Combine(Runs, file);
+        App["OptimizationConfig"]!["Args"]!["ParallelEnabled"] = parallel;
+        App["OptimizationConfig"]!["Args"]!["ThreadCount"] = 3;
         string marker = Path.Combine(_home, "stop");
         File.WriteAllText(marker, "");
         File.WriteAllText(path, File.ReadAllText(path).Replace("trader.Run(i,",

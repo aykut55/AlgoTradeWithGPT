@@ -13,6 +13,8 @@ public sealed record OptimizationSettings
     public string StartMode { get; init; } = "Auto";
     public long OptimizationFrom { get; init; } = 1;
     public long OptimizationTo { get; init; } = -1;
+    public bool ParallelEnabled { get; init; }
+    public int ThreadCount { get; init; } = 2;
     public bool ContinueOnError { get; init; } = true;
     public bool ShowProgress { get; init; } = true;
     public int ShowProgressEveryN { get; init; } = 1;
