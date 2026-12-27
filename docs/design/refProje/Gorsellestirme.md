@@ -313,6 +313,8 @@ Numaralar refProje kaynak satırlarıdır. İmzalarda gövde ve alan değerleri 
 <a id="cs30"></a>
 ## ZigZagMatrixExporter.cs
 
+27 Aralık 2026 kaynak kontrolü. refProje’de Console, etkin ve pozitif eşikli ZigZagProfiles öğeleri için PriceAction.ZigZag çağırır. Visible çizim ayarıdır. ZigZagMatrixExporter bar başına bir satır, profil başına bir sütun üretir. Result dip ve tepe sayılarını, Score işaretli toplamı verir. IncludeUnconfirmedLastPivot kapalıyken her profilin son sıfır olmayan dizi elemanı çıkarılır. Aynı bar indeksine birden fazla dönüş yazılırsa son değer kalır. AlgoTradeWithGPT tarafındaki [bağımsız analiz](../ZigZag.md) olayları teyit anında ayrı kaydeder.
+
 [src/AlgoTrade.Core/Python/DearPyGuiDataPlotter/ZigZagMatrixExporter.cs](../../../../AlgoTrade/src/AlgoTrade.Core/Python/DearPyGuiDataPlotter/ZigZagMatrixExporter.cs) · 188 kaynak satırı
 
 <a id="cs30-8"></a>

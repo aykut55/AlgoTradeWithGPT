@@ -1,6 +1,8 @@
 using AlgoTrade.Core.Configuration;
 using AlgoTrade.Core.Data;
+using AlgoTrade.Core.Logging;
 using AlgoTrade.Core.Trading;
+using AlgoTrade.Core.Trading.Analysis;
 using AlgoTrade.Core.Trading.Indicators;
 using AlgoTrade.Core.Trading.Traders;
 using Microsoft.AspNetCore.Builder;
@@ -23,6 +25,8 @@ public sealed class LightweightChartsPlotter
     private readonly Dictionary<string, string> markets = new();
 
     private readonly LightweightChartsSettings settings;
+    public AlgoTrade.Core.Trading.Analysis.ZigZagChartData? ZigZag { get; init; }
+    public bool ZigZagArchive { get; init; }
     private string defaultPeriod = "";
     public Func<string, Task<PeriodAnalysis?>>? WaitForPeriod { get; set; }
     public string ArchiveDirectory { get; set; } = "";
@@ -171,6 +175,72 @@ public sealed class LightweightChartsPlotter
             .Replace("__CHART_SETTINGS__", JsonSerializer.Serialize(settings))
             .Replace("__INDICATORS__", JsonSerializer.Serialize(IndicatorRegistry.Catalog))
             .Replace("__CATALOG__", JsonSerializer.Serialize(catalog));
+        if (ZigZag is { } zigzag)
+        {
+            var config = JsonSerializer.Serialize(new
+            {
+                profiles = zigzag.Settings.DeviationPercents, left = zigzag.Settings.LeftBarCount,
+                right = zigzag.Settings.RightBarCount, archived = ZigZagArchive, count = zigzag.Data.Bars.Count
+            });
+            html = html.Replace("<title>AlgoTrade · Grafik</title>", "<title>AlgoTrade · ZigZag</title>")
+                .Replace("</head>", "<link rel=\"stylesheet\" href=\"/zigzag.css\"></head>")
+                .Replace("<script src=\"/chart.js\">",
+                    $"<script id=\"zzConfig\" type=\"application/json\">{config}</script><script src=\"/zigzag.js\"></script><script src=\"/chart.js\">");
+            string js = Resource("zigzag.js"), css = Resource("zigzag.css");
+            server.MapGet("/zigzag.js", () => Results.Content(js, "text/javascript; charset=utf-8"));
+            server.MapGet("/zigzag.css", () => Results.Content(css, "text/css; charset=utf-8"));
+            if (OutputDirectory.Length > 0)
+            {
+                server.MapPost("/zigzag/export", async Task<IResult> (ZigZagExportRequest request, HttpContext context) =>
+                {
+                    var token = context.RequestAborted;
+                    IResult response;
+                    if (!await executionGate.WaitAsync(0, token))
+                        response = Results.Conflict("Başka bir işlem devam ediyor.");
+                    else
+                    {
+                        try
+                        {
+                            string path = await Task.Run(() => ZigZagAnalysis.ExportSelection(zigzag, OutputDirectory, request, token), token);
+                            Console.WriteLine($"[ZigZag] Export | {path}");
+                            response = Results.Ok(new { path });
+                        }
+                        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+                        {
+                            response = Results.BadRequest(ex.Message);
+                        }
+                        finally
+                        {
+                            executionGate.Release();
+                        }
+                    }
+                    return response;
+                });
+            }
+            server.MapGet("/zigzag/preview", IResult (double deviation) =>
+            {
+                IResult result;
+                if (double.IsFinite(deviation) && deviation > 0)
+                {
+                    var points = zigzag.Preview(deviation);
+                    result = Results.Bytes(System.Runtime.InteropServices.MemoryMarshal.AsBytes(points.AsSpan()).ToArray(),
+                        "application/octet-stream");
+                }
+                else result = Results.BadRequest();
+                return result;
+            });
+            server.MapGet("/zigzag.bin", () =>
+            {
+                using var buffer = new MemoryStream();
+                using var writer = new BinaryWriter(buffer);
+                foreach (var points in zigzag.Events)
+                {
+                    writer.Write(points.Length);
+                    foreach (int point in points) writer.Write(point);
+                }
+                return Results.Bytes(buffer.ToArray(), "application/octet-stream");
+            });
+        }
         // HTTP isteklerinde konsolun ExecutionContext'i otomatik taşınmaz.
         var operation = RunStop.Current;
         if (operation != null)
@@ -215,9 +285,22 @@ public sealed class LightweightChartsPlotter
             string url = server.Urls.Single();
             Console.WriteLine();
             Console.WriteLine($"Grafik {url}");
+            if (ZigZag != null)
+                LogManager.LogRaw($"[ZigZag] Grafik hazır | {url} | OpenBrowser={openBrowser}", LogSinks.Log | LogSinks.Debug);
             if (openBrowser)
-                //Aykut Boorkmark 126 - OpenBrowser etkinse tarayıcıyı aç.
-                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            {
+                try
+                {
+                    //Aykut Boorkmark 126 - OpenBrowser etkinse tarayıcıyı aç.
+                    Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                }
+                catch (System.ComponentModel.Win32Exception ex) when (ZigZag != null)
+                {
+                    string message = $"[ZigZag] Tarayıcı açılamadı. Adresi elle açın | {url} | {ex.Message}";
+                    Console.WriteLine(message);
+                    LogManager.LogRaw(message, LogSinks.Log | LogSinks.Debug);
+                }
+            }
 
             Console.WriteLine(ExitApplication == null ? "Grafiği kapatmak için Enter tuşuna basın." : MenuHint);
             //Aykut Boorkmark 127 - Grafik açıkken konsol tuşlarını bekle.

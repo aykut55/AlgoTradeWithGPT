@@ -3,6 +3,7 @@ using OptimizationViewer = report::AlgoTrade.ReportViewer.OptimizationViewer;
 using AlgoTrade.Core.Configuration;
 using AlgoTrade.Core.Trading;
 using AlgoTrade.Core.Scripting;
+using AlgoTrade.Core.Trading.Analysis;
 using AlgoTrade.Core.Trading.Optimization;
 using AlgoTrade.Core.Trading.Strategies;
 using AlgoTrade.Core.Trading.Traders;
@@ -92,7 +93,7 @@ public sealed class WorkflowTests
         App["ChartConfig"]!["Enabled"] = 0;
         App["SingleTraderCount"] = 1;
         App["SingleTraderProgressEveryPercent"] = 5;
-        App["ScriptConfig"] = JsonSerializer.SerializeToNode(new { File = "SingleTrader.csx", RunOnAutomatic = true, Args = new { } });
+        App["ScriptConfig"] = JsonSerializer.SerializeToNode(new { File = "01_RunSingleTraderWithProgressAsync.csx", RunOnAutomatic = true, Args = new { } });
         App["StrategyConfig"]!["Id"] = "SimpleStrategy";
         App["StrategyConfig"]!["Version"] = "v1";
         App["StrategyConfig"]!["Args"] = JsonSerializer.SerializeToNode(new { FastEmaPeriod = 20, SlowEmaPeriod = 50 });
@@ -141,6 +142,18 @@ public sealed class WorkflowTests
         single["StockDataFile"] = local;
     }
 
+    // Menü motorunu, düzenlenebilir CSX döngüsünden bağımsız olarak karşılaştır.
+    private JsonElement StandardRun<T>(Func<IWorkflowSession, T> run)
+    {
+        File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        var session = new global::Program(engine, _home).CreateWorkflow();
+        session.ReadData();
+        return JsonSerializer.SerializeToElement(run(session));
+    }
+
+    private JsonElement StandardOptimization() => StandardRun(session => session.Optimize());
+
     private JsonElement Execute(string file, string expected = "Completed")
     {
         App["ScriptConfig"]!["File"] = file;
@@ -171,7 +184,7 @@ public sealed class WorkflowTests
         Execute("Test.csx", "CompilationFailed");
         Execute("../bad.csx", "Failed");
         App["ScriptConfig"]!["Args"]!["ReadData"] = false;
-        Execute("SingleTrader.csx", "Failed");
+        Execute("01_RunSingleTraderWithProgressAsync.csx", "Failed");
     }
 
     [TestMethod]
@@ -244,7 +257,7 @@ public sealed class WorkflowTests
     public void ParallelOptimizationKeepsOrderMetricsCurvesAndResumePoint()
     {
         CopyRealData();
-        const string file = "SingleTraderOptimization.csx";
+        const string file = "03_RunSingleTraderOptWithProgressAsync.csx";
         var args = App["OptimizationConfig"]!["Args"]!;
         args["ParallelEnabled"] = false;
         args["OptimizationTo"] = 7;
@@ -306,27 +319,27 @@ public sealed class WorkflowTests
     public void SingleTraderAndOptimizationUseSameDataAndResults()
     {
         CopyRealData();
-        var single = Execute("SingleTrader.csx")[0];
+        var single = Execute("01_RunSingleTraderWithProgressAsync.csx")[0];
         Assert.AreEqual(512, single.GetProperty("Bars").GetInt32());
         var args = App["OptimizationConfig"]!["Args"]!;
         args["OptimizationFrom"] = 130;
         args["OptimizationTo"] = 130;
-        var opt = Execute("SingleTraderOptimization.csx");
+        var opt = Execute("03_RunSingleTraderOptWithProgressAsync.csx");
         Assert.AreEqual(1L, opt.GetProperty("Completed").GetInt64());
         string index = Path.Combine(_home, "outputs/optimization/Current/Results.jsonl");
         var row = JsonSerializer.Deserialize<JsonElement>(File.ReadLines(index).Single());
         Assert.AreEqual(single.GetProperty("NetProfit").GetDouble(), row.GetProperty("Metrics")[0].GetDouble());
         args["OptimizationTo"] = 131;
         App["ScriptConfig"]!["Args"]!["StartMode"] = "Continue";
-        Assert.AreEqual(131L, Execute("SingleTraderOptimization.csx").GetProperty("First").GetInt64());
+        Assert.AreEqual(131L, Execute("03_RunSingleTraderOptWithProgressAsync.csx").GetProperty("First").GetInt64());
         Assert.AreEqual(2, File.ReadLines(index).Count());
     }
 
     [TestMethod]
-    public void DetailedSingleTraderMatchesShortScriptAndCanBeEdited()
+    public void DetailedSingleTraderMatchesMenuEngineAndCanBeEdited()
     {
         CopyRealData();
-        var normal = Execute("SingleTrader.csx")[0];
+        var normal = StandardRun(session => session.SingleTrader())[0];
         const string file = "01_RunSingleTraderWithProgressAsync.csx";
         var detailed = Execute(file)[0];
         foreach (var field in normal.EnumerateObject().Where(p => p.Name != "Id"))
@@ -337,7 +350,7 @@ public sealed class WorkflowTests
         File.WriteAllText(path, script);
         var edited = Execute(file)[0];
         Assert.AreNotEqual(normal.GetProperty("ClosedTrades").GetInt32(), edited.GetProperty("ClosedTrades").GetInt32());
-        Assert.AreEqual(normal.GetProperty("ClosedTrades").GetInt32(), Execute("SingleTrader.csx")[0].GetProperty("ClosedTrades").GetInt32());
+        Assert.AreEqual(normal.GetProperty("ClosedTrades").GetInt32(), StandardRun(session => session.SingleTrader())[0].GetProperty("ClosedTrades").GetInt32());
     }
 
     [TestMethod]
@@ -348,19 +361,18 @@ public sealed class WorkflowTests
         filter["FilterMode"] = "LastPercent";
         filter["P1"] = 30;
         filter["P2"] = 30;
-        const string normal = "SingleTraderOptimization.csx";
         const string detailed = "03_RunSingleTraderOptWithProgressAsync.csx";
         string root = Path.Combine(_home, "outputs/optimization");
         string index = Path.Combine(root, "Current/Results.jsonl");
         string state = Path.Combine(_home, "inputs/optimization/OptimizationState.json");
-        Execute(normal);
+        StandardOptimization();
 
-        void VerifyFreshStart(string file)
+        void VerifyFreshStart(Func<JsonElement> start)
         {
             var saved = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(state));
             string id = saved.GetProperty("RunId").GetString()!;
             byte[] rows = File.ReadAllBytes(index);
-            var result = Execute(file);
+            var result = start();
             Assert.AreEqual(1L, result.GetProperty("First").GetInt64());
             StringAssert.StartsWith(result.GetProperty("Decision").GetString()!, "Auto → New");
             CollectionAssert.AreEqual(rows, File.ReadAllBytes(Path.Combine(root, "Archive", id, "Results.jsonl")));
@@ -369,8 +381,8 @@ public sealed class WorkflowTests
 
         filter["FilterMode"] = "All";
         App["OptimizationConfig"]!["Args"]!["OptimizationTo"] = 4;
-        VerifyFreshStart(normal);
-        VerifyFreshStart(detailed);
+        VerifyFreshStart(StandardOptimization);
+        VerifyFreshStart(() => Execute(detailed));
 
         App["OptimizationConfig"]!["Args"]!["OptimizationTo"] = 5;
         Assert.AreEqual(5L, Execute(detailed).GetProperty("First").GetInt64());
@@ -383,7 +395,7 @@ public sealed class WorkflowTests
         CopyRealData();
         const string file = "03_RunSingleTraderOptWithProgressAsync.csx";
         string index = Path.Combine(_home, "outputs/optimization/Current/Results.jsonl");
-        Execute("SingleTraderOptimization.csx");
+        StandardOptimization();
         var normal = File.ReadLines(index).Select(line => JsonSerializer.Deserialize<JsonElement>(line)
             .GetProperty("Metrics").GetRawText()).ToArray();
         App["ScriptConfig"]!["Args"]!["StartMode"] = "New";
@@ -447,7 +459,7 @@ public sealed class WorkflowTests
         new global::Program(engine, _home).Start(Select);
         Assert.AreEqual(0, choices.Count);
         CollectionAssert.AreEqual(new[] { 1, 2 }, values);
-        Assert.AreEqual("SingleTrader.csx", engine.Settings.ScriptConfig.File);
+        Assert.AreEqual("01_RunSingleTraderWithProgressAsync.csx", engine.Settings.ScriptConfig.File);
     }
 
     [TestMethod]
@@ -510,7 +522,7 @@ public sealed class WorkflowTests
         args["ValidateTrader"] = false;
         args["ReturnCurveSampleCount"] = 32;
         args["OptimizationTo"] = 2;
-        Execute("SingleTraderOptimization.csx");
+        Execute("03_RunSingleTraderOptWithProgressAsync.csx");
         var viewer = new OptimizationViewer(_home);
         var phases = File.ReadAllLines(Path.Combine(_home, "outputs/optimization/Current/OptimizationPhases.csv"));
         Assert.AreEqual(2, phases.Length);
@@ -530,7 +542,7 @@ public sealed class WorkflowTests
         args["ValidateTrader"] = true;
         args["OptimizationTo"] = 3;
         App["ScriptConfig"]!["Args"]!["StartMode"] = "Continue";
-        Execute("SingleTraderOptimization.csx");
+        Execute("03_RunSingleTraderOptWithProgressAsync.csx");
         var updated = File.ReadAllLines(Path.Combine(_home, "outputs/optimization/Current/OptimizationPhases.csv"));
         Assert.AreEqual(3, updated.Length);
         Assert.IsTrue(double.Parse(updated[2].Split(';')[4], System.Globalization.CultureInfo.InvariantCulture) > 0);
@@ -547,7 +559,7 @@ public sealed class WorkflowTests
         var args = App["OptimizationConfig"]!["Args"]!;
         args["OptimizationTo"] = 2;
         args["SaveBinary"] = false;
-        Execute("SingleTraderOptimization.csx");
+        Execute("03_RunSingleTraderOptWithProgressAsync.csx");
         JsonElement Read(string run, long offset) => JsonSerializer.SerializeToElement(viewer.Read(run, offset, 0));
         var first = Read("Current", 0);
         Assert.AreEqual(2, first.GetProperty("rows").GetArrayLength());
@@ -569,10 +581,10 @@ public sealed class WorkflowTests
         using (var stream = File.OpenWrite(path)) stream.SetLength(at);
         args["OptimizationTo"] = 3;
         App["ScriptConfig"]!["Args"]!["StartMode"] = "Continue";
-        Execute("SingleTraderOptimization.csx");
+        Execute("03_RunSingleTraderOptWithProgressAsync.csx");
         Assert.AreEqual(1, Read("Current", at).GetProperty("rows").GetArrayLength());
         App["ScriptConfig"]!["Args"]!["StartMode"] = "New";
-        Execute("SingleTraderOptimization.csx");
+        Execute("03_RunSingleTraderOptWithProgressAsync.csx");
         var archive = viewer.Runs().Single(s => s.StartsWith("Archive/"));
         Assert.AreEqual(3, Read(archive, 0).GetProperty("rows").GetArrayLength());
         Assert.AreNotEqual(first.GetProperty("id").GetString(), Read("Current", 0).GetProperty("id").GetString());
@@ -592,7 +604,7 @@ public sealed class WorkflowTests
         args["SaveTxt"] = txt;
         args["SaveBinary"] = binary;
         args["IncludeStatistics"] = true;
-        Execute("SingleTraderOptimization.csx");
+        Execute("03_RunSingleTraderOptWithProgressAsync.csx");
         var viewer = new OptimizationViewer(_home);
         var snapshot = JsonSerializer.SerializeToElement(viewer.Read("Current", 0, 0));
         Assert.AreEqual(3, snapshot.GetProperty("rows").GetArrayLength());
@@ -615,7 +627,7 @@ public sealed class WorkflowTests
         args["SaveBinary"] = true;
         args["SaveCsv"] = true;
         args["IncludeStatistics"] = true;
-        Execute("SingleTraderOptimization.csx");
+        StandardOptimization();
         var viewer = new OptimizationViewer(_home);
         var data = JsonSerializer.SerializeToElement(viewer.Read("Current", 0, 0));
         var r = data.GetProperty("rows")[1];
@@ -646,7 +658,7 @@ public sealed class WorkflowTests
     {
         CopyRealData();
         App["ScriptConfig"]!["Args"]!["StartMode"] = "New";
-        var result = Execute("SingleTraderOptimization.csx");
+        var result = Execute("03_RunSingleTraderOptWithProgressAsync.csx");
         Assert.AreEqual(1L, result.GetProperty("Skipped").GetInt64());
         Assert.AreEqual(2L, result.GetProperty("Completed").GetInt64());
         string index = Path.Combine(_home, "outputs/optimization/Current/Results.jsonl");
@@ -660,11 +672,11 @@ public sealed class WorkflowTests
     {
         CopyRealData();
         App["ScriptConfig"]!["Args"]!["Modes"] = new JsonArray(0, 1);
-        var first = Execute("CompareModes.csx");
+        var first = Execute("Helpers/CompareModes.csx");
         Assert.AreEqual(2, first.GetArrayLength());
         Assert.AreNotEqual(first[0].GetProperty("ClosedTrades").GetInt32(), first[1].GetProperty("ClosedTrades").GetInt32());
         App["RunMode"] = "Interactive";
-        var normal = Execute("SingleTrader.csx");
+        var normal = Execute("01_RunSingleTraderWithProgressAsync.csx");
         Assert.AreEqual(first[0].GetProperty("NetProfit").GetDouble(), normal[0].GetProperty("NetProfit").GetDouble());
     }
 
@@ -673,8 +685,8 @@ public sealed class WorkflowTests
     {
         CopyRealData();
         App["ReportConfig"]!["Args"]!["Enabled"] = true;
-        App["ScriptConfig"]!["ArchiveFile"] = "ArchiveSummary.csx";
-        Execute("SingleTrader.csx");
+        App["ScriptConfig"]!["ArchiveFile"] = "Helpers/ArchiveSummary.csx";
+        Execute("01_RunSingleTraderWithProgressAsync.csx");
         string root = Path.Combine(_home, "inputs", "binaries");
         string path = Path.Combine(root, "SingleTrader.stb");
         var script = ArchiveScript.ForViewer(_home);
@@ -682,8 +694,178 @@ public sealed class WorkflowTests
         var summary = await script.ExecuteAsync(path, CancellationToken.None);
         StringAssert.Contains(summary, "512 bar");
         App["ScriptConfig"]!["Args"] = new JsonObject { ["Path"] = "SingleTrader.stb", ["Action"] = "WriteReports" };
-        Execute("Archive.csx");
+        Execute("Helpers/Archive.csx");
         Assert.IsTrue(File.Exists(Path.Combine(_home, "outputs/logs/replay/Run_SingleTrader/SingleTraderMetrics.csv")));
+    }
+
+    [TestMethod]
+    public void ZigZagSelectionKeepsOriginalIndicesAndUsesOnlySelectedProfiles()
+    {
+        CopyRealData();
+        File.WriteAllText(ConfigPath, _config.ToJsonString());
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        new global::Program(engine, _home).CreateWorkflow().ReadData();
+        var settings = ZigZagAnalysis.Load(_home) with { DeviationPercents = [0.5, 1, 2] };
+        var chart = new ZigZagChartData(engine.GetData(), settings, [[-11, 12, 12, 15], [11, 12], [-11, 13]]);
+        string exports = Path.Combine(_home, "outputs", "zigzag", "Exports");
+        var request = new ZigZagExportRequest(10, 10, [0.5, 2], true, true, true, true, false);
+        string folder = ZigZagAnalysis.ExportSelection(chart, exports, request, CancellationToken.None);
+        var lines = File.ReadAllLines(Path.Combine(folder, "ZigZagPivotLists.csv"));
+        Assert.AreEqual(2, lines.Length);
+        var row = lines[1].Split(';');
+        Assert.AreEqual("10", row[0]);
+        CollectionAssert.AreEqual(new[] { "-1", "-1", "2", "0", "2D", "-2", "100.00", "0.00" }, row[9..17]);
+        var events = File.ReadAllLines(Path.Combine(folder, "ZigZagPivots.csv"));
+        Assert.AreEqual(3, events.Length);
+        Assert.AreEqual("12", events[1].Split(';')[6]);
+        var neighbors = File.ReadAllLines(Path.Combine(folder, "ZigZagNeighbors.csv"))[1].Split(';');
+        Assert.AreEqual(6, neighbors.Skip(row.Length).Count(v => v != ""));
+        Assert.AreEqual(4, Directory.GetFiles(folder).Length);
+        Assert.IsTrue(File.Exists(Path.Combine(folder, "ExportConfig.json")));
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            ZigZagAnalysis.ExportSelection(chart, exports, request with { EndBar = 9 }, CancellationToken.None));
+        Assert.ThrowsExactly<ArgumentException>(() =>
+            ZigZagAnalysis.ExportSelection(chart, exports, request with { Profiles = [] }, CancellationToken.None));
+        Assert.AreEqual(1, Directory.GetDirectories(exports).Length);
+    }
+
+    [TestMethod]
+    public void ZigZagChartOpensWhileLatestFilesAreStillPending()
+    {
+        CopyRealData();
+        File.WriteAllText(ConfigPath, _config.ToJsonString());
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        new global::Program(engine, _home).CreateWorkflow().ReadData();
+        using var publishing = new ManualResetEventSlim();
+        using var opened = new ManualResetEventSlim();
+        string latest = Path.Combine(_home, "outputs/zigzag/Current/ZigZag.zzb");
+        ZigZagAnalysis.Export(engine, _home, ZigZagAnalysis.Load(_home), message =>
+        {
+            if (message.StartsWith("[ZigZag] Current dosyaları güncelleniyor", StringComparison.Ordinal))
+            {
+                publishing.Set();
+                Assert.IsTrue(opened.Wait(TimeSpan.FromSeconds(10)));
+            }
+        }, CancellationToken.None, chart =>
+        {
+            try
+            {
+                Assert.IsTrue(publishing.Wait(TimeSpan.FromSeconds(10)));
+                Assert.AreEqual(512, chart.Data.Bars.Count);
+                Assert.IsFalse(File.Exists(latest));
+                Assert.AreEqual(1, Directory.GetFiles(Path.Combine(_home, "inputs/binaries/zigzag"), "*.zzb").Length);
+            }
+            finally
+            {
+                opened.Set();
+            }
+        });
+        Assert.IsTrue(opened.IsSet);
+        Assert.IsTrue(File.Exists(latest));
+    }
+
+    [TestMethod]
+    [DataRow(2, 2)]
+    [DataRow(5, 5)]
+    [DataRow(5, 2)]
+    [DataRow(0, 0)]
+    public void MenuNineRunsZigZagAndPublishesMatchingPivotFiles(int left, int right)
+    {
+        CopyRealData();
+        string settingsPath = Path.Combine(_home, "inputs/configs/appConfig/ZigZagConfig.json");
+        var settings = JsonNode.Parse(File.ReadAllText(settingsPath))!;
+        settings["LeftBarCount"] = left;
+        settings["RightBarCount"] = right;
+        settings["WriteNeighborCsv"] = true;
+        settings["WriteNeighborTxt"] = true;
+        File.WriteAllText(settingsPath, settings.ToJsonString() + "\r\n");
+        App["RunMode"] = "Interactive";
+        File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        var choices = new Queue<string>(["9", "0"]);
+        new global::Program(engine, _home).Start(choices.Dequeue);
+        var run = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(Path.Combine(_home, "outputs/scripts/LastRun.json")));
+        Assert.AreEqual("04_ZigZagAnalysis.csx", run.GetProperty("File").GetString());
+        Assert.AreEqual("Completed", run.GetProperty("Status").GetString(), run.GetProperty("Error").GetString());
+        Assert.AreEqual(512, run.GetProperty("Result").GetProperty("Bars").GetInt32());
+        string root = Path.Combine(_home, "outputs", "zigzag");
+        string folder = Path.Combine(root, "Current");
+        string archive = Path.Combine(root, "Archive");
+        Assert.AreEqual(0, Directory.GetFiles(root).Length);
+        Assert.AreEqual(2, Directory.GetDirectories(root).Length);
+        string archivedRun = Directory.GetDirectories(archive).Single();
+        Assert.AreEqual(archivedRun, run.GetProperty("Result").GetProperty("Folder").GetString());
+        var saved = ZigZagChartData.LoadCsv(archivedRun);
+        var binary = ZigZagChartData.Load(Path.Combine(folder, ZigZagChartData.FileName));
+        var backup = ZigZagChartData.Load(Directory.GetFiles(Path.Combine(_home, "inputs/binaries/zigzag"), "*.zzb").Single());
+        var legacy = ZigZagChartData.LoadCsv(folder);
+        Assert.AreEqual(left, binary.Settings.LeftBarCount);
+        Assert.AreEqual(right, backup.Settings.RightBarCount);
+        Assert.AreEqual(512, binary.Data.Bars.Count);
+        CollectionAssert.AreEqual(binary.Settings.DeviationPercents, legacy.Settings.DeviationPercents);
+        for (int k = 0; k < binary.Events.Length; k++)
+        {
+            CollectionAssert.AreEqual(binary.Events[k], saved.Events[k]);
+            CollectionAssert.AreEqual(binary.Events[k], legacy.Events[k]);
+            CollectionAssert.AreEqual(binary.Events[k], binary.Preview(binary.Settings.DeviationPercents[k]));
+            CollectionAssert.AreEqual(binary.Events[k], backup.Events[k]);
+        }
+        for (int i = 0; i < binary.Data.Bars.Count; i++)
+        {
+            var b = binary.Data.Bars[i];
+            var old = legacy.Data.Bars[i];
+            Assert.AreEqual((b.DateTime, b.Open, b.High, b.Low, b.Close, b.Volume, b.Size),
+                (old.DateTime, old.Open, old.High, old.Low, old.Close, old.Volume, old.Size));
+        }
+        var matrix = File.ReadLines(Path.Combine(folder, "ZigZagPivotLists.csv")).Select(line => line.Split(';')).ToArray();
+        var text = File.ReadLines(Path.Combine(folder, "ZigZagPivotLists.txt")).Skip(2)
+            .Where((_, index) => index != 1).ToArray();
+        Assert.AreEqual(513, matrix.Length);
+        Assert.AreEqual(matrix.Length, text.Length);
+        var headers = matrix[0];
+        int start = Array.IndexOf(headers, "TepePrice") + 1;
+        int firstProfile = Array.IndexOf(headers, "Size") + 1;
+        int endProfile = Array.IndexOf(headers, "Dip");
+        Assert.AreEqual(settings["DeviationPercents"]!.AsArray().Count, endProfile - firstProfile);
+        Assert.AreEqual(start, headers.Length);
+        var wide = File.ReadLines(Path.Combine(folder, "ZigZagNeighbors.csv")).Select(line => line.Split(';')).ToArray();
+        var wideText = File.ReadAllLines(Path.Combine(folder, "ZigZagNeighbors.txt"));
+        Assert.AreEqual(matrix.Length, wide.Length);
+        Assert.AreEqual(matrix.Length, wideText.Length);
+        Assert.AreEqual(start + (endProfile - firstProfile) * 6 * (left + right + 1), wide[0].Length);
+        for (int row = 0; row < wide.Length; row++)
+        {
+            CollectionAssert.AreEqual(matrix[row], wide[row][..start]);
+            CollectionAssert.AreEqual(wide[row], wideText[row].Split('\t'));
+        }
+        for (int row = 0; row < matrix.Length; row++)
+            CollectionAssert.AreEqual(matrix[row], text[row].Split('|', StringSplitOptions.TrimEntries));
+        for (int profile = firstProfile; profile < endProfile; profile++)
+        {
+            foreach (string side in new[] { "Dip", "Tepe" })
+            {
+                string signal = side == "Dip" ? "-1" : "1";
+                for (int offset = -left; offset <= right; offset++)
+                foreach (string field in new[] { "Low", "Close", "High" })
+                {
+                    int price = Array.IndexOf(headers, field);
+                    int index = start++;
+                    Assert.AreEqual(headers[profile] + " " + side + (offset > 0 ? "+" : "") + offset + " " + field, wide[0][index]);
+                    for (int row = 1; row < matrix.Length; row++)
+                    {
+                        int neighbor = row + offset;
+                        bool pivot = matrix[row][profile] == signal || matrix[row][profile] == "2";
+                        string expected = pivot && neighbor >= 1 && neighbor < matrix.Length
+                            ? matrix[neighbor][price] : "";
+                        Assert.AreEqual(expected, wide[row][index]);
+                    }
+                }
+            }
+        }
+        var csv = File.ReadAllLines(Path.Combine(folder, "ZigZagPivots.csv"));
+        var txt = File.ReadAllLines(Path.Combine(folder, "ZigZagPivots.txt"));
+        CollectionAssert.AreEqual(csv, txt.Select(line => string.Join(";", line.Split('|', StringSplitOptions.TrimEntries))).ToArray());
+        Assert.AreEqual("01_RunSingleTraderWithProgressAsync.csx", engine.Settings.ScriptConfig.File);
     }
 
     [TestMethod]

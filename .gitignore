@@ -79,6 +79,7 @@ artifacts/
 
 # Runtime outputs
 /codes/inputs/binaries/**/*.stb
+/codes/inputs/binaries/**/*.zzb
 /codes/inputs/binaries/**/*.tmp
 /codes/inputs/optimization/OptimizationState.json
 /codes/inputs/optimization/OptimizationState.json.lock

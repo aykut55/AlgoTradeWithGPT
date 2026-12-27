@@ -71,7 +71,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
             try
             {
                 LogManager.LogRaw($"[Menu] Selection={selection}", LogSinks.Log);
-                if (selection is "1" or "2" or "3" or "5" or "6" or "9c" or "9d" or "9e" or "9f")
+                if (selection is "1" or "2" or "3" or "5" or "6" or "9a" or "9d" or "9e" or "9f")
                     ClearSingleTraderOutputs();
 
                 //Aykut Boorkmark 029 - Seçime göre ilgili dala geç.
@@ -110,13 +110,16 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                     case "9f":
                         ShowSavedRun(selection == "9d", chartManager, selection == "9f");
                         break;
+                    case "9i":
+                        SelectZigZagArchive(chartManager, readScriptInput ?? MenuManager.ReadSubmenuInput);
+                        break;
                     case "9h":
                         OpenOptimizationViewer();
                         break;
                     case "9g":
                         OpenReportViewer();
                         break;
-                    case "9c":
+                    case "9a":
                         chartManager.Show();
                         break;
                     case "4":
@@ -140,6 +143,9 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                         SelectScript(chartManager, readScriptInput);
                         break;
                     case "9":
+                        RunScript(chartManager, RunDirectory, "04_ZigZagAnalysis.csx");
+                        break;
+                    case "9c":
                     case "9b":
                         Console.WriteLine("This option is not implemented yet.");
                         break;

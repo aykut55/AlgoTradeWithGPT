@@ -31,6 +31,8 @@ flowchart LR
 | [Core / Logging / LogManager](../../codes/src/AlgoTrade.Core/Logging/LogManager.cs) | Log kayıtlarını etkin hedeflere dağıtır ve kapanışta hedefleri kapatır. |
 | [Core / Timer / TimeManager](../../codes/src/AlgoTrade.Core/Timer/TimeManager.cs) | Adlandırılmış kronometreleri yönetir. Süreleri milisaniye cinsinden verir. |
 
+[Çoklu ZigZag analizi](ZigZag.md) bağımsız CSX ile PriceAction göstergesini kullanır ve her profil için ayrı sütun içeren TXT ve CSV üretir.
+
 ## Konsol menüsü
 
 [CSX koşum scriptleri, menü eşlemesi ve test planı](RunScripts.md)
@@ -44,7 +46,7 @@ flowchart LR
 - Etkileşimli açılışta AppSettings.MenuTimeoutSeconds varsayılan 5 saniyedir. 0 süre sınırını kaldırır. T duraklatır veya devam ettirir. Yazmaya başlayınca sayaç durur. İlk süre dolduğunda veya boş Enter ile 5 seçilir. Menüye dönüşte tekrar sayım yapılmaz. Ana menüde Esc doğrudan çıkar. Q veya 0 girip Enter ile de çıkılabilir. Alt menülerde Esc bir önceki seviyeye döner.
 - [2] ve [5] SingleTrader koşumlarında ana serinin ilerlemesi AppSettings.SingleTraderProgressEveryPercent aralığıyla gösterilir. Varsayılan %5’tir. Son bar %100 olarak yazılır. Optimizasyon ve arka plandaki ek periyotlar bu çıktıyı kullanmaz.
 - 1 seçili ReadMode ile veri yükler. 2 ve 5 mevcut SingleTrader sayısını AppSettings.SingleTraderCount değerine tamamlar. Her trader için [işlem parametreleri](Trader.md#işlem-parametreleri) etkin sembolün profilinden kopyalanır. 3 ve 6 bir MultipleTrader ekler. 2 veri yoksa önce okur, varsa bellekteki seriyi kullanır. 3 mevcut veriyi kullanır. 5 ve 6 önce veriyi okur, koşumdan sonra etkinse grafiği açar. 2, 3, 5 ve 6 seçeneklerinde oluşturma sonrasında Configure() tamamlanır. Program.RunTraders() sırasıyla Reset(), Init(), Run() ve Terminate() çağırır. Run() aktif serinin her barını tüm kayıtlı nesnelere iletir. SingleTrader, AppSettings.StrategyFile ile seçilen CSX stratejisini çalıştırır. Yeniden oluşturulan nesneler TraderManager'da kapanışa kadar tutulur.
-- 9c grafik açıksa bellekteki veriyi kullanır. 4, 4a ve 4b veri yoksa önce okur ve bellekteki etkin seriyle [SingleTrader optimizasyonunu](Optimization.md) çalıştırır. 7, 7a ve 7b önce veriyi okur. Her grupta sırasıyla Auto, New ve Continue uygulanır. 8, [script seçim menüsünü](RunScripts.md) açar. Otomatik koşumda ScriptConfig.File kullanılır. 9 ve 9b henüz uygulanmadığına ilişkin bilgi verir.
+- 9a grafik açıksa bellekteki veriyi kullanır. 4, 4a ve 4b veri yoksa önce okur ve bellekteki etkin seriyle [SingleTrader optimizasyonunu](Optimization.md) çalıştırır. 7, 7a ve 7b önce veriyi okur. Her grupta sırasıyla Auto, New ve Continue uygulanır. 8, [script seçim menüsünü](RunScripts.md) açar. Otomatik koşumda ScriptConfig.File kullanılır. 9, [ZigZag Analysis](ZigZag.md) scriptini doğrudan çalıştırır. 9i, kayıtlı ZigZag grafiklerini ZZB veya eski CSV dosyalarından açar. 9b ve 9c henüz uygulanmadığına ilişkin bilgi verir.
 - Menüde veri yeniden okumaya veya kapanışa kadar saklanır. Tek seferlik çalışmada RunOnce sonunda temizlenir. AppSettings.RunMode için Interactive (varsayılan) menüyü gösterir. Automatic menüyü atlar. ScriptConfig.RunOnAutomatic açıksa veri okuma dahil tüm adımları script belirler. Bu seçenek kapalıysa veri bir kez okunur. OptimizationConfig ile çözülen RunOnAutomatic açıksa optimizasyonu çalıştırır. Kapalıysa strateji çalıştırmadan etkin grafiği gösterir. Çalışma ve grafik ayarları yalnızca AppConfig.json üzerinden seçilir. Yönlendirilmiş girişte seçimler satır satır okunur, sayaç yoktur.
 
 ## Verileri grafikte gösterme

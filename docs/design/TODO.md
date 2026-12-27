@@ -1,12 +1,27 @@
 # Yapılacaklar
 
+## [ZigZag yol haritası](ZigZag.md) — 27.12.2026
+
+- [x] Bağımsız CSX, JSON profilleri, gerçek veri koşumu, bar matrisi ve dönüş dosyaları.
+- [x] Profil bazlı komşu tabloları, ZigZag çizgileri, teyitler ve ortak dönüş sayıları.
+- [x] Koşum grafiği, ZZB yedeği ve eski CSV arşivlerini açma.
+- [ ] Dönüş kalitesini hareket yüzdesi, bar uzaklığı ve teyit gecikmesine göre incele. Ortak dönüşler için bar toleransını değerlendir.
+
+### Uzun vadeli ML çalışmaları — ertelendi
+
+- [ ] Dönüş çevresinde ±2 bar ve AL/SAT etiketlerini üret, grafikte incele.
+- [ ] Gelecek bilgisi içermeyen model girdilerini hazırla, veri kümesini zamana göre ayır ve modeli eğit.
+- [ ] SingleTrader entegrasyonu. Eğitilmiş modelin bar bazında ürettiği tahminleri bir stratejide kullan ve geçmiş veride performansını doğrula. Dönüş teyit edilmeden kesinleşmiş dip veya tepe bilgisini kullanma.
+
 ## Optimizasyon öncelikleri — 27.12.2026
 
 1. [x] Optimization Viewer’a [HeatMap](OptimizationViewer.md) eklendi.
 2. [x] [Paralel optimizasyon](Optimization.md) için ParallelEnabled ve ThreadCount eklendi.
 3. [ ] HeatMap görünümünü tarayıcıda ve paralel sonuç eşdeğerliğini ayrı koşumda doğrula.
 
-Aday Dağılımı için bağımsız X/Y eksen seçimi ileride değerlendirilecek. 3D grafik planlanmıyor.
+- [ ] **Sıradaki iş** — Aday Dağılımı grafiğinde X ve Y eksenlerini bağımsız seçerek farklı parametre ve performans metriklerini karşılaştırabilmek.
+
+3D grafik planlanmıyor.
 
 ## Yakın dönem — 25.12.2026
 

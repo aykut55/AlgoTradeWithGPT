@@ -8,7 +8,7 @@ public sealed record AppConfig(AppSettings AppSettings);
 
 public sealed record ScriptSettings
 {
-    public string File { get; init; } = "SingleTrader.csx";
+    public string File { get; init; } = "01_RunSingleTraderWithProgressAsync.csx";
     public string ArchiveFile { get; init; } = "";
     public bool RunOnAutomatic { get; init; }
     public JsonElement Args { get; init; } = JsonSerializer.SerializeToElement(new { });

@@ -13,6 +13,7 @@ internal sealed partial class Program
         input => BinaryDirectory(algoTrader.Settings.Reports, input),
         Path.Combine(rootDirectory, "outputs", "logs", "chart"), OpenReportViewer)
     {
+        ZigZagExports = Path.Combine(rootDirectory, "outputs", "zigzag", "Exports"),
         ArchiveScript = new ArchiveScript(rootDirectory, algoTrader.Settings.ScriptConfig)
     };
 
@@ -156,6 +157,7 @@ internal sealed partial class Program
 
     private sealed class ConsoleWorkflow(Program app, ChartManager charts, CancellationToken cancellation) : IWorkflowSession
     {
+        public string Home => app.Home;
         public AlgoTrader Engine => app.Engine;
         private int _busy;
 
@@ -237,6 +239,9 @@ internal sealed partial class Program
             RequireData();
             app.RunMultipleTrader();
         });
+
+        public void ZigZagChart(AlgoTrade.Core.Trading.Analysis.ZigZagChartData data) =>
+            Execute(() => charts.ShowZigZag(data, false));
 
         public void Chart() => Execute(() =>
         {

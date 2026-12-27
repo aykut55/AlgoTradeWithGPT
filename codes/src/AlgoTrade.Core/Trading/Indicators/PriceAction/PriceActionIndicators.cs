@@ -145,7 +145,10 @@ namespace AlgoTrade.Core.Trading.Indicators.PriceAction
         /// </summary>
         /// <param name="deviation">Minimum price change percentage to register (default: 5.0%)</param>
         /// <returns>ZigZagResult containing zigzag values and pivot types</returns>
-        public ZigZagResult ZigZag(double deviation = 5.0)
+        public ZigZagResult ZigZag(double deviation = 5.0) => ZigZag(deviation, null);
+
+        // BarNo, yön, fiyat ve teyit barı. Son açık uçta teyit barı -1 olur.
+        internal ZigZagResult ZigZag(double deviation, Action<int, int, double, int>? onPivot)
         {
             if (!_manager.IsInitialized)
                 throw new InvalidOperationException("Manager not initialized with data");
@@ -219,6 +222,7 @@ namespace AlgoTrade.Core.Trading.Indicators.PriceAction
                         // Confirmed high pivot
                         zigzag[lastPivotIndex] = lastPivotValue;
                         pivots[lastPivotIndex] = 1; // High pivot
+                        onPivot?.Invoke(lastPivotIndex, 1, lastPivotValue, i);
 
                         // Switch to looking for low
                         direction = -1;
@@ -242,6 +246,7 @@ namespace AlgoTrade.Core.Trading.Indicators.PriceAction
                         // Confirmed low pivot
                         zigzag[lastPivotIndex] = lastPivotValue;
                         pivots[lastPivotIndex] = -1; // Low pivot
+                        onPivot?.Invoke(lastPivotIndex, -1, lastPivotValue, i);
 
                         // Switch to looking for high
                         direction = 1;
@@ -256,6 +261,7 @@ namespace AlgoTrade.Core.Trading.Indicators.PriceAction
             {
                 zigzag[lastPivotIndex] = lastPivotValue;
                 pivots[lastPivotIndex] = direction;
+                onPivot?.Invoke(lastPivotIndex, direction, lastPivotValue, -1);
             }
 
             return new ZigZagResult(zigzag, pivots, deviation);

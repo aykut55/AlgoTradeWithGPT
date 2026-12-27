@@ -2,6 +2,10 @@
 
 25 Aralık 2026 · Uygulama öncesi tasarım ve kabul ölçütleri. Alttaki doğrulama kaydı uygulanmış kısmı belirtir.
 
+## Bağımsız analiz
+
+[04_ZigZagAnalysis.csx](ZigZag.md) ana menüde [9] ZigZag Analysis ile doğrudan veya [8] Run Script ile listeden çalışır. IWorkflowSession.Home, etkin oturumun girdi ve çıktı kökünü sağlar. Script analiz ayarlarını buradan okur ve etkin veriyi Run.ReadData ile yükler. Run.ZigZagChart grafik açıksa bu koşumu bellekteki veriyle gösterir. [9i] Plot ZigZag Archive scripti çalıştırmadan arşivi açar.
+
 ## Amaç ve kapsam
 
 Kullanıcı menüde yapabildiği bir işi aynı ayar ve aynı veriyle CSX içinden yapabilmeli. Agent otomatik koşumda klavye beklemeden sonuç alabilmeli. Grafik ve rapor uygulamaları aynı yürütücüyü farklı bağlamlarla kullanabilmeli. Mevcut strateji CSX dosyaları bar başına sinyal üretir. Koşum CSX dosyası veri, trader, optimizasyon ve çıktı adımlarını sıraya koyar. Strateji koduna menü veya dosya yönetimi taşınmaz.
@@ -39,7 +43,7 @@ Kullanıcı menüde yapabildiği bir işi aynı ayar ve aynı veriyle CSX içind
 | 7, 7a, 7b | ReadData ardından Optimize | New arşivler, Continue doğrular, Auto kayıt durumuna bakar. |
 | 8 | Seçilen koşum CSX dosyasını başlat | Ortak yardımcılar #load ile paylaşılır. |
 | 9, 9b | Gelecekteki grafik sağlayıcıları | Menüde henüz uygulama yok. |
-| 9c | Chart | Yüklü veri ve etkin grafik gerekir. |
+| 9a | Chart | Yüklü veri ve etkin grafik gerekir. |
 | 9d, 9e | Son veya seçilen STB grafiği | İzinli SingleTrader arşivinden açılır. |
 | 9f | STB üzerinden rapor yaz | Grafik açmadan da çalışmalı. |
 | 9g | ReportViewer | İsteğe bağlı arşiv seçimi |
@@ -64,12 +68,12 @@ Grafik isteği seçili sembol, periyot, parametreler ve veri sürümünü taşı
 
 ### Menüden seçim
 
-Visual Studio’da F5 ile uygulamayı aç. **8 → Enter → boş Enter** ile [runs](../../codes/inputs/scripts/runs) altındaki tüm CSX dosyalarını alfabetik sırada listele. Dosya adında numara bulunması gerekmez. Ekrandaki sıra numarasını girip Enter tuşuna bas. Varsayılan listede ilk üç sıra 01 SingleTrader, 02 MultipleTrader (boş dosya) ve 03 SingleTraderOpt şeklindedir. Dosya eklenip kaldırıldığında liste numaraları değişebilir. 0 veya Esc ile seçimden vazgeçebilirsin.
+Visual Studio’da F5 ile uygulamayı aç. **8 → Enter → boş Enter** ile [runs](../../codes/inputs/scripts/runs) altındaki tüm CSX dosyalarını alfabetik sırada listele. Dosya adında numara bulunması gerekmez. Ekrandaki sıra numarasını girip Enter tuşuna bas. Ana listede 01 SingleTrader, 02 MultipleTrader (boş dosya), 03 SingleTraderOpt ve 04 ZigZagAnalysis vardır. Yardımcıları görmek için menü 8’de klasör adı olarak Helpers gir. Dosya eklenip kaldırıldığında liste numaraları değişebilir. 0 veya Esc ile seçimden vazgeçebilirsin.
 
 - İsteme doğrudan dosya veya klasör yolu da girilebilir. Göreli yol runs kökünden çözülür. Elle seçilen dosyanın dizini #load kökü olur. Yalnızca güvendiğin dosyaları seç.
 - 01 ve 03 çalışırken konsolda Esc veya Ctrl+C kontrollü durdurma ister. Durum Cancelled olarak yazılır ve tekrar sorusu atlanır. Kendi uzun döngülerinde işlem başında `RunStop.Check()`, bar gruplarında `RunStop.AtBoundary(i)` kullan. Özel asenkron kod için Ctrl+C ile iptal edilen Token da kullanılabilir. Bitince R ve Enter seçili dosyanın yeni içeriğini çalıştırır. Boş Enter ana menüye döner. Esc veya 0 ile bir seviye geri gidilir. Listeden çalıştırdıysan önce listeye, ardından dosya veya klasör istemine, son olarak ana menüye dönersin. Doğrudan dosya seçtiysen liste adımı atlanır. Menü seçimi ScriptConfig.File alanını değiştirmez.
 - ScriptConfig.Args menü oturumu açıldığında okunur. Uygulama ayarlarını değiştirdiysen yeniden başlat. Otomatik koşumda dosya ve numara sorulmaz.
-- ArchiveSummary.csx grafik ve ReportViewer için Archive bağlamı bekler. Archive.csx ve CompareModes.csx örnekleri aşağıdaki Args alanlarını bekler.
+- Helpers/ArchiveSummary.csx grafik ve ReportViewer için Archive bağlamı bekler. Helpers/Archive.csx ve Helpers/CompareModes.csx örnekleri aşağıdaki Args alanlarını bekler.
 
 ### Düzenlenebilir yaşam döngüsü
 
@@ -81,7 +85,7 @@ Visual Studio’da F5 ile uygulamayı aç. **8 → Enter → boş Enter** ile [r
 
 [03_RunSingleTraderOptWithProgressAsync.csx](../../codes/inputs/scripts/runs/03_RunSingleTraderOptWithProgressAsync.csx) içinde tarama aralıkları, sabit değerler, aday döngüsü ve RunCandidate içindeki bar döngüsü düzenlenebilir. EvaluateAll, ParallelEnabled ve ThreadCount ayarlarına göre çalışır. Her çalışan ayrı trader kullanır. RunCandidate eşzamanlı çağrılabilir. Parametreleri bağlar, Reset yapar ve geçersiz adayları RunCandidate çağırmadan Skipped yazar. Script geçerli adayda Init, Run ve Terminate çağırır. Kayıt ve sıralamayı ortak motor yapar. [Devam koşullarına](Optimization.md) dikkat et. Kaynak değiştiğinde eski sonuçlara ekleme yapılmaz.
 
-Dosya adları refProje ile uyumludur. İşlem döngüleri senkron çalışır. RefProje’deki ayrı Config_01 ve Config_03 yerine AppConfig.json profilleri kullanılır. Standart görevler için SingleTrader.csx ve SingleTraderOptimization.csx korunmuştur.
+Dosya adları refProje ile uyumludur. İşlem döngüleri senkron çalışır. RefProje’deki ayrı Config_01 ve Config_03 yerine AppConfig.json profilleri kullanılır. Varsayılan koşum scripti 01’dir. Önceden kısa optimizasyon scriptiyle başlatılan taramalara aynı ayarlarla menü 4b veya 7b üzerinden devam edilir.
 
 ### Agent ile otomatik optimizasyon
 
@@ -89,7 +93,7 @@ Ayrı çalışma kopyasında AppSettings.RunMode değerini Automatic, ChartConfi
 
 ```json
 {
-  "File": "SingleTraderOptimization.csx",
+  "File": "03_RunSingleTraderOptWithProgressAsync.csx",
   "ArchiveFile": "",
   "RunOnAutomatic": true,
   "Args": { "ReadData": true, "StartMode": "Auto" }
@@ -116,12 +120,12 @@ return new { data, normal, opt };
 
 Ortak dosyalar `#load "Helper.csx"` ile eklenebilir. Run.Exit() dönüşte menüden çıkış ister. Run.WithSettings her çağrıda disk üzerindeki ayarları temel alır, değişiklikleri bellekte birleştirir ve bağımsız bir motor açar. İç işlev senkron olmalıdır. İşlev bitince motor bırakılır. ReadData, TradeParamsConfig, StrategyConfig, OptimizationConfig, MarketConfig, ChartConfig, ReportConfig ve SingleTraderCount değiştirilebilir.
 
-- CompareModes.csx için `"Args": { "Modes": [0, 1] }` ver. Her mod için BuyModeIndex ve SellModeIndex birlikte ayarlanır. Grafik ve rapor kapatılır. Sonuç dizisi verilen sırada ilk trader özetlerini içerir.
-- Archive.csx için `"Args": { "Action": "WriteReports", "Path": "SingleTrader.stb" }` seçili STB üzerinden raporları üretir. Path ikili girdi dizinine göredir. LoadBinary ile istenen raporların açık olması gerekir. Diğer Action değerleri Chart, LastChart, ArchiveChart ve ReportViewer. Chart bellekte veri gerektirir. ReportViewer için Path isteğe bağlıdır.
+- Helpers/CompareModes.csx için `"Args": { "Modes": [0, 1] }` ver. Her mod için BuyModeIndex ve SellModeIndex birlikte ayarlanır. Grafik ve rapor kapatılır. Sonuç dizisi verilen sırada ilk trader özetlerini içerir.
+- Helpers/Archive.csx için `"Args": { "Action": "WriteReports", "Path": "SingleTrader.stb" }` seçili STB üzerinden raporları üretir. Path ikili girdi dizinine göredir. LoadBinary ile istenen raporların açık olması gerekir. Diğer Action değerleri Chart, LastChart, ArchiveChart ve ReportViewer. Chart bellekte veri gerektirir. ReportViewer için Path isteğe bağlıdır.
 
 ### Grafik ve ReportViewer
 
-ScriptConfig.ArchiveFile varsayılan olarak boştur. ArchiveSummary.csx seçip uygulamayı yeniden başlattığında CSX düğmesi seçili STB için sunucuda bir metin özeti üretir. Bu dosyada Archive, Args ve Token bulunur. Menüdeki File ayrı kalır. Arşiv yürütücüsü aynı anda bir isteği işler ve derlenmiş kodu saklar. Kaynak değiştiğinde ilgili sunucuyu yeniden başlat. Grafik üzerinde kod düzenleme veya çalışan trader motorunu ReportViewer ile paylaşma uygulanmadı.
+ScriptConfig.ArchiveFile varsayılan olarak boştur. Helpers/ArchiveSummary.csx seçip uygulamayı yeniden başlattığında CSX düğmesi seçili STB için sunucuda bir metin özeti üretir. Bu dosyada Archive, Args ve Token bulunur. Menüdeki File ayrı kalır. Arşiv yürütücüsü aynı anda bir isteği işler ve derlenmiş kodu saklar. Kaynak değiştiğinde ilgili sunucuyu yeniden başlat. Grafik üzerinde kod düzenleme veya çalışan trader motorunu ReportViewer ile paylaşma uygulanmadı.
 
 ### Doğrulama kaydı
 

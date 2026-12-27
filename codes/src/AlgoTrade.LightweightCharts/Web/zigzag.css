@@ -1,0 +1,92 @@
+body #container{top:136px!important}
+#zzBar,#zzOptions,#zzInfo{font:13px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;color:#c9d7e7;background:#101d2c;border:1px solid #30445b}
+#zzBar{position:fixed;top:95px;height:40px;left:51px;right:51px;display:flex;align-items:center;gap:9px;z-index:94;padding:0 12px;white-space:nowrap;overflow:auto;scrollbar-width:thin}
+#zzBar b,#zzInfo strong,#zzOptions strong{color:#70e0ca}
+#zzKeys{display:flex;gap:4px}
+#zzKeys button.focus{border-color:currentColor}
+#zzBar button,#zzBar input,#zzInfo button{font-size:12px;padding:4px 7px}
+#zzBar input{width:76px;background:#0c1420}
+#zzBar #zzMin{width:40px}
+#zzStatus,#zzBar small,#zzInfo small,#zzOptions p{color:#9db3cc}
+#zzOptions,#zzInfo{position:fixed;inset:auto;top:144px;max-height:calc(100vh - 230px);overflow:auto;border-radius:10px;box-shadow:0 12px 34px #0006;padding:13px}
+#zzOptions label{display:flex;align-items:center;gap:5px;cursor:pointer}
+#zzOptions input{accent-color:#38c6aa}
+#zzOptions p{margin:10px 0 0}
+#zzInfo{right:124px;z-index:94;max-width:calc(100vw - 135px);line-height:1.7}
+#zzInfo[hidden]{display:none}
+#zzInfo .zzTitle{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:7px}
+#zzInfo table{width:100%;border-collapse:collapse;margin:8px 0;text-align:right}
+#zzInfo th,#zzInfo td{padding:3px 8px;border-bottom:1px solid #273a50}
+#zzInfo th{color:#9db3cc}
+#zzInfo .origin{color:#79e9d2;background:#153e42;font-weight:650}
+@media(max-width:680px){#zzInfo{right:54px;max-width:calc(100vw - 136px)}}
+
+.zzGrip{display:block;cursor:grab;touch-action:none;user-select:none}
+.zzGrip:active{cursor:grabbing}
+#zzSettings{position:fixed;inset:auto;left:clamp(10px,20vw,360px);top:min(24vh,186px);margin:0;width:min(296px,85vw);max-height:75vh;overflow:auto;padding:16px;border:1px solid #344a62;border-radius:9px;background:#101d2c;color:#dbe6f5;font:13px "Segoe UI",sans-serif;box-shadow:0 12px 34px #0007}
+#zzSettings form{display:grid;gap:12px}
+#zzSettings label,#zzSettings .zzFooter{display:flex;align-items:center;justify-content:space-between;gap:7px}
+#zzSettings input:not([type=checkbox]),#zzSettings select{width:114px;height:29px;background:#0c1420;color:#e1ecfa;border:1px solid #40526a;border-radius:4px;padding:2px 5px}
+#zzSettings strong{color:#70e0ca}
+#zzSettings small{color:#9db3cc}
+#zzSettings output{color:#ffb347}
+#zzSettings button{padding:5px 10px}
+#zzSettings button[type=submit]{background:#176454}
+
+#zzBulk{display:flex;gap:6px;margin-top:10px}
+#zzBulk button{padding:5px 10px}
+#zzKeys{max-width:30vw;overflow-x:auto;scrollbar-width:thin}
+#zzKeys button{flex-shrink:0}
+#zzGroup>span{cursor:pointer}
+#zzGroup output{color:#70e0ca}
+#zzOptions{inset:0;margin:auto;width:min(calc(16px + var(--zzColumns) * 470px),96vw);height:fit-content;max-height:90vh;padding:16px;box-sizing:border-box}
+#zzOptions>.zzGrip{display:flex;align-items:center;gap:12px;font-size:15px}
+#zzOptions>.zzGrip button{margin-left:auto;font-size:18px;width:28px}
+#zzCount{color:#9db3cc;font-size:12px}
+#zzList{display:grid;grid-auto-flow:column;grid-template-rows:repeat(var(--zzRows),auto);grid-auto-columns:minmax(375px,1fr);column-gap:18px;max-height:max(140px,calc(90vh - 205px));overflow:auto;overscroll-behavior:contain;margin:12px 0;scrollbar-width:thin}
+#zzList .zzStudy{display:grid;grid-template-columns:minmax(112px,1fr) 1.45fr auto;align-items:center;min-height:35px;padding:0 6px;border-bottom:1px solid #263649}
+#zzList .zzStudy:hover{background:#192b40}
+#zzList .zzStudy>span{cursor:grab;font-weight:600}
+#zzList .muted>span{opacity:.68}
+#zzList .studyActions{display:flex;grid-column:3;gap:6px}
+#zzList .studyActions button{display:grid;place-items:center;height:28px;width:30px;border:1px solid #344860;border-radius:5px;font-size:18px}
+#zzList .studyActions button[aria-pressed=true]{color:#70e0ca;background:#173e43}
+#zzList output{font-size:12px;text-align:right;padding-right:12px}
+@media(max-width:475px){#zzList{grid-auto-columns:minmax(235px,1fr)}#zzList output{display:none}}
+#zzList .removed>span{text-decoration:line-through}
+#zzList .removed button:last-child{color:#70e0ca}
+#zzList .studyActions button:hover{background:#31506b}
+
+#zzHover,.zzLines{display:flex;flex-wrap:wrap;gap:3px 10px;max-width:min(310px,85vw);font:600 12px/1.5 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+#zzHover{position:fixed;z-index:120;pointer-events:none;background:#091522f5;border:1px solid #37516d;border-radius:6px;padding:5px 9px;box-shadow:0 3px 12px #0005}
+#zzHover[hidden]{display:none}
+#zzHover span,.zzLines span{white-space:nowrap}
+.zzLines{margin:5px 0 7px}
+
+#zzFilter[aria-expanded=true],#zzApply:enabled{background:#176454;color:#e3fff6}
+#zzFilterForm{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding:10px;background:#0c1725;border-radius:6px}
+#zzFilterForm[hidden],#zzFilterForm #zzUpper[hidden],#zzList .zzStudy[hidden]{display:none}
+#zzFilterForm input,#zzFilterForm select{height:29px;padding:3px 6px;background:#0c1420;border:1px solid #40526a;border-radius:4px;color:#dbe6f5}
+#zzFilterForm input{width:70px;font-variant-numeric:tabular-nums}
+#zzFilterForm button{padding:5px 9px}
+#zzMatches{font-size:12px;color:#9ebbd8}
+#zzFilterForm:not([hidden])+#zzList{max-height:max(120px,calc(90vh - 265px))}
+
+#zzBulk{flex-wrap:wrap}
+#zzBulk #zzExport,#zzSave:enabled{background:#176454;color:#e1fff8}
+#zzExportDialog{width:min(500px,94vw);box-sizing:border-box;padding:20px;border:1px solid #36506c;border-radius:12px;background:#101d2c;color:#dbe6f5;font:13px "Segoe UI",sans-serif}
+#zzExportDialog::backdrop{background:#030b1680}
+#zzExportDialog form{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+#zzExportTitle{font-size:17px;color:#70e0ca}
+#zzExportDialog label,#zzExportDialog fieldset,.zzBounds,#zzExportDialog .zzFooter{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#zzExportDialog form>label,#zzExportDialog .zzFooter{justify-content:space-between}
+#zzExportDialog select,#zzExportDialog input[type=number]{background:#0a1523;border:1px solid #40526a;border-radius:5px;color:inherit;padding:6px;max-width:100%}
+#zzExportDialog input[type=number]{width:88px}
+#zzExportDialog input:read-only[type=number]{color:#9fb4cd}
+#zzExportDialog input{accent-color:#36c3aa}
+#zzExportDialog fieldset{min-width:0;border:1px solid #334961;border-radius:6px;padding:10px;margin:0}
+#zzExportDialog button{padding:6px 12px}
+#zzExportDialog small,#zzExportDialog legend{color:#a0b1c7}
+#zzExportDialog output{overflow-wrap:anywhere;user-select:text}
+#zzExportStatus{color:#70e0ca}
+#zzExportStatus:empty{display:none}

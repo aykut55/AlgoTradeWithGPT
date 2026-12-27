@@ -6,7 +6,7 @@
 
 ## Koşum scriptleri
 
-Menü 8 doğrudan dosya veya klasör yolu kabul eder. Boş Enter ile `inputs/scripts/runs` listesinden seçim yapılır. Otomatik çalışmada `ScriptConfig.File` kullanılır. Varsayılan dosya `SingleTrader.csx`. `Args` bir JSON nesnesidir. Otomatik script için `RunMode` değerini `Automatic`, `ScriptConfig.RunOnAutomatic` değerini true, `OptimizationConfig.Args.RunOnAutomatic` değerini false yap. `ArchiveFile` boşsa grafik ve ReportViewer üzerindeki CSX seçeneği kapalıdır. [Örnekler ve sonuç dosyası](../../../../docs/design/RunScripts.md)
+Menü 8 doğrudan dosya veya klasör yolu kabul eder. Boş Enter ile `inputs/scripts/runs` listesinden seçim yapılır. Otomatik çalışmada `ScriptConfig.File` kullanılır. Varsayılan dosya `01_RunSingleTraderWithProgressAsync.csx`. `Args` bir JSON nesnesidir. Otomatik script için `RunMode` değerini `Automatic`, `ScriptConfig.RunOnAutomatic` değerini true, `OptimizationConfig.Args.RunOnAutomatic` değerini false yap. `ArchiveFile` boşsa grafik ve ReportViewer üzerindeki CSX seçeneği kapalıdır. [Örnekler ve sonuç dosyası](../../../../docs/design/RunScripts.md)
 
 ## Hangi ayar nerede?
 

@@ -15,6 +15,7 @@ public sealed record TraderSummary(long Id, string Symbol, string Period, int Ba
 // Uygulama kendi oturumunu sağlar. Script motoru Console veya UI sınıflarına bağımlı değildir.
 public interface IWorkflowSession
 {
+    string Home { get; }
     AlgoTrader Engine { get; }
     AppConfig LoadConfig(object settings);
     T WithEngine<T>(AlgoTrader engine, Func<IWorkflowSession, T> action);
@@ -25,6 +26,7 @@ public interface IWorkflowSession
     OptimizationSummary Optimize(string startMode = "");
     void MultipleTrader();
     void Chart();
+    void ZigZagChart(AlgoTrade.Core.Trading.Analysis.ZigZagChartData data);
     void LastChart();
     void ArchiveChart(string path);
     void WriteReports(string path);

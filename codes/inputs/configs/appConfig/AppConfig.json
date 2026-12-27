@@ -72,7 +72,7 @@
     "ValidateTrader": false,
 
     "ScriptConfig": {
-      "File": "SingleTrader.csx",
+      "File": "01_RunSingleTraderWithProgressAsync.csx",
       "ArchiveFile": "",
       "RunOnAutomatic": false,
       "Args": {}

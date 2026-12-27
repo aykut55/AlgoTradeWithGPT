@@ -9,6 +9,7 @@ internal sealed class ChartManager
     private readonly AlgoTrader trader;
 
     public required AlgoTrade.Core.Scripting.ArchiveScript ArchiveScript { get; init; }
+    public required string ZigZagExports { get; init; }
     public bool Enabled { get; }
     public bool Interactive { get; set; }
     public bool ExitRequested { get; private set; }
@@ -24,6 +25,21 @@ internal sealed class ChartManager
     private readonly Func<bool, string> binaryDirectory;
     private readonly string chartLogs;
     private readonly Action<string> openViewer;
+
+    public void ShowZigZag(AlgoTrade.Core.Trading.Analysis.ZigZagChartData data, bool archived)
+    {
+        if (Enabled)
+        {
+            Console.WriteLine("[ZigZag] Grafik sunucusu başlatılıyor...");
+            var options = trader.Settings.ChartSettings.Charts.LightweightCharts;
+            var chart = new LightweightChartsPlotter(options) { ZigZag = data, ZigZagArchive = archived, OutputDirectory = ZigZagExports };
+            if (Interactive) chart.ExitApplication = RequestExit;
+            chart.Add(data.Data);
+            chart.ShowAsync(options.OpenBrowser == 1).GetAwaiter().GetResult();
+        }
+        else
+            Console.WriteLine("[ZigZag] Grafik kapalı (ChartConfig.Enabled = 0).");
+    }
 
     public void SetAnalysis(LoadedStockData data, TraderLists lists, Lazy<SavedRun>? saved, string inputPath)
     {
