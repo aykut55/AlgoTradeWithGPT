@@ -1,7 +1,7 @@
 // Bu iki pencere yalnızca kullanıcı açtığında analiz ister.
 window.setupZigZagAnalysis=function(api,profiles,quality,selected,select){
  const $=id=>document.getElementById(id);
- const number=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2});
+ const number=new Intl.NumberFormat('en-US',{useGrouping:false,maximumFractionDigits:2});
  const fmt=x=>x==null?'—':number.format(x);
  const rate=(a,b)=>b?'%'+fmt(100*a/b):'—';
  const link=i=>i==null?'—':'<button type="button" data-bar="'+i+'">#'+i+'</button>';

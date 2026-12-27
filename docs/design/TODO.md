@@ -1,5 +1,10 @@
 # Yapılacaklar
 
+## 29.12.2026 — İlk iş, Optimization Viewer [9h]
+
+- [ ] Getiri eğrilerinde örneklerin bar numaralarını doğrula. OptimizationStore.WriteCurves sıfır tabanlı ilk bara tamsayı bölümüyle hesaplanan uzaklığı ekliyor. optimization.js ise bazı etiketlerde 1 ekliyor ve yuvarlıyor. X eksenini, imleç bilgisini, sabitlenen eğriyi, yakın adayları ve bölge seçimini aynı kaynak barlara eşleştir. Bar numaralarını binlik ayırıcı olmadan göster.
+- [ ] 512 ve 4096 örnekle ilk, ara ve son noktaları SingleTrader kaynak barlarıyla karşılaştır. Örneklenmeyen barları ayırt et. Hesaplanan getiri değerlerinin değişmediğini doğrula.
+
 ## [ZigZag yol haritası](ZigZag.md) — 28.12.2026
 
 - [ ] **ZigZag’a dönünce ilk iş** — Genel Değerlendirme’de mevcut trendi, olası dip/tepe adayını ve teyit edilmiş dönüşü ayrı değerlendir. İlk örnek VIP-X030-T 5 dk, 30.10.2026 18:00, #563341. Düşüş trendinde RSI ve MACD pozitif uyumsuzluklarını yalnızca o kapanışta bilinen verilerle incele. Sonradan gelen teyitleri ayır. #563342 kapanışından #563343 açılışına oluşan %4,70 fiyat boşluğunun kontrat geçişiyle ilişkisini doğrula.

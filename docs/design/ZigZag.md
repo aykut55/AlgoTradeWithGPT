@@ -24,6 +24,8 @@ Trend, Kalite, İstatistikler, Dönüş Analizi ve Export pencerelerini üst ba�
 
 ### Profil kontrolleri
 
+Bar Kopyala ve grafik CSV aktarımı her görünür profil için çizgi değerini ve Dip/Tepe kodunu verir. Kod 0 ise dönüş yoktur, -1 dip, 1 tepe, 2 aynı barda iki dönüş anlamına gelir. Alt panel açıksa dip ve tepe sayıları seçili sayım kapsamıyla aktarılır. Analiz koşumunun dosya biçimleri değişmez.
+
 - ZigZag görünümünde hacim başlangıçta gizlidir. Hacim satırının gözüyle tekrar açılabilir. Altında tek ZigZag satırı bulunur. Grup gözü seçili çizgileri geçici olarak gizler ve aynı seçimi geri getirir. Başlık, ayar düğmesi ve araç çubuğundaki Profiller düğmesi aynı ortalanmış paneli açar. Profiller yapılandırmadaki sırayla sütun başına 15 satır halinde gösterilir. 16. profil sağdaki sütunun ilk satırında başlar. 23 profilin her biri için göz, ayarlar ve kaldır düğmeleri bulunur. Kaldırılan profil artı düğmesiyle geri eklenebilir. Tümünü göster ve Tümünü gizle toplu seçim yapar.
 - Tümünü Gizle yanındaki Filtre, sapma yüzdesi için <, ≤, =, ≥, > veya iki ucu dahil aralık seçer. Virgül ve nokta kabul edilir. Yazarken yalnızca liste süzülür. Grafiğe uygula eşleşen OHLC çizgilerini seçer. Temizle listeyi sıfırlar, çizgi seçimi korunur. Tümünü Göster süzgeci temizler ve tüm çizgileri açar. Alt panel sayıları seçilen sayım kapsamına bağlıdır.
 - Paneldeki D ve T imlecin bulunduğu bara kadar kaydedilmiş son dip ve tepe fiyatlarını gösterir. Nokta dönüşün o barda olduğunu belirtir. Teyit gecikmesi Komşular penceresinden izlenir. Profiller, Komşular ve Ayarlar başlıklarından taşınabilir.

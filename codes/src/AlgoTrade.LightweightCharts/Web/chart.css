@@ -557,16 +557,43 @@ body:has(#shotMenu:popover-open) #shotButton,body:has(#csvDialog[open]) #exportB
 #pickStart{color:#52dfae}#pickEnd{color:#ff8293}
 #pickCapture:enabled{background:#246bd8;border-color:#4487f3;color:white}
 #pickPrompt{display:block;margin:4px 3px 0;color:#b0c4dd;font-size:12px}
-#openInterval{display:flex;align-items:center;gap:6px;white-space:nowrap}
-#openInterval svg{width:19px;height:19px;stroke:currentColor;stroke-width:1.6;fill:none}
-#openInterval[aria-expanded=true]{background:#193649;color:#77d4ff}
+header .copyDivider{height:20px;border-left:1px solid #425269}
+#openBarCopy,#openInterval{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#openBarCopy svg,#openInterval svg{width:19px;height:19px;stroke:currentColor;stroke-width:1.6;fill:none}
+#openBarCopy[aria-expanded=true],#openInterval[aria-expanded=true]{background:#193649;color:#77d4ff}
 #pickLayer.selectInterval{pointer-events:auto;cursor:crosshair;touch-action:none}
 #intervalCursor{position:absolute;top:0;bottom:0;border-left:1px dashed currentColor;pointer-events:none}
 .intervalPeak{position:absolute;pointer-events:none;padding:2px 5px;background:#101b2b;border-radius:3px;font:600 11px "Segoe UI";white-space:nowrap}
 #intervalHigh{color:#42e6ad;transform:translate(-50%,-110%)}
 #intervalLow{color:#ff8291;transform:translate(-50%,10%)}
-#intervalPanel .sideScroll{padding:14px}
-#intervalHint{color:#a8bbcf;line-height:1.5;margin-bottom:12px}
+#barCopyPanel .sideScroll,#intervalPanel .sideScroll{padding:14px}
+#copyModes{display:flex;gap:4px;background:#151f2d;border-radius:7px;padding:3px;margin-bottom:12px}
+#copyModes button{flex:1}
+#sideDock #copyModes button[aria-pressed=true]{background:#214360;color:#b0ddff}
+#copyFormatLabel{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;color:#bdcddd}
+#copyFormat{padding:5px 8px;max-width:65%;font:inherit;color:#deebf8;background:#142130;border:1px solid #34455b;border-radius:5px}
+#autoCopyLabel:not([hidden]){display:flex;align-items:center;gap:7px;margin:0 0 12px;color:#c1d7ea;cursor:pointer}
+#autoCopyBar{margin:0;accent-color:#23c6a4}
+#sideDock #copyToClipboard{width:100%;padding:9px;background:#176454;color:white;font-weight:600}
+#sideDock #copyToClipboard:enabled:hover{background:#217c68}
+#copyResult{margin:10px 0;color:#79dfc1;overflow-wrap:anywhere}
+#copyResult.error{color:#ffac91}
+#copyPages{display:flex;align-items:center;gap:4px;margin-bottom:6px}
+#copyPages strong{margin-right:auto}
+#copyPages button{font-size:18px;padding:2px 6px}
+#copyGrid{max-height:44vh;overflow:auto;user-select:text;scrollbar-width:thin;border:1px solid #2b3644;border-radius:6px}
+#copyGrid table{border-spacing:0;width:100%;font-size:12px;text-align:right;white-space:nowrap}
+#copyGrid :is(td,th){padding:6px 9px;border-bottom:1px solid #243140}
+#copyGrid th{position:sticky;top:0;z-index:1;background:#19283b;color:#bed5eb}
+#copyGrid tr>:first-child{position:sticky;left:0;background:#142130;color:#a9ddff}
+#copyGrid tr>th:first-child{z-index:2}
+#copyGrid tr:hover td{background:#203047}
+#copyPreview small{display:block;color:#a8bbcf;margin-top:8px;line-height:1.5}
+#copyDetails{margin-top:14px;border-top:1px solid #2b3644;padding-top:10px}
+#copyDetails>div{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#copyRowValues{margin:8px 0 0;padding:10px 12px;background:#101b29;border:1px solid #2b3644;border-radius:6px;color:#d4e5f7;font:13px/1.65 Consolas,monospace;user-select:text;overflow:auto}
+#copyRowStatus:empty{display:none}
+#copyHint,#intervalHint{color:#a8bbcf;line-height:1.5;margin-bottom:12px}
 #intervalBounds{display:grid;gap:8px}
 #intervalBounds .intervalRow{display:grid;grid-template-columns:minmax(0,1fr) 32px 32px;gap:5px}
 #sideDock #intervalBounds [data-shift]{background:#192536;border:1px solid #2b3644;font-size:22px;padding:0}

@@ -324,7 +324,9 @@ window.createZigZag = function(api){
  function value(k,i){
   const s=series[k];
   if(!s||!api.raw()||!Number.isInteger(i))return NaN;
-  const j=lower(s,i+1)-1;
+  return lineValue(s,i,lower(s,i+1)-1);
+ }
+ function lineValue(s,i,j){
   if(j<0)return NaN;
   const n=index(s,j),p=price(n,s[2*j]>0);
   if(n===i)return p;
@@ -582,6 +584,20 @@ window.createZigZag = function(api){
   for(let i=bar.start;i<bar.end;i++)best=Math.max(best,(line?peaks:dips)[i]);
   return api.raw()?(!line&&best?-best:best):NaN;
  }
- return {countScope,load,beginPane,draw,near,hover,select,setVisible,edit,bucketValue,mountRows,updateRows,eachProfile,counts:[['Dip','#23c6a4',i=>api.raw()?(-dips[i]||0):NaN,true],
+ function copyColumns(first,copies){
+  const columns=[];
+  series.forEach((s,k)=>{
+   if(groupHidden||(!active.has(k)&&!copies.has(k)))return;
+   let j=lower(s,first),mask=0;
+   const name='ZZ '+label(k);
+   columns.push([name,i=>{
+    mask=0;
+    while(j<s.length/2&&index(s,j)===i){mask|=s[2*j]>0?2:1;j++;}
+    return lineValue(s,i,j-1);
+   }],[name+' Dip/Tepe',()=>[0,-1,1,2][mask]]);
+  });
+  return columns;
+ }
+ return {selectedBar:()=>selected<0?null:selected,copyColumns,countScope,load,beginPane,draw,near,hover,select,setVisible,edit,bucketValue,mountRows,updateRows,eachProfile,counts:[['Dip','#23c6a4',i=>api.raw()?(-dips[i]||0):NaN,true],
   ['Tepe','#fa6578',i=>api.raw()?peaks[i]:NaN,true]]};
 };

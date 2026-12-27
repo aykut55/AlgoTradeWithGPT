@@ -690,7 +690,7 @@ function statistics(){
  $('basis').onchange=load;load();
 }
 function fields(title,object){
- const rows=Object.entries(object).filter(([,v])=>v===null||typeof v!=='object').map(([k,v])=>pair(k,k.endsWith('Percent')?pct(v):val(v))).join('');
+ const rows=Object.entries(object).filter(([,v])=>v===null||typeof v!=='object').map(([k,v])=>pair(k,/(BarIndex|BarNo)$/.test(k)&&Number.isInteger(v)?String(v):k.endsWith('Percent')?pct(v):val(v))).join('');
  return '<article><h2>'+esc(title)+'</h2>'+rows+'</article>';
 }
 function risk(){

@@ -7,7 +7,7 @@ namespace AlgoTrade.LightweightCharts;
 
 internal static class ChartFrame
 {
-    // 15'in sütun sırası ve ölçekleri korunur. Her istekte tek bir sabit boyutlu tampon kullanılır.
+    // Her istekte tek bir sabit boyutlu tampon kullanılır.
     //Aykut Boorkmark 130 - Bar sütunlarını HTTP yanıtına yaz.
 #nullable disable
     public static async Task WriteAsync(HttpContext context, IReadOnlyList<StockData> bars, int precision, TraderLists lists, bool analysisOnly = false)
@@ -20,8 +20,9 @@ internal static class ChartFrame
         response.ContentType = "application/octet-stream";
         var indicators = lists == null ? Array.Empty<double[]>() :
             lists.PlotIndicators.Values.Concat(lists.PlotSeries.Select(plot => plot.Values)).ToArray();
-        int columns = lists == null ? 10 : 21 + indicators.Length;
-        int firstColumn = analysisOnly ? 10 : 0;
+        const int barColumns = 7;
+        int columns = barColumns + (lists == null ? 0 : 11 + indicators.Length);
+        int firstColumn = analysisOnly ? barColumns : 0;
         response.Headers["X-Columns"] = (columns - firstColumn).ToString();
         if (lists != null)
             response.Headers["X-Initial-Capital"] = lists.InitialCapital.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -31,7 +32,6 @@ internal static class ChartFrame
         var buffer = new byte[65536];
         for (int column = firstColumn; column < columns; column++)
         {
-            double ema = bars[0].Close, gain = 0, loss = 0;
             int offset = 0;
             for (int i = 0; i < bars.Count; i++)
             {
@@ -48,37 +48,25 @@ internal static class ChartFrame
                     case 3: value = bar.Low * 100; break;
                     case 4: value = bar.Close * 100; break;
                     case 5: value = bar.Size; break;
-                    case 6:
-                    case 7:
-                        ema += (bar.Close - ema) * 2 / (column == 6 ? 21 : 51);
-                        value = ema * 10000;
-                        break;
-                    case 8:
-                        double delta = i == 0 ? 0 : bar.Close - bars[i - 1].Close;
-                        double alpha = i == 1 ? 1 : 1.0 / 14;
-                        gain += alpha * (Math.Max(delta, 0) - gain);
-                        loss += alpha * (Math.Max(-delta, 0) - loss);
-                        value = i < 14 ? -100 : gain + loss == 0 ? 5000 : 10000 * gain / (gain + loss);
-                        break;
-                    case 9: value = bar.Volume; break;
+                    case 6: value = bar.Volume; break;
                     default:
                         if (lists == null)
                             throw new InvalidOperationException("Missing trader results.");
 
-                        value = column switch
+                        value = (column - barColumns) switch
                         {
-                            10 => lists.PositionsList[i],
-                            11 => lists.SignalsList[i],
-                            12 => lists.GrossUnrealizedProfitAmountList[i],
-                            13 => lists.GrossUnrealizedProfitPercentList[i],
-                            14 => lists.NetReturnAmountList[i],
-                            15 => lists.NetReturnAmountPercentList[i],
-                            16 => lists.GrossReturnAmountList[i],
-                            17 => lists.GrossReturnAmountPercentList[i],
-                            18 => lists.TotalCommissionAmountList[i],
-                            19 => lists.GrossRealizedProfitAmountList[i],
-                            20 => lists.GrossRealizedProfitPercentList[i],
-                            _ => indicators[column - 21][i]
+                            0 => lists.PositionsList[i],
+                            1 => lists.SignalsList[i],
+                            2 => lists.GrossUnrealizedProfitAmountList[i],
+                            3 => lists.GrossUnrealizedProfitPercentList[i],
+                            4 => lists.NetReturnAmountList[i],
+                            5 => lists.NetReturnAmountPercentList[i],
+                            6 => lists.GrossReturnAmountList[i],
+                            7 => lists.GrossReturnAmountPercentList[i],
+                            8 => lists.TotalCommissionAmountList[i],
+                            9 => lists.GrossRealizedProfitAmountList[i],
+                            10 => lists.GrossRealizedProfitPercentList[i],
+                            _ => indicators[column - barColumns - 11][i]
                         };
                         break;
                 }

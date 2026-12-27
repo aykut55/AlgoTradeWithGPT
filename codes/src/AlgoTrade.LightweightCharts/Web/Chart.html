@@ -73,6 +73,11 @@
 <button id="openInterval" data-side="intervalPanel" title="İki bar arasında hızlı fiyat analizi">
  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18M21 3v18M6 12h12M9 9l-3 3 3 3m6-6 3 3-3 3"/></svg>Aralık Analizi
 </button>
+<span class="copyDivider" aria-hidden="true"></span>
+<button id="openBarCopy" data-side="barCopyPanel" title="Seçilen barları tablo olarak panoya kopyala">
+ <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2M8 13h13m-8 0v8"/></svg>Bar Kopyala
+</button>
+<span class="copyDivider" aria-hidden="true"></span>
 <div class="actions" role="group" aria-label="Düzenleme geçmişi">
  <button id="undo" title="Geri al" aria-label="Geri al" disabled>↶</button>
  <button id="redo" title="İleri al" aria-label="İleri al" disabled>↷</button>
@@ -135,7 +140,7 @@
   <label>Veri aralığı<select id="csvRange"><option value="all">Yüklenen tüm mumlar</option><option value="view">Görünür zaman aralığı</option><option value="pick">Seç</option></select></label>
   <div id="csvSelection" hidden><span id="csvBounds"></span><button type="button" id="pickAgain">Yeniden seç</button></div>
   <label>Zaman biçimi<select id="csvTime"><option value="local">Tarih ve saat (İstanbul)</option><option value="iso">ISO 8601 (İstanbul)</option></select></label>
-  <p>Her satır bir kaynak mum içerir. Fiyat, hacim ve lot ile birlikte iki EMA, RSI, MACD, sinyal, histogram, Stokastik %K ve %D, Momentum değerleri aktarılır.</p>
+  <p>Her satır bir kaynak mum içerir. Fiyat, hacim ve lot ile birlikte grafikteki görünür analiz ve gösterge değerleri aktarılır.</p>
   <div class="csvActions"><button>İptal</button><button type="button" id="csvSave">Dışa aktar</button></div>
  </form>
 </dialog>
@@ -427,6 +432,32 @@
  </div>
 </aside>
 <aside id="sideDock" hidden>
+ <section id="barCopyPanel" hidden>
+  <div class="sideBar"><strong>Bar Kopyala</strong><button class="spacer" id="barCopyClose" aria-label="Kapat">×</button></div>
+  <div class="sideScroll">
+   <div id="copyModes" role="group" aria-label="Seçim türü">
+    <button id="copyOne" aria-pressed="true">Tek bar</button><button id="copyRange" aria-pressed="false">Aralık</button>
+   </div>
+   <div id="copyHint"></div>
+   <div id="copyBounds"></div>
+   <label id="copyFormatLabel">Pano biçimi
+    <select id="copyFormat"><option value="text">Hizalı metin ( | )</option><option value="tsv">Excel (sekme)</option></select>
+   </label>
+   <label id="autoCopyLabel"><input type="checkbox" id="autoCopyBar"> Tıklayınca otomatik kopyala</label>
+   <button id="copyToClipboard" disabled>Panoya Kopyala</button>
+   <div id="copyResult" role="status"></div>
+   <div id="copyPreview" hidden>
+    <div id="copyPages"><strong>Kopyalanan Tablo</strong><button id="copyBack" aria-label="Önceki sayfa">‹</button><span></span><button id="copyNext" aria-label="Sonraki sayfa">›</button></div>
+    <div id="copyGrid" tabindex="0"><table></table></div>
+    <small id="copyFormatNote"></small>
+    <div id="copyDetails" hidden>
+     <div><strong>Bar Bilgileri</strong><button id="copyRows">Satırları Kopyala</button></div>
+     <pre id="copyRowValues" tabindex="0"></pre>
+     <small id="copyRowStatus" role="status"></small>
+    </div>
+   </div>
+  </div>
+ </section>
  <section id="intervalPanel" hidden>
   <div class="sideBar"><strong>Aralık Analizi</strong><button class="spacer" id="intervalClose" aria-label="Kapat">×</button></div>
   <div class="sideScroll">
