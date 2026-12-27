@@ -12,5 +12,17 @@
   "WritePivotTxt": true,
   "WriteNeighborTxt": false,
   "WriteNeighborCsv": false,
-  "SaveBinary": true
+  "SaveBinary": true,
+  "Quality": {
+    "ToleranceBars": 0,
+    "ForwardBars": 20,
+    "Consensus": { "Min": 1, "Max": null },
+    "WeightedConsensusPct": { "Min": null, "Max": null },
+    "PriceChangePct": { "Min": null, "Max": null },
+    "BarDistance": { "Min": null, "Max": null },
+    "ConfirmationDelay": { "Min": null, "Max": null },
+    "Strength": { "Min": null, "Max": null },
+    "MfePct": { "Min": null, "Max": null },
+    "MaePct": { "Min": null, "Max": null }
+  }
 }

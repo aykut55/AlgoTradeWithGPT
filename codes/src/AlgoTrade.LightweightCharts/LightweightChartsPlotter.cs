@@ -180,13 +180,14 @@ public sealed class LightweightChartsPlotter
             var config = JsonSerializer.Serialize(new
             {
                 profiles = zigzag.Settings.DeviationPercents, left = zigzag.Settings.LeftBarCount,
-                right = zigzag.Settings.RightBarCount, archived = ZigZagArchive, count = zigzag.Data.Bars.Count
+                right = zigzag.Settings.RightBarCount, archived = ZigZagArchive, count = zigzag.Data.Bars.Count,
+                quality = zigzag.Settings.Quality
             });
             html = html.Replace("<title>AlgoTrade · Grafik</title>", "<title>AlgoTrade · ZigZag</title>")
                 .Replace("</head>", "<link rel=\"stylesheet\" href=\"/zigzag.css\"></head>")
                 .Replace("<script src=\"/chart.js\">",
                     $"<script id=\"zzConfig\" type=\"application/json\">{config}</script><script src=\"/zigzag.js\"></script><script src=\"/chart.js\">");
-            string js = Resource("zigzag.js"), css = Resource("zigzag.css");
+            string js = Resource("zigzag-quality.js") + "\r\n" + Resource("zigzag.js"), css = Resource("zigzag.css");
             server.MapGet("/zigzag.js", () => Results.Content(js, "text/javascript; charset=utf-8"));
             server.MapGet("/zigzag.css", () => Results.Content(css, "text/css; charset=utf-8"));
             if (OutputDirectory.Length > 0)
@@ -217,28 +218,29 @@ public sealed class LightweightChartsPlotter
                     return response;
                 });
             }
-            server.MapGet("/zigzag/preview", IResult (double deviation) =>
+            server.MapPost("/zigzag/quality", async Task<IResult> (ZigZagQualityRequest request, HttpContext context) =>
             {
-                IResult result;
-                if (double.IsFinite(deviation) && deviation > 0)
+                var token = context.RequestAborted;
+                IResult response;
+                if (!await executionGate.WaitAsync(0, token))
+                    response = Results.Conflict("Başka bir işlem devam ediyor.");
+                else
                 {
-                    var points = zigzag.Preview(deviation);
-                    result = Results.Bytes(System.Runtime.InteropServices.MemoryMarshal.AsBytes(points.AsSpan()).ToArray(),
-                        "application/octet-stream");
+                    try
+                    {
+                        var stream = await Task.Run(() => ZigZagQualityFeed.Create(zigzag, request, token), token);
+                        response = Results.Stream(stream, "application/octet-stream");
+                    }
+                    catch (ArgumentException ex)
+                    {
+                        response = Results.BadRequest(ex.Message);
+                    }
+                    finally
+                    {
+                        executionGate.Release();
+                    }
                 }
-                else result = Results.BadRequest();
-                return result;
-            });
-            server.MapGet("/zigzag.bin", () =>
-            {
-                using var buffer = new MemoryStream();
-                using var writer = new BinaryWriter(buffer);
-                foreach (var points in zigzag.Events)
-                {
-                    writer.Write(points.Length);
-                    foreach (int point in points) writer.Write(point);
-                }
-                return Results.Bytes(buffer.ToArray(), "application/octet-stream");
+                return response;
             });
         }
         // HTTP isteklerinde konsolun ExecutionContext'i otomatik taşınmaz.

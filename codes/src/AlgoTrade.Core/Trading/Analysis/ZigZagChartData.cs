@@ -29,6 +29,23 @@ public sealed record ZigZagChartData(LoadedStockData Data, ZigZagSettings Settin
         return points.ToArray();
     }
 
+    // Kayıtlı profilleri paylaş. Değişen eşikler tam bar dizisinde yeniden hesaplanır.
+    public ZigZagChartData WithProfiles(double[] profiles, CancellationToken token)
+    {
+        var source = Settings.DeviationPercents;
+        if (profiles == null || profiles.Length == 0 || profiles.Length > source.Length
+            || profiles.Any(d => !double.IsFinite(d) || d <= 0) || profiles.Distinct().Count() != profiles.Length)
+            throw new ArgumentException("Profil seçimi geçersiz.");
+        var events = new int[profiles.Length][];
+        for (int k = 0; k < profiles.Length; k++)
+        {
+            token.ThrowIfCancellationRequested();
+            int index = Array.IndexOf(source, profiles[k]);
+            events[k] = index >= 0 ? Events[index] : Preview(profiles[k]);
+        }
+        return new ZigZagChartData(Data, Settings with { DeviationPercents = profiles }, events);
+    }
+
     internal void Save(string file)
     {
         using var stream = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536);
@@ -166,6 +183,8 @@ public sealed record ZigZagChartData(LoadedStockData Data, ZigZagSettings Settin
                 previous = bar;
             }
         }
+        if (settings.Quality == null) throw new InvalidDataException("Geçersiz kalite ayarları.");
+        settings.Quality.Validate(events.Length);
         return new(data, settings, events);
     }
 }

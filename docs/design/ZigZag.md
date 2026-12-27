@@ -25,13 +25,38 @@ Ana menüde **[9] ZigZag Analysis** doğrudan koşumu başlatır. Alternatif ola
 - Tümünü Gizle yanındaki Filtre, sapma yüzdesi için <, ≤, =, ≥, > veya iki ucu dahil aralık seçer. Virgül ve nokta kabul edilir. Yazarken yalnızca liste süzülür. Grafiğe uygula eşleşen OHLC çizgilerini seçer. Temizle listeyi sıfırlar, çizgi seçimi korunur. Tümünü Göster süzgeci temizler ve tüm çizgileri açar. Alt panel sayıları bütün profillere aittir.
 - Paneldeki D ve T imlecin bulunduğu bara kadar kaydedilmiş son dip ve tepe fiyatlarını gösterir. Nokta dönüşün o barda olduğunu belirtir. Teyit gecikmesi Komşular penceresinden izlenir. Profiller, Komşular ve Ayarlar başlıklarından taşınabilir.
 - İmleç çizgiye yaklaştığında isabet eden profiller kendi renkleriyle en yakından başlayarak listelenir. Seçim ekranda çizilmiş doğru parçalarına göre yapılır. Tıklama eşleşmeleri Komşular penceresine ekler ve OHLC üzerindeki en yakın etkin profili gezinme için seçer.
-- Dönüş etiketi BarNo, fiyat ve yüzde değişimini gösterir. Değişim aynı profilin filtreye uyan bir önceki dönüşüne göre (yeni fiyat − önceki fiyat) / önceki fiyat olarak hesaplanır. Örneğin 100’den 100,25’e geçiş +0.25% olur. İlk noktada ve önceki fiyat sıfırsa yüzde gösterilmez. Yakınlaştırma veya ekrandaki fiyat aralığı yüzdeyi değiştirmez.
-- Başlığa veya ayar simgesine tıklayarak sapma, renk, kalınlık, çizgi biçimi ve işaretler değiştirilebilir. Sapma değişikliği /zigzag/preview üzerinden mevcut barlarla PriceAction.ZigZag hesabını sadece ilgili profil için çalıştırır. Önizleme alt paneli ve ortak dönüşleri günceller. Değişiklikler açık grafikle sınırlıdır. CSV, ZZB ve yapılandırma korunur.
+- Dönüş etiketi BarNo, fiyat ve yüzde değişimini gösterir. Değişim aynı profilin bir önceki ham dönüşüne göre 100 × (yeni fiyat − önceki fiyat) / |önceki fiyat| olarak hesaplanır. Örneğin 100’den 100,25’e geçiş +0.25% olur. İlk noktada ve önceki fiyat sıfırsa yüzde gösterilmez. Yakınlaştırma veya ekrandaki fiyat aralığı yüzdeyi değiştirmez.
+- Başlığa veya ayar simgesine tıklayarak sapma, renk, kalınlık, çizgi biçimi ve işaretler değiştirilebilir. Grafik `/zigzag/quality` isteğinde açık profillerle birlikte gizli profillerin de güncel sapmalarını gönderir. Kayıtta bulunan eşiklerin dönüşleri yeniden kullanılır. Diğer eşikler için PriceAction.ZigZag tam seride çalışır. Önizleme alt paneli ve ortak dönüşleri günceller. Değişiklikler açık grafikle sınırlıdır. CSV, ZZB ve yapılandırma korunur.
 - Başlığı başka panele sürüklemek profili taşır. Ctrl ile sürüklemek kopyalar. Aynı profilin kopyaları parametre ve çizgi ayarlarını paylaşır. Alt panelde fiyat için ayrı ölçek kullanılır.
+
+## Kalite filtreleri
+
+**[9] veya [9i] → Kalite** panelinde sekiz ölçüme alt ve üst sınır verilebilir. Sınırlar dahildir. Boş alan kısıtlama getirmez. Ölçüm hesaplanamıyorsa o ölçüme sınır konulduğunda dönüş elenir. Tüm koşulları geçen dönüşler çizgilerde, alt panelde, oklarla gezinmede ve komşu ayrıntılarında kullanılır. Üst çubuktaki **En az** ile paneldeki ortak profil alt sınırı aynı ayardır.
+
+**Uygula** sonrasında panel tüm profillerde kalan dönüş sayısını, ham toplamı, dip ve tepe sayılarını gösterir. Aynı bardaki farklı profiller ayrı dönüşlerdir. **Sıfırla** tüm dönüşleri geri getirir. **Koşum ayarları** kayıtlı `ZigZagConfig.json` içindeki `Quality` değerlerini geri yükler. Bu ayar ZZB1 başlığında da saklanır. Eski kayıtlarda tolerans 0, ileri pencere 20 ve ortak profil alt sınırı 1 alınır. Diğer sınırlar boştur. Grafik üzerindeki değişiklikler koşum dosyalarına yazılmaz.
+
+[ZigZagQuality](../../codes/src/AlgoTrade.Core/Trading/Analysis/ZigZagQuality.cs) grafik ve dışa aktarma için aynı ham seri üzerinde çalışır. [ZigZagQualityFeed](../../codes/src/AlgoTrade.LightweightCharts/ZigZagQualityFeed.cs) grafiğe yalnızca eşleşen dönüşleri ve ölçümlerini aktarır. Filtre kararı C# tarafında, ekran için yuvarlamadan önce verilir.
+
+| Ölçüm | Hesap |
+|---|---|
+| Consensus | Dönüşün merkezinde ±ToleranceBars içinde aynı yönü bildiren farklı profil sayısı. Aynı profil her yön için en fazla bir oy verir. BarNo korunur, komşu dönüşler tek satırda birleştirilmez. |
+| WeightedConsensusPct | 100 × katılan profillerin sapma yüzdeleri toplamı / tüm profillerin sapma yüzdeleri toplamı. |
+| PriceChangePct | Bir önceki ham dönüşe göre işaretli yüzde. Filtre mutlak büyüklüğe uygulanır. |
+| BarDistance | Aynı profilin ardışık iki ham dönüşü arasındaki bar farkı. Aynı barda sıfır olabilir. |
+| ConfirmationDelay | Teyit barı − dönüş barı. Teyitsiz uçta boştur. |
+| Strength | 0–100 arasında deneysel puan. 50 × ortak profil oranı + 0,25 × WeightedConsensusPct + 25 × min(1, \|PriceChangePct\| / (2 × profil sapması)). İlk dönüşte veya önceki fiyat sıfırsa boştur. |
+| MfePct | Dip için en yüksek High ile yükseliş, tepe için en düşük Low ile düşüş yüzdesi. |
+| MaePct | Dip için en düşük Low ile düşüş, tepe için en yüksek High ile yükseliş yüzdesi. |
+
+MFE ve MAE dönüş fiyatına göre hesaplanır. Yalnızca dönüşten sonraki 1 ile ForwardBars arasındaki barlar kullanılır. Hareket ilgili yönde oluşmazsa sonuç sıfırdır. Pencere tamamlanmadığında veya dönüş fiyatı sıfırsa iki değer de boştur. **Gelecekteki barları kullanan bu ölçümler geçmişi incelemek içindir.** Toleransın sağ tarafı ve dönüş teyidi de merkez barda henüz bilinmeyebilir. Güç puanı bir başarı olasılığı vermez.
 
 ## Grafikten dışa aktarma
 
-[9] ve [9i] grafiklerinde **ZigZag Profilleri → Export** ile seçim yapılır. Tüm profiller, OHLC üzerinde görünür olanlar veya sapma filtresine uyanlar seçilebilir. Ekrandaki çizgileri sadeleştiren en az profil filtresi ham olayları değiştirmez. Sonuç alanları yalnızca seçilen profiller üzerinden hesaplanır.
+[9] ve [9i] grafiklerinde **ZigZag Profilleri → Export** ile seçim yapılır. Tüm profiller, OHLC üzerinde görünür olanlar veya sapma filtresine uyanlar seçilebilir. **Kalite filtresini uygula ve dönüş ölçümlerini ekle** seçeneği, kalite kısıtları veya özel pencere ayarları varsa işaretli açılır. İşaret kaldırıldığında ham dönüşler ve eski dosya biçimi kullanılır.
+
+- Kalite etkinse üç tabloda da yalnızca geçen dönüşler işaretlenir. PivotLists ve Neighbors her bar için bir satır tutar. Result ile Score yalnızca dışa aktarılan profillerin o bardaki eşleşmelerini sayar.
+- ZigZagPivots.csv ve ZigZagPivots.txt sonuna yukarıdaki sekiz sütun eklenir. Ortaklık hesabı gizli profilleri de içerir. Ölçümler seçim dışındaki barları da kullanarak grafikteki değerleri korur.
+- ExportConfig.json içinde QualityApplied seçeneğin durumunu, Settings.Quality kullanılan sınırları, ReferenceProfiles kalite hesabına katılan tüm sapmaları, Settings.DeviationPercents ise dosyalara yazılan profilleri belirtir.
 
 Tüm barlar, görünür aralık, elle girilen BarNo değerleri veya Grafikten seç ile iki sınır kullanılabilir. Grafikte Başlangıç ve Bitiş çizgilerini yerleştirip Capture ile seçimi onayla. Her iki sınır dahildir. Özgün bar indeksleri korunur. Geçmiş dönüşün teyit barı seçimin dışında olabilir. Komşu fiyatlarında seçim dışındaki alanlar boş kalır.
 
@@ -55,10 +80,12 @@ Her koşum `codes/outputs/zigzag/Archive` altında tarih ve koşum kimliğiyle y
 
 Ayrı uygulama kopyasında VIP-X030-T, 05, All ile 567.983 bar ve 23 profil işlendi. Komşu fiyat sütunları eklenmeden önce TXT ve CSV’de tüm satırlar ve 40 sütun karşılaştırıldı. Ayrıntıdaki 1.260.141 olay matrisle karşılaştırıldı. 630.064 dip ve 630.077 tepe profil bazındaki toplamdır. 323.714 hücre çift olay içerdi. 88 barda tüm profiller dip, 91 barda tüm profiller tepe bildirdi. Bu sayımlar ters yönde hiçbir olay bulunmadığını garanti etmez.
 
+Kalite alanı bulunmayan eski bir ZZB1 kaydında üç senaryo bağımsız hesapla karşılaştırıldı. Varsayılanlarla 1.260.141 dönüş korundu. ±2 bar tolerans, 10 ileri bar, en az 5 profil ve en az 5 bar mesafeyle 18.109 dip ve 18.846 tepe kaldı. ±5 bar, 1 ileri bar, en az 3 profil ve en az 0 bar mesafeyle 1.164.925 dönüş kaldı. 4900–5099 aralığında beş görünür profille ikinci senaryoda 200 bar ve 11 dönüş dışa aktarıldı. [Otomatik testler](../../codes/tests/AlgoTrade.Tests/ZigZagQualityTests.cs) eski başlıkları, yönleri, sınırları ve dosya tutarlılığını kapsar.
+
 ## Sonraki aşamalar
 
 1. Aynı bar içindeki çift olaylar için filtre kararını görsel örneklerle doğrula.
-2. Ortak dönüş sayısı, hareket yüzdesi, bar uzaklığı ve tolerans filtrelerini ekle. Ham sonuçlarla filtreli sonuçları karşılaştır.
+2. Trend yönü ve trend dönüşlerini incelemek için tamamlayıcı yöntemleri değerlendir.
 3. Dönüş çevresinde −2, −1, 0, +1, +2 ve AL/SAT etiketlerini üret. Çakışan pencereleri ve seri sınırlarını ele al. Etiketleri grafikte göster.
 4. OHLC, hacim ve geçmişe dayalı göstergelerle eğitim verisi oluştur. Zaman sıralı ayırma, model eğitimi ve SingleTrader testlerini planla.
 

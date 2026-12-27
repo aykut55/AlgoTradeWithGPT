@@ -90,3 +90,29 @@ body #container{top:136px!important}
 #zzExportDialog output{overflow-wrap:anywhere;user-select:text}
 #zzExportStatus{color:#70e0ca}
 #zzExportStatus:empty{display:none}
+
+#zzQuality{flex-shrink:0}
+#zzQualityDialog{box-sizing:border-box;width:min(548px,96vw);max-height:91vh;overflow:auto;margin:auto;padding:18px;background:#101d2c;color:#dbe6f5;border:1px solid #395571;border-radius:12px;box-shadow:0 18px 60px #0009;font:13px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+#zzQualityDialog::backdrop{background:#020a1459}
+#zzQualityDialog form{display:grid;gap:12px}
+.zqHead,.zqActions,.zqWindow,.zqWindow label{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#zzQualityTitle{font-size:16px;color:#72e3d0}
+#zqClose{font-size:18px;padding:1px 8px}
+#zqCounts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:#0b1623;padding:9px 10px;border-radius:6px;font-size:12px;color:#abbdd2}
+#zqCounts b{font-size:15px;color:#e1efff}
+#zqCounts span:first-of-type{color:#39e4bc;margin-left:auto}
+#zqCounts span:last-child{color:#ff8497}
+#zzQualityDialog input{width:100%;min-width:0;box-sizing:border-box;padding:5px 7px;border-radius:4px;background:#0b1523;border:1px solid #324962;color:#e0edfc;text-align:right;cursor:text}
+#zzQualityDialog input:focus{outline:1px solid #42c9b1}
+#zzQualityDialog .zqWindow input{width:82px}
+#zqGrid{display:grid;grid-template-columns:minmax(0,1.55fr) repeat(2,minmax(0,1fr));gap:6px 10px;align-items:center}
+#zqGrid small,#zqHelp{color:#a2b8cf;font-size:12px;line-height:1.45}
+#zqGrid small{border-bottom:1px solid #344a61;padding:3px 0}
+#zqGrid span{cursor:help}
+#zqGrid small:not(:first-child){text-align:right}
+#zqMessage{color:#ffcb7a;font-size:12px}
+#zqMessage:empty{display:none}
+#zqApply{background:#176454;color:#f1fffd;min-width:90px;margin-left:auto}
+.zqValues{display:grid;grid-template-columns:repeat(3,auto);gap:1px 9px;font-size:11px;color:#a9bed7;margin:3px 0 8px;padding:5px 7px;background:#0b1623;border-radius:5px}
+#zzInfo{min-width:min(340px,64vw)}
+#zzExportDialog label:has(#zzQualityExport){justify-content:flex-start}

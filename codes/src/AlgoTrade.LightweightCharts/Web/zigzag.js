@@ -1,16 +1,17 @@
 // Sadece ZigZag grafiği tarafından yüklenir. BarNo her zaman özgün serinin indeksidir.
 window.createZigZag = function(api){
  const $=id=>document.getElementById(id);
- const {profiles,left,right,count,archived}=JSON.parse($('zzConfig').textContent);
+ const {profiles,left,right,count,archived,quality:defaultsQuality}=JSON.parse($('zzConfig').textContent);
  const dips=new Uint32Array(count),peaks=new Uint32Array(count);
  const colors=['#46dacc','#ffbd58','#b799ff','#77baff','#f981b6','#d5ed72','#ffb347','#7feab0','#f38b82','#8ae4fa','#fad889','#a5a3ff','#d39aff','#92dc85','#ffc0dc','#5ee4ff','#eb9370','#87edbd','#f3b3ff','#d2a376','#86d8ce','#b6ceff','#edf581'];
  const active=new Set(profiles.map((v,k)=>[1,2,3,4,5].includes(v)?k:-1).filter(k=>k>=0));
  if(!active.size)active.add(0);
- let series=[],selected=-1,focus=[...active][0],minimum=1,markers=true;
+ let series=[],selected=-1,focus=[...active][0],markers=true;
  const bar=document.createElement('section');
  bar.id='zzBar';
  bar.innerHTML='<b>ZigZag</b><small>'+(archived?'Arşiv':'Koşum')+'</small>'+
   '<button id="zzMenu" aria-controls="zzOptions">ZigZag Profilleri</button><div id="zzKeys"></div>'+
+  '<button id="zzQuality" disabled>Kalite</button>'+
   '<label>En az <input id="zzMin" type="number" value="1" min="1" max="'+profiles.length+'"> profil</label>'+
   '<button id="zzPrev" title="Önceki dönüş">◀</button><button id="zzNext" title="Sonraki dönüş">▶</button>'+
   '<label>Bar <input id="zzNumber" type="number" min="0" max="'+(count-1)+'" placeholder="No"></label>'+
@@ -29,7 +30,7 @@ window.createZigZag = function(api){
   '<button type="submit" id="zzApply">Grafiğe uygula</button><button type="button" id="zzClear">Temizle</button>'+
   '<output id="zzMatches" aria-live="polite"></output></form><div id="zzList"></div>'+
   '<label><input id="zzMarkers" type="checkbox" checked> Dip ve tepe işaretleri</label>'+
-  '<p>Alt panel tüm profilleri sayar. Yeşil dip, kırmızı tepedir. Birleştirilmiş mumlarda her yönün en yüksek sayısı gösterilir.</p>';
+  '<p>Alt panel tüm profillerde kalite filtresini geçen dönüşleri sayar. Yeşil dip, kırmızı tepedir. Birleştirilmiş mumlarda her yönün en yüksek sayısı gösterilir.</p>';
  const info=document.createElement('section');
  info.id='zzInfo';info.hidden=true;
  const rowsPerColumn=15;
@@ -98,9 +99,13 @@ window.createZigZag = function(api){
  const buttons=form.querySelectorAll('button');
  buttons[0].onclick=()=>fill(original[editing],defaults[editing]);
  buttons[1].onclick=()=>settings.hidePopover();
- function tally(s,delta){
-  for(let j=0;j<s.length;j+=2)(s[j]>0?peaks:dips)[Math.abs(s[j])-1]+=delta;
- }
+ const quality=window.createZigZagQuality(profiles,defaultsQuality,next=>{
+  series=next;dips.fill(0);peaks.fill(0);
+  for(const s of series){
+   for(let j=0;j<s.length;j+=2)(s[j]>0?peaks:dips)[Math.abs(s[j])-1]++;
+  }
+  if(api.ready()){api.recount();refresh();api.refreshCopies();}
+ });
  form.onsubmit=async e=>{
   e.preventDefault();if(saving)return;
   const k=editing,v=fields.deviation.valueAsNumber;
@@ -112,12 +117,8 @@ window.createZigZag = function(api){
    saving=true;buttons[2].disabled=true;
    if(v!==profiles[k]){
     message.textContent='Hesaplanıyor…';
-    const response=await fetch('/zigzag/preview?deviation='+encodeURIComponent(v));
-    if(!response.ok)throw Error('Profil hesaplanamadı.');
-    const points=new Int32Array(await response.arrayBuffer());
-    if(!settings.matches(':popover-open'))return;
-    tally(series[k],-1);series[k]=points;tally(points,1);profiles[k]=v;
-    api.recount();
+    const pending=profiles.slice();pending[k]=v;
+    if(!await quality.apply(quality.current(),pending,()=>settings.matches(':popover-open')))return;
    }
    styles[k]=next;syncRows();keys();refreshTree();show();api.redraw();api.refreshCopies();
    message.textContent='';settings.hidePopover();
@@ -132,21 +133,11 @@ window.createZigZag = function(api){
   while(l<r){const m=(l+r)>>>1;if(index(s,m)<i)l=m+1;else r=m;}
   return l;
  }
- function matches(s,j){
-  const i=index(s,j);
-  return (s[j*2]>0?peaks[i]:dips[i])>=minimum;
- }
  const percent=new Intl.NumberFormat('en-US',{style:'percent',minimumFractionDigits:2,maximumFractionDigits:2,signDisplay:'exceptZero',useGrouping:false});
  function pivotText(s,j){
   const current=price(index(s,j),s[j*2]>0);
-  let previous=j-1;
-  while(previous>=0&&!matches(s,previous))previous--;
-  let text=api.num(current);
-  if(previous>=0){
-   const base=price(index(s,previous),s[previous*2]>0);
-   if(base!==0)text+=' · '+percent.format((current-base)/base);
-  }
-  return text;
+  const change=quality.metric(s,j).change;
+  return api.num(current)+(Number.isFinite(change)?' · '+percent.format(change/100):'');
  }
  const rows=[],removed=new Set();
  let groupHidden=false,group;
@@ -200,7 +191,8 @@ window.createZigZag = function(api){
    <label><input type="checkbox" id="zzNeighbors">ZigZagNeighbors</label></fieldset>
   <fieldset><legend>Biçim</legend><label><input type="checkbox" id="zzCsv" checked>CSV</label>
    <label><input type="checkbox" id="zzTxt" checked>TXT</label></fieldset>
-  <small>İki sınır dahil. Sayımlar seçilen profillerin tüm dönüşlerini kapsar. Çizim filtresi uygulanmaz.</small>
+  <label><input type="checkbox" id="zzQualityExport">Kalite filtresini uygula ve dönüş ölçümlerini ekle</label>
+  <small id="zzQualityNote"></small>
   <output id="zzExportSummary"></output><output role="status" id="zzExportStatus"></output>
   <div class="zzFooter"><button type="button" id="zzExit">Kapat</button><button id="zzSave">Export</button></div>
  </form>`;
@@ -213,12 +205,17 @@ window.createZigZag = function(api){
   const chosen=profiles.filter((_,k)=>scope.value==='all'||(scope.value==='active'?!groupHidden&&active.has(k):!rows[k].row.hidden));
   return {profiles:chosen,startBar:start.valueAsNumber,endBar:end.valueAsNumber,
    lists:$('zzLists').checked,pivots:$('zzPivots').checked,neighbors:$('zzNeighbors').checked,
-   csv:$('zzCsv').checked,txt:$('zzTxt').checked};
+   csv:$('zzCsv').checked,txt:$('zzTxt').checked,
+   quality:$('zzQualityExport').checked?quality.current():null,
+   referenceProfiles:$('zzQualityExport').checked?profiles:null};
  }
  function summarize(){
   if(exporting)return;
   status.textContent='';
   const q=selection(),n=q.endBar-q.startBar+1;
+  $('zzQualityNote').textContent=q.quality?
+   'İki sınır dahil. Ortaklık tüm profillerle hesaplanır. '+(q.pivots?'Ölçümler ZigZagPivots tablosuna eklenir.':'Ölçüm sütunları için ZigZagPivots seçin.'):
+   'İki sınır dahil. Seçilen profillerin ham dönüşleri yazılır.';
   const problem=!q.profiles.length?'Profil seçin.':!Number.isInteger(q.startBar)||!Number.isInteger(q.endBar)||q.startBar<0||q.endBar>=count||n<1?
    'Bar aralığını kontrol edin.':!q.csv&&!q.txt?'Dosya biçimi seçin.':!q.lists&&!q.pivots&&!q.neighbors?'Tablo seçin.':'';
   save.disabled=!!problem;
@@ -238,6 +235,7 @@ window.createZigZag = function(api){
   options.hidePopover();
   scope.options[2].disabled=$('zzApply').disabled;
   scope.value=!scope.options[2].disabled?'filtered':active.size&&!groupHidden?'active':'all';
+  $('zzQualityExport').checked=quality.filtered();
   range.value='all';bounds([0,count]);dialog.showModal();
  };
  $('zzPick').onclick=()=>{
@@ -402,14 +400,10 @@ window.createZigZag = function(api){
  }
  keys();
  $('zzMarkers').onchange=e=>{markers=e.target.checked;api.redraw();};
- $('zzMin').onchange=e=>{
-  minimum=Math.max(1,Math.min(profiles.length,Math.round(+e.target.value)||1));
-  e.target.value=minimum;show();api.redraw();api.refreshCopies();
- };
  function show(){
   if(selected<0||!api.ready())return;
   const n=selected;
-  $('zzStatus').textContent='#'+n+' · '+dips[n]+'D / '+peaks[n]+'T · Skor '+(peaks[n]-dips[n]);
+  $('zzStatus').textContent='#'+n+(quality.filtered()?' · Geçen ':' · ')+dips[n]+'D / '+peaks[n]+'T · Skor '+(peaks[n]-dips[n]);
   if(info.hidden)return;
   const events=[];
   for(const k of active){
@@ -417,7 +411,7 @@ window.createZigZag = function(api){
    for(let j=lower(s,n);j<s.length/2&&index(s,j)===n;j++){
     const high=s[2*j]>0,confirm=s[2*j+1];
     events.push('<div style="color:'+color(k)+'">'+label(k)+' · '+(high?'Tepe':'Dip')+' '+pivotText(s,j)+
-     ' · '+(confirm<0?'Teyitsiz':'Teyit #'+confirm+' (+'+(confirm-n)+')')+'</div>');
+     ' · '+(confirm<0?'Teyitsiz':'Teyit #'+confirm+' (+'+(confirm-n)+')')+'</div>'+quality.details(s,j));
    }
   }
   let html='<div class="zzTitle zzGrip"><strong>#'+n+' · '+api.date(n)+'</strong><button id="zzClose">×</button></div>'+
@@ -443,8 +437,8 @@ window.createZigZag = function(api){
   const s=series[focus];if(!s||!api.ready())return;
   const i=selected<0?api.center():selected;
   let j=direction<0?lower(s,i)-1:lower(s,i+1);
-  for(;j>=0&&j<s.length/2;j+=direction){
-   if(matches(s,j)){select(index(s,j),true);return;}
+  if(j>=0&&j<s.length/2){
+   select(index(s,j),true);return;
   }
   $('zzStatus').textContent='Bu yönde eşleşen dönüş yok.';
  }
@@ -458,16 +452,7 @@ window.createZigZag = function(api){
  };
  async function load(){
   if(!series.length){
-   const response=await fetch('/zigzag.bin');
-   if(!response.ok)throw Error('ZigZag verisi alınamadı.');
-   const raw=new Int32Array(await response.arrayBuffer());
-   let at=0;
-   series=profiles.map(()=>{
-    const length=raw[at++],s=raw.subarray(at,at+length);at+=length;
-    if(s.length!==length||length%2)throw Error('Eksik ZigZag verisi.');
-    tally(s,1);
-    return s;
-   });
+   await quality.apply(quality.current());
    $('zzStatus').textContent='Bir muma tıklayın';
   }
  }
@@ -530,10 +515,8 @@ window.createZigZag = function(api){
    for(const k of copy===null?active:[copy]){
     const s=series[k],points=[];
     let j=lower(s,first)-1;
-    while(j>=0&&!matches(s,j))j--;
     let prev=-Infinity;
     for(j=Math.max(0,j);j<s.length/2;j++){
-     if(!matches(s,j))continue;
      const i=index(s,j),u=x(i);
      if(i<last&&u-prev<.65&&i!==selected&&spacing/(buckets[a].end-buckets[a].start)<1)continue;
      const high=s[2*j]>0,y=source.priceToCoordinate(price(i,high));

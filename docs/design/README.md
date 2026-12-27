@@ -31,7 +31,7 @@ flowchart LR
 | [Core / Logging / LogManager](../../codes/src/AlgoTrade.Core/Logging/LogManager.cs) | Log kayıtlarını etkin hedeflere dağıtır ve kapanışta hedefleri kapatır. |
 | [Core / Timer / TimeManager](../../codes/src/AlgoTrade.Core/Timer/TimeManager.cs) | Adlandırılmış kronometreleri yönetir. Süreleri milisaniye cinsinden verir. |
 
-[Çoklu ZigZag analizi](ZigZag.md) bağımsız CSX ile PriceAction göstergesini kullanır ve her profil için ayrı sütun içeren TXT ve CSV üretir.
+[Çoklu ZigZag analizi](ZigZag.md) bağımsız CSX ile PriceAction göstergesini kullanır ve her profil için ayrı sütun içeren TXT ve CSV üretir. Grafik ve seçili dışa aktarımlar aynı ZigZagQuality hesabını kullanır. Kalite filtreleri koşumun ham dönüşlerini korur.
 
 ## Konsol menüsü
 

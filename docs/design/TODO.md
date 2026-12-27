@@ -5,13 +5,17 @@
 - [x] Bağımsız CSX, JSON profilleri, gerçek veri koşumu, bar matrisi ve dönüş dosyaları.
 - [x] Profil bazlı komşu tabloları, ZigZag çizgileri, teyitler ve ortak dönüş sayıları.
 - [x] Koşum grafiği, ZZB yedeği ve eski CSV arşivlerini açma.
-- [ ] Dönüş kalitesini hareket yüzdesi, bar uzaklığı ve teyit gecikmesine göre incele. Ortak dönüşler için bar toleransını değerlendir.
+- [x] Ortak profil sayısı, ağırlıklı katılım, bar toleransı, fiyat değişimi, bar mesafesi, teyit gecikmesi, güç, MFE ve MAE.
+- [x] Grafikte kalite paneli, aralık filtreleri, eşleşme sayıları, dönüş ayrıntıları ve sıfırlama.
+- [x] Filtreli CSV/TXT, dışa aktarma ayarları, koşum varsayılanları, eski ZZB uyumluluğu ve testler.
+- [ ] Mevcut trend yönünü ve dönüşleri inceleyen tamamlayıcı yöntemleri değerlendir.
 
 ### Uzun vadeli ML çalışmaları — ertelendi
 
 - [ ] Dönüş çevresinde ±2 bar ve AL/SAT etiketlerini üret, grafikte incele.
 - [ ] Gelecek bilgisi içermeyen model girdilerini hazırla, veri kümesini zamana göre ayır ve modeli eğit.
-- [ ] SingleTrader entegrasyonu. Eğitilmiş modelin bar bazında ürettiği tahminleri bir stratejide kullan ve geçmiş veride performansını doğrula. Dönüş teyit edilmeden kesinleşmiş dip veya tepe bilgisini kullanma.
+- [ ] Model eğitildikten sonra bar bazındaki tahminleri AL, SAT veya BEKLE sinyallerine dönüştüren `MLStrategy.csx` stratejisini oluştur.
+- [ ] `MLStrategy.csx` stratejisini SingleTrader ile geçmiş veride test et. Dönüş teyit edilmeden kesinleşmiş dip veya tepe bilgisini kullanma.
 
 ## Optimizasyon öncelikleri — 27.12.2026
 

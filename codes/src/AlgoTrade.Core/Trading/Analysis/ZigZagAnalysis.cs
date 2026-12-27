@@ -8,7 +8,10 @@ namespace AlgoTrade.Core.Trading.Analysis;
 public sealed record ZigZagSettings(double[] DeviationPercents, bool IncludeUnconfirmedLastPivot,
     bool WriteTxt, bool WriteCsv, bool WritePivotCsv, bool WritePivotTxt = true,
     int LeftBarCount = 2, int RightBarCount = 2,
-    bool WriteNeighborTxt = true, bool WriteNeighborCsv = true, bool SaveBinary = true);
+    bool WriteNeighborTxt = true, bool WriteNeighborCsv = true, bool SaveBinary = true)
+{
+    public ZigZagQualitySettings Quality { get; init; } = new();
+}
 
 public sealed record ZigZagSummary(string Symbol, string Period, int Bars, int Profiles,
     long Troughs, long Peaks, string Folder);
@@ -41,6 +44,8 @@ public static partial class ZigZagAnalysis
         if (!(settings.WriteCsv || settings.WriteTxt || settings.WritePivotCsv || settings.WritePivotTxt
             || settings.WriteNeighborTxt || settings.WriteNeighborCsv || settings.SaveBinary))
             throw new InvalidDataException("Enable at least one ZigZag output.");
+        if (settings.Quality == null) throw new InvalidDataException("Quality ayarları geçersiz.");
+        settings.Quality.Validate(values.Length);
         return settings;
     }
 
