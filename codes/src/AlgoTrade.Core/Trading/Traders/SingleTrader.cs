@@ -49,6 +49,12 @@ public class SingleTrader : Trader
 
     public TakeProfitStopLoss TakeProfitStopLoss { get; } = new();
     public SignalPermissions Signals => TradeParams.Signals;
+    // Yalnızca güncel barın filtre ve otomatik çıkış öncesi strateji kararı.
+    private TradeSignals? _rawStrategySignal;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public TradeSignals RawStrategySignal => _rawStrategySignal ?? TradeSignals.None;
+    internal void CaptureRawStrategySignal(TradeSignals signal) => _rawStrategySignal ??= signal;
+
     public TradeSignals StrategySignal { get; private set; }
     private int _periodMinutes;
     private EntryBlockReason _timeBlock;
@@ -146,6 +152,7 @@ public class SingleTrader : Trader
         Position.Reset();
         TradeHistory.Reset();
         TakeProfitStopLoss.Reset();
+        _rawStrategySignal = null;
         StrategySignal = TradeSignals.None;
         _periodMinutes = 0;
         BarCloseTime = ExecutionTime = default;
@@ -223,6 +230,7 @@ public class SingleTrader : Trader
     //Aykut Boorkmark 101 - Aktif barı ve indeksi güncelle.
     public override void Run(int barIndex, bool isFirstBar, bool isLastBar)
     {
+        _rawStrategySignal = null;
         var previousPosition = Position.Type;
         CurrentBar = Data.Bars[barIndex];
         CurrentBarIndex = barIndex;

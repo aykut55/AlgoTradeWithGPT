@@ -79,10 +79,11 @@ public sealed class Strategy003_SaatReferansi : StrategyBase
 
         // Referans saatine ait bar yoksa o gün giriş üretilmez.
         referansSeries[barIndex] = referencePrice;
+        bool buy = source[barIndex] > referencePrice;
+        bool sell = source[barIndex] < referencePrice;
+        CaptureRawStrategySignal(buy, sell);
         bool flat = OutsideWindow();
-        bool buy = !flat && source[barIndex] > referencePrice;
-        bool sell = !flat && source[barIndex] < referencePrice;
-        return ResolveSignals(barIndex, buy, sell, flat, netTarget: takeProfitTL);
+        return ResolveSignals(barIndex, !flat && buy, !flat && sell, flat, netTarget: takeProfitTL);
     }
 
     #endregion

@@ -4,7 +4,7 @@
 
 ## Bugünkü sınır
 
-Mevcut veri okuma, ayar, loglama, zamanlama ve web grafiği korunacak. Trader, Reset(), Init(), Run(int barIndex, bool isFirstBar, bool isLastBar) ve Terminate() metotlarını tanımlar. SingleTrader aktif barı ve indeksini takip eder, işlenen barları sayar ve ilk ve son barı loglar. MultipleTrader şimdilik temel metotları devralır. AlgoTrader her örneğinde bir TraderManager oluşturuyor. İlk hedef, tek sembol ve tek periyotta geçmiş CSV barlarıyla çalışan bir SingleTrader. Aşağıdaki hedefler henüz çalışan özellikler olarak kabul edilmemeli.
+Mevcut veri okuma, ayar, loglama, zamanlama ve web grafiği korunacak. Trader, Reset(), Init(), Run(int barIndex, bool isFirstBar, bool isLastBar) ve Terminate() metotlarını tanımlar. SingleTrader aktif barı ve indeksini takip eder, işlenen barları sayar ve ilk ve son barı loglar. MultipleTrader şimdilik temel metotları devralır. [Çocuk trader yönetimi ve bileşke sinyal tasarımı](MultipleTrader.md) uygulama öncesi öneridir. AlgoTrader her örneğinde bir TraderManager oluşturuyor. İlk hedef, tek sembol ve tek periyotta geçmiş CSV barlarıyla çalışan bir SingleTrader. Aşağıdaki hedefler henüz çalışan özellikler olarak kabul edilmemeli.
 
 ## Mevcut API
 

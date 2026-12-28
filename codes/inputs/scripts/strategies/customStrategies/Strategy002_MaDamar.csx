@@ -122,6 +122,7 @@ public sealed class Strategy002_MaDamar : StrategyBase
             sell &= !isFirstOfDay && CrossBelow(barIndex, source, triggerMA);
         }
 
+        CaptureRawStrategySignal(buy && !sell, sell && !buy);
         bool flat = OutsideWindow() || (gunSonuKapat && isLastOfDay);
         if (flat || (buy && sell))
             buy = sell = false;

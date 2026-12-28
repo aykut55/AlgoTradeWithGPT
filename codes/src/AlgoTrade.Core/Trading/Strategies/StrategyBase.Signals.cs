@@ -41,10 +41,17 @@ public abstract partial class StrategyBase
         }
     }
 
+    // Özel filtreleri olan stratejiler ilk kararı ResolveSignals öncesinde bildirebilir.
+    protected void CaptureRawStrategySignal(bool buy, bool sell, bool flat = false)
+    {
+        Trader.CaptureRawStrategySignal(flat ? FlatOl() : buy ? Al() : sell ? Sat() : TradeSignals.None);
+    }
+
     // Özel giriş koşulları betikte kalır. Sinyal izinleri ve filtreler ortak uygulanır.
     protected TradeSignals ResolveSignals(int barIndex, bool buy, bool sell, bool flat = false,
         bool skip = false, double netTarget = 0)
     {
+        CaptureRawStrategySignal(buy, sell, flat);
         var signals = Trader.Signals;
         buy &= signals.BuyEnabled && buyModeIndex >= 0;
         sell &= signals.SellEnabled && sellModeIndex >= 0;

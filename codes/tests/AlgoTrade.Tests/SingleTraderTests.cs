@@ -1,5 +1,6 @@
 using AlgoTrade.Core;
 using AlgoTrade.Core.Data;
+using AlgoTrade.Core.Trading.Indicators;
 using AlgoTrade.Core.Trading.Strategies;
 using AlgoTrade.Core.Trading.Traders;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -24,7 +25,7 @@ public sealed class SingleTraderTests
     private static StockData Bar(double open, double close, double? high = null, double? low = null) =>
         new() { Open = open, Close = close, High = high ?? Math.Max(open, close), Low = low ?? Math.Min(open, close) };
 
-    private static SingleTrader Create(TradeParams settings, Orders strategy, params StockData[] bars)
+    private static SingleTrader Create(TradeParams settings, StrategyBase strategy, params StockData[] bars)
     {
         for (int i = 0; i < bars.Length; i++)
             bars[i].DateTime = new DateTime(2026, 1, 5, 10, 0, 0).AddMinutes(i);
@@ -45,6 +46,77 @@ public sealed class SingleTraderTests
         trader.Terminate();
         Assert.IsTrue(trader.AnalysisCompleted);
         Assert.IsTrue(TraderValidator.Validate(trader));
+    }
+
+    private sealed class FilteredOrders(params TradeSignals[] signals) : StrategyBase
+    {
+        protected override void OnReset() { }
+        protected override void OnInit(IReadOnlyList<StockData> bars) { }
+        protected override void OnTerminate() { }
+
+        protected override TradeSignals OnStep(int barIndex, bool isFirstBar, bool isLastBar)
+        {
+            var signal = signals[barIndex];
+            return signal == Skip ? Skip : ResolveSignals(barIndex, signal == Buy, signal == Sell, signal == Flat);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(106d, TakeProfit)]
+    [DataRow(97d, StopLoss)]
+    public void RawSellSurvivesAutomaticExit(double price, TradeSignals exit)
+    {
+        var trader = Create(new TradeParams { ExecutionMode = ExecutionMode.CurrentBarClose },
+            new FilteredOrders(Buy, Sell), Bar(100, 100), Bar(100, price));
+        Run(trader);
+        Assert.AreEqual(Sell, trader.RawStrategySignal);
+        Assert.AreEqual(exit, trader.StrategySignal);
+        Assert.AreEqual(exit, trader.AppliedCommand);
+        Assert.IsFalse(trader.Position.IsOpen);
+    }
+
+    [TestMethod]
+    public void RawDirectionPrecedesTimeFilterAndClearsBetweenBarsAndRuns()
+    {
+        var settings = new TradeParams
+        {
+            ExecutionMode = ExecutionMode.CurrentBarClose,
+            TradeFilter = new() { FilterTime = true, Start = new TimeOnly(11, 0), End = new TimeOnly(12, 0) }
+        };
+        var trader = Create(settings, new FilteredOrders(Buy, Skip, Flat),
+            Bar(100, 100), Bar(100, 100), Bar(100, 100));
+        trader.Init();
+        trader.Run(0, true, false);
+        Assert.AreEqual(Buy, trader.RawStrategySignal);
+        Assert.AreEqual(Flat, trader.StrategySignal);
+        Assert.IsFalse(trader.Position.IsOpen);
+        trader.Run(1, false, false);
+        Assert.AreEqual(None, trader.RawStrategySignal);
+        trader.Run(2, false, true);
+        Assert.AreEqual(Flat, trader.RawStrategySignal);
+        trader.Terminate();
+        trader.Init();
+        Assert.AreEqual(None, trader.RawStrategySignal);
+        trader.Run(0, true, false);
+        trader.Reset();
+        Assert.AreEqual(None, trader.RawStrategySignal);
+    }
+
+    [TestMethod]
+    public void CustomTimeWindowPreservesDirectionBeforeForcedFlat()
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "inputs/scripts/strategies/customStrategies/Strategy003_SaatReferansi.csx");
+        var args = System.Text.Json.JsonSerializer.SerializeToElement(new { PencereBaslangic = "11:00:00" });
+        var strategy = (StrategyBase)new StrategyManager().Load(path, args)();
+        var trader = Create(new TradeParams { ExecutionMode = ExecutionMode.CurrentBarClose },
+            strategy, Bar(100, 100), Bar(100, 105));
+        using var indicators = new IndicatorManager(trader.Data.Bars.ToList());
+        trader.SetIndicators(indicators);
+        Run(trader);
+
+        Assert.AreEqual(Buy, trader.RawStrategySignal);
+        Assert.AreEqual(Flat, trader.StrategySignal);
+        Assert.IsFalse(trader.Position.IsOpen);
     }
 
     [TestMethod]

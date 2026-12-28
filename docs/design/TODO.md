@@ -51,7 +51,7 @@ Kontrat geçişleri ve eski uyumsuzlukların oy süresi aktif plandan çıkarıl
 - [x] Geçersiz Init sonrasında eski koşumun sonuç listelerinin kalması giderildi.
 - [x] Emir, stop, komisyon ve pozisyon geçişleri için [19 test senaryosu](../../codes/tests/AlgoTrade.Tests/SingleTraderTests.cs) eklendi.
 
-Sıradaki büyük geliştirme MultipleTrader. [SingleTrader geçiş incelemesi ve önerilen kabul örnekleri](SingleTraderAnaliz.md) hazırlandı. MultipleTraderOptimizer ve Walk-Forward / Out-of-Sample testleri uzun vadeye ertelendi. Bu işler için tarih belirlenmedi.
+Sıradaki büyük geliştirme MultipleTrader. [SingleTrader geçiş incelemesi ve önerilen kabul örnekleri](SingleTraderAnaliz.md) hazırlandı. MultipleTraderOptimizer gereksinimi açık bırakıldı. Walk-Forward / Out-of-Sample testleri uzun vadeye ertelendi.
 
 ## Sonraya bırakılan kontroller — 28.12.2026
 
@@ -80,17 +80,20 @@ Ertelendi. Mevcut SteppedExit koruma seviyesini ilerletir. Parçalı kapatma ve 
 
 FX ve kripto işleri [Piyasa desteği](#piyasa-desteği), log biçimi [Loglama](#loglama) bölümünde izlenir.
 
-## MultipleTrader — güncel çalışma akışından sonra
+## MultipleTrader — aynı seride birden fazla strateji
 
-Ortak portföy aşamasında sermaye ve VİOP teminat kontrolü değerlendirilebilir. Sentetik veri kullanılmayacak.
+- [x] [Tasarım önerisi, ayar örneği ve karar tabloları](MultipleTrader.md) hazırlandı.
+- [ ] Grup profilini çöz ve N bağımsız SingleTrader oluştur.
+- [ ] Reset, Init, ortak bar adımı, Terminate ve hata temizliğini uygula.
+- [ ] Bileşkeyi ana hesabın emir, stop ve zaman filtrelerine bağla.
+- [ ] Aynı barı eşzamanlı işleyen çocukların sonuçlarını seri koşumla karşılaştır.
+- [ ] Menü 3, 6 ve 02 koşum scriptini aynı akışa bağla.
+- [ ] Ana hesabın ve çocukların raporlarını ayrı yaz, karar geçmişini sakla.
+- [ ] Ana hesap ve çocukları ortak bar ekseninde göster.
 
-- [ ] Mevcut sınıf iskeletini tamamla.
-- [ ] Birden çok sembol ve periyotta trader çalıştır.
-- [ ] Her trader için bağımsız strateji ve parametre seçimini destekle.
-- [ ] Ortak portföy ve sermaye yönetimini ekle.
-- [ ] Paralel çalışma desteği ekle.
-- [ ] Portföy düzeyinde performans ve risk metriklerini hesapla.
-- [ ] Sonuçları grafikle bütünleştir.
+### İleride değerlendirilecek ortak portföy işleri
+
+Çoklu sembol ve periyot, ortak sermaye, VİOP teminatı ve portföy düzeyinde performans ve risk ölçümü ayrı değerlendirilecek. Kontrollerde gerçek veri kullanılacak.
 
 ## Optimizasyon
 
@@ -101,7 +104,7 @@ Ortak portföy aşamasında sermaye ve VİOP teminat kontrolü değerlendirilebi
 
 ### Uzun vadeye ertelenen optimizasyon işleri
 
-- [ ] MultipleTraderOptimizer geliştir.
+- MultipleTraderOptimizer şimdilik kapsam dışında. Gereksinim oluşursa yeniden değerlendir.
 - [x] SingleTraderOptimizer için paralel çalışma ayarları eklendi.
 - [ ] Walk-Forward ve örneklem dışı (Out-of-Sample) testleri değerlendir.
 

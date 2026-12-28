@@ -434,6 +434,8 @@ public sealed class SimpleStrategy : StrategyBase
             }
         }
 
+        CaptureRawStrategySignal(buyEnabled, sellEnabled, flatEnabled);
+
         if (IsFilterManagedByStrategy)
         {
             if (skipModeIndex == 0)

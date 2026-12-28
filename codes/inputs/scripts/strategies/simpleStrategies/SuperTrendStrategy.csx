@@ -63,6 +63,7 @@ public sealed class SuperTrendStrategy : StrategyBase
         bool sell = ready && sellModeIndex == 0 && signals.SellEnabled &&
                     _direction[barIndex - 1] > 0 && _direction[barIndex] < 0;
 
+        CaptureRawStrategySignal(buy, sell);
         TradeSignals exit = TradeSignals.None;
         if (IsExitManagedByStrategy && Position.IsOpen)
         {

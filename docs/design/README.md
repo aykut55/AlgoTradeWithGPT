@@ -1,6 +1,6 @@
 # AlgoTrade mimarisi
 
-[Menü 5 kod akışı](Aykut-05.md) · [Yapılacaklar](TODO.md) · [İşlem motoru kararları](Trader.md) · [refProje kaynak haritası](refProje/README.md)
+[Menü 5 kod akışı](Aykut-05.md) · [Yapılacaklar](TODO.md) · [İşlem motoru kararları](Trader.md) · [MultipleTrader tasarım önerisi](MultipleTrader.md) · [refProje kaynak haritası](refProje/README.md)
 
 [Çözüm](../../codes/AlgoTrade.sln) üç uygulama, iki .NET 10 kütüphanesi ve AlgoTrade.Tests test projesinden oluşur. Aşağıdaki oklar proje bağımlılıklarını gösterir.
 

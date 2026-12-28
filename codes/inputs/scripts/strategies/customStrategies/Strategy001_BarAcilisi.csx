@@ -99,7 +99,7 @@ public sealed class Strategy001_BarAcilisi : StrategyBase
                 3 => CrossAbove(barIndex, Closes, triggerOpen),
                 5 => CurrentBar.High > dayOpen,
                 6 => isFirstOfDay && dayOpen > Closes[barIndex - 1],
-                7 => isWithinTimeWindow && close > dayOpen,
+                7 => close > dayOpen,
                 _ => false
             };
             sell = sellModeIndex switch
@@ -110,9 +110,15 @@ public sealed class Strategy001_BarAcilisi : StrategyBase
                 3 => CrossBelow(barIndex, Closes, triggerOpen),
                 5 => CurrentBar.Low < dayOpen,
                 6 => isFirstOfDay && dayOpen < Closes[barIndex - 1],
-                7 => isWithinTimeWindow && close < dayOpen,
+                7 => close < dayOpen,
                 _ => false
             };
+        }
+        CaptureRawStrategySignal(buy, sell);
+        if (!isWithinTimeWindow)
+        {
+            if (buyModeIndex == 7) buy = false;
+            if (sellModeIndex == 7) sell = false;
         }
         return barIndex == 0 ? TradeSignals.None : ResolveSignals(barIndex, buy, sell);
     }
