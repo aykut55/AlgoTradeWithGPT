@@ -484,7 +484,7 @@ function show(i){
  $('heading').innerHTML='<h1>'+esc(m.GrafikSembol.split("'").pop())+' <span class="tag">'+esc(m.GrafikPeriyot)+' · '+esc(run.strategy)+'</span> <span class="tag">'+esc(run.market)+' · '+esc(run.settings.Currency)+'</span></h1>'+
   '<div class="hint">'+esc(m.Baslangic_Tarihi)+' — '+esc(m.Bitis_Tarihi)+' &nbsp; / &nbsp; <span id="barCount">'+fmt(+m.BarCount,0)+'</span> bar &nbsp; · &nbsp; Koşum '+date(run.start,true)+'</div>';
  const groups=[['Metrics','Statistics'],['Metrics','Statistics'],['TradeHistory','Performans'],[],['Metrics','Statistics'],['Metrics'],[]];
- const sources=['data.bin','Metrics, Statistics','Performances.Rows','Performances','Statistics','Metrics','StrategyArgs, TradeParams, SignalCounts, Position'];
+ const sources=['data.bin','Metrics, Statistics','Performances.Rows','Performances.Daily, data.bin','Statistics','Metrics','StrategyArgs, TradeParams, SignalCounts, Position'];
  $('heading').insertAdjacentHTML('beforeend',reportLine(groups[i],sources[i]));
  [overview,dashboard,historyView,periods,statistics,risk,settings][i](token);
 }
@@ -684,14 +684,127 @@ function pager(page,more,label,load,total){
  $('prev').disabled=!page;$('next').disabled=!more;
  $('prev').onclick=()=>load(page-1);$('next').onclick=()=>load(page+1);
 }
-function periods(){
- view.innerHTML='<article><div class="row"><h2>Dönemsel Performans</h2><select id="interval">'+option('monthly','Aylık')+option('yearly','Yıllık')+option('daily','Günlük')+'</select></div><div id="pager"></div><div id="rows"></div></article>';
- function load(page){
-  const a=run[$('interval').value],rows=a.slice().reverse().slice(page*100,page*100+100);
-  $('rows').innerHTML=table(['Başlangıç','Bitiş','İlk sermaye','Son sermaye','Kâr / zarar','Getiri'],rows.map(p=>'<tr><td>'+date(p.Start)+'</td><td>'+date(p.End)+'</td><td>'+fmt(p.StartCapital)+'</td><td>'+fmt(p.EndCapital)+'</td><td class="'+tone(p.Profit)+'">'+fmt(p.Profit)+'</td><td class="'+tone(p.ReturnPercent)+'">'+pct(p.ReturnPercent)+'</td></tr>').join(''));
-  pager(page,(page+1)*100<a.length,fmt(a.length,0)+' dönem',load,Math.ceil(a.length/100));
+// Kayan pencerede ilk birimin açılışı ile son birimin kapanışı karşılaştırılır.
+function rollingPeriods(units,unit,size){
+ const key=s=>{
+  if(unit==='m')return Number(s.slice(0,4))*12+Number(s.slice(5,7));
+  if(unit==='w')return Math.floor((Date.parse(s.slice(0,10))/86400000+3)/7);
+  return Math.floor(Date.parse(s.slice(0,13)+':00:00Z')/3600000);
+ };
+ const rows=[];
+ for(let i=0;i+size<=units.length;i++){
+  const first=units[i],last=units[i+size-1];
+  // Tatillerde işlem günlerini say. Diğer birimlerde eksik aralıkları birleştirme.
+  if(unit!=='d'&&key(last.Start)-key(first.Start)!==size-1)continue;
+  rows.push({Start:first.Start,End:last.End,StartCapital:first.StartCapital,EndCapital:last.EndCapital,
+   Profit:last.EndCapital-first.StartCapital});
  }
- $('interval').onchange=()=>load(0);load(0);
+ return rows.reverse();
+}
+function performancePeriods(days,interval,raw,rolling=false){
+ const unit=interval[0],size=Number(interval.slice(1));
+ if(rolling&&(size>1||unit==='y')){
+  const step=unit==='y'?'m':unit;
+  const units=performancePeriods(days,step+'1',raw).reverse();
+  return rollingPeriods(units,step,unit==='y'?12:size);
+ }
+ const n=size,rows=[];
+ if(unit==='h'){
+  const stamp=i=>new Date(raw[i]*1000).toISOString().slice(0,19);
+  let capital=raw[0],first=1;
+  for(let i=1;i<raw.length;i+=curveStride){
+   const next=i+curveStride;
+   if(next>=raw.length||Math.floor(raw[i]/(3600*n))!==Math.floor(raw[next]/(3600*n))){
+    const end=raw[0]+raw[i+2];
+    rows.push({Start:stamp(first),End:stamp(i),StartCapital:capital,EndCapital:end});
+    capital=end;first=next;
+   }
+  }
+ }else{
+  let lastKey,firstWeek;
+  const firstYear=days.length?Number(days[0].Start.slice(0,4)):0;
+  days.forEach((day,i)=>{
+   const year=Number(day.Start.slice(0,4)),month=Number(day.Start.slice(5,7))-1;
+   let key;
+   if(unit==='d')key=Math.floor(i/n);
+   else if(unit==='w'){
+    const week=Math.floor((Date.parse(day.Start.slice(0,10))/86400000+3)/7);
+    firstWeek??=week;
+    key=Math.floor((week-firstWeek)/n);
+   }else if(unit==='m')key=Math.floor(((year-firstYear)*12+month)/n);
+   else key=year;
+   if(key!==lastKey){
+    rows.push({Start:day.Start,StartCapital:day.StartCapital});
+    lastKey=key;
+   }
+   const row=rows.at(-1);
+   row.End=day.End;row.EndCapital=day.EndCapital;
+  });
+ }
+ for(const row of rows)row.Profit=row.EndCapital-row.StartCapital;
+ return rows.reverse();
+}
+function periods(token){
+ const active=run,id=archive.value;
+ const choices=[['h',4,'Saat'],['d',5,'Gün'],['w',4,'Hafta'],['m',11,'Ay'],['y',1,'Yıl (12 Ay)']]
+  .map(([unit,count,label])=>Array.from({length:count},(_,i)=>option(unit+(i+1),(i+1)+' '+label)).join('')).join('');
+ view.innerHTML='<article><div class="row"><h2>Dönemsel Performans</h2><button id="periodReset">Filtreleri temizle</button></div>'+
+  '<form id="filters"><div class="filterGrid">'+
+  '<label>Dönem<select id="interval">'+choices+'</select></label>'+
+  '<label>Gruplama<select id="periodMode">'+option('rolling','Kayan pencere')+option('fixed','Sabit dönem')+'</select></label>'+
+  '<label>Getiri hesabı<select id="periodBase">'+option('initial','Koşum başı sermaye')+option('period','Dönem başı sermaye')+'</select></label>'+
+  '<label>Başlangıç<input type="date" id="periodStart"></label><label>Bitiş<input type="date" id="periodEnd"></label>'+
+  '<label>Net sonuç<select id="periodResult">'+option('all','Tümü')+option('gain','Kârlı')+option('loss','Zararlı')+option('flat','Başabaş')+'</select></label></div></form>'+
+  '<div class="hint" id="periodInfo" aria-live="polite"></div><div id="pager"></div><div id="rows"></div></article>';
+ $('interval').value='m1';
+ let all=[],filtered=[],sequence=0;
+ function load(page){
+  const hourly=$('interval').value[0]==='h',initial=$('periodBase').value==='initial';
+  const rows=filtered.slice(page*100,page*100+100);
+  $('rows').innerHTML=rows.length?table(['Başlangıç','Bitiş','İlk sermaye','Son sermaye','Net K/Z',initial?'Getiri % · Koşum başı':'Getiri % · Dönem başı'],rows.map(p=>{
+   const base=initial?active.metrics.InitialCapital:p.StartCapital;
+   const value=base>0?100*p.Profit/base:null;
+   const text=value===null?'<span title="Başlangıç sermayesi sıfır veya negatif">Tanımsız</span>':pct(value);
+   return '<tr><td>'+date(p.Start,hourly)+'</td><td>'+date(p.End,hourly)+'</td><td>'+fmt(p.StartCapital)+'</td><td>'+fmt(p.EndCapital)+'</td><td class="'+tone(p.Profit)+'">'+fmt(p.Profit)+'</td><td class="'+tone(value)+'">'+text+'</td></tr>';
+  }).join('')):'<p class="empty">Seçilen filtrelere uygun dönem bulunamadı.</p>';
+  pager(page,(page+1)*100<filtered.length,fmt(filtered.length,0)+' / '+fmt(all.length,0)+' dönem',load,Math.ceil(filtered.length/100));
+ }
+ function filter(){
+  const start=$('periodStart').value,end=$('periodEnd').value,result=$('periodResult').value;
+  if(start&&end&&start>end){
+   $('periodInfo').textContent='Başlangıç tarihi bitişten sonra olamaz.';
+   $('rows').replaceChildren();$('pager').replaceChildren();return;
+  }
+  filtered=all.filter(p=>(!start||p.End.slice(0,10)>=start)&&(!end||p.Start.slice(0,10)<=end)&&
+   (result==='all'||(result==='gain'?p.Profit>0:result==='loss'?p.Profit<0:p.Profit===0)));
+  const base=$('periodBase').value==='initial'?'koşum başı sermayeye ('+fmt(active.metrics.InitialCapital)+' '+active.settings.Currency+')':'dönem başı sermayeye';
+  const hint={h:'Saatler bar zamanına göre gruplanır.',d:'Günler işlem günüdür.',w:'Haftalar pazartesi başlar.',m:'Aylar takvime göre gruplanır.',y:'Takvim yılı kullanılır.'};
+  const step={h:'saat',d:'işlem günü',w:'hafta',m:'ay',y:'ay'};
+  const unit=$('interval').value[0];
+  const info=$('periodMode').value==='rolling'?'Pencere bir '+step[unit]+' ilerler. Yalnızca gerekli sayıda ardışık birim varsa gösterilir.':hint[unit];
+  $('periodInfo').textContent=info+' Net K/Z '+base+' bölünür.'+((start||end)?' Tarihlerle kesişen dönemler bütünüyle gösterilir.':'');
+  load(0);
+ }
+ async function refresh(){
+  const seq=++sequence,interval=$('interval').value;
+  all=[];$('pager').replaceChildren();$('periodInfo').textContent='';$('rows').textContent='Dönemler hazırlanıyor…';
+  try{
+   const raw=interval[0]==='h'?(await (active.curves??=loadCurves(id))).raw:null;
+   if(epoch!==token||seq!==sequence)return;
+   all=performancePeriods(active.daily,interval,raw,$('periodMode').value==='rolling');
+   filter();
+  }catch(e){
+   if(interval[0]==='h')delete active.curves;
+   if(epoch===token&&seq===sequence)$('rows').textContent=e.message;
+  }
+ }
+ $('filters').onsubmit=e=>e.preventDefault();
+ $('interval').onchange=$('periodMode').onchange=refresh;
+ for(const key of ['periodStart','periodEnd','periodResult','periodBase'])$(key).onchange=filter;
+ $('periodReset').onclick=()=>{
+  $('periodStart').value=$('periodEnd').value='';$('periodResult').value='all';filter();
+ };
+ refresh();
 }
 function statistics(){
  view.innerHTML='<article><div class="row"><h2>Kapalı İşlemler</h2><select id="basis">'+option('Net','Net')+option('Gross','Brüt')+'</select></div><div id="stats"></div></article>';
