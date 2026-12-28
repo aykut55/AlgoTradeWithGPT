@@ -17,7 +17,7 @@ public sealed class OptimizationViewer(string home)
     public static void Map(WebApplication app, string home)
     {
         var viewer = new OptimizationViewer(home);
-        foreach (var file in new[] { "optimization.html", "optimization.css", "optimization.js" })
+        foreach (var file in new[] { "optimization.html", "optimization.css", "metric-comparison.js", "optimization.js" })
         {
             string type = file.EndsWith("js") ? "text/javascript" : file.EndsWith("css") ? "text/css" : "text/html";
             app.MapGet(file.EndsWith("html") ? "/optimization" : "/" + file, () =>
@@ -398,7 +398,7 @@ public sealed class OptimizationViewer(string home)
                 mapping = selected.Select(MapColumn).ToArray();
                 // Tablo sütunu gizlendiğinde grafik için yalnızca eksik hızlı metrikleri ekle.
                 string[] quick = ["NetReturnPercent", "GrossReturnPercent", "NetScore", "Commission",
-                    "MaxDrawdown", "MaxDrawdownPercent", "WinRate", "ProfitFactor", "GrossProfitFactor", "Trades"];
+                    "MaxDrawdown", "MaxDrawdownPercent", "GrossMaxDrawdownPercent", "WinRate", "ProfitFactor", "GrossProfitFactor", "Trades"];
                 hidden = quick.Concat(parameters).Intersect(fields).Except(selected).ToArray();
                 hiddenMap = hidden.Select(MapColumn).ToArray();
                 if (row.ConsoleCells == null)

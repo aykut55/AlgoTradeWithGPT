@@ -1,13 +1,15 @@
 # Yapılacaklar
 
-## 29.12.2026 — İlk iş, Optimization Viewer [9h]
+## Optimization Viewer [9h] — 28.12.2026
 
-- [ ] Getiri eğrilerinde örneklerin bar numaralarını doğrula. OptimizationStore.WriteCurves sıfır tabanlı ilk bara tamsayı bölümüyle hesaplanan uzaklığı ekliyor. optimization.js ise bazı etiketlerde 1 ekliyor ve yuvarlıyor. X eksenini, imleç bilgisini, sabitlenen eğriyi, yakın adayları ve bölge seçimini aynı kaynak barlara eşleştir. Bar numaralarını binlik ayırıcı olmadan göster.
-- [ ] 512 ve 4096 örnekle ilk, ara ve son noktaları SingleTrader kaynak barlarıyla karşılaştır. Örneklenmeyen barları ayırt et. Hesaplanan getiri değerlerinin değişmediğini doğrula.
+- [x] Getiri eğrilerinde çizim, X ekseni, imleç, sabitleme, yakın adaylar ve bölge özeti aynı sıfır tabanlı kaynak barları kullanıyor. Bar numaraları binlik ayırıcı olmadan gösteriliyor.
+- [x] 512 ve 4096 örnek, 567983 barlık SingleTrader arşivinden alınan net ve brüt getirilerle karşılaştırıldı. Örneklenmeyen barlar ayrıca belirtiliyor. Canlı tarayıcı kontrolü yapılmadı.
 
 ## [ZigZag yol haritası](ZigZag.md) — 28.12.2026
 
-- [ ] **ZigZag’a dönünce ilk iş** — Genel Değerlendirme’de mevcut trendi, olası dip/tepe adayını ve teyit edilmiş dönüşü ayrı değerlendir. İlk örnek VIP-X030-T 5 dk, 30.10.2026 18:00, #563341. Düşüş trendinde RSI ve MACD pozitif uyumsuzluklarını yalnızca o kapanışta bilinen verilerle incele. Sonradan gelen teyitleri ayır. #563342 kapanışından #563343 açılışına oluşan %4,70 fiyat boşluğunun kontrat geçişiyle ilişkisini doğrula.
+- [x] [#563341 incelemesi](ZigZag.md#563341-incelemesi) tamamlandı. Önceki uyumsuzluklar, aynı bar içindeki olay sırası ve Aralık kontratına geçiş ayrı değerlendirildi.
+- [x] Aynı bar teyitlerinde uçların sırasını kontrol et.
+Kontrat geçişleri ve eski uyumsuzlukların oy süresi aktif plandan çıkarıldı. İnceleme notları ZigZag belgesinde saklanıyor.
 
 - [x] Bağımsız CSX, JSON profilleri, gerçek veri koşumu, bar matrisi ve dönüş dosyaları.
 - [x] Profil bazlı komşu tabloları, ZigZag çizgileri, teyitler ve ortak dönüş sayıları.
@@ -22,7 +24,6 @@
 - [x] Tamamlayıcı yöntemler (51–60). Fractal, Swing, ATR ZigZag, Donchian, uyumsuzluk, hacim, destek/direnç, kümeler ve dönüş puanı.
 
 - [x] Genel Değerlendirme penceresi ve teyit zamanına ilişkin testler.
-- [ ] Erken adayların ve yön puanının tutarlılığını farklı sembol ve periyotlarda incele.
 
 ### Uzun vadeli ML çalışmaları — ertelendi
 
@@ -35,9 +36,8 @@
 
 1. [x] Optimization Viewer’a [HeatMap](OptimizationViewer.md) eklendi.
 2. [x] [Paralel optimizasyon](Optimization.md) için ParallelEnabled ve ThreadCount eklendi.
-3. [ ] HeatMap görünümünü tarayıcıda ve paralel sonuç eşdeğerliğini ayrı koşumda doğrula.
-
-- [ ] **Sıradaki iş** — Aday Dağılımı grafiğinde X ve Y eksenlerini bağımsız seçerek farklı parametre ve performans metriklerini karşılaştırabilmek.
+3. [x] Chrome’da HeatMap kontrol edildi. Ayrı testte ilk 7 kombinasyonun seri ve 3 çalışanlı sonuçları, sırası ve getiri eğrileri eşleşti. 2 çalışanla devam 8. adaydan başladı.
+4. [x] [Metrik Karşılaştırma](OptimizationViewer.md#metrik-karşılaştırma) eklendi ve Chrome’da doğrulandı. Koşum Bazlı, Metrik Bazlı ve Bağımsız eksen düzenleri, 2 × 4, 2 × 2 ve tek grafik görünümleri ile koşum takibi çalışıyor.
 
 3D grafik planlanmıyor.
 
@@ -45,9 +45,14 @@
 
 1. [x] SingleTrader ve SingleTraderOptimization için [CSX çalıştırma, menü 8 ve otomatik koşum](RunScripts.md) desteği eklendi. Motor ve entegrasyon testleri AlgoTrade.Tests altında.
 2. [x] [OptimizationViewer](OptimizationViewer.md) ilk sürümü geliştirildi. Canlı ve arşiv taramaları, karşılaştırma, örneklenmiş getiri eğrileri ve seçili adayın yeniden çalıştırılması eklendi.
-3. [ ] Canlı açılışı ve görünümü F5 ile doğrula. Büyük taramalarda bellek ve yanıt süresini ölç.
 
-MultipleTrader, MultipleTraderOptimizer ve Walk-Forward / Out-of-Sample testleri uzun vadeye ertelendi. Bu işler için tarih belirlenmedi.
+Sıradaki büyük geliştirme MultipleTrader. MultipleTraderOptimizer ve Walk-Forward / Out-of-Sample testleri uzun vadeye ertelendi. Bu işler için tarih belirlenmedi.
+
+## Sonraya bırakılan kontroller — 28.12.2026
+
+- [ ] F5 ile canlı açılışı ve Metrik Karşılaştırma ekranındaki sabit kılavuz, yakınlaştırma ve kaydırma davranışını tarayıcıda doğrula.
+- [ ] Büyük optimizasyon taramalarında bellek kullanımını ve yanıt süresini ölç.
+- [ ] ZigZag erken adaylarının ve yön puanının tutarlılığını farklı sembol ve periyotlarda incele.
 
 ## Önceki kararlar
 
@@ -70,7 +75,7 @@ Ertelendi. Mevcut SteppedExit koruma seviyesini ilerletir. Parçalı kapatma ve 
 
 FX ve kripto işleri [Piyasa desteği](#piyasa-desteği), log biçimi [Loglama](#loglama) bölümünde izlenir.
 
-## MultipleTrader (uzun vadede)
+## MultipleTrader — güncel çalışma akışından sonra
 
 Ortak portföy aşamasında sermaye ve VİOP teminat kontrolü değerlendirilebilir. Sentetik veri kullanılmayacak.
 

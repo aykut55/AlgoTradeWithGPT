@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const pages = ['Genel Bakış','Sonuçlar','Karşılaştırma','Getiri Eğrileri','HeatMap','Koşum Bilgisi','Konsol'];
-const icons = ['◫','≡','⇄','∿','▦','⚙','›_'];
+const pages = ['Genel Bakış','Sonuçlar','Karşılaştırma','Getiri Eğrileri','HeatMap','Metrik Karşılaştırma','Koşum Bilgisi','Konsol'];
+const icons = ['◫','≡','⇄','∿','▦','⠿','⚙','›_'];
 const palette = ['#5ce0bd','#87b5ff','#ffbb70','#ff8293','#bb9dfa','#80d8ff','#f2df79','#ff97d1','#aada78','#dfac90'];
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = v => v==null || String(v).trim()==='' ? NaN : Number(v);
@@ -145,6 +145,32 @@ async function loadBatch(items,seq){
   }
  }
 }
+// OptimizationStore.WriteCurves ve OPT1 aynı sıfır tabanlı barları kaydeder.
+function curveCount(){
+ return hasCurves&&meta.CurveSamples?meta.CurveSamples:Math.min(512,meta.Bars||512);
+}
+function lastBar(count=curveCount()){return (meta.Bars||count)-1;}
+function sourceBar(i,count){
+ return Math.floor(i*lastBar(count)/Math.max(1,count-1));
+}
+function sampleFraction(i,count){
+ return sourceBar(i,count)/Math.max(1,lastBar(count));
+}
+// İki kayıt arasındaki kesir yalnızca çizgiye isabet kontrolü içindir.
+function samplePosition(bar,count){
+ const end=lastBar(count);
+ if(count<=1||bar<=0)return 0;
+ if(bar>=end)return count-1;
+ const i=Math.floor(bar*(count-1)/end),left=sourceBar(i,count),right=sourceBar(i+1,count);
+ return bar>=right?i+1:i+(bar-left)/(right-left);
+}
+function sampleAt(fraction,count=curveCount()){
+ const bar=fraction*lastBar(count);
+ const index=Math.round(samplePosition(bar,count)),source=sourceBar(index,count);
+ const cursor=Math.round(bar);
+ const label=cursor===source?'Bar '+source:'Bar '+cursor+' (örnek yok) · En yakın bar '+source;
+ return {index,source,label};
+}
 function samplesFor(n,type){
  const item=cache.get(n);
  if(!item)return null;
@@ -173,7 +199,7 @@ function addLayer(items,type){
   if(!a?.length)continue;
   indexLine(a,layer.done+k,w,h);layer.count++;
   ctx.beginPath();
-  for(let i=0;i<a.length;i++)ctx.lineTo(i*w/Math.max(1,a.length-1),h*(hi-a[i])/(hi-lo));
+  for(let i=0;i<a.length;i++)ctx.lineTo(sampleFraction(i,a.length)*w,h*(hi-a[i])/(hi-lo));
   ctx.stroke();
  }
  layer.done+=items.length;
@@ -186,6 +212,7 @@ function reset(keep=false){
  epoch++; followed.clear(); busy=false; offset=binary=page=0; rows=[]; sort=[]; keys=[]; chart=null;
  if(!keep){
   $('follow').value='all';$('curveType').value='netPct';hasCurves=false;hasBinary=false;direction=-1;$('direction').textContent='En Yüksek ↓';
+  metricComparison.reset();
   heat={size:0,labels:true,fixed:{}}; fields=[]; projected=null; parameters=[]; id=''; meta={}; chosen.clear();
   $('metric').replaceChildren(); $('min').value=$('max').value=$('status').value='';
  }
@@ -270,17 +297,18 @@ function render(){
  $('visibleCount').textContent=gate?fmt(completedRows.length)+' / '+fmt(totalCompleted)+' aday · Koşum sonu':'Filtre kapalı';
  $('positive').classList.toggle('focus',!!gate&&gate.some(c=>c.field!=='Commission'&&c.limit===0&&c.op==='gt'));
  if(!allRows.length) box.innerHTML='<article>İlk adayın kaydedilmesi bekleniyor.</article>';
- else if(!rows.length && tab!==5 && tab!==4 && tab!==0)box.innerHTML='<article>Filtreye uyan aday yok. Sınırı değiştirin veya Tümünü Göster’i seçin.</article>';
+ else if(!rows.length && tab!==6 && tab!==4 && tab!==0)box.innerHTML='<article>Filtreye uyan aday yok. Sınırı değiştirin veya Tümünü Göster’i seçin.</article>';
  else if(tab===0) overview(total);
  else if(tab===1) results();
  else if(tab===2) comparison();
  else if(tab===3) curves();
  else if(tab===4) heatMap();
- else if(tab===6)consoleView();
+ else if(tab===5)metricComparison.show();
+ else if(tab===7)consoleView();
  else settings();
  const next=box.querySelector('.scroll');
  if(next){next.scrollLeft=left; next.scrollTop=top;}
- if(tab===6 && consolePage<0){
+ if(tab===7 && consolePage<0){
   const last=box.querySelector('.terminal:last-child');
   if(last)last.scrollTop=last.scrollHeight;
  }
@@ -713,7 +741,7 @@ async function curves(compact=false){
    const picked=all&&chosen.has(n), last=all&&recent[0]===r;
    const color=picked?'#52f6a6':last?'#ffcf58':palette[(series.length+(all?1:0))%palette.length];
    series.push({row:r,name:'#'+n+(picked?' · seçili':last?' · son':''),color,width:picked?3.2:last?2.6:1.8,
-    points:Array.from(a,(y,i)=>[1+Math.round(i*((meta.Bars||a.length)-1)/Math.max(1,a.length-1)),y])});
+    points:Array.from(a,(y,i)=>[sourceBar(i,a.length),y])});
    if(followed.size<8)followed.set(n,{});
   }
   if(!series.length && !(all&&layer.count)){
@@ -724,7 +752,7 @@ async function curves(compact=false){
    $('curveCount').textContent=fmt(layer.count)+' eğri · İlk 5 renkli';
    box.innerHTML=plot(false,true);
   }else box.innerHTML='<article><div class="row"><h2>'+curveNames[type]+'</h2><div class="actions">'+infoToggle()+zoomControls()+action+'</div></div>'+
-   '<p class="hint">'+(all?fmt(layer.count)+' eğri · İlk 5 renkli · ':'')+'Bar sırası · '+fmt(meta.CurveSamples||512)+' örnek · Ara zirveler ve dipler görünmeyebilir. Tekerlekle yakınlaştır veya bir bölge seç. Tıkla: sabitle · Çift tıkla: incele · Esc: bırak.</p>'+
+   '<p class="hint">'+(all?fmt(layer.count)+' eğri · İlk 5 renkli · ':'')+'Bar indeksi · '+fmt(curveCount())+' örnek · Ara zirveler ve dipler görünmeyebilir. Tekerlekle yakınlaştır veya bir bölge seç. Tıkla: sabitle · Çift tıkla: incele · Esc: bırak.</p>'+
    '<div class="legend">'+series.map(s=>'<b style="color:'+s.color+'">'+s.name+'</b>').join('')+'</div>'+plot(true,true)+'</article>';
   chart={mode,type,series,background:all?layer:null};draw();
  }catch(e){if(valid())box.innerHTML='<article>'+esc(e.message)+'</article>';}
@@ -749,7 +777,7 @@ function indexLine(a,index,w,h){
  const y=v=>Math.round(h*(layer.hi-v)/(layer.hi-layer.lo));
  let x0=0,y0=y(a[0]);
  for(let i=1;i<a.length;i++){
-  const x1=Math.round(i*(w-1)/(a.length-1)),y1=y(a[i]);
+  const x1=Math.round(sampleFraction(i,a.length)*(w-1)),y1=y(a[i]);
   const steps=Math.max(1,x1-x0,Math.abs(y1-y0));
   for(let j=0;j<=steps;j++){
    layer.hits[Math.round(y0+(y1-y0)*j/steps)*w+Math.round(x0+(x1-x0)*j/steps)]=index+1;
@@ -839,7 +867,7 @@ function bindZoom(canvas,current,full,area,margin,w,h,clear){
  const {left,right,lo,hi}=area, width=w-margin-28,height=h-44;
  const point=(x,y)=>[left+(right-left)*(x-margin)/width,hi-(hi-lo)*(y-12)/height];
  const inside=(x,y)=>x>=margin&&x<=w-28&&y>=12&&y<=h-32;
- const minX=Math.max(1,(full.right-full.left)/Math.min(64,Math.max(1,(meta.CurveSamples||512)-1)));
+ const minX=Math.max(1,(full.right-full.left)/Math.min(64,Math.max(1,curveCount()-1)));
  const minY=(full.hi-full.lo)/64;
  function change(x,y){
   zoom=x[1]-x[0]>=full.right-full.left-1e-7&&y[1]-y[0]>=(full.hi-full.lo)*.999999?null:
@@ -888,9 +916,11 @@ function bindZoom(canvas,current,full,area,margin,w,h,clear){
          windowBounds(full.lo,full.hi,lower,upper,(lower+upper)/2,1,minY));
  };
 }
+function sampleRange(range,count){
+ return [range.left,range.right].map(x=>Math.round(samplePosition(x,count)));
+}
 function segment(a,range){
- const index=x=>clamp(Math.round((x-1)*(a.length-1)/Math.max(1,meta.Bars-1)),0,a.length-1);
- const first=index(range.left),last=index(range.right);
+ const [first,last]=sampleRange(range,a.length);
  let low=Infinity,high=-Infinity;
  for(let i=first;i<=last;i++){low=Math.min(low,a[i]);high=Math.max(high,a[i]);}
  return {delta:a[last]-a[first],spread:high-low,low,high};
@@ -907,7 +937,8 @@ function regionalSummary(current,area){
  function paint(){
   if(!mark())return;
   const item=(title,d,field)=>d?btn(title+' #'+d.n+' · '+fmt(d[field])+unit,'data-region="'+d.n+'" title="Eğriyi sabitle"'):'';
-  box.innerHTML='<span>Bar '+fmt(Math.round(area.left))+'–'+fmt(Math.round(area.right))+' · '+state.count+' aday</span>'+
+  const count=curveCount(),[first,last]=sampleRange(area,count);
+  box.innerHTML='<span>Örnek barlar '+sourceBar(first,count)+'–'+sourceBar(last,count)+' · '+state.count+' aday</span>'+
    item('↑',state.up,'delta')+item('En dar aralık',state.flat,'spread')+item('↓',state.down,'delta');
  }
  async function scan(){
@@ -973,13 +1004,13 @@ function closeNearby(){
  state.restore();
 
 }
-function nearbyValue(row,type,fraction){
+function nearbyValue(row,type,fraction,hitTest=false){
  const item=cache.get(number(row));
  if(!item)return NaN;
  const a=item.legacy||(type.startsWith('gross')?item.gross:item.net);
  if(!a?.length)return NaN;
- const pos=fraction*(a.length-1),i=Math.floor(pos);
- const value=a[i]+(pos-i)*((a[i+1]??a[i])-a[i]);
+ const pos=samplePosition(fraction*lastBar(a.length),a.length),i=Math.floor(pos);
+ const value=hitTest?a[i]+(pos-i)*((a[i+1]??a[i])-a[i]):a[Math.round(pos)];
  return !item.legacy&&type.endsWith('Pct')?value*100/item.capital:value;
 }
 function openNearby(canvas,current,x,y,fraction,level,bind){
@@ -1020,7 +1051,7 @@ function openNearby(canvas,current,x,y,fraction,level,bind){
   const top=reset?0:list.scrollTop,limit=reset?50:Math.max(50,shown);
   const term=search.value.trim().replace(/^#/,'');
   visible=term?found.filter(d=>String(number(d.row)).includes(term)):found;
-  status.textContent='Bar '+fmt(1+Math.round(fraction*(meta.Bars-1)))+' · '+curveNames[state.chart.type]+' · '+visible.length+' / '+found.length+' yakın';
+  status.textContent=sampleAt(fraction).label+' · '+curveNames[state.chart.type]+' · '+visible.length+' / '+found.length+' yakın';
   shown=0;list.textContent='';
   do{appendPage();}while(shown<limit&&shown<visible.length);
   if(!visible.length)list.textContent=term?'Yakında eşleşme yok. Seç ile tüm adaylarda ara.':'Bu noktaya yakın eğri yok.';
@@ -1125,14 +1156,14 @@ function inspectChart(canvas,w,h,scale,X,Y,full,area,margin){
   let distance=10,match=null;
   // Renkli çizgiler aynı noktada çakışırsa önceliklidir.
   for(const s of series){
-   const p=s.points,pos=fraction*(p.length-1),i=Math.floor(pos);
+   const p=s.points,pos=samplePosition(fraction*lastBar(p.length),p.length),i=Math.floor(pos);
    const v=p[i][1]+(pos-i)*((p[i+1]||p[i])[1]-p[i][1]);
    const d=Math.abs(y-Y(v));
    if(d<distance){match=s.row;distance=d;}
   }
   if(current.precise){
    for(const row of completedRows){
-    const d=Math.abs(y-Y(nearbyValue(row,type,fraction)));
+    const d=Math.abs(y-Y(nearbyValue(row,type,fraction,true)));
     if(d+.1<distance){distance=d;match=row;}
    }
   }
@@ -1164,7 +1195,7 @@ function inspectChart(canvas,w,h,scale,X,Y,full,area,margin){
    active=row;points=values;
    canvas.style.opacity='.45';
    ctx.strokeStyle='#66ffe0';ctx.lineWidth=2.5;ctx.beginPath();
-   for(let i=0;i<points.length;i++)ctx.lineTo(start+width*i/Math.max(1,points.length-1),Y(points[i]));
+   for(let i=0;i<points.length;i++)ctx.lineTo(X(sourceBar(i,points.length)),Y(points[i]));
    ctx.stroke();
    const field=(k,suffix='')=>{
     const v=num(val(row,k));
@@ -1181,11 +1212,10 @@ function inspectChart(canvas,w,h,scale,X,Y,full,area,margin){
     (zoom?line('Bölge değişimi',fmt(segment(points,area).delta)+(type.endsWith('Pct')?' yp':' TL')):'');
    tip.innerHTML='<strong>Koşum #'+n+'</strong><small id="lockState"></small>'+details+'<div id="sampleValue"></div>';
   }
-  const i=Math.round(fraction*(points.length-1)),ratio=i/Math.max(1,points.length-1);
-  const bar=1+Math.round(ratio*((meta.Bars||points.length)-1)),x=start+ratio*width;
+  const {index:i,source,label}=sampleAt(fraction,points.length),x=X(source);
   if(pinned?.row===row)$('pickCurve').textContent='#'+n;
   $('lockState').textContent=pinned?'↑ ↓ · Esc':'Tıkla · Sabitle';
-  $('sampleValue').textContent='Bar '+fmt(bar)+' · '+curveNames[type]+'  '+fmt(points[i]);
+  $('sampleValue').textContent=label+' · '+curveNames[type]+'  '+fmt(points[i]);
   guide.style.left=clamp(x,margin,w-28)+'px';guide.hidden=false;
   if(nearby)nearby.details(row,details,$('sampleValue').textContent);
   tip.hidden=!!nearby||!showCurveInfo||infoDismissed;
@@ -1230,15 +1260,22 @@ function inspectChart(canvas,w,h,scale,X,Y,full,area,margin){
   const row=nearest(e.offsetX,e.offsetY);
   if(row)pick([number(row)],true,2).catch(handleError);
  };
- canvas.oncontextmenu=e=>{
+ canvas.oncontextmenu=async e=>{
   const x=e.offsetX,y=e.offsetY;
   if(!valid()||x<margin||x>w-28||y<12||y>h-32)return;
   e.preventDefault();
   cancelAnimationFrame(frame);
   clear();
   const fraction=clamp((x-start)/width,0,1);
-  guide.style.left=x+'px';guide.hidden=false;
-  const level=area.hi-(y-12)*(area.hi-area.lo)/(h-44);
+  guide.style.left=clamp(X(sampleAt(fraction).source),margin,w-28)+'px';guide.hidden=false;
+  const row=nearest(x,y);
+  if(row&&!cache.has(number(row))){
+   const token=++ticket;
+   try{await loadBatch([row],epoch);}
+   catch(error){if(valid()&&token===ticket)handleError(error);return;}
+   if(!valid()||token!==ticket)return;
+  }
+  const level=row?nearbyValue(row,type,fraction):area.hi-(y-12)*(area.hi-area.lo)/(h-44);
   openNearby(canvas,current,x,y,fraction,level,bindPanel);
  };
  function bindPanel(){
@@ -1323,11 +1360,11 @@ function draw(){
   lo=Math.min(lo,y);hi=Math.max(hi,y);left=Math.min(left,x);right=Math.max(right,x);
  }
  const bg=chart.background;
- if(bg){lo=Math.min(lo,bg.lo);hi=Math.max(hi,bg.hi);left=1;right=meta.Bars||512;}
+ if(bg){lo=Math.min(lo,bg.lo);hi=Math.max(hi,bg.hi);left=0;right=lastBar();}
  if(!isFinite(lo)) return;
  const pad=(hi-lo || Math.abs(hi)||1)*.08;
  lo-=pad;hi+=pad;
- if(left===right){left--;right++;}
+ if(left===right){if(chart.dots)left--;right++;}
  const full={left,right,lo,hi};
  if(!chart.dots&&zoom){
   if(zoom.type!==chart.type||zoom.mode!==chart.mode)zoom=null;
@@ -1342,7 +1379,10 @@ function draw(){
  }
  ctx.textAlign='center';
  const ticks=Math.max(1,Math.floor(Math.min(right-left,(w-margin)/90)));
- for(let j=0;j<=ticks;j++){const n=Math.round(left+(right-left)*j/ticks);ctx.fillText(fmt(n),X(n),h-9);}
+ for(let j=0;j<=ticks;j++){
+  const n=Math.round(left+(right-left)*j/ticks);
+  if(chart.dots||n<=lastBar())ctx.fillText(chart.dots?fmt(n):String(n),X(n),h-9);
+ }
  ctx.save();ctx.beginPath();ctx.rect(margin,12,w-margin-28,h-44);ctx.clip();
  if(bg){
   // Yakında, bellekteki eğrilerin yalnızca görünür kesitini örneklerden çiz.
@@ -1354,10 +1394,9 @@ function draw(){
     const a=item.legacy||(chart.type.startsWith('gross')?item.gross:item.net);
     if(!a?.length)continue;
     const factor=!item.legacy&&chart.type.endsWith('Pct')?100/item.capital:1;
-    const step=(full.right-full.left)/Math.max(1,a.length-1);
-    const first=Math.max(0,Math.floor((left-full.left)/step)),last=Math.min(a.length-1,Math.ceil((right-full.left)/step));
+    const first=Math.floor(samplePosition(left,a.length)),last=Math.ceil(samplePosition(right,a.length));
     ctx.beginPath();
-    for(let i=first;i<=last;i++)ctx.lineTo(X(full.left+i*step),Y(a[i]*factor));
+    for(let i=first;i<=last;i++)ctx.lineTo(X(sourceBar(i,a.length)),Y(a[i]*factor));
     ctx.stroke();
    }
   }else ctx.drawImage(bg.canvas,X(full.left),Y(bg.hi),X(full.right)-X(full.left),Y(bg.lo)-Y(bg.hi));
@@ -1500,7 +1539,7 @@ $('reset').onclick=()=>{sort=[];page=0;$('min').value=$('max').value=$('status')
 $('run').onchange=()=>{$('live').disabled=!isCurrent();$('live').checked=isCurrent();reset();read();};
 $('live').onchange=()=>{updateNav();if($('live').checked)read();};
 $('refresh').onclick=async()=>{try{await catalog();reset();await read();}catch(e){handleError(e);}};
-window.onresize=()=>{if(tab===4)render();else draw();};
+window.onresize=()=>{if(tab===4||tab===5)render();else draw();};
 reset();
 catalog().then(read).catch(handleError);
 setInterval(()=>{if($('live').checked && !document.hidden)read();},2000);

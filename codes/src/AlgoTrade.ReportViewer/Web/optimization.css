@@ -156,3 +156,49 @@ tr.chosen, tr.chosen td:first-child{background:#14312e}
 #heatPlot{height:clamp(360px,calc(100vh - 388px),1100px);touch-action:none;cursor:crosshair}
 #heatPlot:active{cursor:grabbing}
 #hinfo{margin-top:12px;min-height:20px;overflow-wrap:anywhere}
+
+#nav button[data-tab="5"]{padding-inline:9px;font-size:14px}
+.metricCompare .row{gap:8px}
+.metricCompare select{max-width:min(230px,52vw)}
+.metricCompare label{color:var(--dim);font-size:14px}
+.metricCompare button[aria-pressed=true]{border-color:var(--up);background:#17332f;color:var(--up)}
+#compareInfo{margin:12px 0;padding:10px 13px;background:#111b29;border-left:3px solid var(--up);color:var(--dim);font-size:14px;min-height:42px}
+#compareInfo strong{color:#d6eaff;margin-right:8px}
+#comparePinned{margin-top:6px;padding-top:6px;border-top:1px solid #2b394d}
+#comparePinned strong{color:#ffbf47}
+.metricPlot b.hover{background:#d6eaff}
+.metricGuide.pinned span{border-color:#ffbf47;border-style:solid;border-width:0}
+.metricGuide.pinned span:first-child{border-left-width:2px}
+.metricGuide.pinned span:last-child{border-top-width:2px}
+.metricGuide.pinned span:after{background:#ffbf47}
+#compareInfo b{color:var(--ink)}
+.metricPanels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.metricPanels.single{grid-template-columns:1fr}
+.metricPanels article{padding:12px 14px}
+.metricPanels i{width:9px;height:9px;border-radius:50%}
+.metricPanels small{color:var(--dim)}
+.metricPanels button{font-size:13px;padding:6px 10px}
+.metricPlot{position:relative;height:clamp(200px,calc(50vh - 254px),500px);margin-top:6px;cursor:crosshair}
+.single .metricPlot{height:clamp(330px,calc(100vh - 420px),1050px)}
+.metricPlot b{position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:15px;height:15px;border:2px solid white;border-radius:50%;background:#ffbf47;box-shadow:0 0 0 3px #0c1017aa}
+@media(max-width:1050px){.metricPanels{grid-template-columns:1fr}}
+
+.metricPlot canvas{touch-action:none}
+.metricZoomBox{position:absolute;pointer-events:none;background:#5ce0bd25;border:1px solid var(--up)}
+.metricPlot canvas:focus-visible{outline:1px solid var(--up)}
+.metricGuide{position:absolute;inset:0;pointer-events:none;font-size:12px;color:#0c1017}
+.metricGuide span{position:absolute}
+.metricGuide span:first-child{top:12px;bottom:30px;border-left:1px dashed #d6eaffcc}
+.metricGuide span:last-child{left:var(--left);width:calc(var(--right) - var(--left));border-top:1px dashed #d6eaffcc}
+.metricGuide span:after{position:absolute;content:attr(data-value);background:#d6eaff;border-radius:3px;padding:1px 5px;white-space:nowrap;font-weight:600}
+.metricGuide span:first-child:after{top:calc(100% + 3px);transform:translateX(var(--shift))}
+.metricGuide span:last-child:after{right:calc(100% + 2px);transform:translateY(-50%)}
+
+.compareModes{display:flex;flex-wrap:wrap;gap:4px}
+.metricCompare .actions>strong{color:var(--dim);font-size:14px;padding:0 6px}
+.metricPanels .actions{min-width:0}
+.metricPanels select{max-width:min(195px,52vw)}
+.metricCompare>.row>.actions{row-gap:8px}
+
+.metricCompare[data-layout="run-null"] .metricPlot{height:clamp(180px,calc(25vh - 130px),320px)}
+.metricCompare[data-layout="run-null"] #compareInfo>div{min-height:2lh;box-sizing:content-box}

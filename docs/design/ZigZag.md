@@ -110,7 +110,9 @@ Tüm barlar, görünür aralık, elle girilen BarNo değerleri veya Grafikten se
 
 ## Hesap ve çıktılar
 
-[ZigZagAnalysis](../../codes/src/AlgoTrade.Core/Trading/Analysis/ZigZagAnalysis.cs) mevcut PriceAction.ZigZag hesabını kullanır. İlk kapanışa göre eşik aşıldığında yön belirlenir. Yukarı yönde en yüksek High, aşağı yönde en düşük Low izlenir. Ters hareket eşik yüzdesine ulaştığında dönüş kesinleşir. Aynı barda yeni uç ve ters hareket oluşabilir. OHLC tek başına bar içindeki fiyat sırasını göstermez.
+[ZigZagAnalysis](../../codes/src/AlgoTrade.Core/Trading/Analysis/ZigZagAnalysis.cs) mevcut PriceAction.ZigZag hesabını kullanır. İlk kapanışa göre eşik aşıldığında yön belirlenir. Yukarı yönde en yüksek High, aşağı yönde en düşük Low izlenir. Ters hareket eşik yüzdesine ulaştığında dönüş kesinleşir. Uç önceki bardaysa sonraki barın karşı ucu teyit için yeterlidir. Yeni uç aynı bardaysa iki ucun sırası da bilinmelidir. Dip için Open = Low veya Close = High, tepe için Open = High veya Close = Low gerekir. Aksi durumda aday sonraki bara taşınır. Daha uç bir fiyat gelirse aday güncellenir.
+
+Karşı uç bir sonraki yönün başlangıç fiyatıdır. Kapanış sadece eşik kadar geri geldiyse karşı ucun hangi sırada oluştuğu hâlâ bilinmeyebilir. Bu yüzden bazı gerçek dönüşlerin teyidi gecikebilir veya aday yer değiştirebilir. Alt periyot dosyası kullanılmaz. Yeni koşumlar ve yeni hesaplanan profil önizlemeleri bu kuralı kullanır. Kayıtlı ZZB ve CSV olayları açılırken yeniden hesaplanmaz. Eski bir arşive farklı bir sapma eklenirse o yeni profil güncel kuralla hesaplanır.
 
 Her koşum `codes/outputs/zigzag/Archive` altında tarih ve koşum kimliğiyle yeni bir klasör açar. Çıktılar tamamlanınca geçici klasör son adını alır. Aynı dosyaların bağımsız kopyaları `codes/outputs/zigzag/Current` altında güncellenir. Editörde bu sabit yolları açabilirsin. Kilitli veya ayarlardan kapalı bir çıktı güncellenemezse eski kopyası korunur ve konsola bilgi yazılır. Summary.json sembol, periyot, bar, profil ve dönüş sayılarını içerir. ZigZagConfig.json etkin ayarların kopyasıdır.
 
@@ -120,7 +122,7 @@ Her koşum `codes/outputs/zigzag/Archive` altında tarih ve koşum kimliğiyle y
 - ZigZagNeighbors.csv ve sekmeyle ayrılmış ZigZagNeighbors.txt bar matrisini aynen içerir. Sonuna her profil için ayrı Dip ve Tepe grupları eklenir. Her grupta −2, −1, 0, +1, +2 ofsetlerinin her biri için Low, Close, High yazılır. Merkez o profilin dönüş bildirdiği BarNo değeridir. İşaret 2 ise iki grup da doldurulur. Dönüş olmayan yön, profil veya seri dışındaki barlar boş kalır. 23 profil ve ±2 için 40 + 23 × 2 × 5 × 3 = 730 sütun vardır. Result ve Score komşu fiyatlarını etkilemez. Pozitif ofsetler gelecek fiyatlarını içerir ve merkez bardaki model girdisi olarak kullanılmamalıdır.
 - ZigZagPivots.csv ve hizalı metin karşılığı ZigZagPivots.txt profil başına her dönüş için ayrı satır içerir. DeviationPercent, BarNo, Date, Time, Type, Price, ConfirmationBarNo ve Confirmed alanları bulunur. Geçmiş dönüşün hangi barda bilinebildiğini ConfirmationBarNo gösterir. Pivot ve bunlardan türetilen sayımlar geçmişe dönük etiketlerdir. Model girdilerinde gelecek bilgisi olarak kullanılmamalıdır.
 
-[refProje](refProje/Gorsellestirme.md#zigzagmatrixexportercs) son dizi değerini dışa aktarır. Burada olaylar hesaplanırken kaydedildiği için aynı barın iki dönüşü ve açık ucun üzerine yazacağı teyitli dönüş de korunur. Mevcut göstergenin dışarıdan çağrılan ZigZag metodu aynı sonucu döndürür.
+[refProje](refProje/Gorsellestirme.md#zigzagmatrixexportercs) son dizi değerini dışa aktarır. Burada olaylar hesaplanırken kaydedildiği için aynı barın iki dönüşü ve açık ucun üzerine yazacağı teyitli dönüş de korunur. Göstergenin tek değerli dizisinde açık uç aynı bardaki teyitli dönüşün üzerine yazılmaz.
 
 ## Doğrulama — 27 Aralık 2026
 
@@ -140,3 +142,44 @@ Kalite alanı bulunmayan eski bir ZZB1 kaydında üç senaryo bağımsız hesapl
 4. OHLC, hacim ve geçmişe dayalı göstergelerle eğitim verisi oluştur. Zaman sıralı ayırma, model eğitimi ve SingleTrader testlerini planla.
 
 Bu aşamalar henüz uygulanmadı.
+
+## 563341 incelemesi
+
+28.12.2026 tarihinde VIP-X030-T 5 dakikalık serinin 30.10.2026 18.00 etiketli barı incelendi. Bar numaraları sıfır tabanlıdır. Arşiv `20261228_003705_080_b0252a3811b04df89b1e354911a1e81b` içindeki ZigZag.zzb ve ZigZagPivots.csv ile VIP-X030-T 01 ve 05 CSV verileri kullanıldı. Aşağıdaki gözlemler değişiklikten önce kaydedilen olayları açıklar.
+
+### Kapanışta bilinenler
+
+23 profilden 13’ü düşüş, 4’ü yükseliş, 6’sı yatay yön gösterdi. Kapanış 13461 ile önceki 20 barın en düşüğü olan 13480’in altındaydı. Dönüş puanı 0/8 idi. Fractal, RSI ve MACD pozitif oyu aynı eski dipten aldı. Swing, ATR ve Donchian negatif oy verdi.
+
+| Bar | En düşük | Kapanış | RSI (14) | MACD (12,26) |
+| --- | ---: | ---: | ---: | ---: |
+| #563320 | 13651 | 13663 | 40,11 | −12,43 |
+| #563332 | 13627 | 13658 | 43,21 | −9,42 |
+| #563341 | 13450 | 13461 | 22,29 | −56,90 |
+
+İlk iki dip arasındaki pozitif uyumsuzluk #563334’te teyit edildi. ZigZagReversals.At son 20 bardaki son teyidi saydığı için #563335’te önceki dip kırıldıktan sonra da bu oylar sürdü. #563341’de iki gösterge de önceki dipteki seviyesinin altındaydı. Bu barın ±2 fractal teyidi ancak #563343’te geldi.
+
+### Aynı barın içindeki olay sırası
+
+PriceActionIndicators.ZigZag dip ararken önce en düşüğü güncelliyor, ardından aynı barın en yükseğini kullanarak yükseliş yüzdesini ölçüyor. #563341’de en yüksek 13484 saat 18.00’da, en düşük 13450 saat 18.04’te görüldü. Son dakikanın en yükseği 13463, kapanışı 13461. %0,05 eşiği kapanışla aşılmıştı. %0,2 için gereken 13476,90 seviyesine dipten sonra ulaşılamadı. Buna rağmen arşiv iki profili de aynı barda teyitli gösteriyor. %0,1 teyidi #563342’de geldi.
+
+02.01.2026’dan #563341 dahil 31269 adet beş dakikalık bar tarandı. Yalnızca %0,2 profilinde dönüş ve teyit barı aynı olan kayıtlar seçildi. Her birinde beş dakikanın beş ayrı bir dakikalık kaydı bulundu ve birleştirilen OHLC eşleşti. İlk uç dakikasının kapanışı veya daha sonraki dakika aralığı eşiği geçtiyse hareket doğrulandı. Eşiğe yalnızca uç dakikasının içinde erişilmiş ve kapanışla sıra kanıtlanamamışsa belirsiz sayıldı. Uç dakikası dahil kalan sürede eşiğe hiç erişilememişse hareket imkânsız sayıldı.
+
+| %0,2 aynı bar teyidi | İncelenen | Sırası doğrulandı | Belirsiz | Uçtan sonra eşik görülmedi |
+| --- | ---: | ---: | ---: | ---: |
+| Dip | 2402 | 854 | 191 | 1357 |
+| Tepe | 2337 | 869 | 197 | 1271 |
+
+Bu sayılar aynı barda teyit edilen alt kümeye aittir. Sadece beş dakikalık kapanışı kullanmak 854 doğrulanmış dipten 466’sını, 869 doğrulanmış tepeden 536’sını korurdu. Bu karşılaştırma mevcut olaylar üzerinde yapılmıştır. Algoritma değişince sonraki dönüş dizisi de değişebilir.
+
+### Sonraki kontrat geçişi
+
+#563342 kapanışı 13468, #563343 açılışı 14101. Sürekli serideki 633 puanlık boşluk %4,70’tir. Yerel iDeal VIP 05 verisinde aynı zaman kodlarında F_XU0301226 kapanışı 14112 ve açılışı 14101 idi. Aralık kontratında fark −11 puan (%−0,078). Sürekli seri ile Aralık kontratının OHLC ve lot değerleri geçişten önceki 43 barda hiç eşleşmedi, #563343’ten itibaren 4192 bar boyunca kesintisiz eşleşti. Önceki kontratın ayrı dosyası bulunmadı.
+
+#563343’te %0,5 ile %5 arasındaki 10 profil #563341 dibini teyit etti. Bu teyitler vade geçişinden etkileniyor. Aynı kontratta gerçekleşmiş bir yükselişin kanıtı olarak kullanılamaz.
+
+### Değişiklik sonrası kontrol
+
+Aynı arşivdeki 567983 barın 23 profili yeniden hesaplandı. Aynı bar teyitlerinde sırası belirsiz uç çifti ve ardışık karşıt dönüşlerde profil eşiğinin altında fiyat farkı bulunmadı. #563341 dibini %0,05 ve %0,1 profilleri #563342’de, %0,2 profili #563343’te teyit etti. %0,2 teyidi artık vade geçişinden etkileniyor.
+
+Kontrat geçişini etiketleme ve Genel Değerlendirme’de oyların kaynak ve teyit barlarını gösterme önerileri henüz uygulanmadı.

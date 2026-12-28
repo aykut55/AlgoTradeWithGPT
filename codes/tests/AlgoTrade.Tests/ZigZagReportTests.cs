@@ -19,6 +19,61 @@ public sealed class ZigZagReportTests
             new ZigZagSettings([1, 5], true, true, true, true), [[], []]);
     }
 
+    // VIP-X030-T, 30.10.2026, 5 dakika. Olay kodları kesitin yerel indekslerini kullanır.
+    private static ZigZagChartData Slice(int first, int hour, int minute,
+        params (double Open, double High, double Low, double Close)[] prices)
+    {
+        var start = new DateTime(2026, 10, 30, hour, minute, 0);
+        var bars = prices.Select((p, i) => new StockData
+        {
+            Id = first + i, DateTime = start.AddMinutes(5 * i),
+            Open = p.Open, High = p.High, Low = p.Low, Close = p.Close
+        }).ToList();
+        return new(new LoadedStockData(bars, new Dictionary<string, string>()),
+            new ZigZagSettings([0.2], true, true, true, true), [[]]);
+    }
+
+    [TestMethod]
+    public void NewLowCannotUseAnEarlierHighToConfirmTheTrough()
+    {
+        var chart = Slice(563334, 17, 25,
+            (13670, 13680, 13645, 13645), (13645, 13645, 13546, 13555),
+            (13555, 13560, 13516, 13547), (13547, 13555, 13510, 13510),
+            (13511, 13521, 13481, 13500), (13500, 13500, 13481, 13488),
+            (13491, 13497, 13480, 13481), (13481, 13484, 13450, 13461),
+            (13464, 13470, 13464, 13468));
+        CollectionAssert.AreEqual(new[] { -8, -1 }, chart.Preview(0.2));
+        CollectionAssert.AreEqual(new[] { -5, 5, 6, 6, -8, 8, 9, -1 }, chart.Preview(0.1));
+        var confirmed = chart with { Settings = chart.Settings with { IncludeUnconfirmedLastPivot = false } };
+        Assert.AreEqual(0, confirmed.Preview(0.2).Length);
+    }
+
+    [TestMethod]
+    public void NewHighWaitsForALaterLowWhenIntrabarOrderIsUnknown()
+    {
+        var chart = Slice(563310, 15, 25,
+            (13699, 13724, 13693, 13715), (13715, 13738, 13711, 13735),
+            (13739, 13742, 13706, 13708), (13708, 13709, 13674, 13674));
+        CollectionAssert.AreEqual(new[] { 3, 3, -4, -1 }, chart.Preview(0.15));
+    }
+
+    [TestMethod]
+    public void OpeningHighAndClosingHighEstablishOppositeIntrabarOrders()
+    {
+        var peak = Slice(563300, 14, 35,
+            (13717, 13730, 13708, 13727), (13731, 13740, 13725, 13740),
+            (13741, 13741, 13704, 13714));
+        var dip = Slice(563301, 14, 40,
+            (13731, 13740, 13725, 13740), (13741, 13741, 13704, 13714),
+            (13709, 13721, 13699, 13721));
+        CollectionAssert.AreEqual(new[] { 3, 2, -3, -1 }, peak.Preview(0.05));
+        CollectionAssert.AreEqual(new[] { -3, 2, 3, -1 }, dip.Preview(0.1));
+        using var indicators = new AlgoTrade.Core.Trading.Indicators.IndicatorManager(dip.Data.Bars.ToList());
+        var result = indicators.PriceAction.ZigZag(0.1);
+        Assert.AreEqual(-1, result.Pivots[2]);
+        Assert.AreEqual(13699d, result.ZigZag[2]);
+    }
+
     private static ZigZagChartData Example() =>
         Chart([100, 110, 105, 101, 104, 102, 109, 113, 108, 100]) with
         {

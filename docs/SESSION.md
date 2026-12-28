@@ -1,4 +1,32 @@
-# Oturum notu — 26 Aralık 2026
+# Oturum notu — 28 Aralık 2026
+
+## Bir sonraki çalışma — Optimization Viewer [9h]
+
+Kullanıcının önceliği 29 Aralık’ta [TODO listesinin](design/TODO.md) ilk maddesinden devam etmek. Getiri eğrilerindeki bar eşlemesini incele. Bu çalışma henüz uygulanmadı. Bağımsız X/Y eksen seçimi ve ML işleri bekliyor.
+
+- OptimizationStore.WriteCurves, FirstBarIndex üzerine i × (BarCount − 1) / (örnek sayısı − 1) ifadesinin tamsayı bölümünü ekliyor. SingleTraderOptimizer döngüsü 0’dan başlıyor. AlgoTrade.ReportViewer/Web/optimization.js bazı yerlerde 1 ekliyor ve yuvarlıyor. Çizim, yatay eksen, segment, sabitleme, yakın adaylar ve imleç bilgisini birlikte doğrula. Bar numaralarında binlik ayırıcı kullanma.
+- 512 ve 4096 örnekte ilk, ara ve son örneğin gerçek kaynak barıyla eşleşmesini test et. Örneklenmeyen barları ayırt et. Getiri hesaplamalarını koru. Bu karşılaştırma yapılmadı. Kullanıcı açıkça istemedikçe uygulamayı başlatma.
+
+## Son çalışma ve kararlar
+
+- Kullanıcı 638b6ac ile Bar Kopyala ve seçim düzeltmelerini commit etti. Önceki commit 99d8cda ZigZag analizleri. Oturum notu öncesinde stage ve çalışma ağacı temizdi. Yalnızca bu not commit dışında. Commitleri kullanıcı atar.
+- Ortak LightweightCharts grafiğinde Aralık Analizi’nin sağındaki Bar Kopyala, tek bar veya iki uç dahil aralık seçer. Hizalı metin ve sekmeli Excel çıktısı, sayfalı önizleme ve tek bar için 11 satırlık Bar Bilgileri ile Satırları Kopyala eklendi. Temizle seçimi ve önizlemeyi kaldırır, panoyu korur. Tek bar modunda Tıklayınca otomatik kopyala başlangıçta kapalıdır.
+- Menü [5] SingleTrader’da seçim katmanı açıkken üstteki BarIndex son görünür barda kalabiliyordu. Seçim çizgisi ve OHLC bilgileri eşitlendi. Aralık Analizi ile panel geçişinde seçim korunur. Bar numarası #567254, ondalık değer 0.55 biçiminde yazılır. Change ve Change% önceki kapanışa göre hesaplanmaya devam eder.
+- Örnek EMA, RSI, MACD, stokastik ve momentum hesapları kaldırıldı. ChartFrame artık yedi temel sütun gönderir. Grafik CSV ve pano çıktısı görünür serileri kullanır. Stratejinin ürettiği EMA(20) ve EMA(50) gibi seriler korunur. Ayrıntılar [tasarım notlarında](design/README.md).
+- ZigZag şimdilik bekliyor. Geri dönülürse ilk konu #563341 dibindeki Genel Değerlendirme yorumu. Ayrıca ZigZag araç çubuğundan Git ile bar değiştirildiğinde açık Bar Kopyala panelinin eski seçimde kaldığı ayrı bir senaryo gözlendi. Kullanıcı [5] SingleTrader’ı kastettiği için ZigZag Git eşitlemesi yapılmadı.
+
+## Doğrulanan ayarlar
+
+- AppConfig.json Interactive, SingleSymbolMultiPeriod, VIP-X030-T, varsayılan 05, SingleTraderCount 1, SimpleStrategy, ValidateTrader false. ChartConfig.Enabled 1, LightweightCharts.
+- OptimizationConfig.json Auto, ParallelEnabled true, ThreadCount 16, ValidateTrader false, SaveReturnCurves true, ReturnCurveSampleCount 512, SaveTxt ve SaveCsv açık. SaveBinary, SaveReports, WriteRunLogs ve ShowChart kapalı.
+- ZigZagConfig.json 23 profil, görünür varsayılanlar %1–%5, iki sol ve iki sağ komşu, komşu TXT/CSV kapalı, binary açık.
+
+## Testler
+
+- Çözüm derlemesi ve 57 .NET testi geçti. Son arayüz değişikliklerinden sonra tam test paketi tekrar çalıştırılmadı. Son bağımsız grafik deneme derlemesi 0 hata ve 0 uyarı ile tamamlandı.
+- Ayrı deneme sunucusu ve Chrome profilinde kayıtlı verilerle normal, SingleTrader ve ZigZag kontrol edildi. Tek bar, aralık, sayfalama, dikey alanlar, temizleme ve otomatik kopyalama sınandı. #567293 ve #567366 seçimleri ile #567254 biçimi SingleTrader’da doğrulandı. Grafik ve alt panel tıklamaları birer kopya üretti. Sürükleme ve aralık modu otomatik kopya üretmedi. Pano yazımı testte yakalandı, gerçek Windows panosu ve canlı menü [5] koşumu denenmedi.
+
+## Önceki oturum — 26 Aralık 2026
 
 ## Son çalışma noktası
 

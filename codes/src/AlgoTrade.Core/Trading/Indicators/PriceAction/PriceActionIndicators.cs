@@ -203,64 +203,43 @@ namespace AlgoTrade.Core.Trading.Indicators.PriceAction
                 }
             }
 
-            // Find zigzag pivots
-            for (int i = lastPivotIndex + 1; i < length; i++)
+            var opens = _manager.GetOpenPrices();
+            for (int i = lastPivotIndex + 1; direction != 0 && i < length; i++)
             {
-                if (direction == 1) // Looking for high
+                bool peak = direction == 1;
+                double extreme = peak ? highs[i] : lows[i];
+                double opposite = peak ? lows[i] : highs[i];
+                if (peak ? extreme > lastPivotValue : extreme < lastPivotValue)
                 {
-                    // Update if new high
-                    if (highs[i] > lastPivotValue)
-                    {
-                        lastPivotValue = highs[i];
-                        lastPivotIndex = i;
-                    }
-
-                    // Check for reversal (low drops below threshold)
-                    double change = ((lastPivotValue - lows[i]) / lastPivotValue) * 100.0;
-                    if (change >= deviation)
-                    {
-                        // Confirmed high pivot
-                        zigzag[lastPivotIndex] = lastPivotValue;
-                        pivots[lastPivotIndex] = 1; // High pivot
-                        onPivot?.Invoke(lastPivotIndex, 1, lastPivotValue, i);
-
-                        // Switch to looking for low
-                        direction = -1;
-                        lastPivotValue = lows[i];
-                        lastPivotIndex = i;
-                    }
+                    lastPivotValue = extreme;
+                    lastPivotIndex = i;
                 }
-                else if (direction == -1) // Looking for low
+
+                // Karşı uç aynı zamanda yeni yönün ilk adayıdır. Aynı barda
+                // iki ucun sırası ancak açılış veya kapanıştan biliniyorsa kullan.
+                bool ordered = lastPivotIndex < i || opens[i] == extreme || closes[i] == opposite;
+                double change = direction * (lastPivotValue - opposite) / lastPivotValue * 100.0;
+                if (ordered && change >= deviation)
                 {
-                    // Update if new low
-                    if (lows[i] < lastPivotValue)
-                    {
-                        lastPivotValue = lows[i];
-                        lastPivotIndex = i;
-                    }
+                    zigzag[lastPivotIndex] = lastPivotValue;
+                    pivots[lastPivotIndex] = direction;
+                    onPivot?.Invoke(lastPivotIndex, direction, lastPivotValue, i);
 
-                    // Check for reversal (high rises above threshold)
-                    double change = ((highs[i] - lastPivotValue) / lastPivotValue) * 100.0;
-                    if (change >= deviation)
-                    {
-                        // Confirmed low pivot
-                        zigzag[lastPivotIndex] = lastPivotValue;
-                        pivots[lastPivotIndex] = -1; // Low pivot
-                        onPivot?.Invoke(lastPivotIndex, -1, lastPivotValue, i);
-
-                        // Switch to looking for high
-                        direction = 1;
-                        lastPivotValue = highs[i];
-                        lastPivotIndex = i;
-                    }
+                    direction = -direction;
+                    lastPivotIndex = i;
+                    lastPivotValue = opposite;
                 }
             }
 
             // Mark the last pivot (even if not confirmed)
             if (lastPivotIndex > 0)
             {
-                zigzag[lastPivotIndex] = lastPivotValue;
-                pivots[lastPivotIndex] = direction;
+                // Tek hücrede teyitli dönüşe öncelik ver. Olay listesi açık ucu da saklar.
+                if (pivots[lastPivotIndex] == 0)
+                {
+                    zigzag[lastPivotIndex] = lastPivotValue;
+                    pivots[lastPivotIndex] = direction;
+                }
                 onPivot?.Invoke(lastPivotIndex, direction, lastPivotValue, -1);
             }
 
