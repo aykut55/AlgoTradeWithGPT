@@ -27,7 +27,7 @@ Remove ve Clear yalnızca kayıtları kaldırır. AlgoTrader.Dispose yöneticiyi
 Her SingleTrader bir Position nesnesi oluşturur. GetPosition() aynı nesneyi verir. PositionType değerleri Short (-1), Flat (0) ve Long (+1) olarak tanımlıdır. Brüt sonuç hesaplanırken fiyat farkı ve miktar bu yön değeriyle çarpılır.
 
 1. Reset() nesneyi yeniden oluşturmadan pozisyonu Flat yapar. Fiyatlar, miktar, gerçekleşmiş ve açık kâr/zarar sıfırlanır. Giriş, çıkış ve güncel bar indeksleri -1 olur. Aktif bar, sinyaller ve sayaçlar temizlenir. Strategy.Reset() geçici strateji durumunu temizler.
-2. Init() aynı başlangıç değerlerini kurar ve Strategy.Init(Data.Bars) ile stratejiyi hazırlar. Bir stratejinin Init metodu önceki koşuma bağlı kalmadan çalışmalıdır.
+2. Init() aynı başlangıç değerlerini kurar ve Strategy.Init(Data.Bars) ile stratejiyi hazırlar. Önceki koşumun bar listeleri ve IsFinalized durumu parametre doğrulamasından önce temizlenir. Böylece doğrulama başarısız olduğunda Terminate eski sonuçları analiz etmez. Bir stratejinin Init metodu önceki koşuma bağlı kalmadan çalışmalıdır.
 
 İki çağrı da ID, Data, TradeParams ve Strategy atamalarını korur. Terminate sonrasında son pozisyon incelenebilir. TraderManager kapanışta veri ve strateji referanslarını bırakır. Sonraki koşumda bu girdiler yeniden atanır.
 

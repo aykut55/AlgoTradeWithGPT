@@ -182,11 +182,12 @@ public class SingleTrader : Trader
         long started = Stopwatch.GetTimestamp();
         ResetRunState();
 
+        // Doğrulama başarısız olsa da Terminate önceki koşumun listelerini kullanmamalı.
+        Lists.Init(Data.Bars.Count, TradeParams.InitialCapital);
         RunStart = DateTime.Now;
         if (!Strategy.IsValidParameterCombination())
             throw new ArgumentException($"{Strategy.GetType().Name} için geçersiz parametre kombinasyonu.");
 
-        Lists.Init(Data.Bars.Count, TradeParams.InitialCapital);
         if (int.TryParse(Data.Metadata.GetValueOrDefault("GrafikPeriyot"), out int minutes) && minutes is > 0 and < 1440)
             _periodMinutes = minutes;
 

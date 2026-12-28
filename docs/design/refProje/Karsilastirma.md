@@ -13,7 +13,7 @@
 | Çoklu veri | Tarayıcılar işlem veya sorgu koşumunu da yönetebilir. | SingleSymbolMultiPeriod, MultiSymbolSinglePeriod ve MultiSymbolMultiPeriod yüklenebilir. DefaultPeriod tek sembollü çoklu periyotta aktif seriyi belirler. |
 | Veri sahipliği | AlgoTrader.SetData listeyi paylaşır. IndicatorManager kurucusu kopyalar. | [AlgoTrader](../../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs) ve LoadedStockData bar listesini paylaşır, metadata kopyalanır. |
 | Aktif veri | Okuyucunun mevcut listesi farklı çalışmalara bağlanabilir. | GetData() aktif seriyi, GetData(sembol, periyot) belirli seriyi seçer. ClearAllData sonrası dışarıda tutulan referanslar ayrıca değerlendirilir. |
-| İşlem | Strateji, sorgu, emir, teyit, optimizasyon ve istatistik motorları var. | Mevcut okuma ve grafik akışında SingleTrader çalışmıyor. |
+| İşlem | Strateji, sorgu, emir, teyit, optimizasyon ve istatistik motorları var. | 28.12.2026 güncellemesi. SingleTrader, optimizasyon ve grafik üzerinden yeniden koşum destekleniyor. MultipleTrader henüz boş bir alt sınıf. [Geçiş incelemesi](../SingleTraderAnaliz.md). |
 | Log | Console, Debug ve File hedefleri, paylaşılan veya ayrı yönetici | ConsoleSink, TraceSink, DebugSink, ErrorSink, LogSink. Kayıt tercihlerini Program.cs belirler. |
 | Tarayıcı | Tek çalışmanın sütun kopyası, /frame ve /updates | [ChartFrame](../../../codes/src/AlgoTrade.LightweightCharts/ChartFrame.cs) bellekteki seriyi sunar. /bars ile istenen sembol ve periyot okunur. Periyot değişimi yeniden analiz başlatmaz. |
 | Python | Gömülü CPython, iki bağımsız grafik uygulaması, pythonnet ve ReplayRunner | ChartSettings içinde diğer sağlayıcıların ayar yerleri var. Uygulanan sağlayıcı LightweightCharts. Tarayıcı grafiği için Python gerekmez. |

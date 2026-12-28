@@ -46,7 +46,12 @@ Kontrat geçişleri ve eski uyumsuzlukların oy süresi aktif plandan çıkarıl
 1. [x] SingleTrader ve SingleTraderOptimization için [CSX çalıştırma, menü 8 ve otomatik koşum](RunScripts.md) desteği eklendi. Motor ve entegrasyon testleri AlgoTrade.Tests altında.
 2. [x] [OptimizationViewer](OptimizationViewer.md) ilk sürümü geliştirildi. Canlı ve arşiv taramaları, karşılaştırma, örneklenmiş getiri eğrileri ve seçili adayın yeniden çalıştırılması eklendi.
 
-Sıradaki büyük geliştirme MultipleTrader. MultipleTraderOptimizer ve Walk-Forward / Out-of-Sample testleri uzun vadeye ertelendi. Bu işler için tarih belirlenmedi.
+### MultipleTrader öncesi SingleTrader kontrolleri
+
+- [x] Geçersiz Init sonrasında eski koşumun sonuç listelerinin kalması giderildi.
+- [x] Emir, stop, komisyon ve pozisyon geçişleri için [19 test senaryosu](../../codes/tests/AlgoTrade.Tests/SingleTraderTests.cs) eklendi.
+
+Sıradaki büyük geliştirme MultipleTrader. [SingleTrader geçiş incelemesi ve önerilen kabul örnekleri](SingleTraderAnaliz.md) hazırlandı. MultipleTraderOptimizer ve Walk-Forward / Out-of-Sample testleri uzun vadeye ertelendi. Bu işler için tarih belirlenmedi.
 
 ## Sonraya bırakılan kontroller — 28.12.2026
 
