@@ -1,6 +1,7 @@
 using AlgoTrade.Core.Configuration;
 using AlgoTrade.Core.Data;
 using AlgoTrade.Core.Trading.Traders;
+using AlgoTrade.Core.Trading.Reports;
 using AlgoTrade.Core.Trading;
 using AlgoTrade.LightweightCharts;
 
@@ -18,8 +19,11 @@ internal sealed class ChartManager
 #nullable disable
     private WeakReference<LoadedStockData> analysisData;
     private TraderLists analysisLists;
+    private MultipleTraderReport groupReport;
 #nullable restore
 
+    private IReadOnlyDictionary<int, Func<string>> viewerArchives = new Dictionary<int, Func<string>>();
+    private IReadOnlyList<ChildSignal> childSignals = [];
     private Lazy<SavedRun>? archive;
     private string inputPath = "";
     private readonly Func<bool, string> binaryDirectory;
@@ -47,6 +51,18 @@ internal sealed class ChartManager
         analysisLists = lists;
         archive = Enabled ? saved : null;
         this.inputPath = inputPath;
+        groupReport = null!;
+        childSignals = [];
+        viewerArchives = new Dictionary<int, Func<string>>();
+    }
+
+    public void SetMultipleAnalysis(LoadedStockData data, MultipleTrader group,
+        IReadOnlyDictionary<int, Func<string>> archives, MultipleTraderReport report)
+    {
+        SetAnalysis(data, group.MainTrader.Lists, null, "");
+        childSignals = ChildSignal.FromGroup(group);
+        viewerArchives = archives;
+        groupReport = report;
     }
 
     //Aykut Boorkmark 018 - Grafik etkinliğini JSON ayarından al.
@@ -89,12 +105,24 @@ internal sealed class ChartManager
     //Aykut Boorkmark 119 - Grafik nesnesini oluştur.
     private void ShowLightweightCharts(LightweightChartsSettings settings, Action? onStarted, Func<string, Task<PeriodAnalysis?>>? waitForPeriod)
     {
-        var chart = new LightweightChartsPlotter(settings, trader) { WaitForPeriod = waitForPeriod };
+        var primary = trader.GetData();
+        bool hasAnalysis = analysisData != null && analysisData.TryGetTarget(out var data) && ReferenceEquals(data, primary);
+        bool multiple = hasAnalysis && childSignals.Count > 0;
+        var chart = multiple
+            ? new LightweightChartsPlotter(settings) { ChildSignals = childSignals, GroupReport = groupReport }
+            : new LightweightChartsPlotter(settings, trader) { WaitForPeriod = waitForPeriod };
         if (Interactive)
             chart.ExitApplication = RequestExit;
         var mode = trader.Settings.ReadData.ReadMode;
-        var primary = trader.GetData();
-        if (analysisData != null && analysisData.TryGetTarget(out var data) && ReferenceEquals(data, primary))
+        if (multiple)
+        {
+            chart.ViewerArchives = viewerArchives;
+            if (viewerArchives.Count > 0)
+                chart.OpenViewer = openViewer;
+            chart.Add(primary);
+            chart.SetAnalysis(primary, analysisLists);
+        }
+        else if (hasAnalysis)
         {
             var lists = analysisLists;
             var reports = trader.Settings.Reports;

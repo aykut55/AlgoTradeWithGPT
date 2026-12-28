@@ -74,6 +74,7 @@ public sealed class SingleTraderBinary
     private readonly DateTime started;
     public DateTime StartTime => started;
     private readonly string script;
+    private readonly Dictionary<string, IReadOnlyList<double>> reportIndicators;
 
     // Terminate veri bağlantısını bırakmadan önce alınır. Yazma analiz tamamlandıktan sonra yapılır.
     private readonly bool cacheable;
@@ -85,6 +86,8 @@ public sealed class SingleTraderBinary
         this.settings = settings;
         data = trader.Data;
         started = trader.RunStart;
+        // Rapor yazımı sözlüğü temizlese bile sonradan açılan grafik arşivinin serileri korunur.
+        reportIndicators = new(trader.ReportIndicators);
         script = trader.Strategy is StrategyBase strategy ? strategy.ScriptSource : "";
     }
 
@@ -112,7 +115,7 @@ public sealed class SingleTraderBinary
                 var header = new Header(Version, data.Bars.Count, lists.InitialCapital, new(data.Metadata),
                     lists.StrategyName, lists.StrategyParameters.Select(Parameter.From).ToArray(), lists.PlotIndicators.Keys.ToArray(),
                     lists.PlotSeries.Select(p => new Plot(p.Panel, p.Name, p.IsSignal)).ToArray(), settings.ChartSettings,
-                    trader.ReportIndicators.Keys.ToArray(), cacheable ? RunCache.Key(data, settings, script) : "");
+                    reportIndicators.Keys.ToArray(), cacheable ? RunCache.Key(data, settings, script) : "");
                 if (RunStop.Check()) return;
                 foreach (var (name, bytes) in settings.ConfigFiles)
                 {
@@ -125,7 +128,7 @@ public sealed class SingleTraderBinary
                     source.Write(script);
                 }
                 // Grafik ve raporda aynı gösterge dizisini iki kez saklama.
-                var extra = trader.ReportIndicators.Where(pair =>
+                var extra = reportIndicators.Where(pair =>
                     !lists.PlotIndicators.TryGetValue(pair.Key, out var values) || !ReferenceEquals(values, pair.Value)).ToArray();
                 if (extra.Length > 0)
                 {

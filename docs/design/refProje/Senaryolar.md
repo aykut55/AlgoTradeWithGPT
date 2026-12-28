@@ -47,6 +47,12 @@
 
 Bir sonraki barda yeni bir sinyal çıkmasa da çocuk açık pozisyon taşımaya devam edebilir. Uzlaşmayı incelerken yalnızca o barın `OnStep` çıktısını saymak hatalı sonuç verebilir.
 
+### Ortak bar raporu
+
+**refProje** içinde [WriteMultipleTraderListsToFiles](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Traders/MultipleTrader.cs#L481) varsayılan dosya adlarıyla MultipleTraderLists.csv ve MultipleTraderLists.txt üretir. [CSV başlığı ve satırları](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Traders/MultipleTrader.cs#L621) bar numarası, tarih, saat, OHLC, hacim, miktar ve değişim alanlarından sonra MainTrader, Trader0, Trader1 ve devamı için Yon, Seviye, Sinyal üçlüsünü yan yana yazar. [SingleTrader](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L1951) SinyalList değerini SonYon üzerinden A için +1, S için −1, F için 0 olarak kaydeder. Bu değer yeni emir gelmeyen bir barda da taşınabilir.
+
+**AlgoTradeWithGPT** içinde Main ve Children altındaki [hesap raporları](../MultipleTrader.md#uygulanan-hesap-raporları) ayrı yazılır. SingleTraderLists.csv her hesap için Positions, Signals, EffectiveCommand ve AppliedCommand sütunlarını taşır. Ek olarak [ortak bar raporu](../MultipleTrader.md#ortak-bar-raporu-ve-grafik-menüsü) çocuk Id değerlerini sütun öneki olarak kullanır. Sinyal ve gerçekleşmiş pozisyon ayrı tutulur. Oylar, bileşke, çıkış ve kilit bilgisi aynı satıra eklenir.
+
 ## Teyit
 
 `ConfirmingSingleTrader.Run` (190) önce sinyal trader'ını yürütür. `ConfirmingMultipleTrader.Run` (198) çoklu kararı teyit yoluna bağlar. [VirtualPositionConfirmer.Resolve](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Core/VirtualPositionConfirmer.cs#L88) güncel yön, ham sinyal ve fiyatla durum tutar.

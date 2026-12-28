@@ -85,6 +85,12 @@
       "Args": {}
     },
 
+    "MultipleTraderConfig": {
+      "File": "MultipleTraderConfig.json",
+      "Id": 0,
+      "Args": {}
+    },
+
     "OptimizationConfig": {
       "File": "OptimizationConfig.json",
       "Id": "SimpleStrategy",

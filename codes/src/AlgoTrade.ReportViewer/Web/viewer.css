@@ -227,3 +227,14 @@ summary{cursor:pointer;color:var(--blue);font-size:15px}
 #tradePlot{height:min(62vh,630px);margin-top:12px}
 #tradePlot canvas{width:auto;height:auto}
 #tradePlot td{padding:0;border:none}
+
+#nav button[hidden]{display:none}
+#decisionsForm{flex-wrap:wrap}
+#decisionIndex{width:112px}
+#decisionGrid table{font-size:13px;font-variant-numeric:tabular-nums}
+#decisionGrid th{position:sticky;top:0;background:#18212e;z-index:1}
+#decisionGrid tr>*:first-child{position:sticky;left:0;background:#18212e}
+#decisionGrid th:first-child{z-index:2}
+#decisionGrid td.up{color:#5ce0bd}
+#decisionGrid td.down{color:#ff8998}
+#decisionGrid tr:hover td{background:#213448}

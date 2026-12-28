@@ -93,8 +93,92 @@ public static class Viewer
         app.MapGet("/trades/{id}", (string id, int page, string side, string result, string search,
             DateTime? start, DateTime? end, string subset = "all", int limit = 100) =>
             cache.Read(catalog.Find(id, true)).Trades(page, side, result, search, start, end, subset, limit));
+        app.MapGet("/log/{id}/decisions", (string id, int bar) => DecisionPage(catalog.Find(id, false), bar));
         app.MapGet("/log/{id}/pages", (string id, CancellationToken token) => CountPages(catalog.Find(id, false), token));
         app.MapGet("/log/{id}", (string id, long offset) => Preview(catalog.Find(id, false), offset));
+    }
+
+    // BarNo sıralı ortak logda aranan satıra, dosyanın tamamını belleğe almadan yaklaş.
+    internal static object DecisionPage(FileInfo file, int bar)
+    {
+        using var stream = file.Open(FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream, Encoding.UTF8, true, 4096, leaveOpen: true);
+        char separator = file.Extension.Equals(".txt", StringComparison.OrdinalIgnoreCase) ? '\t' : ';';
+        string header = reader.ReadLine() ?? "";
+        bool aligned = separator == '\t' && header.StartsWith("BAR-BY-BAR TRADING DATA", StringComparison.Ordinal);
+        long dataStart = 0;
+        string Normalize(string line) => aligned ? string.Join('\t', line.Split('|', StringSplitOptions.TrimEntries)) : line;
+        if (aligned)
+        {
+            // Yeni TXT başlığı altı CRLF satırıdır. Eski sekmeli TXT de okunabilir.
+            dataStart = Encoding.UTF8.GetByteCount(header) + 2;
+            for (int i = 2; i <= 6; i++)
+            {
+                string line = reader.ReadLine() ?? throw new InvalidDataException("Eksik tablo başlığı.");
+                dataStart += Encoding.UTF8.GetByteCount(line) + 2;
+                if (i == 5)
+                    header = Normalize(line);
+            }
+            separator = '|';
+        }
+        char headerSeparator = aligned ? '\t' : separator;
+        if (!header.StartsWith($"BarNo{headerSeparator}Date{headerSeparator}Time{headerSeparator}", StringComparison.Ordinal) ||
+            !header.Contains($"{headerSeparator}MainTrader_Sinyal{headerSeparator}", StringComparison.Ordinal))
+            throw new InvalidDataException("Ortak bar raporu bulunamadı.");
+
+        static int Number(string row, char separator)
+        {
+            int end = row.IndexOf(separator);
+            if (end <= 0 || !int.TryParse(row.AsSpan(0, end), out int index))
+                throw new InvalidDataException("Geçersiz bar numarası.");
+            return index;
+        }
+
+        void Seek(long offset)
+        {
+            reader.DiscardBufferedData();
+            stream.Position = Math.Max(dataStart, offset);
+            if (offset > dataStart || !aligned)
+                reader.ReadLine(); // Başlık veya ortasından girilen satır.
+        }
+
+        int first = Number(reader.ReadLine() ?? "", separator);
+        int target = Math.Max(first, bar);
+        // Sona Git için yalnızca dosyanın sonundaki satırlardan son barı bul.
+        if (bar == -1)
+        {
+            long offset = Math.Max(0, stream.Length - 16384);
+            Seek(offset);
+            while (reader.EndOfStream && offset > 0)
+            {
+                offset = Math.Max(0, offset - 16384);
+                Seek(offset);
+            }
+            int last = first;
+            while (reader.ReadLine() is string tail)
+                last = Number(tail, separator);
+            target = first + (last - first) / PageLines * PageLines;
+        }
+        long low = 0, high = stream.Length;
+        while (high - low > 16384)
+        {
+            long middle = low + (high - low) / 2;
+            Seek(middle);
+            var line = reader.ReadLine();
+            if (line != null && Number(line, separator) <= target)
+                low = middle;
+            else
+                high = middle;
+        }
+
+        Seek(low);
+        var rows = new List<string>(PageLines);
+        while (rows.Count < PageLines && reader.ReadLine() is string row)
+        {
+            if (Number(row, separator) >= target)
+                rows.Add(Normalize(row));
+        }
+        return new { header, first, rows, more = !reader.EndOfStream };
     }
 
     private const int PageBytes = 512 * 1024;
@@ -197,6 +281,11 @@ internal sealed class Catalog(string home)
                     if (archive ? ext == ".stb" : ext is ".csv" or ".txt")
                     {
                         string name = Path.GetRelativePath(folder.FullName, file.FullName).Replace('\\','/');
+                        if (name.StartsWith("multipleTrader/.pending-") || name.StartsWith("singleTrader/.pending-"))
+                            continue;
+                        string runId = "";
+                        if (!archive && name.StartsWith("multipleTrader/Current/") && name.Count(c => c == '/') == 2)
+                            runId = AlgoTrade.Core.Trading.RunOutput.ReadId(file.DirectoryName!);
                         long size = file.Length;
                         bool writing = false;
                         if (!archive)
@@ -210,10 +299,10 @@ internal sealed class Catalog(string home)
                             }
                             catch (IOException) { writing = true; }
                         }
-                        string signature = archive ? $"{file.FullName}:{file.LastWriteTimeUtc.Ticks}:{file.Length}" : file.FullName;
+                        string signature = archive || runId.Length > 0 ? $"{file.FullName}:{file.LastWriteTimeUtc.Ticks}:{file.Length}" : file.FullName;
                         string id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(signature)));
                         found[id] = file;
-                        items.Add(new { id, name, archive, size, writing, modified = file.LastWriteTime });
+                        items.Add(new { id, name, archive, runId, size, writing, modified = file.LastWriteTime });
                     }
                 }
             }
@@ -228,7 +317,8 @@ internal sealed class Catalog(string home)
         lock (gate) original = files[id];
         var file = new FileInfo(original.FullName);
         if (!file.Exists || file.LinkTarget != null ||
-            (archive && (file.Length != original.Length || file.LastWriteTimeUtc != original.LastWriteTimeUtc)) || archive != file.Extension.Equals(".stb", StringComparison.OrdinalIgnoreCase))
+            ((archive || original.DirectoryName == Path.Combine(home, "outputs", "logs", "multipleTrader", "Current")) &&
+             (file.Length != original.Length || file.LastWriteTimeUtc != original.LastWriteTimeUtc)) || archive != file.Extension.Equals(".stb", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Dosya değişti.");
         for (var parent = file.Directory; parent != null && parent.FullName != home; parent = parent.Parent)
             if (parent.LinkTarget != null)

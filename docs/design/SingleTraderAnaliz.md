@@ -2,13 +2,15 @@
 
 28.12.2026 · [Tasarım kararları](Trader.md) · [refProje senaryoları](refProje/Senaryolar.md)
 
-**Durum** — Başarısız ilklemeye ilişkin hata giderildi ve SingleTrader testleri genişletildi. MultipleTrader tasarımında oy kaynağı, emir zamanı ve pozisyon kapatma davranışı hâlâ karara bağlanmalı.
+**Geçiş öncesi durum** — Başarısız ilklemeye ilişkin hata giderildi ve SingleTrader testleri genişletildi. MultipleTrader tasarımında oy kaynağı, emir zamanı ve pozisyon kapatma davranışı hâlâ karara bağlanmalı.
+
+**Uygulama güncellemesi** — [MultipleTrader ilk sürümü](MultipleTrader.md) tamamlandı. Aşağıdaki inceleme geliştirme öncesine aittir.
 
 ## İki projenin çalışma biçimi
 
 refProje (d5ef151) aynı seride her çocuğu çalıştırır. [MultipleTrader.cs](../../../AlgoTrade/src/AlgoTrade.Core/Trading/Traders/MultipleTrader.cs#L217) son yönleri sayar. Net, Majority, All, Any veya özel fonksiyon ile karar verir. Ana trader filtre ve emir adımlarını çalıştırır. İlk indekste ana emir aşamasına geçmez. Bu yapı çok sembollü portföy yönetimi değildir.
 
-AlgoTradeWithGPT içinde [MultipleTrader](../../codes/src/AlgoTrade.Core/Trading/Traders/MultipleTrader.cs) henüz boş bir Trader alt sınıfıdır. [TraderManager](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs#L127) kayıtlı her nesneyi her barda çağırır. [StrategyBase](../../codes/src/AlgoTrade.Core/Trading/Strategies/IStrategy.cs#L84) işlem bağlamı için SingleTrader bekler. İlk sürümde MultipleTrader yalnızca grubu yönetsin. Ana hesap ve çocuklar ayrı SingleTrader olsun. Yöneticide yalnızca grup kaydedilsin. Böylece çocukların aynı barda iki kez çağrılması önlenir. Grup için Configure sırasında varsayılan strateji bağlayan dal ayrıca ele alınmalı.
+İnceleme sırasında AlgoTradeWithGPT içinde [MultipleTrader](../../codes/src/AlgoTrade.Core/Trading/Traders/MultipleTrader.cs) boş bir Trader alt sınıfıydı. [TraderManager](../../codes/src/AlgoTrade.Core/Trading/Traders/TraderManager.cs#L127) kayıtlı her nesneyi her barda çağırır. [StrategyBase](../../codes/src/AlgoTrade.Core/Trading/Strategies/IStrategy.cs#L84) işlem bağlamı için SingleTrader bekler. İlk sürümde MultipleTrader yalnızca grubu yönetsin. Ana hesap ve çocuklar ayrı SingleTrader olsun. Yöneticide yalnızca grup kaydedilsin. Böylece çocukların aynı barda iki kez çağrılması önlenir. Grup için Configure sırasında varsayılan strateji bağlayan dal ayrıca ele alınmalı.
 
 ## Öncelikli bulgular
 

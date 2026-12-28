@@ -23,6 +23,7 @@ public sealed record AppSettings(
     int SingleTraderCount = 1,
     string StrategyFile = "")
 {
+    internal string ConfigPath { get; init; } = "";
     internal Dictionary<string, byte[]> ConfigFiles { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     public IReadOnlyDictionary<string, JsonElement> ConfigLinks { get; init; } = new Dictionary<string, JsonElement>();
     public string OverrideGroup { get; init; } = "";
@@ -87,6 +88,8 @@ public sealed class ReportSettings
         Formats.Values.ToDictionary(key => key, key => "SingleTrader" + key));
 
     internal IReadOnlyDictionary<string, string> Files { get; }
+    public string MultipleTraderListsCsv { get; internal init; } = "";
+    public string MultipleTraderListsTxt { get; internal init; } = "";
     public bool HasReports => Files.Count > 0;
     public IReadOnlyList<ChartReportProfile> ChartProfiles { get; internal init; } = [];
     public IEnumerable<string> AvailableReports => Files.Keys;

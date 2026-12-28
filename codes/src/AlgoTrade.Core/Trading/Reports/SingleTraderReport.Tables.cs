@@ -8,7 +8,8 @@ namespace AlgoTrade.Core.Trading.Reports;
 internal sealed partial class SingleTraderReport
 {
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
-    private string PriceFormat => Trader.MarketGroup.ToUpperInvariant() switch
+    private string PriceFormat => PriceFormatFor(Trader.MarketGroup);
+    internal static string PriceFormatFor(string marketGroup) => marketGroup.ToUpperInvariant() switch
     {
         "FX" => "0.00000###", "CRYPTO" => "0.00000000########", _ => "0.00######"
     };

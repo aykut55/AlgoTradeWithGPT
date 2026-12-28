@@ -1,0 +1,17 @@
+<dialog id="mtTable" aria-labelledby="mtTitle">
+ <div class="mtHeading">
+  <div><h2 id="mtTitle">Bar Kararları</h2><span id="mtMeta"></span></div>
+  <button id="mtClose" aria-label="Kapat" title="Kapat">×</button>
+ </div>
+ <div class="mtControls">
+  <form id="mtFind"><label>Bar no <input id="mtNumber" type="number" min="0" required></label><button>Bul</button></form>
+  <button id="mtFirst">« Başa Git</button>
+  <button id="mtPrev" title="Önceki sayfa">‹ Önceki</button>
+  <button id="mtNext" title="Sonraki sayfa">Sonraki ›</button>
+  <button id="mtLast">Sona Git »</button>
+  <span id="mtRange" role="status"></span>
+  <label><input type="checkbox" id="mtFull"> Tüm sütunlar</label>
+ </div>
+ <div id="mtGrid"><table><thead></thead><tbody></tbody></table></div>
+ <div class="mtNote">Grafikte görmek için bar numarasına tıkla. <span>+1 AL · 0 FLAT · −1 SAT</span></div>
+</dialog>

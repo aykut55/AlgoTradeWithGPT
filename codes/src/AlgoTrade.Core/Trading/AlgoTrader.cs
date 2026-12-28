@@ -103,6 +103,11 @@ public partial class AlgoTrader : IDisposable
     private void ConfigureCore(Action<LoadedStockData, Func<IStrategy>> configureTraders, int singleTraderCount)
     {
         ArgumentNullException.ThrowIfNull(configureTraders);
+        ConfigureRun(data => ConfigureRegistered(data, configureTraders, singleTraderCount));
+    }
+
+    private void ConfigureRun(Action<LoadedStockData> configure)
+    {
         var data = GetData();
         //Aykut Boorkmark 078 - Önceki koşumun bittiğini doğrula.
         lock (_lifecycleLock)
@@ -120,56 +125,7 @@ public partial class AlgoTrader : IDisposable
         try
         {
             _logger.WriteDetail($"[AlgoTrader] Configure | Symbol={SymbolName} | Period={SymbolPeriod} | Bars={data.Bars.Count}");
-            string scriptPath = "";
-            System.Text.Json.JsonElement args = default;
-            if (_appConfig != null)
-            {
-                var profile = Settings.ForSymbol(SymbolName);
-                scriptPath = profile.StrategyFile;
-                args = profile.StrategyArgs;
-                _logger.WriteDetail($"[Profiles] Symbol={SymbolName} | Market={profile.MarketId} | Strategy={profile.StrategyId} | Version={profile.StrategyVersion} | Chart={profile.ChartId}");
-            }
-            //Aykut Boorkmark 080 - Seçili script için strateji üretim fonksiyonunu al.
-            var indicators = IndicatorsFor(data);
-            _logger.WriteSection("Creating strategy...");
-            var createStrategy = StrategyManager.Load(scriptPath, args);
-            //Aykut Boorkmark 085 - Veriyi ve strateji üretim fonksiyonunu aktar.
-            var defaults = _appConfig == null ? new TradeParams() : Settings.CreateTradeParams(SymbolName);
-            if (singleTraderCount > 0)
-            {
-                var strategies = new IStrategy[singleTraderCount];
-                for (int i = 0; i < strategies.Length; i++)
-                    strategies[i] = createStrategy();
-                _logger.WriteLine($"        Strategy         : {strategies[0].GetType().Name}");
-
-                //Aykut Boorkmark 068 - Mevcut trader'ları koru, yalnızca eksikleri oluştur.
-                int existing = TraderManager.GetTraders().OfType<SingleTrader>().Count();
-                _logger.WriteSection(existing < singleTraderCount ? "Creating SingleTrader..." : "Configuring SingleTrader...");
-                for (int i = existing; i < singleTraderCount; i++)
-                {
-                    //Aykut Boorkmark 069 - Her eksik trader için yeni kimlik al.
-                    long id = Trader.GetNextId();
-                    //Aykut Boorkmark 071 - Kimliği yöneticiye geçir.
-                    TraderManager.CreateSingleTrader(id);
-                }
-
-                configureTraders = (series, _) =>
-                {
-                    for (int i = 0; i < strategies.Length; i++)
-                    {
-                        //Aykut Boorkmark 087 - Önceden oluşturulan stratejiyi ilgili trader ile eşleştir.
-                        var trader = TraderManager.GetSingleTrader(i);
-                        //Aykut Boorkmark 089 - Koşum girdilerini setter'larla bağla.
-                        trader.SetData(series);
-                        trader.SetTradeParams(defaults.Copy());
-                        trader.SetIndicators(indicators, GetIndicators);
-                        trader.SetStrategy(strategies[i]);
-                        _logger.WriteLine($"        Trader Id        : {trader.Id}");
-                    }
-                };
-            }
-            TraderManager.Configure(data, defaults, createStrategy, configureTraders, IndicatorsFor, GetIndicators,
-                _appConfig == null ? ReportSettings.Default : Settings.Reports, _appConfig != null && Settings.ValidateTrader);
+            configure(data);
             lock (_lifecycleLock)
             {
                 _barCount = data.Bars.Count;
@@ -182,6 +138,68 @@ public partial class AlgoTrader : IDisposable
                 _state = RunState.Idle;
             throw;
         }
+    }
+
+    public MultipleTrader ConfigureMultipleTrader()
+    {
+        var group = new MultipleTrader();
+        ConfigureRun(_ => TraderManager.ConfigureGroup(group, this));
+        return group;
+    }
+
+    private void ConfigureRegistered(LoadedStockData data, Action<LoadedStockData, Func<IStrategy>> configureTraders,
+        int singleTraderCount)
+    {
+        string scriptPath = "";
+        System.Text.Json.JsonElement args = default;
+        if (_appConfig != null)
+        {
+            var profile = Settings.ForSymbol(SymbolName);
+            scriptPath = profile.StrategyFile;
+            args = profile.StrategyArgs;
+            _logger.WriteDetail($"[Profiles] Symbol={SymbolName} | Market={profile.MarketId} | Strategy={profile.StrategyId} | Version={profile.StrategyVersion} | Chart={profile.ChartId}");
+        }
+        //Aykut Boorkmark 080 - Seçili script için strateji üretim fonksiyonunu al.
+        var indicators = IndicatorsFor(data);
+        _logger.WriteSection("Creating strategy...");
+        var createStrategy = StrategyManager.Load(scriptPath, args);
+        //Aykut Boorkmark 085 - Veriyi ve strateji üretim fonksiyonunu aktar.
+        var defaults = _appConfig == null ? new TradeParams() : Settings.CreateTradeParams(SymbolName);
+        if (singleTraderCount > 0)
+        {
+            var strategies = new IStrategy[singleTraderCount];
+            for (int i = 0; i < strategies.Length; i++)
+                strategies[i] = createStrategy();
+            _logger.WriteLine($"        Strategy         : {strategies[0].GetType().Name}");
+
+            //Aykut Boorkmark 068 - Mevcut trader'ları koru, yalnızca eksikleri oluştur.
+            int existing = TraderManager.GetTraders().OfType<SingleTrader>().Count();
+            _logger.WriteSection(existing < singleTraderCount ? "Creating SingleTrader..." : "Configuring SingleTrader...");
+            for (int i = existing; i < singleTraderCount; i++)
+            {
+                //Aykut Boorkmark 069 - Her eksik trader için yeni kimlik al.
+                long id = Trader.GetNextId();
+                //Aykut Boorkmark 071 - Kimliği yöneticiye geçir.
+                TraderManager.CreateSingleTrader(id);
+            }
+
+            configureTraders = (series, _) =>
+            {
+                for (int i = 0; i < strategies.Length; i++)
+                {
+                    //Aykut Boorkmark 087 - Önceden oluşturulan stratejiyi ilgili trader ile eşleştir.
+                    var trader = TraderManager.GetSingleTrader(i);
+                    //Aykut Boorkmark 089 - Koşum girdilerini setter'larla bağla.
+                    trader.SetData(series);
+                    trader.SetTradeParams(defaults.Copy());
+                    trader.SetIndicators(indicators, GetIndicators);
+                    trader.SetStrategy(strategies[i]);
+                    _logger.WriteLine($"        Trader Id        : {trader.Id}");
+                }
+            };
+        }
+        TraderManager.Configure(this, singleTraderCount > 0, data, defaults, createStrategy, configureTraders, IndicatorsFor, GetIndicators,
+            _appConfig == null ? ReportSettings.Default : Settings.Reports, _appConfig != null && Settings.ValidateTrader);
     }
 
     public void Reset()

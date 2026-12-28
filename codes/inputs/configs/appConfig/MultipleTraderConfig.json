@@ -1,0 +1,141 @@
+{
+  "MultipleTrader": [
+    {
+      "Id": 0,
+      "Name": "Default",
+      "Execution": { "ParallelEnabled": false, "MaxDegreeOfParallelism": 3 },
+      "ReEntry": {
+        "AfterStopLoss": "WaitConsensusChange",
+        "AfterTakeProfit": "WaitConsensusChange",
+        "AfterSessionEnd": "Immediate"
+      },
+      "Consensus": {
+        "File": "../../scripts/consensus/MajorityConsensus.csx",
+        "Args": { "Source": "Position" }
+      },
+      "Main": {
+        "TradeParamsConfig": {
+          "Id": 0,
+          "Args": {
+            "ExecutionMode": "NextBarOpen",
+            "ExitManagementMode": "Central",
+            "FilterManagementMode": "Central",
+            "EnableLong": true,
+            "EnableShort": true,
+            "Signals": { "BuyEnabled": true, "SellEnabled": true, "FlatEnabled": true },
+            "TradeFilter": {
+              "FilterDays": true,
+              "Days": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+              "FilterTime": true,
+              "Start": "09:30:00",
+              "End": "18:00:00",
+              "CloseAtSessionEnd": true,
+              "SessionEnd": "18:00:00"
+            },
+            "StopLoss": { "Enabled": true, "Mode": "Percent", "Basis": "Gross", "Value": 2 },
+            "TakeProfit": { "Enabled": true, "Mode": "Percent", "Basis": "Gross", "Value": 5 }
+          }
+        },
+        "ReportConfig": { "Id": 0, "Args": {} }
+      },
+      "Children": [
+        {
+          "Id": "ema-fast",
+          "Name": "Hızlı EMA",
+          "Enabled": true,
+          "StrategyConfig": { "Id": "SimpleStrategy", "Version": "v1", "Args": { "FastEmaPeriod": 10, "SlowEmaPeriod": 30 } },
+          "TradeParamsConfig": { "Id": 1, "Args": { "ExecutionMode": "CurrentBarClose" } },
+          "ReportConfig": { "Id": 0, "Args": {} }
+        },
+        {
+          "Id": "ema-slow",
+          "Name": "Yavaş EMA",
+          "Enabled": true,
+          "StrategyConfig": { "Id": "SimpleStrategy", "Version": "v1", "Args": { "FastEmaPeriod": 20, "SlowEmaPeriod": 50 } },
+          "TradeParamsConfig": { "Id": 1, "Args": { "ExecutionMode": "CurrentBarClose" } },
+          "ReportConfig": { "Id": 0, "Args": {} }
+        },
+        {
+          "Id": "supertrend",
+          "Name": "SuperTrend",
+          "Enabled": true,
+          "StrategyConfig": { "Id": "SuperTrendStrategy", "Version": "v1", "Args": { "Period": 10, "Multiplier": 3.0 } },
+          "TradeParamsConfig": { "Id": 1, "Args": { "ExecutionMode": "CurrentBarClose" } },
+          "ReportConfig": { "Id": 0, "Args": {} }
+        }
+      ]
+    },
+    {
+      "Id": 1,
+      "Name": "EMA Group",
+      "Execution": { "ParallelEnabled": true, "MaxDegreeOfParallelism": 4 },
+      "ReEntry": {
+        "AfterStopLoss": "WaitConsensusChange",
+        "AfterTakeProfit": "WaitConsensusChange",
+        "AfterSessionEnd": "Immediate"
+      },
+      "Consensus": {
+        "File": "../../scripts/consensus/NetConsensus.csx",
+        "Args": { "Source": "Position", "MinNetCount": 2 }
+      },
+      "Main": {
+        "TradeParamsConfig": {
+          "Id": 0,
+          "Args": {
+            "ExecutionMode": "NextBarOpen",
+            "ExitManagementMode": "Central",
+            "FilterManagementMode": "Central",
+            "EnableLong": true,
+            "EnableShort": true,
+            "Signals": { "BuyEnabled": true, "SellEnabled": true, "FlatEnabled": true },
+            "StopLoss": { "Enabled": true, "Mode": "Percent", "Basis": "Gross", "Value": 3 },
+            "TakeProfit": { "Enabled": true, "Mode": "Percent", "Basis": "Gross", "Value": 6 }
+          }
+        },
+        "ReportConfig": { "Id": 0, "Args": {} }
+      },
+      "Children": [
+        {
+          "Id": "ema-5-15",
+          "Name": "EMA 5/15",
+          "Enabled": true,
+          "StrategyConfig": { "Id": "SimpleStrategy", "Version": "v1", "Args": { "FastEmaPeriod": 5, "SlowEmaPeriod": 15 } },
+          "TradeParamsConfig": { "Id": 1, "Args": { "ExecutionMode": "CurrentBarClose" } },
+          "ReportConfig": { "Id": 0, "Args": {} }
+        },
+        {
+          "Id": "ema-10-30",
+          "Name": "EMA 10/30",
+          "Enabled": true,
+          "StrategyConfig": { "Id": "SimpleStrategy", "Version": "v1", "Args": { "FastEmaPeriod": 10, "SlowEmaPeriod": 30 } },
+          "TradeParamsConfig": { "Id": 1, "Args": { "ExecutionMode": "CurrentBarClose" } },
+          "ReportConfig": { "Id": 0, "Args": {} }
+        },
+        {
+          "Id": "ema-20-50",
+          "Name": "EMA 20/50",
+          "Enabled": true,
+          "StrategyConfig": { "Id": "SimpleStrategy", "Version": "v1", "Args": { "FastEmaPeriod": 20, "SlowEmaPeriod": 50 } },
+          "TradeParamsConfig": { "Id": 1, "Args": { "ExecutionMode": "CurrentBarClose" } },
+          "ReportConfig": { "Id": 0, "Args": {} }
+        },
+        {
+          "Id": "ema-30-75",
+          "Name": "EMA 30/75",
+          "Enabled": true,
+          "StrategyConfig": { "Id": "SimpleStrategy", "Version": "v1", "Args": { "FastEmaPeriod": 30, "SlowEmaPeriod": 75 } },
+          "TradeParamsConfig": { "Id": 1, "Args": { "ExecutionMode": "CurrentBarClose" } },
+          "ReportConfig": { "Id": 0, "Args": {} }
+        },
+        {
+          "Id": "ema-50-100",
+          "Name": "EMA 50/100",
+          "Enabled": true,
+          "StrategyConfig": { "Id": "SimpleStrategy", "Version": "v1", "Args": { "FastEmaPeriod": 50, "SlowEmaPeriod": 100 } },
+          "TradeParamsConfig": { "Id": 1, "Args": { "ExecutionMode": "CurrentBarClose" } },
+          "ReportConfig": { "Id": 0, "Args": {} }
+        }
+      ]
+    }
+  ]
+}

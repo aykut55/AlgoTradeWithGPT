@@ -51,7 +51,7 @@ Kontrat geçişleri ve eski uyumsuzlukların oy süresi aktif plandan çıkarıl
 - [x] Geçersiz Init sonrasında eski koşumun sonuç listelerinin kalması giderildi.
 - [x] Emir, stop, komisyon ve pozisyon geçişleri için [19 test senaryosu](../../codes/tests/AlgoTrade.Tests/SingleTraderTests.cs) eklendi.
 
-Sıradaki büyük geliştirme MultipleTrader. [SingleTrader geçiş incelemesi ve önerilen kabul örnekleri](SingleTraderAnaliz.md) hazırlandı. MultipleTraderOptimizer gereksinimi açık bırakıldı. Walk-Forward / Out-of-Sample testleri uzun vadeye ertelendi.
+MultipleTrader ilk sürümü çalışıyor. [SingleTrader geçiş incelemesi ve önerilen kabul örnekleri](SingleTraderAnaliz.md) hazırlandı. MultipleTraderOptimizer gereksinimi açık bırakıldı. Walk-Forward / Out-of-Sample testleri uzun vadeye ertelendi.
 
 ## Sonraya bırakılan kontroller — 28.12.2026
 
@@ -83,13 +83,19 @@ FX ve kripto işleri [Piyasa desteği](#piyasa-desteği), log biçimi [Loglama](
 ## MultipleTrader — aynı seride birden fazla strateji
 
 - [x] [Tasarım önerisi, ayar örneği ve karar tabloları](MultipleTrader.md) hazırlandı.
-- [ ] Grup profilini çöz ve N bağımsız SingleTrader oluştur.
-- [ ] Reset, Init, ortak bar adımı, Terminate ve hata temizliğini uygula.
-- [ ] Bileşkeyi ana hesabın emir, stop ve zaman filtrelerine bağla.
-- [ ] Aynı barı eşzamanlı işleyen çocukların sonuçlarını seri koşumla karşılaştır.
-- [ ] Menü 3, 6 ve 02 koşum scriptini aynı akışa bağla.
-- [ ] Ana hesabın ve çocukların raporlarını ayrı yaz, karar geçmişini sakla.
-- [ ] Ana hesap ve çocukları ortak bar ekseninde göster.
+- [x] Grup profilini çöz ve N bağımsız SingleTrader oluştur.
+- [x] Reset, Init, ortak bar adımı, Terminate ve hata temizliğini uygula.
+- [x] Bileşkeyi ana hesabın emir, stop ve zaman filtrelerine bağla.
+- [x] Aynı barı eşzamanlı işleyen çocukların sonuçlarını seri koşumla karşılaştır.
+- [x] Menü 3, 6 ve 02 koşum scriptini aynı akışa bağla.
+- [x] Stop, kâr al ve seans kapanışı için ana hesap yeniden giriş politikasını uygula.
+- [x] Grup grafiğinden OHLC için seçilen hesabı Report Viewer ile aç.
+- [x] Default profilinde 567.983 barda seri ve paralel çalışma sürelerini karşılaştır.
+- [x] Ana hesabın ve çocukların raporlarını ayrı klasörlere yaz.
+- [x] Ortak bar kararlarını CSV ve TXT olarak kaydet ve MultipleTrader grafik menüsünde tabloyla göster.
+- [x] OHLC üzerinde ana hesabın işlemlerini ve ortak Signals panelinde ayrı ayrı açılıp kapatılabilen ana hesap ve çocuk sinyallerini göster.
+- [x] Signals penceresinden OHLC için tek hesap seç ve seçilen hesabın pozisyonlarını göster.
+- [ ] Arşivden grup grafiği açma ve çocuk hesabın ayrıntılarına geçiş.
 
 ### İleride değerlendirilecek ortak portföy işleri
 

@@ -36,7 +36,6 @@ internal sealed partial class Program
                 {
                     string name = Path.GetFileName(folder);
                     if (name.Equals("Archive", StringComparison.OrdinalIgnoreCase)
-                        || name.Equals("Current", StringComparison.OrdinalIgnoreCase)
                         || name.Equals("Exports", StringComparison.OrdinalIgnoreCase)) continue;
                     string summary = Path.Combine(folder, "Summary.json");
                     if (folder.EndsWith(".partial") || !File.Exists(summary)) continue;
@@ -47,8 +46,10 @@ internal sealed partial class Program
                     try
                     {
                         var info = JsonSerializer.Deserialize<ZigZagSummary>(File.ReadAllBytes(summary));
-                        if (info != null)
-                            runs[Path.GetFileName(folder)] = ($"{info.Symbol} / {info.Period} | {info.Bars:N0} bars | {info.Profiles} ZZ",
+                        string runId = name.Equals("Current", StringComparison.OrdinalIgnoreCase)
+                            ? AlgoTrade.Core.Trading.RunOutput.ReadId(folder) : name;
+                        if (info != null && runId.Length > 0)
+                            runs[runId] = ($"{info.Symbol} / {info.Period} | {info.Bars:N0} bars | {info.Profiles} ZZ",
                                 File.Exists(binary) ? binary : "", csv ? folder : "");
                     }
                     catch (Exception ex) when (ex is JsonException or IOException)

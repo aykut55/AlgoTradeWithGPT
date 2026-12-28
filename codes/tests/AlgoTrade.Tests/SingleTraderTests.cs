@@ -1,5 +1,6 @@
 using AlgoTrade.Core;
 using AlgoTrade.Core.Data;
+using AlgoTrade.Core.Configuration;
 using AlgoTrade.Core.Trading.Indicators;
 using AlgoTrade.Core.Trading.Strategies;
 using AlgoTrade.Core.Trading.Traders;
@@ -11,6 +12,48 @@ namespace AlgoTrade.Tests;
 [TestClass]
 public sealed class SingleTraderTests
 {
+    [TestMethod]
+    [DataRow(Buy, Sell)]
+    [DataRow(Sell, Buy)]
+    public void MultipleTraderReEntryRequiresFreshConsensus(TradeSignals same, TradeSignals opposite)
+    {
+        var gate = new ReEntryGate();
+        var position = new Position();
+        position.Open(same == Buy ? PositionType.Long : PositionType.Short, new TradeParams(), 100, 0, 1);
+        var settings = new ReEntrySettings();
+        void Exit(TradeSignals exit, ReEntrySettings policy, TradeSignals consensus)
+        {
+            var trade = new TradeRecord(1, position, DateTime.UnixEpoch) { AtSessionClose = exit == Flat };
+            trade.Close(1, DateTime.UnixEpoch.AddMinutes(5), 99, exit, -1, 0);
+            gate.OnClosed(trade, policy, consensus);
+        }
+        foreach (var exit in new[] { StopLoss, TakeProfit })
+        {
+            Exit(exit, settings, same);
+            Assert.AreEqual(None, gate.Apply(same));
+            Assert.AreEqual(None, gate.Apply(None));
+            Assert.AreEqual(None, gate.Apply(same));
+            Assert.AreEqual(Flat, gate.Apply(Flat));
+            Assert.AreEqual(same, gate.Apply(same));
+            Exit(exit, settings, same);
+            Assert.AreEqual(opposite, gate.Apply(opposite));
+            Exit(exit, settings, Flat);
+            Assert.AreEqual(same, gate.Apply(same));
+        }
+        Exit(Flat, settings, same);
+        Assert.AreEqual(same, gate.Apply(same));
+        Exit(Flat, settings with { AfterSessionEnd = ReEntryMode.WaitOppositeSignal }, same);
+        Assert.AreEqual(Flat, gate.Apply(Flat));
+        Assert.AreEqual(None, gate.Apply(same));
+        Assert.AreEqual(opposite, gate.Apply(opposite));
+        Assert.AreEqual(same, gate.Apply(same));
+        Exit(StopLoss, settings with { AfterStopLoss = ReEntryMode.Immediate }, same);
+        Assert.AreEqual(same, gate.Apply(same));
+        Exit(TakeProfit, settings, same);
+        gate.Reset();
+        Assert.AreEqual(same, gate.Apply(same));
+    }
+
     private sealed class Orders(params TradeSignals[] signals) : StrategyBase
     {
         public bool Valid { get; set; } = true;
@@ -280,6 +323,31 @@ public sealed class SingleTraderTests
         Assert.AreEqual(StopLoss, trade.ExitSignal);
         Assert.AreEqual(4d, trader.Lists.CommissionAmountList[1]);
         Assert.AreEqual(-9d, trade.NetProfit);
+    }
+
+    [TestMethod]
+    public void MultipleTraderStopOverridesBuyAndDoesNotReopenOnExitBar()
+    {
+        var settings = new TradeParams
+        {
+            ExecutionMode = ExecutionMode.NextBarOpen, ExitManagementMode = ManagementMode.Central,
+            FilterManagementMode = ManagementMode.Central, ExitTrigger = ExitTriggerMode.Close,
+            StopLoss = new() { Enabled = true, Mode = ExitMode.Points, Value = 5 }
+        };
+        var trader = Create(settings, new Orders(), Bar(100, 100), Bar(100, 94), Bar(93, 94), Bar(95, 95));
+        trader.Init();
+        trader.RunOneStep(0, true, false, Buy);
+        trader.RunOneStep(1, false, false, Buy);
+        Assert.AreEqual(StopLoss, trader.LastSignal);
+        trader.RunOneStep(2, false, false, Buy);
+        Assert.AreEqual(StopLoss, trader.AppliedCommand);
+        Assert.AreEqual(None, trader.LastSignal);
+        trader.RunOneStep(3, false, true, None);
+        trader.Terminate();
+        Assert.IsFalse(trader.Position.IsOpen);
+        Assert.AreEqual(1, trader.TradeHistory.Count);
+        Assert.AreEqual(93d, trader.TradeHistory[0].ExitPrice);
+        Assert.IsTrue(TraderValidator.Validate(trader));
     }
 
     [TestMethod]

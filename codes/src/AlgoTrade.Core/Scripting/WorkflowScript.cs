@@ -12,6 +12,10 @@ public sealed record DataSummary(string Symbol, string Period, int Bars);
 public sealed record TraderSummary(long Id, string Symbol, string Period, int Bars, int ClosedTrades,
     double NetProfit, double NetReturnPercent, double MaxDrawdownPercent, double Commission, double FinalCapital);
 
+public sealed record ChildSummary(string Id, string Name, TraderSummary Result);
+public sealed record MultipleTraderSummary(int ProfileId, string Name, int Workers, TraderSummary Main,
+    IReadOnlyList<ChildSummary> Children, string LastTarget);
+
 // Uygulama kendi oturumunu sağlar. Script motoru Console veya UI sınıflarına bağımlı değildir.
 public interface IWorkflowSession
 {
@@ -25,6 +29,7 @@ public interface IWorkflowSession
     IReadOnlyList<TraderSummary> SingleTrader();
     OptimizationSummary Optimize(string startMode = "");
     void MultipleTrader();
+    MultipleTraderSummary RunMultipleTrader();
     void Chart();
     void ZigZagChart(AlgoTrade.Core.Trading.Analysis.ZigZagChartData data);
     void LastChart();

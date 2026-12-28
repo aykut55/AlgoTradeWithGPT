@@ -74,13 +74,13 @@ public static partial class AppConfigLoader
             return result;
         }
 
-        internal ProfileFile(Dictionary<string, byte[]> files, JsonElement link, string configPath, string group)
+        internal ProfileFile(Dictionary<string, byte[]> files, JsonElement link, string configPath, string group, bool cacheByPath = false)
         {
             FileName = Path.GetFullPath(Required(link, "File"), Path.GetDirectoryName(configPath)!);
             string ReadId(JsonElement entry)
             {
                 string id;
-                if (group is "TradeParams" or "Reports")
+                if (group is "TradeParams" or "Reports" or "MultipleTrader")
                 {
                     if (!entry.TryGetProperty("Id", out var number) || number.ValueKind != JsonValueKind.Number ||
                         !number.TryGetInt32(out int index) || index < 0)
@@ -100,10 +100,13 @@ public static partial class AppConfigLoader
                 Args = args;
             }
 
-            var bytes = File.ReadAllBytes(FileName);
-            string name = Path.GetFileName(FileName);
-            if (!files.TryAdd(name, bytes))
-                files.Add(group + "/" + name, bytes);
+            string name = cacheByPath ? FileName : Path.GetFileName(FileName);
+            if (!files.TryGetValue(name, out var bytes) || !cacheByPath)
+            {
+                bytes = File.ReadAllBytes(FileName);
+                if (!files.TryAdd(name, bytes))
+                    files.Add(group + "/" + name, bytes);
+            }
             using var stream = new MemoryStream(bytes, false);
             using var file = JsonDocument.Parse(stream, new JsonDocumentOptions
             {
@@ -370,23 +373,7 @@ public static partial class AppConfigLoader
             var marketItem = market.SelectMarket(selection, rawSymbol, key => stocks.Value.Contains(key), FromCsv);
             string marketId = Required(marketItem, "Id");
             var parameters = tradeOverrides.GetValueOrDefault(symbol, app.TradeParams).Copy();
-            parameters.MarketGroup = market.MarketGroup(marketId);
-            parameters.MarketType = marketId;
-            parameters.Currency = "TRY";
-            string overrideGroup = market.SettingsFor(marketId).Apply(marketId, symbol, parameters, market.Args);
-            if (strategyArgs.TryGetProperty("TradeFilter", out var filter))
-            {
-                if (filter.ValueKind != JsonValueKind.Object)
-                    throw new InvalidDataException("Strategy TradeFilter must be an object.");
-                if (filter.EnumerateObject().Any())
-                {
-                    var inherited = JsonSerializer.SerializeToElement(parameters.TradeFilter, TradeOptions);
-                    parameters.TradeFilter = Overlay(inherited, filter).Deserialize<TradeFilter>(TradeOptions)
-                        ?? throw new InvalidDataException("Invalid strategy TradeFilter.");
-                }
-            }
-            ApplyStrategyModes(strategyArgs, parameters);
-            parameters.Validate();
+            string overrideGroup = ApplyAccountSettings(parameters, market, marketId, symbol, strategyArgs);
 
             var script = strategy.Selected;
             string scriptPath = Path.GetFullPath(Required(script, "File"), Path.GetDirectoryName(strategy.FileName)!);
@@ -418,5 +405,28 @@ public static partial class AppConfigLoader
             });
         }
         return profiles[AppSettings.SymbolKey(selected[0])] with { Profiles = profiles.AsReadOnly() };
+    }
+
+    private static string ApplyAccountSettings(TradeParams parameters, ProfileFile market, string marketId,
+        string symbol, JsonElement strategyArgs)
+    {
+        parameters.MarketGroup = market.MarketGroup(marketId);
+        parameters.MarketType = marketId;
+        parameters.Currency = "TRY";
+        string overrideGroup = market.SettingsFor(marketId).Apply(marketId, symbol, parameters, market.Args);
+        if (strategyArgs.TryGetProperty("TradeFilter", out var filter))
+        {
+            if (filter.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException("Strategy TradeFilter must be an object.");
+            if (filter.EnumerateObject().Any())
+            {
+                var inherited = JsonSerializer.SerializeToElement(parameters.TradeFilter, TradeOptions);
+                parameters.TradeFilter = Overlay(inherited, filter).Deserialize<TradeFilter>(TradeOptions)
+                    ?? throw new InvalidDataException("Invalid strategy TradeFilter.");
+            }
+        }
+        ApplyStrategyModes(strategyArgs, parameters);
+        parameters.Validate();
+        return overrideGroup;
     }
 }

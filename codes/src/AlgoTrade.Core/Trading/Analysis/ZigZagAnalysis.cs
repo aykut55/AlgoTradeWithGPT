@@ -57,130 +57,72 @@ public static partial class ZigZagAnalysis
     {
         if (!engine.IsDataReady) throw new InvalidOperationException("Load data before ZigZag analysis.");
         string root = Path.Combine(home, "outputs", "zigzag");
-        string folder = Path.Combine(root, "Archive", $"{DateTime.Now:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
-        string temp = folder + ".partial";
+        using var output = new RunOutput(root, $"{DateTime.Now:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
+        string folder = output.Current;
+        string temp = output.Pending;
         Directory.CreateDirectory(temp);
         var values = settings.DeviationPercents;
         var events = new List<int[]>();
         long troughs = 0, peaks = 0;
         bool stopped = false;
         ZigZagSummary result = null!;
-        try
+        File.WriteAllText(Path.Combine(temp, "ZigZagConfig.json"),
+            JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true })
+                .ReplaceLineEndings("\r\n") + "\r\n");
+        foreach (double deviation in values)
         {
-            File.WriteAllText(Path.Combine(temp, "ZigZagConfig.json"),
-                JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true })
-                    .ReplaceLineEndings("\r\n") + "\r\n");
-            foreach (double deviation in values)
-            {
-                token.ThrowIfCancellationRequested();
-                if (RunStop.Check()) { stopped = true; break; }
-                string percent = deviation.ToString("R", Invariant);
-                var points = new List<int>();
-                int dips = 0, tops = 0;
-                engine.Indicators.PriceAction.ZigZag(deviation, (index, direction, _, confirmation) =>
-                {
-                    if (confirmation >= 0 || settings.IncludeUnconfirmedLastPivot)
-                    {
-                        bool high = direction > 0;
-                        points.Add(high ? index + 1 : -index - 1);
-                        points.Add(confirmation);
-                        if (high) tops++;
-                        else dips++;
-                    }
-                });
-                events.Add(points.ToArray());
-                troughs += dips;
-                peaks += tops;
-                log(Counts(percent + "%", dips, tops));
-            }
-            var chart = new ZigZagChartData(engine.GetData(), settings, events.ToArray());
-            if (!stopped)
-                stopped = !WriteTables(chart, temp, 0, engine.Bars.Count - 1, token);
             token.ThrowIfCancellationRequested();
-            if (!stopped && !RunStop.Check())
+            if (RunStop.Check()) { stopped = true; break; }
+            string percent = deviation.ToString("R", Invariant);
+            var points = new List<int>();
+            int dips = 0, tops = 0;
+            engine.Indicators.PriceAction.ZigZag(deviation, (index, direction, _, confirmation) =>
             {
-                result = new(engine.SymbolName, engine.SymbolPeriod, engine.Bars.Count, values.Length, troughs, peaks, folder);
-                File.WriteAllText(Path.Combine(temp, "Summary.json"),
-                    JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true })
-                        .ReplaceLineEndings("\r\n") + "\r\n");
-                if (settings.SaveBinary) chart.Save(Path.Combine(temp, ZigZagChartData.FileName));
-                Directory.Move(temp, folder);
-                if (settings.SaveBinary)
+                if (confirmation >= 0 || settings.IncludeUnconfirmedLastPivot)
                 {
-                    try
-                    {
-                        string backup = Directory.CreateDirectory(Path.Combine(home, "inputs", "binaries", "zigzag")).FullName;
-                        string path = Path.Combine(backup, Path.GetFileName(folder) + ".zzb");
-                        File.Copy(Path.Combine(folder, ZigZagChartData.FileName), path + ".tmp");
-                        File.Move(path + ".tmp", path);
-                        log($"[ZigZag] Backup | {path}");
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                    {
-                        log($"[ZigZag] Yedek yazılamadı | {ex.Message}");
-                    }
+                    bool high = direction > 0;
+                    points.Add(high ? index + 1 : -index - 1);
+                    points.Add(confirmation);
+                    if (high) tops++;
+                    else dips++;
                 }
-                log(Counts("Toplam", troughs, peaks) + " | " + folder);
-                // Grafik belleği, kopyalama ise tamamlanmış arşivi kullanır.
-                // Menüye dönmeden önce kopyaları tamamla ki iki koşum birbirini ezmesin.
-                Task publish = Task.Run(() =>
-                {
-                    log("[ZigZag] Current dosyaları güncelleniyor...");
-                    PublishLatest(Directory.CreateDirectory(Path.Combine(root, "Current")).FullName, folder, log);
-                    log("[ZigZag] Current dosya işlemleri tamamlandı.");
-                });
+            });
+            events.Add(points.ToArray());
+            troughs += dips;
+            peaks += tops;
+            log(Counts(percent + "%", dips, tops));
+        }
+        var chart = new ZigZagChartData(engine.GetData(), settings, events.ToArray());
+        if (!stopped)
+            stopped = !WriteTables(chart, temp, 0, engine.Bars.Count - 1, token);
+        token.ThrowIfCancellationRequested();
+        if (!stopped && !RunStop.Check())
+        {
+            result = new(engine.SymbolName, engine.SymbolPeriod, engine.Bars.Count, values.Length, troughs, peaks, folder);
+            File.WriteAllText(Path.Combine(temp, "Summary.json"),
+                JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true })
+                    .ReplaceLineEndings("\r\n") + "\r\n");
+            if (settings.SaveBinary) chart.Save(Path.Combine(temp, ZigZagChartData.FileName));
+            output.Publish();
+            if (settings.SaveBinary)
+            {
                 try
                 {
-                    if (!RunStop.Check()) show(chart);
+                    string backup = Directory.CreateDirectory(Path.Combine(home, "inputs", "binaries", "zigzag")).FullName;
+                    string path = Path.Combine(backup, output.RunId + ".zzb");
+                    File.Copy(Path.Combine(folder, ZigZagChartData.FileName), path + ".tmp");
+                    File.Move(path + ".tmp", path);
+                    log($"[ZigZag] Backup | {path}");
                 }
-                finally
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    publish.GetAwaiter().GetResult();
+                    log($"[ZigZag] Yedek yazılamadı | {ex.Message}");
                 }
             }
-        }
-        finally
-        {
-            if (Directory.Exists(temp))
-            {
-                foreach (string name in OutputFiles)
-                    File.Delete(Path.Combine(temp, name));
-                Directory.Delete(temp);
-            }
+            log(Counts("Toplam", troughs, peaks) + " | " + folder);
+            if (!RunStop.Check()) show(chart);
         }
         return result;
-    }
-
-    // Editörde aynı yol açık kalabilir. Arşivden bağımsız kopyayı tamamlanınca değiştir.
-    private static void PublishLatest(string current, string folder, Action<string> log)
-    {
-        foreach (string name in OutputFiles)
-        {
-            string source = Path.Combine(folder, name);
-            string target = Path.Combine(current, name);
-            string pending = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try
-            {
-                if (File.Exists(source))
-                {
-                    try
-                    {
-                        File.Copy(source, pending);
-                        File.Move(pending, target, overwrite: true);
-                    }
-                    finally
-                    {
-                        File.Delete(pending);
-                    }
-                }
-                else if (File.Exists(target))
-                    log($"[ZigZag] {name} bu koşumda kapalı. Current altındaki dosya önceki koşuma ait.");
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                log($"[ZigZag] {target} güncellenemedi. Güncel dosya: {source} | {ex.Message}");
-            }
-        }
     }
 
     private static TextWriter Writer(string folder, string file, bool enabled) => enabled

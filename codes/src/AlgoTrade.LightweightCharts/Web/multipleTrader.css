@@ -1,0 +1,29 @@
+#mtMenuButton{color:#8fdafa}
+#mtMenu button{display:block;width:100%;text-align:left;padding:9px 12px}
+#mtTable{box-sizing:border-box;margin:auto;width:96vw;max-width:1900px;height:85vh;max-height:92vh;padding:18px;background:#101925;color:#e1eaf5;border:1px solid #36495f;border-radius:12px;box-shadow:0 18px 56px #0009;font:13px 'Segoe UI',sans-serif}
+#mtTable[open]{display:flex;flex-direction:column;gap:14px}
+#mtTable::backdrop{background:#030912a8}
+#mtTable .mtHeading,#mtTable .mtControls,#mtTable form,#mtTable .mtNote{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#mtTable .mtHeading,#mtTable .mtNote{justify-content:space-between}
+#mtTable h2{margin:0 0 4px;font-size:18px}
+#mtTable #mtMeta,#mtRange,#mtTable .mtNote{color:#9fb4c9}
+#mtClose{font-size:21px;line-height:1;background:transparent}
+#mtNumber{width:95px;margin-left:5px}
+#mtTable .mtControls>label{margin-left:auto;cursor:pointer}
+#mtFull{accent-color:#3aaad7}
+#mtGrid{overflow:auto;min-height:0;flex:1;border:1px solid #304056;border-radius:7px;overscroll-behavior:contain}
+#mtGrid table{width:100%;border-spacing:0;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-size:12px}
+#mtGrid th,#mtGrid td{padding:7px 10px;border-bottom:1px solid #243143}
+#mtGrid th{position:sticky;top:0;z-index:2;background:#1e3044;color:#c3d7ef}
+#mtGrid tr{background:#101925}
+#mtGrid tr:nth-child(even){background:#142030}
+#mtGrid tr:hover{background:#213448}
+#mtGrid tr.mtSelected{background:#204462}
+#mtGrid tr>*:first-child{position:sticky;left:0;border-right:1px solid #35475c}
+#mtGrid th:first-child{z-index:3}
+#mtGrid td:first-child{background:inherit}
+#mtGrid button{color:#88d6ff;background:none;border:0;padding:0;font-weight:600}
+#mtGrid button:hover{text-decoration:underline}
+#mtGrid .mtBuy{color:#53ddb0}
+#mtGrid .mtSell{color:#ff8791}
+#mtGrid .mtAlert{color:#ffcb74}

@@ -857,3 +857,27 @@ body.pineMini #pinePanel>:not(:first-child){display:none}
 .chartGrip{cursor:grab;touch-action:none;user-select:none}
 .chartGrip:active{cursor:grabbing}
 dialog .chartGrip button{cursor:pointer}
+
+.signalPicker{cursor:pointer;font-weight:600}
+.signalPicker::after{content:' ▾';color:#89bffd}
+.signalPicker:hover,.signalPicker:focus-visible{color:#89bffd}
+.signalDialog{width:min(390px,calc(100vw - 64px));margin:auto;background:#111c2d;color:#e5eef8;border:1px solid #34455c;border-radius:12px;padding:20px;box-shadow:0 18px 55px #0008}
+.signalDialog::backdrop{background:#040a14a6}
+.signalDialog h2{margin:0;font-size:18px}
+.signalDialog p{color:#aabbd0;font-size:13px;margin:6px 0 14px}
+.signalDialog div{overflow:auto;max-height:55vh}
+.signalDialog label{display:flex;align-items:center;gap:10px;padding:10px 6px;cursor:pointer;overflow-wrap:anywhere}
+.signalDialog header,.signalDialog footer{position:static;height:auto;background:transparent;padding:0;border:0;gap:0}
+.signalDialog header,.signalDialog section{display:grid;grid-template-columns:minmax(0,1fr) 54px;align-items:center}
+.signalDialog header{color:#aabbd0;font-size:12px;padding:0 0 5px 6px;border-bottom:1px solid #34455c}
+.signalDialog header span:last-child,.signalDialog input[type=radio]{justify-self:center}
+.signalDialog input{cursor:pointer;accent-color:#63b5ff}
+.signalDialog section:first-child{font-weight:600;border-bottom:1px solid #34455c}
+.signalDialog section:hover{background:#1c2c43}
+.signalDialog i{flex:none;width:18px;height:3px}
+.signalDialog footer{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.signalDialog button{background:#21344f;color:#e5eef8;border:1px solid #40526a;border-radius:5px;padding:7px 10px;cursor:pointer}
+.signalDialog footer button:last-child{margin-left:auto;background:#225eaa}
+.signalDialog button:hover{filter:brightness(1.25)}
+.signalDialog .signalClose{position:absolute;top:12px;right:12px;width:34px;height:34px;padding:0;font-size:23px;line-height:1;background:transparent;border-color:transparent}
+.signalDialog .signalClose:hover{background:#263850}

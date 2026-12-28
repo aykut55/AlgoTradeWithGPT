@@ -74,7 +74,7 @@ public class Trader
         }
     }
 
-    internal void ReleaseRunData()
+    internal virtual void ReleaseRunData()
     {
         SetData(LoadedStockData.Empty);
         SetStrategy(EmptyStrategy.Instance);

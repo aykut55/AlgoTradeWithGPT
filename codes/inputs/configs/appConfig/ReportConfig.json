@@ -47,7 +47,10 @@
         "BundleViewJson": { "Enabled": true, "FileName": "SingleTraderBundle.view.json" },
         "BundleReportsJson": { "Enabled": true, "FileName": "SingleTraderBundle.reports.json" }
       },
-      "MultipleTrader": {}
+      "MultipleTrader": {
+        "ListsCsv": { "Enabled": true, "FileName": "MultipleTraderLists.csv" },
+        "ListsTxt": { "Enabled": true, "FileName": "MultipleTraderLists.txt" }
+      }
     }
   ]
 }

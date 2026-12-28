@@ -149,6 +149,7 @@ let buckets=[],viewStart=0,viewEnd=0,step=1;
 const panels=[];
 const analysisMode=!!catalog[0].hasAnalysis;
 const chartGroups=catalog.flatMap(row=>Object.values(row.indicators));
+const signalChildren=chartGroups.find(group=>group.childSignals?.length)?.childSignals??[];
 const indicatorNames=[...new Set(chartGroups.flatMap(group=>group.names))];
 let analysis=null;
 if(analysisMode){
@@ -168,6 +169,15 @@ if(analysisMode){
  series.forEach(([column,name,color])=>{
   const read=i=>analysis&&data===sourceData?analysis.columns[column][i]:NaN;
   const lines=[[name,color,read]];
+  const signals=column===1&&signalChildren.length>0;
+  if(signals){
+   lines[0][0]='MainTrader';
+   const colors=['#50d6e9','#ee89c4','#98df67','#af9cff','#ff8768','#77aaff','#e2db68'];
+   signalChildren.forEach(({name,id},j)=>{
+    const title=signalChildren.some((other,k)=>k!==j&&other.name===name)||name==='MainTrader'?name+' · '+id:name;
+    lines.push([title,colors[j%colors.length],i=>analysis&&data===sourceData?analysis.childSignals[j][i]:NaN]);
+   });
+  }
   const equity=column>=4&&column<=7;
   const equityPercent=column===5||column===7;
   if(equity){
@@ -176,7 +186,7 @@ if(analysisMode){
    const readEquity=equityPercent?read:i=>analysis?analysis.capital+read(i):NaN;
    lines.push([title,column<=5?'#ffd54a':'#b6f554',readEquity]);
   }
-  panels.push({id:'pane'+(column+3),name,analysis:true,levels:[0],lines,equity,separateScale:equity&&!equityPercent});
+  panels.push({id:'pane'+(column+3),name,analysis:true,levels:[0],lines,equity,signals,separateScale:equity&&!equityPercent});
  });
  if(indicatorNames.length){
   const colors=[blue,gold,'#57dbc1','#c3a5ff','#f48fb1'];
@@ -213,6 +223,10 @@ const panelById=Object.fromEntries(panels.map((p,i)=>{
  p.id??='pane'+i;
  p.style={width:2,values:true,axis:false,hidden:false,down,
   ...Object.fromEntries(p.lines.map((line,j)=>['color'+j,line[1]]))};
+ if(p.signals){
+  p.style.source=JSON.stringify(signalChildren.map(child=>child.id));
+  p.lines.forEach((_,j)=>{p.style['hidden'+j]=false});
+ }
  if(p.strategy){
   p.style.source=JSON.stringify(indicatorNames);
   indicatorNames.forEach((name,j)=>{
@@ -792,6 +806,7 @@ function updateStudyValues(output,p,index,onlyLine=null){
   const formatted=Number.isFinite(value)?num(value):'—';
   const text=count>1?name+' '+formatted:formatted;
   const span=output.children[k]??output.appendChild(document.createElement('span'));
+  span.hidden=!!p.signals&&!!p.style['hidden'+j];
   if(span.textContent!==text)span.textContent=text;
   span.style.color=hist&&!isZigZagPanel(p)&&value<0?p.style.down:p.style['color'+j];
  }
@@ -2004,7 +2019,7 @@ function sideColor(side){
 function priceBar({time,open,high,low,close,end}){
  const bar={time,open,high,low,close};
  if(analysis&&data===sourceData){
-  const color=sideColor(analysis.side[end-1]);
+  const color=sideColor(analysis.price.side[end-1]);
   Object.assign(bar,{color,borderColor:color,wickColor:color});
  }
  return bar;
@@ -2018,8 +2033,8 @@ const levelView={zOrder:()=>'normal',renderer:()=>({draw(target){
  target.useMediaCoordinateSpace(({context:ctx})=>{
   ctx.save();ctx.lineWidth=2.5;ctx.lineCap='round';
   for(let j=first;j<=last;){
-   const from=j,index=buckets[j].end-1,start=analysis.starts[index],side=analysis.side[index];
-   while(++j<=last&&analysis.starts[buckets[j].end-1]===start){}
+   const from=j,index=buckets[j].end-1,start=analysis.price.starts[index],side=analysis.price.side[index];
+   while(++j<=last&&analysis.price.starts[buckets[j].end-1]===start){}
    if(!side)continue;
    const y=levelSeries.priceToCoordinate(val(side===1?3:2,start));
    const x=ts.logicalToCoordinate(from),right=ts.logicalToCoordinate(j-1);
@@ -2142,7 +2157,7 @@ function refreshPlacements(){
   syncPlacementRow(copy);
   copy.series.forEach((s,k)=>{
    const j=indices[k];
-   s.applyOptions({visible:!copy.hidden,lastValueVisible:p.style.axis,color:p.style['color'+j],lineWidth:p.style['width'+j]??p.style.width});
+   s.applyOptions({visible:!copy.hidden&&!(p.signals&&p.style['hidden'+j]),lastValueVisible:p.style.axis,color:p.style['color'+j],lineWidth:p.style['width'+j]??p.style.width});
   });
   plotPanel({id:p.id,series:copy.series,lines:indices.map(j=>p.lines[j]),style:p.style});
  }
@@ -2635,7 +2650,8 @@ function syncStudyRow(id){
  const panel=panelById[id],visible=prefs[id]&&!style.hidden;
  if(!panel)row.hidden=style.removed;
  row.classList.toggle('muted',!visible);
- title.textContent=name;output.hidden=!visible||!style.values;
+ title.textContent=panel?.signals&&analysis?name+' · OHLC: '+panel.lines[analysis.price.account][0]:name;
+ output.hidden=!visible||!style.values;
  if(panel?.strategy){
   panel.heading.textContent=analysis?.strategyName?'Strateji Göstergeleri · '+analysis.strategyName:'Strateji Göstergeleri';
   panel.settings.hidden=panel.run.hidden=!analysis?.canRun;
@@ -2791,6 +2807,50 @@ function studyActionFactory(actions){
   b.onclick=()=>run(b);host.append(b);return b;
  }
 }
+function openSignalDialog(panel){
+ if(!analysis||data!==sourceData)return;
+ const dialog=document.createElement('dialog'),list=document.createElement('div');
+ dialog.className='signalDialog';
+ dialog.setAttribute('aria-label','Signals');
+ dialog.innerHTML='<h2>Signals</h2><p>Sinyalleri ayrı ayrı gösterin. OHLC için tek hesap seçin.</p><header><span>Signals</span><span>OHLC</span></header>';
+ const checks=[];
+ function apply(){
+  panel.style.hidden=false;
+  checks.forEach((check,j)=>{panel.style['hidden'+j]=!check.checked});
+  applyStudyStyle(panel.id);
+ }
+ panel.lines.forEach(([name],j)=>{
+  const row=document.createElement('label'),check=document.createElement('input'),sample=document.createElement('i');
+  check.type='checkbox';check.checked=!panel.style['hidden'+j];check.onchange=apply;
+  sample.style.background=panel.style['color'+j];
+  const entry=document.createElement('section'),radio=document.createElement('input');
+  radio.type='radio';radio.name='ohlcAccount';radio.checked=analysis.price.account===j;
+  radio.setAttribute('aria-label',name+' · OHLC');
+  radio.onchange=()=>{
+   if(!radio.checked)return;
+   const range=ts.getVisibleLogicalRange();
+   analysis.selectAccount(j);
+   updateViewerButton();
+   updatePriceData();
+   if(range)ts.setVisibleLogicalRange(range);
+   syncStudyRow(panel.id);
+  };
+  row.append(check,sample,name);entry.append(row,radio);list.append(entry);checks.push(check);
+ });
+ const footer=document.createElement('footer');
+ function button(text,click){
+  const b=document.createElement('button');b.textContent=text;b.onclick=click;footer.append(b);
+ }
+ button('Tümü',()=>{checks.forEach(input=>input.checked=true);apply()});
+ button('Yalnız MainTrader',()=>{checks.forEach((input,j)=>input.checked=j===0);apply()});
+ button('Kapat',()=>dialog.close());
+ const close=document.createElement('button');
+ close.type='button';close.className='signalClose';close.textContent='×';
+ close.title='Kapat';close.setAttribute('aria-label','Kapat');
+ close.onclick=()=>dialog.close();
+ dialog.append(list,footer,close);dialog.onclose=()=>dialog.remove();
+ document.body.append(dialog);dialog.showModal();
+}
 function registerStudyRow(id){
  const panel=panelById[id],row=panel&&!panel.equity&&!panel.strategy?panel.tag:document.createElement('div'),title=document.createElement('span');
  const output=document.createElement('output'),actions=document.createElement('div');
@@ -2867,6 +2927,14 @@ function registerStudyRow(id){
   eqRow.append(eqTitle,eqActions,eqOutput);
   panel.equityRow={row:eqRow,output:eqOutput,eye:eqEye};
   panel.tag.append(row,eqRow);
+ }
+ if(panel?.signals){
+  title.className='signalPicker';title.tabIndex=0;title.setAttribute('role','button');
+  title.setAttribute('aria-haspopup','dialog');title.title='Sinyalleri göster veya gizle';
+  title.onclick=()=>openSignalDialog(panel);
+  title.onkeydown=e=>{
+   if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();title.click()}
+  };
  }
  row.append(title,actions,output);
  if(panel&&isZigZagPanel(panel))row.append(zz.countScope);
@@ -3319,7 +3387,7 @@ function setLayoutName(name){
  $('openLayouts').setAttribute('aria-label',name+' · Yerleşimleri yönet');
 }
 setLayoutName($('activeLayoutName').textContent);
-const layoutKey=zz?'algotrade-zigzag-v1':analysisMode?'algotrade-analysis-v1':'pylight-layout-v1',layoutName=$('activeLayoutName');
+const layoutKey=zz?'algotrade-zigzag-v1':signalChildren.length?'algotrade-multiple-v1':analysisMode?'algotrade-analysis-v1':'pylight-layout-v1',layoutName=$('activeLayoutName');
 const splits=[...$('layoutRows').querySelectorAll('button')];
 const syncOptions=[...$('layoutMenu').querySelectorAll('input')];
 let savedState='',layoutReady=false;
@@ -3371,7 +3439,7 @@ function restoreLayout(){
  showPriceTable(stored.infoView?stored.ohlc!==false:true);
  for(const id of Object.keys(styles)){
   const saved=stored.styles?.[id];
-  if(!saved||panelById[id]?.strategy&&saved.source!==studyDefaults[id].source)continue;
+  if(!saved||(panelById[id]?.strategy||panelById[id]?.signals)&&saved.source!==studyDefaults[id].source)continue;
   for(const [key,value] of Object.entries(studyDefaults[id])){
    if(key.startsWith('method')&&['EMA','SMA','WMA'].includes(saved[key]))styles[id][key]=saved[key];
    if(typeof value==='boolean'&&typeof saved[key]==='boolean')styles[id][key]=saved[key];
@@ -4526,19 +4594,27 @@ function restoreDrawings(){
  syncList();
 }
 
-function readAnalysis(response,raw,n,{names,plots:definitions=[],plotPanels,strategyName,canRun,parameters=[]}){
- const count=11+names.length+definitions.length;
+function readAnalysis(response,raw,n,{names,plots:definitions=[],childSignals:children=[],plotPanels,strategyName,canRun,parameters=[]}){
+ const childStart=11+names.length+definitions.length;
+ const count=childStart+2*children.length;
  if(raw.length!==count*n)throw Error('Geçersiz analiz boyutu');
  const columns=Array.from({length:count},(_,i)=>raw.subarray(i*n,(i+1)*n));
- const side=columns[0],starts=new Int32Array(n);
- for(let i=1;i<n;i++)starts[i]=side[i]===side[i-1]?starts[i-1]:i;
+ const positionStart=childStart+children.length;
+ const positions=[columns[0],...columns.slice(positionStart)];
+ const price={account:0,side:columns[0],starts:new Int32Array(n)};
+ function selectAccount(index){
+  price.account=index;
+  const side=price.side=positions[index];
+  for(let i=1;i<n;i++)price.starts[i]=side[i]===side[i-1]?price.starts[i-1]:i;
+ }
+ selectAccount(0);
  const capital=Number(response.headers.get('X-Initial-Capital'));
  if(!Number.isFinite(capital)||capital<=0)throw Error('Invalid initial capital');
  const indicators=new Map(names.map((name,j)=>[name,columns[11+j]]));
  const plots=new Map();
  for(const [id,indices] of plotPanels??[])plots.set(id,indices.map(index=>columns[11+names.length+index]));
  const args=Object.fromEntries(parameters.map(p=>[p.Key,p.Value]));
- return {columns,side,starts,capital,strategyName,canRun,parameters,args,indicators,plotIndicators:indicators,plots,
+ return {columns,childSignals:columns.slice(childStart,positionStart),side:columns[0],price,selectAccount,capital,strategyName,canRun,parameters,args,indicators,plotIndicators:indicators,plots,
   runId:response.headers.get('X-Run-Id')||''};
 }
 
@@ -4791,7 +4867,8 @@ archiveScript.onclick=async()=>{
 };
 const viewerButton=$('viewerButton');
 viewerButton.onclick=async()=>{
- const symbol=sym,period=tf,target=reportTarget();
+ const symbol=sym,period=tf,account=analysis?.price.account;
+ const target=reportTarget()+(signalChildren.length?' · '+panelById.pane4.lines[account][0]:'');
  viewerButton.disabled=true;
  try{
   if(!analysis&&periodJobs.has(periodKey(symbol,period))){
@@ -4800,15 +4877,25 @@ viewerButton.onclick=async()=>{
   }
   if(symbol!==sym||period!==tf||busy||!analysis)throw Error('Hazır koşum yok veya periyot değişti.');
   const query=new URLSearchParams({symbol,tf:period,run:analysis.runId||''});
+  if(signalChildren.length){
+   query.set('account',account);
+   notifyPeriod(target+' · Hesap raporu hazırlanıyor…');
+  }
   const response=await fetch('/viewer?'+query,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
   if(!response.ok)throw Error(await response.text()||'Report Viewer açılamadı.');
   notifyPeriod(target+' · Report Viewer açılıyor…');
  }catch(error){notifyPeriod(target+' · '+error.message)}
  finally{viewerButton.disabled=false}
 };
+function updateViewerButton(){
+ const group=currentRow().indicators[tf];
+ viewerButton.hidden=viewerButton.dataset.enabled!=='true'||(!analysis&&!periodJobs.has(periodKey(sym,tf)))||
+  (signalChildren.length>0&&!group?.viewerAccounts?.includes(analysis?.price.account));
+ if(signalChildren.length&&analysis)viewerButton.title='Report Viewer · '+panelById.pane4.lines[analysis.price.account][0];
+}
 function updateExecution(){
  archiveScript.hidden=archiveScript.dataset.enabled!=='true'||!analysis;
- viewerButton.hidden=viewerButton.dataset.enabled!=='true'||(!analysis&&!periodJobs.has(periodKey(sym,tf)));
+ updateViewerButton();
  const row=currentRow();
  $('reportsButton').hidden=!reportOptions||!(row.periodStrategy||row.indicators[tf]?.canRun);
  executionButton.hidden=!row.periodStrategy;
@@ -4881,7 +4968,7 @@ function queuePeriod(period){
    if(!response.ok)throw Error(await response.text()||'Koşum başarısız.');
    const raw=new Float64Array(await response.arrayBuffer());
    if(job.signal.aborted)return;
-   const count=raw.length/(11+group.names.length+group.plots.length);
+   const count=raw.length/(11+group.names.length+group.plots.length+2*(group.childSignals?.length??0));
    if(!Number.isInteger(count)||count<1)throw Error('Geçersiz analiz boyutu.');
    const result=readAnalysis(response,raw,count,group);
    result.summary=int(Number(response.headers.get('X-Closed')))+' işlem · Net '+num(Number(response.headers.get('X-Net-Profit')));
@@ -4960,7 +5047,7 @@ async function readBars(symbol,period,signal){
   const count=Number(response.headers.get('X-Columns'));
  const group=catalog.find(row=>row.symbol===symbol).indicators[period];
  const names=group?.names??[];
- if((count!==7&&count!==18+names.length+(group?.plots?.length??0))||raw.length%count)throw Error('Invalid bar data');
+ if((count!==7&&count!==18+names.length+(group?.plots?.length??0)+2*(group?.childSignals?.length??0))||raw.length%count)throw Error('Invalid bar data');
  const n=raw.length/count;
  if(!n)throw Error('Seçilen periyotta bar bulunamadı.');
  let trades=null;
@@ -5783,6 +5870,7 @@ function drawData(bar,cells,i,direction){
   if(!prefs[id]||(style.hidden&&!style.showEquity))continue;
   if(id==='volume')pair(section,'Hacim',measureVolume(bar.volume),bar.close>=bar.open?style.color:style.down);
   else if(panel)panel.lines.forEach(([name,,read,hist],j)=>{
+   if(panel.signals&&style['hidden'+j])return;
    if(panel.strategy&&(!analysis?.indicators.has(indicatorNames[j])||style['hidden'+j]))return;
    if(panel.equity&&(j===1?!style.showEquity:style.hidden))return;
    const value=read(i);

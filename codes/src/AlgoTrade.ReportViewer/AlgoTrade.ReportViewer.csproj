@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="AlgoTrade.Tests" />
     <ProjectReference Include="../AlgoTrade.Core/AlgoTrade.Core.csproj" />
     <EmbeddedResource Include="../AlgoTrade.LightweightCharts/Web/vendor/lightweight-charts.js" LogicalName="AlgoTrade.ReportViewer.Web.lightweight-charts.js" />
     <EmbeddedResource Include="Web/*" />

@@ -9,7 +9,8 @@ const pages=[
  ['Risk ve Getiri','M12 3l8 3v6q0 5-8 9-8-4-8-9V6z M8 12h2l2-4 2 8 2-4'],
  ['Parametreler','M3 6h6m4 0h8M3 17h10m4 0h4M9 4h4v4H9zM13 15h4v4h-4z'],
  ['TXT ve CSV','M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h6'],
- ['Performans New','M3 3h18v18H3z M3 9h18 M9 9v12 M15 9v12']
+ ['Performans New','M3 3h18v18H3z M3 9h18 M9 9v12 M15 9v12'],
+ ['Bar Kararları','M3 4h18v16H3z M3 9h18M3 14h18M9 4v16']
 ];
 let run,logs=[],tab=0,epoch=0,plotObserver,filesIndex=0,runRequest=0;
 const esc=s=>String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -58,7 +59,19 @@ const option=(id,text)=>'<option value="'+esc(id)+'">'+esc(text)+'</option>';
 const nav=$('nav');
 nav.innerHTML=pages.map(([title,d])=>'<button><svg viewBox="0 0 24 24"><path d="'+d+'"/></svg>'+title+'</button>').join('');
 const navButtons=[...nav.children];
-navButtons[2].after(navButtons[8]);
+navButtons[2].after(navButtons[9],navButtons[8]);
+navButtons[9].hidden=true;
+let archives=[],groupRun='';
+function selectAccount(id){
+ const path=archives.find(item=>item.id===id)?.name||'';
+ const match=path.match(/(?:^|\/)multipleTrader\/([^/]+)\/(Main|Children\/[^/]+)\/[^/]+\.stb$/i);
+ groupRun=match?.[1]||'';
+ const type=groupRun?'MultipleTrader':'SingleTrader';
+ document.title=type+' · Report Viewer';
+ $('traderType').textContent=type.toUpperCase();
+ navButtons[9].hidden=!groupRun;
+ if(!groupRun&&tab===9)tab=0;
+}
 // Eski görünümler menünün sonunda kalır, sayfa kimlikleri değişmez.
 navButtons.forEach((button,i)=>{
  button.onclick=()=>show(i);
@@ -78,6 +91,7 @@ async function refresh(){
   logs=files.filter(x=>!x.archive);
   filesIndex=0;
   const list=files.filter(x=>x.archive);
+  archives=list;
   archive.innerHTML=list.map(x=>option(x.id,x.name+'  ·  '+date(x.modified,true))).join('')||option('','STB bulunamadı');
   const selected=decodeURIComponent(location.hash.slice(1));
   if(!old&&selected){
@@ -94,6 +108,7 @@ async function refresh(){
 }
 async function openRun(){
  const request=++runRequest,id=archive.value;
+ selectAccount(id);
  clearCharts();run=null;epoch++;$('error').hidden=true;$('heading').replaceChildren();
  view.innerHTML='<div class="empty">Koşum sonuçları okunuyor…</div>';
  try{
@@ -458,6 +473,7 @@ function show(i){
  refreshHistory=null;clearCharts();clearTimeout(logTimer);pageCounter?.abort();
  const token=++epoch;tab=i;plotObserver?.disconnect();$('error').hidden=true;
  navButtons.forEach((b,j)=>b.classList.toggle('active',i===j));
+ if(i===9&&groupRun){decisionView(token,groupRun);return}
  if(i===8){performanceFileView(token);return}
  if(i===7){
   $('heading').innerHTML='<h1>TXT ve CSV</h1><div class="hint">outputs / logs · Güncel dosyalar, arşiv seçiminden bağımsızdır.</div>';
@@ -698,6 +714,68 @@ function risk(){
 }
 function settings(){
  view.innerHTML='<div class="halves">'+fields(run.strategy,run.args)+fields('Sinyaller',run.signals)+'</div><div class="halves">'+fields('İşlem Ayarları',run.settings)+fields('Son Pozisyon',run.position)+'</div><article><h2>Tüm İşlem Parametreleri</h2><pre>'+esc(JSON.stringify(run.settings,null,2))+'</pre></article>';
+}
+async function decisionView(token,runId){
+ $('heading').innerHTML='<h1>Bar Kararları</h1><div class="hint">MainTrader ve tüm çocuklar · '+esc(runId)+'</div>';
+ view.innerHTML='<article><form class="row" id="decisionsForm"><label>Bar no <input type="number" id="decisionIndex" required min="0" value="0"></label><button>Bul</button><button type="button" id="decisionFirst">« Başa Git</button><button type="button" id="decisionPrev">‹ Önceki</button><button type="button" id="decisionNext">Sonraki ›</button><button type="button" id="decisionLast">Sona Git »</button><small id="decisionInfo"></small></form><div id="decisionGrid"></div></article>';
+ const firstButton=$('decisionFirst'),lastButton=$('decisionLast');
+ const input=$('decisionIndex'),prev=$('decisionPrev'),next=$('decisionNext'),status=$('decisionInfo'),grid=$('decisionGrid');
+ let start=0,end=0,sequence=0;
+ async function load(index){
+  const seq=++sequence;
+  firstButton.disabled=lastButton.disabled=prev.disabled=next.disabled=true;
+  status.textContent='Okunuyor…';
+  try{
+   const catalog=await get('/catalog');
+   if(token!==epoch||seq!==sequence)return;
+   let file,prefix;
+   const current='multipleTrader/Current/';
+   for(prefix of [current,'multipleTrader/Archive/'+runId+'/', 'multipleTrader/'+runId+'/']){
+    const files=catalog.filter(f=>!f.archive&&(prefix!==current||f.runId===runId)&&f.name.startsWith(prefix)&&!f.name.slice(prefix.length).includes('/'));
+    file=files.find(f=>/\.csv$/i.test(f.name))||files.find(f=>/\.txt$/i.test(f.name));
+    if(file)break;
+   }
+   if(!file){
+    status.textContent='Bu koşumun ortak CSV veya TXT dosyası yok. Yazım sürüyorsa Yenile düğmesine basın.';
+    return;
+   }
+   const data=await get('/log/'+file.id+'/decisions?bar='+index);
+   if(token!==epoch||seq!==sequence)return;
+   if(!data.rows.length){
+    status.textContent='Bu bar bulunamadı.';
+    firstButton.disabled=lastButton.disabled=prev.disabled=false;input.value=start;
+    return;
+   }
+   const split=line=>line.split(/\.csv$/i.test(file.name)?/;(?=(?:[^"]*"[^"]*")*[^"]*$)/:'\t').map(v=>v.replace(/^"|"$/g,'').replace(/""/g,'"'));
+   const columns=split(data.header),rows=data.rows.map(split);
+   start=+rows[0][0];end=+rows.at(-1)[0];input.min=data.first;input.value=start;
+   firstButton.disabled=prev.disabled=start<=data.first;lastButton.disabled=next.disabled=!data.more;
+   status.textContent=start+' – '+end+' · '+file.name.slice(prefix.length);
+   const leading=['BarNo','Date','Time','Close','MainTrader_Sinyal','MainTrader_Pozisyon','Consensus','Target','AppliedCommand','EntryBlock'];
+   const fields=columns.map((key,i)=>({key,i}));
+   const priority=({key,i})=>{
+    const rank=leading.indexOf(key);
+    if(rank>=0)return rank;
+    if(i<3)return i;
+    return leading.length+(key.endsWith('_Sinyal')||['BuyVotes','SellVotes','FlatVotes','Exit','ReEntryLock','ReEntryBlocked'].includes(key)?0:1);
+   };
+   const ordered=fields.sort((a,b)=>priority(a)-priority(b));
+   const cell=(key,value)=>{
+    let color='';
+    if(/_(Sinyal|Pozisyon)$/.test(key))color=value==='1'?'up':value==='-1'?'down':'';
+    if(value==='Buy'||value==='Long')color='up';
+    if(value==='Sell'||value==='Short')color='down';
+    return '<td class="'+color+'">'+esc(value==='None'||value===''?'—':value)+'</td>';
+   };
+   grid.innerHTML=table(ordered.map(x=>x.key),rows.map(row=>'<tr>'+ordered.map(x=>cell(x.key,row[x.i])).join('')+'</tr>').join(''));
+  }catch(e){if(token===epoch&&seq===sequence)status.textContent=e.message}
+ }
+ $('decisionsForm').onsubmit=e=>{e.preventDefault();load(input.valueAsNumber)};
+ firstButton.onclick=()=>load(+input.min);
+ lastButton.onclick=()=>load(-1);
+ prev.onclick=()=>load(Math.max(+input.min,start-100));
+ next.onclick=()=>load(end+1);
+ await load(0);
 }
 function logView(token){
  view.innerHTML='<article><div class="row"><h2>Rapor Dosyaları</h2><small id="logStatus"></small></div><select id="file"></select><div id="pager"></div><div id="preview"></div></article>';

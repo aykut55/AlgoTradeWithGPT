@@ -29,7 +29,7 @@ public static partial class AppConfigLoader
         if (overrides.ValueKind != JsonValueKind.Undefined)
         {
             foreach (var field in overrides.EnumerateObject())
-                if (field.Name is not ("ReadData" or "TradeParamsConfig" or "StrategyConfig" or "OptimizationConfig"
+                if (field.Name is not ("ReadData" or "TradeParamsConfig" or "StrategyConfig" or "MultipleTraderConfig" or "OptimizationConfig"
                     or "MarketConfig" or "ChartConfig" or "ReportConfig" or "SingleTraderCount" or "SingleTraderProgressEveryPercent" or "ValidateTrader"))
                     throw new InvalidDataException($"Unsupported script setting: {field.Name}");
             settings = Overlay(settings, overrides, recursive: true);
@@ -103,8 +103,9 @@ public static partial class AppConfigLoader
                 : new ScriptSettings(),
             Optimization = ReadOptimization(files, settings, Path.GetFullPath(configPath)),
             ConfigLinks = settings.EnumerateObject()
-                .Where(p => p.Name is "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "OptimizationConfig" or "ChartConfig" or "ReportConfig")
+                .Where(p => p.Name is "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "MultipleTraderConfig" or "OptimizationConfig" or "ChartConfig" or "ReportConfig")
                 .ToDictionary(p => p.Name, p => p.Value.Clone()).AsReadOnly(),
+            ConfigPath = Path.GetFullPath(configPath),
             ConfigFiles = files,
             Reports = ReadReports(files, settings, Path.GetFullPath(configPath)),
             TradeParams = ReadTradeParams(files, settings, Path.GetFullPath(configPath), out var tradeOverrides)
@@ -119,6 +120,11 @@ public static partial class AppConfigLoader
     private static ReportSettings ReadReports(Dictionary<string, byte[]> sources, JsonElement settings, string configPath)
     {
         var profiles = new ProfileFile(sources, settings.GetProperty("ReportConfig"), configPath, "Reports");
+        return ReadReports(profiles);
+    }
+
+    private static ReportSettings ReadReports(ProfileFile profiles)
+    {
         var profile = profiles.Selected;
         if (profiles.Args.ValueKind == JsonValueKind.Object && profiles.Args.EnumerateObject().Any())
             profile = Overlay(profile, profiles.Args, recursive: true);
@@ -212,8 +218,25 @@ public static partial class AppConfigLoader
         else
             chartProfiles.Add(new ChartReportProfile(0, "Full", files.Keys.ToArray()));
 
+        string GroupFile(string key, string extension)
+        {
+            string name = "";
+            if (writeReports && profile.TryGetProperty("MultipleTrader", out var group) &&
+                group.TryGetProperty(key, out var item) && Enabled(item, key))
+            {
+                name = Required(item, "FileName");
+                if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || name != Path.GetFileName(name) ||
+                    !Path.GetExtension(name).Equals(extension, StringComparison.OrdinalIgnoreCase) ||
+                    string.IsNullOrWhiteSpace(Path.GetFileNameWithoutExtension(name)))
+                    throw new InvalidDataException($"Invalid ReportConfig.MultipleTrader.{key}.FileName: {name}");
+            }
+            return name;
+        }
+
         return new ReportSettings(files)
         {
+            MultipleTraderListsCsv = GroupFile("ListsCsv", ".csv"),
+            MultipleTraderListsTxt = GroupFile("ListsTxt", ".txt"),
             ChartProfiles = chartProfiles.AsReadOnly(),
             SaveBinary = save, KeepHistory = keepHistory, LoadBinary = load, BinaryDirectory = directory,
             BinaryFileName = fileName, BinaryInputDirectory = inputDirectory, BinaryFilePath = filePath
@@ -230,6 +253,11 @@ public static partial class AppConfigLoader
         out Dictionary<string, TradeParams> tradeOverrides)
     {
         var profiles = new ProfileFile(files, settings.GetProperty("TradeParamsConfig"), configPath, "TradeParams");
+        return ReadTradeParams(profiles, out tradeOverrides);
+    }
+
+    private static TradeParams ReadTradeParams(ProfileFile profiles, out Dictionary<string, TradeParams> tradeOverrides)
+    {
         var (defaults, groups) = profiles.ResolveTradeParams();
 
         TradeParams Resolve(JsonElement section)

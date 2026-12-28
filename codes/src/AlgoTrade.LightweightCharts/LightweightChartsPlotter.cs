@@ -5,6 +5,7 @@ using AlgoTrade.Core.Trading;
 using AlgoTrade.Core.Trading.Analysis;
 using AlgoTrade.Core.Trading.Indicators;
 using AlgoTrade.Core.Trading.Traders;
+using AlgoTrade.Core.Trading.Reports;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Connections;
@@ -29,12 +30,15 @@ public sealed class LightweightChartsPlotter
     public bool ZigZagArchive { get; init; }
     private string defaultPeriod = "";
     public Func<string, Task<PeriodAnalysis?>>? WaitForPeriod { get; set; }
+    public MultipleTraderReport? GroupReport { get; init; }
+    public IReadOnlyList<ChildSignal> ChildSignals { get; init; } = [];
     public string ArchiveDirectory { get; set; } = "";
     public string OutputDirectory { get; set; } = "";
     public string ReportDirectory { get; set; } = "";
     private Task pendingReports = Task.CompletedTask;
     public const string MenuHint = "Grafik açık. Enter grafiği kapatır, Esc veya Ctrl+C işlemi durdurur, Q uygulamadan çıkar.";
     public Action? ExitApplication { get; set; }
+    public IReadOnlyDictionary<int, Func<string>> ViewerArchives { get; set; } = new Dictionary<int, Func<string>>();
     public Action<string>? OpenViewer { get; set; }
     public AlgoTrade.Core.Scripting.ArchiveScript? ArchiveScript { get; set; }
     private readonly Dictionary<LoadedStockData, string> primaryArchives = new(ReferenceEqualityComparer.Instance);
@@ -153,6 +157,8 @@ public sealed class LightweightChartsPlotter
                         p.Key, p.Label, p.Value, p.Min, p.Max, p.Choices, p.AverageIndex,
                         Integer = p.Value is int
                     }).ToArray(),
+                    viewerAccounts = ViewerArchives.Keys.ToArray(),
+                    childSignals = ChildSignals.Select(child => new { id = child.Id, name = child.Name }).ToArray(),
                     names = analyses[item.Value].PlotIndicators.Keys.ToArray(),
                     plots = analyses[item.Value].PlotSeries.Select(plot => new
                     {
@@ -168,7 +174,11 @@ public sealed class LightweightChartsPlotter
             profiles = source.Settings.Reports.ChartProfiles,
             files = source.Settings.Reports.AvailableReports
         } : null;
-        string html = Resource("Chart.html")
+        SingleTraderChartTemplate template = GroupReport == null
+            ? new SingleTraderChartTemplate()
+            : new MultipleTraderChartTemplate(GroupReport);
+        template.Map(server);
+        string html = template.Html()
             .Replace("__VIEWER_ENABLED__", OpenViewer != null ? "true" : "false")
             .Replace("__SCRIPT_ENABLED__", ArchiveScript is { Enabled: true } ? "true" : "false")
             .Replace("__REPORT_OPTIONS__", JsonSerializer.Serialize(reportOptions))
@@ -280,7 +290,7 @@ public sealed class LightweightChartsPlotter
         foreach (string file in new[] { "chart.js", "chart.css", "vendor/lightweight-charts.js", "vendor/drawing.js" })
         {
             string mime = file.EndsWith(".css") ? "text/css" : "text/javascript";
-            string content = Resource(file.Replace('/', '.'));
+            string content = file == "chart.js" ? template.Script() : Resource(file.Replace('/', '.'));
             server.MapGet("/" + file, () => Results.Content(content, mime + "; charset=utf-8"));
         }
 
@@ -360,7 +370,7 @@ public sealed class LightweightChartsPlotter
         }
     }
 
-    private static string Resource(string name)
+    internal static string Resource(string name)
     {
         using var stream = typeof(LightweightChartsPlotter).Assembly
             .GetManifestResourceStream("AlgoTrade.LightweightCharts.Web." + name)
@@ -427,7 +437,7 @@ public sealed class LightweightChartsPlotter
 
         //Aykut Boorkmark 129 - Seriyi grafik yanıtına dönüştür.
         analyses.TryGetValue(data, out var lists);
-        await ChartFrame.WriteAsync(context, data.Bars, markets[key.Item1] == "CRP" ? 8 : 2, lists);
+        await ChartFrame.WriteAsync(context, data.Bars, markets[key.Item1] == "CRP" ? 8 : 2, lists, childSignals: ChildSignals);
     }
 
     private async Task RerunAsync(HttpContext context)
@@ -616,8 +626,8 @@ public sealed class LightweightChartsPlotter
         });
     }
 
-    // Yalnızca grafiğin kaydettiği STB seçilir. TXT/CSV yazım kuyruğunu bekleme.
-    private async Task UseArchiveAsync(HttpContext context, bool script)
+    // İstemci yalnızca hesap numarası seçebilir. Arşiv yolunu sunucu belirler.
+    internal async Task UseArchiveAsync(HttpContext context, bool script)
     {
         var request = context.Request;
         var response = context.Response;
@@ -627,6 +637,38 @@ public sealed class LightweightChartsPlotter
         if (open == null || request.Headers.Origin != "http://" + request.Host ||
             !request.HasJsonContentType() || request.ContentLength is null or > 32)
             response.StatusCode = 403;
+        else if (ChildSignals.Count > 0)
+        {
+            if (script || id.Length != 0 || !series.ContainsKey(key) ||
+                !int.TryParse(request.Query["account"].ToString(), out int index) ||
+                !ViewerArchives.TryGetValue(index, out var prepare))
+            {
+                response.StatusCode = 400;
+                await response.WriteAsync("Hesap seçimi geçersiz veya STB kaydı kapalı.");
+            }
+            else
+            {
+                await executionGate.WaitAsync(context.RequestAborted);
+                try
+                {
+                    string archive = await Task.Run(prepare, context.RequestAborted);
+                    if (!File.Exists(archive))
+                        throw new IOException("Hesap arşivi oluşturulamadı.");
+                    await Task.Run(() => open(archive), context.RequestAborted);
+                    response.StatusCode = 202;
+                }
+                catch (Exception ex) when (!context.RequestAborted.IsCancellationRequested)
+                {
+                    Console.Error.WriteLine(ex.Message);
+                    response.StatusCode = 500;
+                    await response.WriteAsync("Report Viewer açılamadı. Konsol kaydını kontrol edin.");
+                }
+                finally
+                {
+                    executionGate.Release();
+                }
+            }
+        }
         else
         {
             string path = "";

@@ -228,7 +228,13 @@ public class SingleTrader : Trader
     }
 
     //Aykut Boorkmark 101 - Aktif barı ve indeksi güncelle.
-    public override void Run(int barIndex, bool isFirstBar, bool isLastBar)
+    public override void Run(int barIndex, bool isFirstBar, bool isLastBar) =>
+        RunOneStep(barIndex, isFirstBar, isLastBar);
+
+    public void RunOneStep(int barIndex) =>
+        RunOneStep(barIndex, ProcessedBarCount == 0, barIndex == Data.Bars.Count - 1);
+
+    internal void RunOneStep(int barIndex, bool isFirstBar, bool isLastBar, TradeSignals? target = null)
     {
         _rawStrategySignal = null;
         var previousPosition = Position.Type;
@@ -261,7 +267,10 @@ public class SingleTrader : Trader
         if (isFirstBar)
             _logger.WriteLine($"        Running strategy... {Strategy.GetType().Name} (Trader #{Id})");
 
-        StrategySignal = Strategy.Run(barIndex, isFirstBar, isLastBar);
+        // Bileşke hedefi ancak önceki emrin açılışta işlenmesinden sonra uygulanabilir.
+        StrategySignal = target.HasValue
+            ? ResolveTarget(target.Value)
+            : Strategy.Run(barIndex, isFirstBar, isLastBar);
 
         if (isLastBar)
             _logger.WriteLine($"        Strategy completed. {Strategy.GetType().Name} (Trader #{Id})");
@@ -291,7 +300,7 @@ public class SingleTrader : Trader
         LastSignal = exit.HasValue ? exit.Value.Signal : StrategySignal;
         if (!exit.HasValue && TradeParams.ExitManagementMode == ManagementMode.Central &&
             (LastSignal is TradeSignals.TakeProfit or TradeSignals.StopLoss ||
-             (LastSignal == TradeSignals.Flat && _strategyBlock == EntryBlockReason.None)))
+             (LastSignal == TradeSignals.Flat && !target.HasValue && _strategyBlock == EntryBlockReason.None)))
             LastSignal = TradeSignals.None;
         if (TradeParams.FilterManagementMode == ManagementMode.Central && LastSignal == TradeSignals.Skip)
             LastSignal = TradeSignals.None;
@@ -364,6 +373,25 @@ public class SingleTrader : Trader
             }
             _logger.WriteDetail($"SingleTrader #{Id} | FinalizeLists | GrossReturn={Lists.CumulativeReturnPercent:F2}% | MaxDrawdown={Lists.MaxDrawdownPercent:F2}%");
         }
+    }
+
+    private TradeSignals ResolveTarget(TradeSignals target)
+    {
+        // Açılışta gerçekleşen koruyucu çıkıştan sonra aynı barda tekrar girme.
+        TradeSignals command = TradeSignals.None;
+        if (AppliedCommand is not (TradeSignals.TakeProfit or TradeSignals.StopLoss))
+        {
+            command = target switch
+            {
+                TradeSignals.Buy when Position.Type != PositionType.Long =>
+                    Signals.BuyEnabled ? TradeSignals.Buy : Position.IsOpen ? TradeSignals.Flat : TradeSignals.None,
+                TradeSignals.Sell when Position.Type != PositionType.Short =>
+                    Signals.SellEnabled ? TradeSignals.Sell : Position.IsOpen ? TradeSignals.Flat : TradeSignals.None,
+                TradeSignals.Flat when Position.IsOpen => TradeSignals.Flat,
+                _ => TradeSignals.None
+            };
+        }
+        return command;
     }
 
     private void LogPositionChange(PositionType previous)
@@ -485,7 +513,7 @@ public class SingleTrader : Trader
                     EntryBlock = reason;
                     result = Position.IsOpen && ((!atOpen && SessionEnded) || direction != Position.Type)
                         ? TradeSignals.Flat : TradeSignals.Skip;
-                    _logger.WriteLine($"SingleTrader #{Id} | Entry blocked | Bar={CurrentBarIndex} | Time={ExecutionTime:yyyy.MM.dd HH:mm:ss} | Signal={signal} | Reason={reason} | Result={result}");
+                    _logger.LogRawInstance($"SingleTrader #{Id} | Entry blocked | Bar={CurrentBarIndex} | Time={ExecutionTime:yyyy.MM.dd HH:mm:ss} | Signal={signal} | Reason={reason} | Result={result}", LogSinks.Log | LogSinks.Debug);
                 }
             }
         }

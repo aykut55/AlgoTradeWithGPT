@@ -17,7 +17,7 @@ Kullanıcı menüde yapabildiği bir işi aynı ayar ve aynı veriyle CSX içind
 ## Tasarım öncesinde saptanan eksikler
 
 - Program statik motor tutuyor. Bir scriptin geçici değişikliğinin sonraki menü seçimine taşınma riski var. Her oturum kendi motoruna ve grafik yöneticisine sahip olmalı.
-- Menüde 8, 9 ve 9b yer tutucu. 3 ve 6 yalnızca MultipleTrader iskeleti. Bunların kapsamı açıkça bildirilir.
+- Menüde 8, 9 ve 9b yer tutucu. 3 ve 6 için aşağıdaki MultipleTrader güncellemesine bak. Bunların kapsamı açıkça bildirilir.
 - Automatic veri örneklerine veya optimizasyona gidiyor. Script seçimi veri okumadan önce yapılmalı. İki farklı otomatik iş aynı anda seçilirse başlangıçta hata verilmeli.
 - Arşiv seçimi klavye bekliyor. Script dosya yolunu doğrudan vermeli. Arşiv kökü ve grafik izinleri korunmalı.
 - Konsola basılan sayılar test sözleşmesi olamaz. SingleTrader ve optimizasyon sonuçları değişmez sayısal özetlerle dönmeli. Sonraki Reset geçmiş sonucu değiştirmemeli.
@@ -38,7 +38,7 @@ Kullanıcı menüde yapabildiği bir işi aynı ayar ve aynı veriyle CSX içind
 | --- | --- | --- |
 | 1 | ReadData | Önceki veri seçimi sıfırlanır. Okuma başarısızsa koşum durur. |
 | 2, 5 | SingleTrader ve gerekirse önce ReadData | Aynı Reset, Init, Run, Terminate, arşiv, grafik ve rapor akışı |
-| 3, 6 | MultipleTrader ve gerekirse önce ReadData | Var olan iskelet. Çoklu işlem motoru ertelendi. |
+| 3, 6 | MultipleTrader ve gerekirse önce ReadData | [02_RunMultipleTraderWithProgressAsync.csx](MultipleTrader.md) ile aynı grup koşumu. |
 | 4, 4a, 4b | Optimize ile Auto, New veya Continue | Bellekte veri yoksa menü önce ReadData çalıştırır. |
 | 7, 7a, 7b | ReadData ardından Optimize | New arşivler, Continue doğrular, Auto kayıt durumuna bakar. |
 | 8 | Seçilen koşum CSX dosyasını başlat | Ortak yardımcılar #load ile paylaşılır. |
@@ -68,7 +68,7 @@ Grafik isteği seçili sembol, periyot, parametreler ve veri sürümünü taşı
 
 ### Menüden seçim
 
-Visual Studio’da F5 ile uygulamayı aç. **8 → Enter → boş Enter** ile [runs](../../codes/inputs/scripts/runs) altındaki tüm CSX dosyalarını alfabetik sırada listele. Dosya adında numara bulunması gerekmez. Ekrandaki sıra numarasını girip Enter tuşuna bas. Ana listede 01 SingleTrader, 02 MultipleTrader (boş dosya), 03 SingleTraderOpt ve 04 ZigZagAnalysis vardır. Yardımcıları görmek için menü 8’de klasör adı olarak Helpers gir. Dosya eklenip kaldırıldığında liste numaraları değişebilir. 0 veya Esc ile seçimden vazgeçebilirsin.
+Visual Studio’da F5 ile uygulamayı aç. **8 → Enter → boş Enter** ile [runs](../../codes/inputs/scripts/runs) altındaki tüm CSX dosyalarını alfabetik sırada listele. Dosya adında numara bulunması gerekmez. Ekrandaki sıra numarasını girip Enter tuşuna bas. Ana listede 01 SingleTrader, 02 MultipleTrader, 03 SingleTraderOpt ve 04 ZigZagAnalysis vardır. Yardımcıları görmek için menü 8’de klasör adı olarak Helpers gir. Dosya eklenip kaldırıldığında liste numaraları değişebilir. 0 veya Esc ile seçimden vazgeçebilirsin.
 
 - İsteme doğrudan dosya veya klasör yolu da girilebilir. Göreli yol runs kökünden çözülür. Elle seçilen dosyanın dizini #load kökü olur. Yalnızca güvendiğin dosyaları seç.
 - 01 ve 03 çalışırken konsolda Esc veya Ctrl+C kontrollü durdurma ister. Durum Cancelled olarak yazılır ve tekrar sorusu atlanır. Kendi uzun döngülerinde işlem başında `RunStop.Check()`, bar gruplarında `RunStop.AtBoundary(i)` kullan. Özel asenkron kod için Ctrl+C ile iptal edilen Token da kullanılabilir. Bitince R ve Enter seçili dosyanın yeni içeriğini çalıştırır. Boş Enter ana menüye döner. Esc veya 0 ile bir seviye geri gidilir. Listeden çalıştırdıysan önce listeye, ardından dosya veya klasör istemine, son olarak ana menüye dönersin. Doğrudan dosya seçtiysen liste adımı atlanır. Menü seçimi ScriptConfig.File alanını değiştirmez.
@@ -130,3 +130,7 @@ ScriptConfig.ArchiveFile varsayılan olarak boştur. Helpers/ArchiveSummary.csx 
 ### Doğrulama kaydı
 
 [AlgoTrade.Tests](../../codes/tests/AlgoTrade.Tests/WorkflowTests.cs) içinde iki motor testi ve sekiz entegrasyon testi geçti. Gerçek CSV gerektiren testler SingleData.StockDataFile içinden 512 barı geçici klasöre kopyalar. Dosya yoksa ilgili testler sonuçsuz işaretlenir. Menü 5 ve 8, aynı veriyi tekrar kullanma, geçici modlar, tekil sonuç ile 130. adayın eşitliği, 131. adaydan devam, New ile atlanan aday, yardımcı dosya ve hata yolları, iptal, otomatik iş çakışması, STB özeti ve rapor yazımı doğrulandı. İki web arayüzünün JavaScript sözdizimi kontrol edildi. Tarayıcıda düğmeler ve tam ölçekli optimizasyon denenmedi. Yukarıdaki test planının diğer maddeleri açık kalıyor.
+
+## MultipleTrader güncellemesi — 28.12.2026
+
+[02 scripti](../../codes/inputs/scripts/runs/02_RunMultipleTraderWithProgressAsync.csx) varsayılan olarak veriyi okur. ScriptConfig.Args.ReadData false olduğunda mevcut seriyi bekler. Run.RunMultipleTrader() seçilen grubu çalıştırır ve ana hesapla çocukların özetlerini döndürür. Menü ve 02 scripti aynı ReEntry ayarlarını, hesap raporlarını ve grafik açıksa seçilen hesabın Report Viewer bağlantısını kullanır. Ayrıntılar için [MultipleTrader](MultipleTrader.md) belgesine bak.

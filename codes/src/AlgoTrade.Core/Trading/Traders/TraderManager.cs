@@ -57,7 +57,7 @@ public sealed class TraderManager : IDisposable
     }
 
     //Aykut Boorkmark 086 - Bu koşuma katılacak trader grubunu belirle.
-    internal void Configure(LoadedStockData data, TradeParams defaults, Func<IStrategy> createStrategy,
+    internal void Configure(AlgoTrader engine, bool singlesOnly, LoadedStockData data, TradeParams defaults, Func<IStrategy> createStrategy,
         Action<LoadedStockData, Func<IStrategy>> configureTraders,
         Func<LoadedStockData, IndicatorManager> indicatorsFor, Func<string, string, IndicatorManager> resolve,
         ReportSettings reports, bool validateTrader)
@@ -69,7 +69,7 @@ public sealed class TraderManager : IDisposable
                 throw new InvalidOperationException("Traders are already running.");
 
             // Koşum boyunca aynı trader grubunu kullan.
-            _activeTraders = _traders.ToArray();
+            _activeTraders = singlesOnly ? _traders.OfType<SingleTrader>().ToArray() : _traders.ToArray();
             _running = true;
         }
 
@@ -78,6 +78,11 @@ public sealed class TraderManager : IDisposable
             configureTraders(data, createStrategy);
             foreach (var trader in _activeTraders)
             {
+                if (trader is MultipleTrader group)
+                {
+                    group.Configure(engine);
+                    continue;
+                }
                 if (trader is SingleTrader single)
                 {
                     single.Reports = reports;
@@ -98,6 +103,29 @@ public sealed class TraderManager : IDisposable
 
                 _logger.WriteDetail($"[TraderManager] Configure | Trader=#{trader.Id} | Strategy={trader.Strategy.GetType().Name} | Bars={trader.Data.Bars.Count} | Group={trader.TradeParams.MarketGroup} | Market={trader.TradeParams.MarketType} | Unit={trader.TradeParams.Unit} | UnitCount={trader.TradeParams.UnitCount} | Multiplier={trader.TradeParams.ContractMultiplier} | Quantity={trader.TradeParams.Quantity} | ExecutionMode={trader.TradeParams.ExecutionMode}");
             }
+        }
+        catch
+        {
+            Terminate();
+            throw;
+        }
+    }
+
+    // Önceki menü koşumlarının kayıtlarını gruba dahil etme.
+    internal void ConfigureGroup(MultipleTrader group, AlgoTrader engine)
+    {
+        lock (_lock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_running)
+                throw new InvalidOperationException("Traders are already running.");
+            _activeTraders = [group];
+            _running = true;
+        }
+
+        try
+        {
+            group.Configure(engine);
         }
         catch
         {

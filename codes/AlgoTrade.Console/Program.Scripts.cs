@@ -134,6 +134,10 @@ internal sealed partial class Program
                 Console.WriteLine($"[Script] Completed | {timer.ElapsedMilliseconds} ms | {destination}");
             }
         }
+        catch (OperationCanceledException) when (RunStop.Check() && !stop.IsCancellationRequested)
+        {
+            Save("Cancelled", "", null);
+        }
         catch (OperationCanceledException) when (stop.IsCancellationRequested)
         {
             Failed("Cancelled", "Script cancelled.", 130);
@@ -213,11 +217,12 @@ internal sealed partial class Program
                 throw new InvalidOperationException("Complete the analysis on the active data before publishing.");
             List<Action> binaries = [], exports = [];
             // Bar döngüsü değiştirilebilir. CSX arşivi normal grafik koşumunun önbelleğine girmemeli.
-            app.PrepareOutputs(Engine, traders, false, binaries, exports, out var archive, out var inputPath, cacheable: false);
+            using var output = new RunOutput(OutputFolder(Home, "logs", "singleTrader").FullName);
+            app.PrepareOutputs(Engine, output, traders, false, binaries, exports, out var archive, out var inputPath, cacheable: false);
             SaveBinaries(binaries);
             if (RunStop.Check()) return;
             charts.SetAnalysis(Engine.GetData(), traders[0].Lists, archive, inputPath);
-            app.ShowChartAndWriteReports(charts, exports);
+            app.ShowChartAndWriteReports(charts, exports, output);
         });
 
         public OptimizationSummary Optimize(string startMode, string sourceIdentity, Action<OptimizationLoop> loop) => Execute(() =>
@@ -234,10 +239,12 @@ internal sealed partial class Program
             return app.Optimize(charts, startMode, cancellation);
         });
 
-        public void MultipleTrader() => Execute(() =>
+        public void MultipleTrader() => RunMultipleTrader();
+
+        public MultipleTraderSummary RunMultipleTrader() => Execute(() =>
         {
             RequireData();
-            app.RunMultipleTrader();
+            return app.RunMultipleTrader(charts, cancellation);
         });
 
         public void ZigZagChart(AlgoTrade.Core.Trading.Analysis.ZigZagChartData data) =>
