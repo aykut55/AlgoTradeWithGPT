@@ -20,12 +20,13 @@ internal sealed partial class SingleTraderReport
         private readonly TextWriter csv = TextWriter.Null;
         private readonly TextWriter txt = TextWriter.Null;
         internal bool Active => csv != TextWriter.Null || txt != TextWriter.Null;
-        private readonly (string Header, int Width)[] columns;
         private readonly bool endBar;
+        private readonly ReportLine line = new();
+        private readonly int[] widths;
 
         internal Table(SingleTraderReport report, string name, string title, params (string Header, int Width)[] columns)
         {
-            this.columns = columns;
+            widths = columns.Select(c => c.Width).ToArray();
             endBar = name == "Performans";
             try
             {
@@ -53,33 +54,9 @@ internal sealed partial class SingleTraderReport
 
         internal void Write(params string[] row)
         {
-            if (csv != TextWriter.Null)
-            {
-                for (int i = 0; i < columns.Length; i++)
-                {
-                    if (i > 0) csv.Write(';');
-                    csv.Write(row[i]);
-                }
-                csv.WriteLine();
-            }
-
-            if (txt != TextWriter.Null)
-            {
-                for (int i = 0; i < columns.Length; i++)
-                {
-                    if (i > 0) txt.Write(" | ");
-                    string value = row[i];
-                    int width = columns[i].Width;
-                    int spaces = Math.Max(0, Math.Abs(width) - value.Length);
-                    if (width > 0) Pad(spaces);
-                    txt.Write(value);
-                    if (width < 0) Pad(spaces);
-                }
-                txt.WriteLine(endBar ? " |" : "");
-            }
+            if (csv != TextWriter.Null) line.Write(csv, row);
+            if (txt != TextWriter.Null) line.Write(txt, row, widths, endBar);
         }
-
-        private void Pad(int count) => txt.Write("                                                                ".AsSpan(0, count));
 
         public void Dispose()
         {
@@ -96,96 +73,113 @@ internal sealed partial class SingleTraderReport
     // Rapordaki ilk 53 sütun referans sırasındadır. Ek alanlar son bar özetinde de kullanılır.
     private (string Name, Func<int, string> Read)[] RunColumns()
     {
-        static string Number(double value) => F(value, "0.##########");
+        // Birçok bakiye ve sayaç işlem gerçekleşene kadar sabit kalır.
+        // Önbellek sütuna ve bu rapora özeldir, negatif sıfırı da ayırır.
+        static Func<int, string> Number(IReadOnlyList<double> series)
+        {
+            long previous = 0;
+            string text = "0";
+            return i =>
+            {
+                double value = series[i];
+                long bits = BitConverter.DoubleToInt64Bits(value);
+                if (bits != previous)
+                {
+                    previous = bits;
+                    text = F(value, "0.##########");
+                }
+                return text;
+            };
+        }
         var l = Lists;
         return
         [
             ("BeforeStrategyPositions", i => l.BeforeStrategyPositionsList[i].ToString()),
-            ("BeforeStrategyGrossUnrealizedProfitPoints", i => Number(l.BeforeStrategyGrossUnrealizedProfitPointsList[i])),
-            ("BeforeStrategyGrossUnrealizedProfitContractPoints", i => Number(l.BeforeStrategyGrossUnrealizedProfitContractPointsList[i])),
-            ("BeforeStrategyGrossUnrealizedProfitAmount", i => Number(l.BeforeStrategyGrossUnrealizedProfitAmountList[i])),
-            ("BeforeStrategyGrossUnrealizedProfitPercent", i => Number(l.BeforeStrategyGrossUnrealizedProfitPercentList[i])),
-            ("BeforeStrategyNetUnrealizedProfitPoints", i => Number(l.BeforeStrategyNetUnrealizedProfitPointsList[i])),
-            ("BeforeStrategyNetUnrealizedProfitAmount", i => Number(l.BeforeStrategyNetUnrealizedProfitAmountList[i])),
-            ("BeforeStrategyNetUnrealizedProfitPercent", i => Number(l.BeforeStrategyNetUnrealizedProfitPercentList[i])),
-            ("BeforeStrategyGrossRealizedProfitPoints", i => Number(l.BeforeStrategyGrossRealizedProfitPointsList[i])),
-            ("BeforeStrategyGrossRealizedProfitAmount", i => Number(l.BeforeStrategyGrossRealizedProfitAmountList[i])),
-            ("BeforeStrategyGrossRealizedProfitPercent", i => Number(l.BeforeStrategyGrossRealizedProfitPercentList[i])),
-            ("BeforeStrategyNetRealizedProfitPoints", i => Number(l.BeforeStrategyNetRealizedProfitPointsList[i])),
-            ("BeforeStrategyNetRealizedProfitAmount", i => Number(l.BeforeStrategyNetRealizedProfitAmountList[i])),
-            ("BeforeStrategyNetRealizedProfitPercent", i => Number(l.BeforeStrategyNetRealizedProfitPercentList[i])),
-            ("BeforeStrategyTotalCommissionPoints", i => Number(l.BeforeStrategyTotalCommissionPointsList[i])),
-            ("BeforeStrategyTotalCommissionPercent", i => Number(l.BeforeStrategyTotalCommissionPercentList[i])),
-            ("BeforeStrategyGrossReturnPoints", i => Number(l.BeforeStrategyGrossReturnPointsList[i])),
-            ("BeforeStrategyGrossReturnAmount", i => Number(l.BeforeStrategyGrossReturnAmountList[i])),
-            ("BeforeStrategyGrossReturnAmountPercent", i => Number(l.BeforeStrategyGrossReturnAmountPercentList[i])),
-            ("BeforeStrategyNetReturnPoints", i => Number(l.BeforeStrategyNetReturnPointsList[i])),
-            ("BeforeStrategyNetReturnAmount", i => Number(l.BeforeStrategyNetReturnAmountList[i])),
-            ("BeforeStrategyNetReturnAmountPercent", i => Number(l.BeforeStrategyNetReturnAmountPercentList[i])),
-            ("BeforeStrategyTotalCommissionAmount", i => Number(l.BeforeStrategyTotalCommissionAmountList[i])),
-            ("BeforeStrategyGrossBalanceAmount", i => Number(l.BeforeStrategyGrossBalanceAmountList[i])),
-            ("BeforeStrategyNetBalanceAmount", i => Number(l.BeforeStrategyNetBalanceAmountList[i])),
-            ("BeforeStrategyGrossEquityAmount", i => Number(l.BeforeStrategyGrossEquityAmountList[i])),
-            ("BeforeStrategyNetEquityAmount", i => Number(l.BeforeStrategyNetEquityAmountList[i])),
-            ("BeforeStrategyGrossBalancePercent", i => Number(l.BeforeStrategyGrossBalancePercentList[i])),
-            ("BeforeStrategyNetBalancePercent", i => Number(l.BeforeStrategyNetBalancePercentList[i])),
-            ("BeforeStrategyGrossEquityPercent", i => Number(l.BeforeStrategyGrossEquityPercentList[i])),
-            ("BeforeStrategyNetEquityPercent", i => Number(l.BeforeStrategyNetEquityPercentList[i])),
+            ("BeforeStrategyGrossUnrealizedProfitPoints", Number(l.BeforeStrategyGrossUnrealizedProfitPointsList)),
+            ("BeforeStrategyGrossUnrealizedProfitContractPoints", Number(l.BeforeStrategyGrossUnrealizedProfitContractPointsList)),
+            ("BeforeStrategyGrossUnrealizedProfitAmount", Number(l.BeforeStrategyGrossUnrealizedProfitAmountList)),
+            ("BeforeStrategyGrossUnrealizedProfitPercent", Number(l.BeforeStrategyGrossUnrealizedProfitPercentList)),
+            ("BeforeStrategyNetUnrealizedProfitPoints", Number(l.BeforeStrategyNetUnrealizedProfitPointsList)),
+            ("BeforeStrategyNetUnrealizedProfitAmount", Number(l.BeforeStrategyNetUnrealizedProfitAmountList)),
+            ("BeforeStrategyNetUnrealizedProfitPercent", Number(l.BeforeStrategyNetUnrealizedProfitPercentList)),
+            ("BeforeStrategyGrossRealizedProfitPoints", Number(l.BeforeStrategyGrossRealizedProfitPointsList)),
+            ("BeforeStrategyGrossRealizedProfitAmount", Number(l.BeforeStrategyGrossRealizedProfitAmountList)),
+            ("BeforeStrategyGrossRealizedProfitPercent", Number(l.BeforeStrategyGrossRealizedProfitPercentList)),
+            ("BeforeStrategyNetRealizedProfitPoints", Number(l.BeforeStrategyNetRealizedProfitPointsList)),
+            ("BeforeStrategyNetRealizedProfitAmount", Number(l.BeforeStrategyNetRealizedProfitAmountList)),
+            ("BeforeStrategyNetRealizedProfitPercent", Number(l.BeforeStrategyNetRealizedProfitPercentList)),
+            ("BeforeStrategyTotalCommissionPoints", Number(l.BeforeStrategyTotalCommissionPointsList)),
+            ("BeforeStrategyTotalCommissionPercent", Number(l.BeforeStrategyTotalCommissionPercentList)),
+            ("BeforeStrategyGrossReturnPoints", Number(l.BeforeStrategyGrossReturnPointsList)),
+            ("BeforeStrategyGrossReturnAmount", Number(l.BeforeStrategyGrossReturnAmountList)),
+            ("BeforeStrategyGrossReturnAmountPercent", Number(l.BeforeStrategyGrossReturnAmountPercentList)),
+            ("BeforeStrategyNetReturnPoints", Number(l.BeforeStrategyNetReturnPointsList)),
+            ("BeforeStrategyNetReturnAmount", Number(l.BeforeStrategyNetReturnAmountList)),
+            ("BeforeStrategyNetReturnAmountPercent", Number(l.BeforeStrategyNetReturnAmountPercentList)),
+            ("BeforeStrategyTotalCommissionAmount", Number(l.BeforeStrategyTotalCommissionAmountList)),
+            ("BeforeStrategyGrossBalanceAmount", Number(l.BeforeStrategyGrossBalanceAmountList)),
+            ("BeforeStrategyNetBalanceAmount", Number(l.BeforeStrategyNetBalanceAmountList)),
+            ("BeforeStrategyGrossEquityAmount", Number(l.BeforeStrategyGrossEquityAmountList)),
+            ("BeforeStrategyNetEquityAmount", Number(l.BeforeStrategyNetEquityAmountList)),
+            ("BeforeStrategyGrossBalancePercent", Number(l.BeforeStrategyGrossBalancePercentList)),
+            ("BeforeStrategyNetBalancePercent", Number(l.BeforeStrategyNetBalancePercentList)),
+            ("BeforeStrategyGrossEquityPercent", Number(l.BeforeStrategyGrossEquityPercentList)),
+            ("BeforeStrategyNetEquityPercent", Number(l.BeforeStrategyNetEquityPercentList)),
             ("Positions", i => l.PositionsList[i].ToString()),
             ("Signals", i => l.SignalsList[i].ToString()),
             ("EffectiveCommand", i => l.EffectiveCommandList[i].ToString()),
             ("AppliedCommand", i => l.AppliedCommandList[i].ToString()),
             ("EntryBlockReason", i => l.EntryBlockReasonList[i].ToString()),
             ("SessionEnded", i => l.SessionEndedList[i].ToString()),
-            ("StopLossLevel", i => l.StopLossLevelList[i] is double v ? Number(v) : ""),
-            ("TakeProfitLevel", i => l.TakeProfitLevelList[i] is double v ? Number(v) : ""),
-            ("TrailingStopLevel", i => l.TrailingStopLevelList[i] is double v ? Number(v) : ""),
-            ("SteppedExitLevel", i => l.SteppedExitLevelList[i] is double v ? Number(v) : ""),
-            ("GrossUnrealizedProfitContractPoints", i => Number(l.GrossUnrealizedProfitContractPointsList[i])),
-            ("GrossUnrealizedProfitPoints", i => Number(l.GrossUnrealizedProfitPointsList[i])),
-            ("GrossUnrealizedProfitAmount", i => Number(l.GrossUnrealizedProfitAmountList[i])),
-            ("GrossUnrealizedProfitPercent", i => Number(l.GrossUnrealizedProfitPercentList[i])),
-            ("NetUnrealizedProfitPoints", i => Number(l.NetUnrealizedProfitPointsList[i])),
-            ("NetUnrealizedProfitAmount", i => Number(l.NetUnrealizedProfitAmountList[i])),
-            ("NetUnrealizedProfitPercent", i => Number(l.NetUnrealizedProfitPercentList[i])),
-            ("UnitCount", i => Number(l.UnitCountList[i])),
-            ("ShareCount", i => Number(l.ShareCountList[i])),
-            ("LotCount", i => Number(l.LotCountList[i])),
-            ("CommissionPoints", i => Number(l.CommissionPointsList[i])),
-            ("TotalCommissionPoints", i => Number(l.TotalCommissionPointsList[i])),
-            ("CommissionAmount", i => Number(l.CommissionAmountList[i])),
-            ("TotalCommissionAmount", i => Number(l.TotalCommissionAmountList[i])),
-            ("CommissionPercent", i => Number(l.CommissionPercentList[i])),
-            ("TotalCommissionPercent", i => Number(l.TotalCommissionPercentList[i])),
-            ("GrossRealizedProfitPoints", i => Number(l.GrossRealizedProfitPointsList[i])),
-            ("GrossRealizedProfitContractPoints", i => Number(l.GrossRealizedProfitContractPointsList[i])),
-            ("GrossRealizedProfitAmount", i => Number(l.GrossRealizedProfitAmountList[i])),
-            ("GrossRealizedProfitPercent", i => Number(l.GrossRealizedProfitPercentList[i])),
-            ("NetRealizedProfitPoints", i => Number(l.NetRealizedProfitPointsList[i])),
-            ("NetRealizedProfitAmount", i => Number(l.NetRealizedProfitAmountList[i])),
-            ("NetRealizedProfitPercent", i => Number(l.NetRealizedProfitPercentList[i])),
-            ("GrossBalancePercent", i => Number(l.GrossBalancePercentList[i])),
-            ("NetBalancePercent", i => Number(l.NetBalancePercentList[i])),
-            ("GrossEquityAmount", i => Number(l.GrossEquityAmountList[i])),
-            ("NetEquityAmount", i => Number(l.NetEquityAmountList[i])),
-            ("GrossEquityPercent", i => Number(l.GrossEquityPercentList[i])),
-            ("NetEquityPercent", i => Number(l.NetEquityPercentList[i])),
-            ("GrossBalanceAmount", i => Number(l.GrossBalanceAmountList[i])),
-            ("GrossReturnPoints", i => Number(l.GrossReturnPointsList[i])),
-            ("GrossReturnAmount", i => Number(l.GrossReturnAmountList[i])),
-            ("GrossReturnAmountPercent", i => Number(l.GrossReturnAmountPercentList[i])),
-            ("NetBalanceAmount", i => Number(l.NetBalanceAmountList[i])),
-            ("NetReturnPoints", i => Number(l.NetReturnPointsList[i])),
-            ("NetReturnAmount", i => Number(l.NetReturnAmountList[i])),
-            ("NetReturnAmountPercent", i => Number(l.NetReturnAmountPercentList[i])),
-            ("GrossDrawdownAmount", i => Number(l.GrossDrawdownAmountList[i])),
-            ("GrossDrawdownPercent", i => Number(l.GrossDrawdownPercentList[i])),
-            ("NormalizedGrossEquity", i => Number(l.NormalizedGrossEquityList[i])),
-            ("TrailingStop", i => Number(l.TrailingStopList[i])),
-            ("GrossBalancePoints", i => Number(l.GrossBalancePointsList[i])),
-            ("NetBalancePoints", i => Number(l.NetBalancePointsList[i])),
-            ("GrossReturnPointsPercent", i => Number(l.GrossReturnPointsPercentList[i])),
-            ("NetReturnPointsPercent", i => Number(l.NetReturnPointsPercentList[i]))
+            ("StopLossLevel", i => l.StopLossLevelList[i] is double v ? F(v, "0.##########") : ""),
+            ("TakeProfitLevel", i => l.TakeProfitLevelList[i] is double v ? F(v, "0.##########") : ""),
+            ("TrailingStopLevel", i => l.TrailingStopLevelList[i] is double v ? F(v, "0.##########") : ""),
+            ("SteppedExitLevel", i => l.SteppedExitLevelList[i] is double v ? F(v, "0.##########") : ""),
+            ("GrossUnrealizedProfitContractPoints", Number(l.GrossUnrealizedProfitContractPointsList)),
+            ("GrossUnrealizedProfitPoints", Number(l.GrossUnrealizedProfitPointsList)),
+            ("GrossUnrealizedProfitAmount", Number(l.GrossUnrealizedProfitAmountList)),
+            ("GrossUnrealizedProfitPercent", Number(l.GrossUnrealizedProfitPercentList)),
+            ("NetUnrealizedProfitPoints", Number(l.NetUnrealizedProfitPointsList)),
+            ("NetUnrealizedProfitAmount", Number(l.NetUnrealizedProfitAmountList)),
+            ("NetUnrealizedProfitPercent", Number(l.NetUnrealizedProfitPercentList)),
+            ("UnitCount", Number(l.UnitCountList)),
+            ("ShareCount", Number(l.ShareCountList)),
+            ("LotCount", Number(l.LotCountList)),
+            ("CommissionPoints", Number(l.CommissionPointsList)),
+            ("TotalCommissionPoints", Number(l.TotalCommissionPointsList)),
+            ("CommissionAmount", Number(l.CommissionAmountList)),
+            ("TotalCommissionAmount", Number(l.TotalCommissionAmountList)),
+            ("CommissionPercent", Number(l.CommissionPercentList)),
+            ("TotalCommissionPercent", Number(l.TotalCommissionPercentList)),
+            ("GrossRealizedProfitPoints", Number(l.GrossRealizedProfitPointsList)),
+            ("GrossRealizedProfitContractPoints", Number(l.GrossRealizedProfitContractPointsList)),
+            ("GrossRealizedProfitAmount", Number(l.GrossRealizedProfitAmountList)),
+            ("GrossRealizedProfitPercent", Number(l.GrossRealizedProfitPercentList)),
+            ("NetRealizedProfitPoints", Number(l.NetRealizedProfitPointsList)),
+            ("NetRealizedProfitAmount", Number(l.NetRealizedProfitAmountList)),
+            ("NetRealizedProfitPercent", Number(l.NetRealizedProfitPercentList)),
+            ("GrossBalancePercent", Number(l.GrossBalancePercentList)),
+            ("NetBalancePercent", Number(l.NetBalancePercentList)),
+            ("GrossEquityAmount", Number(l.GrossEquityAmountList)),
+            ("NetEquityAmount", Number(l.NetEquityAmountList)),
+            ("GrossEquityPercent", Number(l.GrossEquityPercentList)),
+            ("NetEquityPercent", Number(l.NetEquityPercentList)),
+            ("GrossBalanceAmount", Number(l.GrossBalanceAmountList)),
+            ("GrossReturnPoints", Number(l.GrossReturnPointsList)),
+            ("GrossReturnAmount", Number(l.GrossReturnAmountList)),
+            ("GrossReturnAmountPercent", Number(l.GrossReturnAmountPercentList)),
+            ("NetBalanceAmount", Number(l.NetBalanceAmountList)),
+            ("NetReturnPoints", Number(l.NetReturnPointsList)),
+            ("NetReturnAmount", Number(l.NetReturnAmountList)),
+            ("NetReturnAmountPercent", Number(l.NetReturnAmountPercentList)),
+            ("GrossDrawdownAmount", Number(l.GrossDrawdownAmountList)),
+            ("GrossDrawdownPercent", Number(l.GrossDrawdownPercentList)),
+            ("NormalizedGrossEquity", Number(l.NormalizedGrossEquityList)),
+            ("TrailingStop", Number(l.TrailingStopList)),
+            ("GrossBalancePoints", Number(l.GrossBalancePointsList)),
+            ("NetBalancePoints", Number(l.NetBalancePointsList)),
+            ("GrossReturnPointsPercent", Number(l.GrossReturnPointsPercentList)),
+            ("NetReturnPointsPercent", Number(l.NetReturnPointsPercentList))
         ];
     }
 

@@ -443,7 +443,7 @@ AlgoTrader.ConfigureCore döngüde Trader.GetNextId() ile ortak sayaçtan kimlik
 
 ### Koşum sonrası inceleme
 
-[Report Viewer](README.md#bağımsız-singletrader-report-viewer) STB v2 içindeki hazır istatistik, metrik, dönem ve işlem kayıtlarını kullanır. Motor yaşam döngüsünü başlatmaz. Mevcut TXT ve CSV üretimi korunur.
+[Report Viewer](README.md#bağımsız-report-viewer) STB v2 içindeki hazır istatistik, metrik, dönem ve işlem kayıtlarını kullanır. Motor yaşam döngüsünü başlatmaz. Mevcut TXT ve CSV üretimi korunur.
 
 Grafikteki Report Viewer düğmesi /viewer üzerinden görünür analize bağlı STB kaydını ister. Sunucu tarayıcıdan dosya yolu almaz. Düğme raporları yeniden üretmez. Bar listelerinin ortak yazım döngüsü yaklaşık on saniyede bir bar sayısı, yüzde ve geçen süreyi bildirir. Dosyalar kapatıldıktan sonra %100 mesajı verilir.
 
@@ -458,3 +458,17 @@ Konsolda seçim yapıldıktan sonra her işlem için ayrı bir `RunStop` oluştu
 - CSV okumasında geçerli blok biter ve eksik seri bırakılır. Bar döngüsünde 256 barlık grup biter. Başlatılan trader için `Terminate()` çalışır. Yarım strateji için grafik ve rapor oluşturulmaz.
 - Rapor işçisi yeni periyoda veya sıradaki işe geçmez. CSV/TXT, NPZ ve STB içindeki uzun bar döngüleri 256 kayıtlık gruplarda kontrol edilir. Dosya grubu kapanınca tamamlanan raporlar asıl adlarına taşınır. Yarım grup benzersiz `.partial` uzantısıyla kalır. Mevcut log temizliği bir sonraki koşumda bu dosyaları da silebilir. Yarım STB geçici dosyası temizlenir.
 - Devam eden tek bir strateji çağrısı, JSON serileştirmesi, arşiv okuması veya dosya kopyalaması bitmeden kesilmeyebilir. Menüye dönmeden önce açık işler kapatılır.
+
+### Liste yazım süreleri
+
+[ReportLine](../../codes/src/AlgoTrade.Core/Trading/Reports/ReportLine.cs) CSV ve TXT satırlarını tekrar kullanılan bir karakter dizisinde hazırlar. Uzun değerler kırpılmaz. SingleTrader ek sütunlarında değer değişene kadar biçimlendirilmiş sayı korunur. MultipleTrader ortak raporunda CSV hücreleri TXT için de kullanılır. Genişlik taramasında değişken uzunluklu alanlar ölçülür.
+
+VIP-X030-T 01 verisiyle ayrı Release test kopyasında ölçülen yazım süreleri aşağıdadır. Süreler yalnızca rapor yazımını kapsar. Strateji çalıştırma ve grup STB/MTB üretimi ölçüme dahil değildir.
+
+| Kapsam | Önce | Sonra | Azalma |
+|---|---:|---:|---:|
+| 2.040.966 bar, yalnız SingleTraderLists.txt | 30.747 ms | 21.259 ms | %30,9 |
+| 30.000 bar, ana hesabın SingleTrader raporları | 539 ms | 393 ms | %27,1 |
+| 30.000 bar, MultipleTraderLists CSV ve TXT | 124 ms | 93 ms | %25,0 |
+
+Tam veri için sürüm başına bir ölçüm yapıldı. TXT boyutu iki sürümde de 6.629.067.472 bayttı. 30.000 bar için bir ısınma sonrası üç ölçümün ortancası alındı. İki sürümde ana, minimal ve ortak liste dosyalarının CSV içerikleri ve TXT dosyalarının ilk iki satırından sonraki içerikleri SHA-256 ile eşleşti. Sonuçlar disk ve işlemci yüküne bağlıdır.

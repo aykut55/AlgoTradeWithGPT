@@ -95,7 +95,7 @@ FX ve kripto işleri [Piyasa desteği](#piyasa-desteği), log biçimi [Loglama](
 - [x] Ortak bar kararlarını CSV ve TXT olarak kaydet ve MultipleTrader grafik menüsünde tabloyla göster.
 - [x] OHLC üzerinde ana hesabın işlemlerini ve ortak Signals panelinde ayrı ayrı açılıp kapatılabilen ana hesap ve çocuk sinyallerini göster.
 - [x] Signals penceresinden OHLC için tek hesap seç ve seçilen hesabın pozisyonlarını göster.
-- [ ] Arşivden grup grafiği açma ve çocuk hesabın ayrıntılarına geçiş.
+- [x] [9j] ile arşivden grup grafiği açma ve çocuk hesabın ayrıntılarına geçiş.
 
 ### İleride değerlendirilecek ortak portföy işleri
 
@@ -148,7 +148,7 @@ FX ve kripto işleri [Piyasa desteği](#piyasa-desteği), log biçimi [Loglama](
 
 ## Loglama
 
-- [ ] SingleTrader liste raporlarının yazımını hızlandır. VIP-X030-T 01 verisinde (2.040.966 bar) özellikle `SingleTraderLists.txt` için yazım süresini ve dosya boyutunu ölç. İçeriği ve sütun hizalarını koruyarak sonraki periyotların rapor kuyruğunda bekleme süresini azalt. Önceki ve sonraki süreleri karşılaştır.
+- [x] SingleTrader ve MultipleTrader liste yazımı hızlandırıldı. [Ölçüm sonuçları](Trader.md#liste-yazım-süreleri) ve içerik karşılaştırması kaydedildi.
 
 - [ ] Logları sabit genişlikli, hizalı sütunlar halinde göster.
 

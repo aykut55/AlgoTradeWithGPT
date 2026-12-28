@@ -79,6 +79,8 @@ artifacts/
 
 # Runtime outputs
 /codes/inputs/binaries/**/*.stb
+/codes/inputs/binaries/**/*.mtb
+/codes/inputs/binaries/**/*.mtb.partial
 /codes/inputs/binaries/**/*.zzb
 /codes/inputs/binaries/**/*.tmp
 /codes/inputs/optimization/OptimizationState.json

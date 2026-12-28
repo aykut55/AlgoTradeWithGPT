@@ -121,13 +121,14 @@ internal sealed partial class SingleTraderReport
                     };
                     logger.WriteLine($"\tSaving {category} to {Trader.Reports.Files[key]}...");
                 }
+                long started = Environment.TickCount64;
                 save();
                 // Yazıcılar kapandı. Yarım gruplar önceki geçerli dosyaların üzerine taşınmaz.
                 if (RunStop.Check()) return;
                 foreach (string key in active)
                     File.Move(FileName(key), Destination(key), true);
                 if (title == "Bar lists")
-                    logger.WriteLine($"        {GrafikSembol} / {GrafikPeriyot} · Bar listeleri tamamlandı · %100 · {Last + 1:N0} bar");
+                    logger.WriteLine($"        {GrafikSembol} / {GrafikPeriyot} · Bar listeleri tamamlandı · %100 · {Last + 1:N0} bar · {Environment.TickCount64 - started:N0} ms");
                 foreach (string key in active)
                 {
                     logger.WriteLine($"\t{Trader.Reports.Files[key]} saved.");

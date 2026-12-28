@@ -56,6 +56,21 @@ internal sealed class ChartManager
         viewerArchives = new Dictionary<int, Func<string>>();
     }
 
+    public void ShowSavedGroup(SavedGroup saved)
+    {
+        var chart = new LightweightChartsPlotter(saved.Main.ChartSettings.Charts.LightweightCharts)
+        {
+            ChildSignals = saved.Children.Select(c => new ChildSignal(c.Id, c.Name, c.Signals, c.Positions)).ToArray(),
+            GroupReport = saved.Report,
+            ViewerArchives = saved.Archives.ToDictionary(pair => pair.Key, pair => new Func<string>(() => pair.Value)),
+            OpenViewer = openViewer
+        };
+        if (Interactive) chart.ExitApplication = RequestExit;
+        chart.Add(saved.Main.Data);
+        chart.SetAnalysis(saved.Main.Data, saved.Main.Lists);
+        chart.ShowAsync(trader.Settings.ChartSettings.Charts.LightweightCharts.OpenBrowser == 1).GetAwaiter().GetResult();
+    }
+
     public void SetMultipleAnalysis(LoadedStockData data, MultipleTrader group,
         IReadOnlyDictionary<int, Func<string>> archives, MultipleTraderReport report)
     {

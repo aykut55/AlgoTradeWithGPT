@@ -523,37 +523,39 @@ Program, veri bağlantısı bırakılmadan önce PrepareLogExport ile yazıcıla
 
 View Report ile Main veya Children altındaki bir grup STB dosyası açıldığında sol başlık MULTIPLETRADER olur. İşlem Geçmişi altındaki Bar Kararları menüsü seçilen hesabın ait olduğu koşumun ortak CSV dosyasını, CSV yoksa TXT dosyasını okur. Satırlar bar numarasına göre aranır ve 100 satırlık sayfalarda gösterilir. Dosya henüz yazılmadıysa veya temizlendiyse durum bildirilir. Önce RunId değeri seçilen STB ile eşleşen Current, ardından Archive/<koşum> ve eski doğrudan <koşum> yolu aranır. Tekli arşive geçildiğinde grup menüsü gizlenir.
 
-### Planlanan grup arşivi
+### Grup arşivi ve yeniden açma
 
-Önerilen örnek klasör düzeni aşağıdadır. Dosya adları gerçek rapor profilinden gelir. Örnekte yalnızca birkaç dosya gösteriliyor.
+[MultipleTraderArchive.cs](../../codes/src/AlgoTrade.Core/Trading/Reports/MultipleTraderArchive.cs) grup kaydını yönetir. [3], [6] ve 02 scripti aynı yazma yolunu kullanır. Grafik kapalıyken de kayıt yapılır. Main rapor profilinde Enabled ve SingleTrader.SaveBinary.Enabled açık olmalıdır. Varsayılan dizin yapısı aşağıdadır.
 
-```text
-outputs/MultipleTrader/<RunId>/
-  manifest.json
-  Main/
-    SingleTraderStatistics.csv
-    SingleTraderTradeHistory.csv
-    Main.stb
-  Children/
-    ema-fast/
-      SingleTraderStatistics.csv
-      ema-fast.stb
-    ema-slow/
-      SingleTraderStatistics.csv
-      ema-slow.stb
-    supertrend/
-      SingleTraderStatistics.csv
-      supertrend.stb
-  Consensus/
-    Decisions.csv
-    Executions.csv
-```
+    inputs/binaries/multipleTrader/<koşum>/
+      MultipleTrader.mtb
+      Main/SingleTrader.stb
+      Children/ema-fast/SingleTrader.stb
+      Children/ema-slow/SingleTrader.stb
+      Children/supertrend/SingleTrader.stb
 
-- Ana ve çocuk raporları [SingleTrader rapor yolunu](../../codes/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L104) kullanır. Birbirinden ayrı dizinler aynı dosya adlarının çakışmasını önler. Grup kimliği ve Id ile eşleşme manifestte tutulur. Dizin anahtarları güvenli dosya adıyla sınırlanır.
-- Manifestte RunId, durum, sembol, periyot, veri aralığı, kaynak ve profil sürümleri, etkin ayarlar, çocuk sırası, ana hesap kimliği, üretilen dosyalar ve hata özeti bulunur. Karar kaydı bar ve Id üzerinden bireysel kayda bağlanır.
-- Mevcut `RunTraders` çıktı hazırlığında sadece `OfType<SingleTrader>()` seçiyor. Grubun ana hesabı ve çocukları ayrıca çıktı listesine açılmalı. Bu liste TraderManager’ın çalışma listesine eklenmez.
-- Veri bağlantıları serbest bırakılmadan önce çıktı için gerekli referanslar alınır. Terminate sonrası analiz tamamlanınca STB ve raporlar yazılır. Yazım bitmeden trader Reset edilmez. Çıktı kapalıysa hesaplama yine yapılır. Grafik kapalı veya açılamadıysa raporlar kaybolmaz.
-- Dosyalar çalışma dizininde hazırlanır. Başarılı kapanıştan sonra tamamlanmış olarak işaretlenir. Kesilen koşum önceki başarılı arşivi ezmez. Hangi çocuğun dosyası yazılamadıysa manifestte belirtilir. Bu aşama bütün hesaplar için gerçek dosya boyutu ve yazım süresi ölçülerek tamamlanır.
+Grup dizini Main profilinin STB giriş dizini altında açılır. Hesaplar kendi SaveBinary ve FileName ayarlarını kullanır. Her koşumun zaten ayrı dizini bulunduğundan aynı STB için ikinci bir tarihli dosya oluşturulmaz. Canlı grafikteki View Report ile arka plan yazımı aynı hesap kaydını paylaşır. Hesapların STB yazımı tamamlanınca geçici MTB dosyası son adını alır. Ana hesap kaydı kapalıysa grup arşivi oluşturulmaz.
+
+MTB içindeki group.json hesap sırası, kimlikler, adlar, STB adları, oy kaynağı ve bar aralığını içerir. bars.bin ana kararları ve çocukların sinyal, pozisyon, işlem yönü ve fiyat bilgilerini sıkıştırılmış olarak tutar. Ana STB fiyatları ve ana hesap serilerini sağlar. Grafik açılırken her çocuk için tam fiyat geçmişi yeniden yüklenmez. Bir çocuk STB dosyası yoksa sinyalleri ve OHLC işaretleri görünür, o hesap için View Report kullanılamaz. Eski tekil STB dosyaları [9e] ile açılabilir.
+
+#### Konsol menüsü
+
+| İşlem | SingleTrader | MultipleTrader |
+|---|---|---|
+| Son koşum grafiği | [9d] | [9k] |
+| Arşivden grafik seçimi | [9e] | [9j] |
+| Seçilen arşivden rapor üretimi | [9f] | [9l] |
+
+[9g] Report Viewer iki hesap türü için ortaktır. [9h] Optimization Viewer ve [9i] Plot ZigZag Archive bağımsızdır.
+
+[9k] en yeni MTB dosyasını seçim sormadan açar. [9l] grafik kapalıyken de kullanılabilir. [9j] ve [9l] için Enter son koşumu, sıra numarası ilgili koşumu seçer. 0 geri döner. [9l] güncel ReportConfig profili ile ortak karar tablosunu, ana hesap ve STB dosyası bulunan çocukların raporlarını outputs/logs/replay/multipleTrader/<koşum>/<yazım zamanı> altına üretir. Kapalı rapor biçimleri atlanır. STB dosyası eksik bir çocuk varsa konsolda belirtilir. Current ve Archive değişmez. Tekli rapor üretimindeki gibi replay klasörü uygulama açılışında temizlenir.
+
+#### Elle kontrol
+
+1. AppConfig.json içinde RunMode Interactive, ChartConfig.Enabled 1 iken [6] ile çalıştır. Yazımın tamamlanmasını bekle. Bir bar numarasını ve Bar Kararları değerlerini kaydet.
+2. Grafikten menüye dön. Uygulamayı yeniden açarak da deneyebilirsin. Veri okumadan [9j] Plot MultipleTrader Archive seç. Enter en yeni kaydı, sıra numarası eski kaydı açar. 0 geri döner.
+3. MultipleTrader → Bar Kararları tablosunda aynı barı kontrol et. Signals penceresindeki OHLC sütunundan bir çocuk seç. Mum renkleri ve işlem işaretleri seçilen hesabı izlemelidir.
+4. View Report ile çocuğun stratejisini ve işlem geçmişini kontrol et. MainTrader seçimine dönerek ana raporu aç. Grup grafiği yeniden hesaplama yapmaz. Grafik içi Bar Kararları için CSV veya TXT gerekmez. Report Viewer tablosu ise aynı koşuma ait CSV veya TXT dosyasını kullanır.
 
 ### Grafik — uygulanan kapsam
 
@@ -563,14 +565,13 @@ Grafikler etkinse [3], [6] ve 02 scripti başarılı koşumun ardından etkin se
 - Ortak **Signals** paneli MainTrader ve çocukların SignalsList değerlerini gösterir (+1 AL, 0 FLAT, −1 SAT). Ham oylar gösterilmez. Emir sonraki bar açılışında gerçekleşiyorsa sinyal ile pozisyon farklı barlarda değişebilir.
 - **Signals ▾** başlığı ortada seçim penceresi açar. Her çizgi ayrı seçilebilir. **Tümü** ve **Yalnız MainTrader** seçimleri hemen uygulanır. Tüm sinyal çizgileri düz ve renkli gösterilir. Çizgi görünürlüğü OHLC seçimini değiştirmez. Grafik düzeni SingleTrader'dan ayrı saklanır.
 - **Report Viewer** sağ araç çubuğundan OHLC için seçilmiş hesabı açar. Başlangıç seçimi MainTrader’dır. Sinyal görünürlüğü ve rapor seçimi bağımsızdır. Seçilen hesabın SaveBinary ayarı kapalıysa düğme gizlenir.
-- İlk istekte o hesap için yapılandırılmış STB giriş klasörünün altında `multipleTrader/<koşum>/Main/` veya `multipleTrader/<koşum>/Children/<Id>/` kullanılır. Aynı koşumdaki sonraki istekler dosyayı yeniden kullanır. Tek hesap dosyası bütün grubun yeniden yüklenmesini sağlamaz. Grup grafiğinde yeniden koşum ve Reports menüsünden dosya üretimi kapalıdır.
+- Grup grafiğinde yeniden koşum ve Reports menüsünden dosya üretimi kapalıdır.
 
 ### Grafik — sonraki aşamalar
 
 1. İlk açılışta ana hesabın mumları, işlemleri ve net/brüt eğrileri görünür. Üst seçimden Ana Hesap veya çocuk adı seçilir. Seçim bar aralığını ve imleci korur.
 2. Bileşke panelinde A/S/F adetleri, net oy ve hedef yön gösterilir. Çocuk yönleri satır satır açılıp kapatılabilir. AL hedefi ile gerçekleşen alış farklı işaretlerle çizilir.
 3. Ortak imleçte aynı barın çocuk yönleri, bileşkesi, ana pozisyonu, bekleyen emir, stop ve filtre gerekçesi birlikte okunur. Karar barı ile gerçekleşme barı ayrı gösterilir.
-4. Önce tamamlanmış koşum bellekten, ardından manifest ve STB dosyalarından salt okunur açılır. Tek çocuk üzerinde yapılan bir değişikliğin eski grup sonuçlarına karışmaması için grup yeniden çalıştırma ilk grafik sürümünde kapalı kalır.
 
 ## 9. Doğrulama — 28.12.2026
 
@@ -617,4 +618,4 @@ Gerçek veri kontrolleri ayrı kopyadaki AppConfig ile yapılır. Örnek karar t
 | Koruyucu çıkıştan sonra | Karar ertelendi | Somut işlem örnekleriyle değerlendirilecek. |
 | Çalışma | Aynı bar için sınırlı paralellik, seri karşılaştırma seçeneği | Hız kazancı ölçüme bağlıdır. |
 
-Bu tercihler tekli koşumların varsayılanlarını değiştirmez. Grup arşivi ve arşivden grafik açma daha sonraya bırakıldı.
+Bu tercihler tekli koşumların varsayılanlarını değiştirmez. Grup arşivi [9j] ile açılır.

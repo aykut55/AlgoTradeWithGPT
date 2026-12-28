@@ -93,7 +93,12 @@ public sealed class SingleTraderBinary
 
     public void SaveBinary(string filePath) => SaveBinary(filePath, "");
 
-    public void SaveBinary(string filePath, string inputCopy)
+    public void SaveBinary(string filePath, string inputCopy) => SaveBinary(filePath, inputCopy, settings.Reports.KeepHistory);
+
+    // Grup dizini zaten koşuma özgüdür, ikinci bir tarihli STB gerekmez.
+    public void SaveGroupAccount(string filePath) => SaveBinary(filePath, "", false);
+
+    private void SaveBinary(string filePath, string inputCopy, bool keepHistory)
     {
         var lists = trader.Lists;
         if (!trader.AnalysisCompleted || !lists.IsFinalized || started != trader.RunStart ||
@@ -183,7 +188,7 @@ public sealed class SingleTraderBinary
             if (RunStop.Check()) return;
             if (copy.Length > 0)
                 File.Copy(temp, copy + suffix);
-            if (settings.Reports.KeepHistory)
+            if (keepHistory)
                 SaveHistory(temp, target, copy);
             File.Move(temp, target, true);
             if (copy.Length > 0)

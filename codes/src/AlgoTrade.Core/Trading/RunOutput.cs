@@ -44,6 +44,24 @@ public sealed class RunOutput : IDisposable
         return folder.FullName;
     }
 
+    // Windows'ta yeni yazılan dosyanın kısa süre açık kalması dizin taşımasını engelleyebilir.
+    private static void MoveFolder(string source, string destination)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                Directory.Move(source, destination);
+                break;
+            }
+            catch (IOException ex) when (OperatingSystem.IsWindows() && attempt < 5 &&
+                (ex.HResult & 0xffff) is 5 or 32 or 33 && Directory.Exists(source) && !Path.Exists(destination))
+            {
+                Thread.Sleep(25 << attempt);
+            }
+        }
+    }
+
     public void Publish()
     {
         if (Directory.Exists(Pending) && Directory.EnumerateFiles(Pending, "*", SearchOption.AllDirectories).Any())
@@ -63,16 +81,16 @@ public sealed class RunOutput : IDisposable
                 previous = stem;
                 for (int i = 1; Path.Exists(previous); i++)
                     previous = stem + "_" + i.ToString(CultureInfo.InvariantCulture);
-                Directory.Move(current, previous);
+                MoveFolder(current, previous);
             }
             try
             {
-                Directory.Move(Pending, current);
+                MoveFolder(Pending, current);
             }
             catch
             {
                 if (previous.Length > 0)
-                    Directory.Move(previous, current);
+                    MoveFolder(previous, current);
                 throw;
             }
         }

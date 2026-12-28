@@ -224,6 +224,96 @@ public sealed class WorkflowTests
     }
 
     [TestMethod]
+    public void MultipleTraderArchiveRestoresGroupAndChildReportsWithoutRunningStrategies()
+    {
+        CopyRealData();
+        App["ReportConfig"]!["Args"]!["Enabled"] = true;
+        StandardRun(session => session.RunMultipleTrader());
+        string folder = Directory.GetDirectories(Path.Combine(_home, "inputs/binaries/multipleTrader")).Single();
+        string current = Path.Combine(_home, "outputs/logs/multipleTrader/Current");
+        Assert.AreEqual(RunOutput.ReadId(current), Path.GetFileName(folder));
+        var saved = AlgoTrade.Core.Trading.Reports.MultipleTraderReport.LoadArchive(folder);
+        Assert.AreEqual(3, saved.Children.Length);
+        StringAssert.Contains(AlgoTrade.Core.Trading.Reports.MultipleTraderReport.DescribeArchive(
+            Path.Combine(folder, "MultipleTrader.mtb")), "512 bar");
+        Assert.AreEqual(4, saved.Archives.Count);
+        Assert.AreEqual(4, Directory.GetFiles(folder, "*.stb", SearchOption.AllDirectories).Length);
+        var csv = File.ReadAllLines(Path.Combine(current, "MultipleTraderLists.csv"));
+        Assert.AreEqual(513, csv.Length);
+        for (int i = 0; i < 512; i++)
+            Assert.AreEqual(csv[i + 1], string.Join(';', saved.Report.Row(i)));
+        for (int i = 0; i < saved.Children.Length; i++)
+        {
+            var child = SingleTraderBinary.LoadBinary(saved.Archives[i + 1]);
+            CollectionAssert.AreEqual(child.Lists.SignalsList.ToArray(), saved.Children[i].Signals);
+            CollectionAssert.AreEqual(child.Lists.PositionsList.ToArray(), saved.Children[i].Positions);
+        }
+        File.Delete(saved.Archives[1]);
+        var partial = AlgoTrade.Core.Trading.Reports.MultipleTraderReport.LoadArchive(folder);
+        Assert.IsFalse(partial.Archives.ContainsKey(1));
+        CollectionAssert.AreEqual(saved.Report.Row(511), partial.Report.Row(511));
+    }
+
+    [TestMethod]
+    public void MultipleTraderArchiveMenuReplaysSelectedRunWithoutCharts()
+    {
+        CopyRealData();
+        App["ReportConfig"]!["Args"]!["Enabled"] = true;
+        StandardRun(session => session.RunMultipleTrader());
+        string root = Path.Combine(_home, "outputs/logs/multipleTrader");
+        string first = RunOutput.ReadId(Path.Combine(root, "Current"));
+        StandardRun(session => session.RunMultipleTrader());
+        string current = RunOutput.ReadId(Path.Combine(root, "Current"));
+        App["RunMode"] = "Interactive";
+        File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        var choices = new Queue<string>(["9l", "0", "9l", "2", "0"]);
+        new global::Program(engine, _home).Start(choices.Dequeue);
+        Assert.IsFalse(engine.IsDataReady);
+        Assert.AreEqual(0, choices.Count);
+        Assert.AreEqual(current, RunOutput.ReadId(Path.Combine(root, "Current")));
+        string replay = Directory.GetDirectories(Path.Combine(_home, "outputs/logs/replay/multipleTrader")).Single();
+        Assert.AreEqual(first, Path.GetFileName(replay));
+        string folder = Directory.GetDirectories(replay).Single();
+        string original = Path.Combine(root, "Archive", first);
+        foreach (string name in new[] { "MultipleTraderLists.csv", "Main/SingleTraderLists.csv",
+            "Children/ema-fast/SingleTraderLists.csv", "Children/ema-slow/SingleTraderLists.csv",
+            "Children/supertrend/SingleTraderLists.csv" })
+            CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(original, name)), File.ReadAllBytes(Path.Combine(folder, name)), name);
+    }
+
+    [TestMethod]
+    public void MultipleTraderScriptArchiveKeepsSignalsWhenChildBinaryDisabled()
+    {
+        CopyRealData();
+        App["MultipleTraderConfig"]!["Args"] = JsonNode.Parse("""
+            { "ChildrenById": { "ema-fast": { "ReportConfig": { "Args": { "Enabled": false } } } } }
+            """);
+        Execute("02_RunMultipleTraderWithProgressAsync.csx");
+        string folder = Directory.GetDirectories(Path.Combine(_home, "inputs/binaries/multipleTrader")).Single();
+        var saved = AlgoTrade.Core.Trading.Reports.MultipleTraderReport.LoadArchive(folder);
+        Assert.AreEqual(512, saved.Children[0].Signals.Length);
+        Assert.IsFalse(saved.Archives.ContainsKey(1));
+        Assert.IsTrue(saved.Archives.ContainsKey(0));
+        Assert.IsTrue(saved.Archives.ContainsKey(2));
+        var template = new AlgoTrade.LightweightCharts.MultipleTraderChartTemplate(saved.Report);
+        var page = JsonSerializer.SerializeToElement(template.Page(511));
+        Assert.AreEqual(511, page.GetProperty("last").GetInt32());
+        Assert.AreEqual(101, page.GetProperty("rows").GetArrayLength());
+    }
+
+    [TestMethod]
+    public void ReportLinePreservesAlignmentAndLongValues()
+    {
+        var line = new AlgoTrade.Core.Trading.Reports.ReportLine();
+        using var writer = new StringWriter { NewLine = "\r\n" };
+        string value = new string('x', 5000);
+        line.Write(writer, ["A", "B", value], [-3, 3, 1], true);
+        line.Write(writer, ["12", "", "3"]);
+        Assert.AreEqual("A   |   B | " + value + " |\r\n12;;3\r\n", writer.ToString());
+    }
+
+    [TestMethod]
     public void MultipleTraderRespectsAccountReportSettings()
     {
         CopyRealData();

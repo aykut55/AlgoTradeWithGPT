@@ -109,6 +109,12 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                     case "9f":
                         ShowSavedRun(selection == "9d", chartManager, selection == "9f");
                         break;
+                    case "9j":
+                    case "9k":
+                    case "9l":
+                        SelectMultipleTraderArchive(chartManager, readScriptInput ?? MenuManager.ReadSubmenuInput,
+                            latest: selection == "9k", reportsOnly: selection == "9l");
+                        break;
                     case "9i":
                         SelectZigZagArchive(chartManager, readScriptInput ?? MenuManager.ReadSubmenuInput);
                         break;
@@ -464,6 +470,8 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
         var viewerArchives = new Dictionary<int, Func<string>>();
         string runId = $"{DateTime.Now:yyyyMMdd-HHmmss-fff}-{group.ProfileId}-{Guid.NewGuid():N}";
         using var output = new RunOutput(OutputFolder(rootDirectory, "logs", "multipleTrader").FullName, runId);
+        string archiveFolder = Path.Combine(BinaryDirectory(group.MainTrader.Reports, true), "multipleTrader", runId);
+        string[] files = Enumerable.Repeat("", group.Children.Count + 1).ToArray();
         string run = output.Pending;
         var exports = new List<Action>();
         try
@@ -479,17 +487,18 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
             // PrepareLogExport, Terminate veriyi bırakmadan önce ilgili hesabın girdilerini alır.
             void AddReport(int index, SingleTrader account, string folder)
             {
-                if (chartManager.Enabled && account.Reports.SaveBinary)
+                if (account.Reports.SaveBinary)
                 {
-                    string path = Path.Combine(BinaryDirectory(account.Reports, true), "multipleTrader", runId, folder,
-                        account.Reports.BinaryFileName);
+                    files[index] = account.Reports.BinaryFileName;
+                    string path = Path.Combine(archiveFolder, folder, files[index]);
                     var snapshot = group.CreateViewerSnapshot(index, algoTrader.Settings.ForSymbol(algoTrader.SymbolName));
-                    viewerArchives.Add(index, () =>
+                    // Grafik ve rapor kuyruğu aynı STB dosyasını aynı anda isteyebilir.
+                    var saved = new Lazy<string>(() =>
                     {
-                        if (!File.Exists(path))
-                            snapshot.SaveBinary(path);
+                        snapshot.SaveGroupAccount(path);
                         return path;
                     });
+                    viewerArchives.Add(index, () => saved.Value);
                 }
                 if (account.Reports.Enabled && account.Reports.HasReports)
                     exports.Add(account.PrepareLogExport(Path.Combine(run, folder)));
@@ -522,7 +531,26 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
             exports.Insert(0, () =>
             {
                 logger.WriteLine($"MultipleTrader | Bar decisions | {output.Current}");
+                long started = Environment.TickCount64;
                 report.Save(run, options);
+                if (!RunStop.Check())
+                    logger.WriteLine($"MultipleTrader | Bar decisions | {group.Lists.BarCount:N0} bar | {Environment.TickCount64 - started:N0} ms");
+            });
+        }
+        if (viewerArchives.Count > 0)
+        {
+            exports.Insert(0, () =>
+            {
+                foreach (var save in viewerArchives.Values)
+                {
+                    if (RunStop.Check() || cancellation.IsCancellationRequested) break;
+                    save();
+                }
+                if (files[0].Length > 0 && !RunStop.Check() && !cancellation.IsCancellationRequested)
+                {
+                    report.SaveArchive(archiveFolder, files);
+                    logger.WriteLine($"MultipleTrader | [9j] | {archiveFolder}");
+                }
             });
         }
         var main = Summary("Main", group.MainTrader);
@@ -678,6 +706,92 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
             !path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException($"STB klasörü {root} altında olmalı.");
         return path;
+    }
+
+    private void SelectMultipleTraderArchive(ChartManager charts, Func<string> read, bool latest, bool reportsOnly)
+    {
+        if (!reportsOnly && !charts.Enabled)
+            Console.WriteLine("Charts are disabled.");
+        else
+        {
+            var root = new DirectoryInfo(Path.Combine(rootDirectory, "inputs", "binaries"));
+            var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            var files = root.Exists && root.LinkTarget == null
+                ? root.EnumerateFiles(MultipleTraderReport.ArchiveName, options)
+                    .Where(f => string.Equals(f.Directory?.Parent?.Name, "multipleTrader", StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(f => f.Directory!.Name, StringComparer.Ordinal).ToArray()
+                : [];
+            if (files.Length == 0)
+                Console.WriteLine("Grup arşivi yok. Main SaveBinary açıkken [6] ile koşum yapın.");
+            else
+            {
+                string choice = "1";
+                if (!latest)
+                {
+                    for (int i = 0; i < files.Length; i++)
+                    {
+                        string summary;
+                        try
+                        {
+                            summary = MultipleTraderReport.DescribeArchive(files[i].FullName);
+                        }
+                        catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException)
+                        {
+                            summary = $"Okunamadı | {ex.Message}";
+                        }
+                        Console.WriteLine($"[{i + 1}] {files[i].Directory!.Name} | {summary}");
+                    }
+                    Console.Write("MultipleTrader [Enter = son koşum, 0 = geri]: ");
+                    choice = read().Trim();
+                    if (choice.Length == 0) choice = "1";
+                }
+                if (int.TryParse(choice, out int index) && index >= 1 && index <= files.Length)
+                {
+                    var folder = files[index - 1].Directory!;
+                    Console.WriteLine($"MultipleTrader | {folder.Name}");
+                    var saved = MultipleTraderReport.LoadArchive(folder.FullName);
+                    if (reportsOnly)
+                        WriteMultipleTraderArchiveReports(saved, folder.Name);
+                    else
+                        charts.ShowSavedGroup(saved);
+                }
+                else if (choice != "0")
+                    Console.WriteLine("Geçersiz koşum numarası.");
+            }
+        }
+    }
+
+    private void WriteMultipleTraderArchiveReports(SavedGroup saved, string runId)
+    {
+        var settings = algoTrader.Settings.Reports;
+        bool common = settings.MultipleTraderListsCsv.Length > 0 || settings.MultipleTraderListsTxt.Length > 0;
+        if (!common && !settings.HasReports)
+            Console.WriteLine("ReportConfig.json içinde raporlar kapalı.");
+        else
+        {
+            // Tekli arşivdeki gibi güncel rapor seçimlerini kullan. Canlı koşumun Current dizinine dokunma.
+            string directory = Path.Combine(OutputFolder(rootDirectory, "logs").FullName, "replay", "multipleTrader",
+                runId, DateTime.Now.ToString("yyyyMMdd_HHmmss_fff", System.Globalization.CultureInfo.InvariantCulture));
+            if (common)
+                saved.Report.Save(directory, settings);
+            if (settings.HasReports && !RunStop.Check())
+            {
+                saved.Main.WriteReports(Path.Combine(directory, "Main"), settings);
+                for (int i = 0; i < saved.Children.Length && !RunStop.Check(); i++)
+                {
+                    string id = saved.Children[i].Id;
+                    if (saved.Archives.TryGetValue(i + 1, out string? path))
+                    {
+                        var child = SingleTraderBinary.LoadBinary(path);
+                        child.WriteReports(Path.Combine(directory, "Children", id), settings);
+                    }
+                    else
+                        Console.WriteLine($"MultipleTrader | {id} | STB yok, hesap raporları atlandı.");
+                }
+            }
+            if (!RunStop.Check())
+                Console.WriteLine($"MultipleTrader | Raporlar yazıldı | {directory}");
+        }
     }
 
     private void ShowSavedRun(bool latest, ChartManager chartManager, bool reportsOnly, string? scriptPath = null)
