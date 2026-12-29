@@ -10,4 +10,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="AlgoTrade.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Trading\Analysis\PositionChart.html" LogicalName="PositionChart.html" />
+  </ItemGroup>
 </Project>

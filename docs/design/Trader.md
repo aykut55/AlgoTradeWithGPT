@@ -272,6 +272,10 @@ StrategyBase.IsInitialized oluşturma, Reset, Init başlangıcı, Terminate ve b
 - Yerel /rerun isteği yalnızca bildirilen alanları içeren JSON nesnesi kabul eder. Tür, sınır ve IsValidParameterCombination doğrulanır. Mevcut veriyle ayrı bir AlgoTrader içinde tek SingleTrader çalışır. İlk koşuma dön seçeneği başlangıç değerlerini yükler. Grafik, analiz sütunlarını, işlem sayısını ve net kârı alır.
 - Sonuç yalnız açık grafikte kullanılır. Başarısız istek önceki sonuçları korur. Sembol veya periyot yeniden yüklendiğinde ilk analiz gelir. JSON ve ilk koşumun rapor dosyaları değişmez.
 
+### Teyitli hesap stratejisi
+
+[10] akışında sanal hesap seçili stratejiyi, teyitli hesap [ConfirmationStrategy](../../codes/src/AlgoTrade.Core/Trading/Strategies/ConfirmationStrategy.cs) sınıfını çalıştırır. Her barı önce sanal hesap işler. Teyitli hesabın stratejisi aynı bardaki sanal pozisyondan bir hedef üretir. StrategyBase.ReturnsPositionTarget yalnızca bu stratejide açıktır. SingleTrader bu hedefi, MultipleTrader tarafından dışarıdan verilen hedeflerde olduğu gibi ResolveTarget ile işler. FLAT hedefi açık işlemi kapatabilir. Koruyucu çıkıştan sonra aynı barda yeniden giriş engeli korunur. Dışarıdan hedef verilirse strateji tekrar çağrılmaz.
+
 ### Merkezi ve stratejiye özel kararlar
 
 Altı sinyal ve beş filtrenin yöntem seçimleri TradeParamsConfig.json içindeki Params.Default.Signals ve Params.Overrides[].Signals ile yönetilir. StrategyBase bu değerleri Trader.Signals üzerinden okur. Altı sinyal ve üç zaman filtresi için Enabled ve ModeIndex birlikte bulunur. Yön izinlerini Params.Default.EnableLong ve EnableShort belirler. Örneğin BuyModeIndex 0 ve BuyEnabled false ise SimpleStrategy alış yöntemini çalıştırmaz. BuyModeIndex −1 olduğunda alım koşulu hiç hesaplanmaz. Varsayılan olarak tüm izinler açıktır ve indeksler 0 değerindedir. 0 mevcut yöntemi çalıştırır, −1 ilgili strateji koşulunu kapatır. Strategy modunda kâr al seçimi SteppedExit, zarar kes seçimi TrailingStop için de geçerlidir. Central modundaki çıkışlar bu indekslerden bağımsızdır.

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pozisyon analizi</title>
+<style>
+*{box-sizing:border-box}body{background:#09111d;color:#e3edf7;font:14px/1.5 'Segoe UI',sans-serif;margin:0}main{margin:auto;max-width:1320px;padding:22px}header,section,.row,nav{display:flex;gap:14px;align-items:center;flex-wrap:wrap}header,nav{justify-content:space-between}h1{font-size:25px;letter-spacing:-.7px;margin:0}small,.dim,label{color:#9fadc2}small{font-size:13px}a{color:#67ddd1}section,article{background:#101c2d;border:1px solid #24354a;border-radius:12px;padding:14px;margin-top:14px}button,select,input{color:inherit;background:#1a2a40;border:1px solid #39506b;padding:8px;border-radius:6px;font:inherit}button,select{cursor:pointer}input{width:82px}label{display:grid;gap:4px;font-size:13px}select,input{color:#f1f5fa;font-size:14px}section{align-items:end}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}.cards article{padding:12px}.cards strong{display:block;font-size:19px}.down{color:#ff8585}.up{color:#4adebc}b,.gold{color:#ffc879}#plot{display:block;width:100%;min-width:860px;cursor:crosshair;touch-action:pan-y}#cursor{background:#18293e;padding:8px 12px;font-variant-numeric:tabular-nums;border-radius:6px;margin:8px 0}.scroll{overflow:auto}.hint{font-size:13px;color:#aabbd1;margin:7px 0}table{border-collapse:collapse;width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:6px 11px;border-bottom:1px solid #26394f}th{background:#14243a;color:#a4b8d1;position:sticky;top:0}tr:hover,tr.on{background:#273953}tbody tr{cursor:pointer}
+button{background:#193552;color:#eff8ff;border:1px solid #396083;padding:9px;border-radius:6px;cursor:pointer}#number{width:85px}#summary{white-space:pre-line}#trigger{padding:10px}</style>
+<main><header><div><small id="source"></small><h1 id="heading"></h1><div id="summary" class="dim"></div></div></header>
+<section>
+<label>Yön<select id="side"><option>Hepsi</option><option>Long</option><option>Short</option></select></label>
+<label id="statusLabel">Durum<select id="status"><option value="">Tümü</option><option value="Filled">Giriş yapıldı</option><option value="Adverse">Ters hareketle giriş</option><option value="Favorable">Yön teyidiyle giriş</option><option value="Timeout">Zaman aşımı</option><option value="SessionEnd">Seans sonu</option><option value="SourceExit">Kaynak çıkışı</option></select></label>
+<label>İşlem<select id="trade"></select></label><label>No<input id="number" type="number" min="1"></label>
+<button id="prev">← Önceki</button><button id="next">Sonraki →</button>
+<label>Kâr / zarar<select id="basis"><option>Brüt</option><option>Net</option></select></label>
+</section>
+<div class="cards" id="cards"></div>
+<article><nav><strong id="title"></strong><small>Fareyle ince · tıkla ve sabitle · ← → gezin · Esc serbest bırak</small></nav>
+<div id="cursor"></div><div class="scroll"><svg id="plot" viewBox="0 0 1160 530" tabindex="0"></svg></div>
+<div id="trigger" class="gold"></div><div class="hint">Kırmızı zemin zararlı kapanışları, mavi çizgi ilk giriş fiyatını gösterir. <span id="explain">Sarı çizgi teyit, turkuaz çizgi sonraki açılışta simüle edilen giriştir. K/Z panellerinde beyaz eğri gecikmeli girişe aittir.</span></div></article>
+<article><nav><strong>Bar kayıtları</strong><small>Satır seçimi grafiği sabitler · Net açık K/Z yalnız giriş komisyonunu içerir.</small></nav><div class="scroll" style="max-height:292px"><table><thead><tr><th>Bar</th><th>Saat</th><th>Yaş</th><th>Kapanış</th><th>Puan</th><th>Brüt</th><th>Net</th><th>Brüt %</th><th>Net %</th><th>Ardışık zarar</th></tr></thead><tbody id="rows"></tbody></table></div></article>
+<p class="hint">Zarar süresi yaklaşık olarak zararlı kapanış sayısı × bar süresidir. Bar içinde zararda geçirilen kesin süre bilinmez. Açık K/Z yalnız giriş komisyonunu içerir. Teyit karşılaştırması kaynak çıkışı ve miktarı sabit tutar.</p>
+</main><script>
+const data=__DATA__, $=id=>document.getElementById(id),f=(x,n=2)=>x.toLocaleString('tr-TR',{maximumFractionDigits:n,minimumFractionDigits:n}),style=v=>v<0?'down':v>0?'up':'dim';
+const unit=meta.Currency, mode=meta.Confirmation;
+$('source').textContent=meta.Archive+' · '+meta.Strategy+' · '+unit+' · '+meta.RunId;
+function threshold(group){return group.Rules.map(r=>r.Value+' '+({Percent:'%',Points:'puan',Amount:unit})[r.Unit]).join(group.Match==='Any'?' veya ':' ve ')}
+if(mode)$('source').textContent+=' · '+meta.Trigger+' · Ters '+threshold(meta.Adverse)+' · Yön '+threshold(meta.Favorable)+' · '+(meta.MaxWaitMinutes>0?meta.MaxWaitMinutes+' dk':meta.MaxWaitBars>0?meta.MaxWaitBars+' bar':'Sınırsız bekleme');
+$('heading').textContent=mode?'Sanal pozisyon ve giriş teyidi':'Pozisyon sonrası kâr / zarar';
+$('basis').selectedIndex=meta.DefaultBasis==='Net'?1:0;
+function list(){
+ const side=$('side').value, stats=meta.Totals[side]||meta.Totals.All;
+ $('summary').textContent=side+' · '+stats.Closed+' kapalı · '+stats.Open+' açık · İlk kapanışta brüt zarar '+stats.FirstLoss+' · En az bir kez brüt zarar '+stats.EverLoss+' · İlk kapanışta net zarar '+stats.NetFirstLoss+
+ (mode?'\nGiren '+stats.Filled+' (ters '+stats.AdverseFills+', yön '+stats.FavorableFills+') · Kaçan kazançlı '+stats.SkippedWinners+' · Atlanan zararlı '+stats.SkippedLosers+' · Net '+f(stats.OriginalNet)+' → '+f(stats.ScenarioNet)+' '+unit+' · Fark '+f(stats.Difference)+'\nYalnız girilenlerde net '+f(stats.OriginalNetOnFills)+' → '+f(stats.ScenarioNet)+' · Brüt zararlı bar '+stats.OriginalLossBarsOnFills+' → '+stats.ScenarioLossBars:'');
+ const status=$('status').value;
+ $('statusLabel').hidden=$('explain').hidden=!mode;
+ $('trade').innerHTML=data.map((t,i)=>(side!=='Hepsi'&&t.side!==side)||(status&&t.state!==status&&!(t.state==='Filled'&&t.trigger===status))?'':'<option value="'+i+'">#'+t.id+' · '+t.side+' · '+t.start.slice(0,10)+(mode?' · '+t.state:'')+'</option>').join('');
+ render();
+}
+let idx=0,pin=false,pts=[],t,dx;const left=123,width=929;
+function focusBar(i,lock){
+ if(!pts.length)return;
+ idx=Math.max(0,Math.min(pts.length-1,i));pin=lock;const p=pts[idx];
+ $('line').setAttribute('transform','translate('+(left+(idx+.5)*dx)+' 0)');
+ $('cursor').innerHTML=(pin?'<b>Sabit</b>':'İmleç')+'　#'+(t.a+idx)+'　'+p.time+'　 O '+f(p.o)+'　H '+f(p.h)+'　L '+f(p.l)+'　C '+f(p.c)+'　<span class="'+style(p.pnl)+'">'+f(p.pnl)+ ' '+unit+'　'+f(p.pct,3)+'%</span>　Ardışık zarar '+p.streak+' bar'+(p.alt==null?'':' · Teyitli '+f(p.alt)+' '+unit);
+ document.querySelectorAll('tr.on').forEach(e=>e.className='');$('r'+idx).className='on';
+}
+function render(){
+ t=data[$('trade').value];pts=[];pin=false;
+ for(const id of ['cards','plot','rows','cursor','trigger','title'])$(id).textContent='';
+ if(!t){$('title').textContent='İşlem yok';return}
+ $('number').value=t.id;
+ let sign=t.side==='Long'?1:-1,base=t.qty*t.ep,streak=0;
+ pts=t.bars.map(([time,o,h,l,c])=>{let point=sign*(c-t.ep),gross=point*t.qty,net=gross-t.fee,pnl=$('basis').selectedIndex?net:gross;streak=pnl<0?streak+1:0;return {time,o,h,l,c,point,gross,net,pnl,pct:pnl*100/base,streak}});
+ const hit=t.hit==null?-1:t.hit-t.a,fill=t.fill==null?-1:t.fill-t.a;
+ $('title').textContent='#'+t.id+' · '+t.side+' · '+t.start.replace('T',' ')+' · Giriş '+f(t.ep)+' → '+(t.xp==null?'Açık':'Çıkış '+f(t.xp))+' · '+pts.length+' bar';
+ const amount=x=>x==null?'—':f(x)+' '+unit;
+ $('trigger').textContent=mode?t.state+' · '+t.trigger+(hit>=0?' · Teyit #'+t.hit:'')+(fill>=0?' · Giriş #'+t.fill+' @ '+f(t.price)+' · Teyitli brüt dip '+amount(t.delayedWorst)+' · Zararlı '+t.delayedLosses+' bar':'')+' · Net '+amount(t.net)+' → '+amount(t.scenario):'Bar içi brüt MAE '+f(t.mae,3)+'% · MFE '+f(t.mfe,3)+'%';
+ if(!pts.length){$('cursor').textContent='Pozisyon açıkken tamamlanan bar yok.';return}
+ let worst=0,low=0,count=0,longest=0;
+ pts.forEach((p,i)=>{
+  if(p.pnl<worst){worst=p.pnl;low=i} if(p.pnl<0)count++;longest=Math.max(longest,p.streak);
+  if(fill>=0&&i>=fill){p.alt=sign*(p.c-t.price)*t.qty-($('basis').selectedIndex?t.cost:0);p.altPct=p.alt*100/(t.price*t.qty)}
+ });
+ $('cards').innerHTML=[['En kötü kapanış',amount(worst),worst],['En kötü kapanış %',f(100*worst/base,3)+'%',worst],['Zararlı kapanış',count+' / '+pts.length],['Zarar süresi ≈',meta.Minutes?count*meta.Minutes+' dk':'—'],['En uzun seri',longest+' bar'],['Gerçekleşen net',amount(t.net),t.net]].map(([k,v,n])=>'<article><small>'+k+'</small><strong class="'+(n==null?'':style(n))+'">'+v+'</strong></article>').join('');
+ dx=width/pts.length;
+ const x=i=>left+(i+.5)*dx,green='#4adebc',red='#fa787f',gold='#ffca77',dim='#9eb3cb',grid='#29405a';
+ let svg='';
+ function line(x,y,z,w,c,s=1,d=''){svg+='<line x1="'+x+'" y1="'+y+'" x2="'+z+'" y2="'+w+'" stroke="'+c+'" stroke-width="'+s+'" stroke-dasharray="'+d+'"/>'}
+ function rect(x,y,w,h,c){svg+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+c+'"/>'}
+ function label(x,y,text,c=dim){svg+='<text x="'+x+'" y="'+y+'" fill="'+c+'" font-size="13">'+text+'</text>'}
+ function axis(k,y,h,lo,hi,n=2){
+  label(3,y+15,k);let pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;const yv=v=>y+h*(hi-v)/(hi-lo);
+  for(const v of [hi,(hi+lo)/2,lo]){line(left,yv(v),left+width,yv(v),grid);label(1064,yv(v)+4,f(v,n))}
+  if(lo<0&&hi>0)line(left,yv(0),left+width,yv(0),'#71849b');
+  return yv;
+ }
+ pts.forEach((p,i)=>{if(p.pnl<0)rect(left+i*dx,10,dx+.1,490,'#351f2f');if(i%Math.ceil(pts.length/9)===0){line(x(i),10,x(i),500,grid);label(x(i)-16,521,p.time.slice(11))}});
+ let y=axis('OHLC',10,165,pts.reduce((a,p)=>Math.min(a,p.l),t.ep),pts.reduce((a,p)=>Math.max(a,p.h),t.ep));
+ line(left,y(t.ep),left+width,y(t.ep),'#86b2ec',1,'5 4');label(3,y(t.ep)+4,'Giriş '+f(t.ep),'#86b2ec');
+ pts.forEach((p,i)=>{let c=p.c>=p.o?green:red;line(x(i),y(p.h),x(i),y(p.l),c);rect(x(i)-dx*.29,Math.min(y(p.c),y(p.o)),dx*.58,Math.max(1,Math.abs(y(p.c)-y(p.o))),c)});
+ label(3,206,'Sinyal');rect(left,194,width,13,sign>0?green:red);label(1064,206,t.side,sign>0?green:red);
+ for(const [field,name,top,n] of [['pnl','K/Z · '+unit,230,2],['pct','K/Z · %',336,3],['streak','Zarar · bar',437,0]]){
+  let vs=pts.map(p=>p[field]),alt=field==='streak'?[]:pts.slice(fill).map(p=>field==='pct'?p.altPct:p.alt).filter(Number.isFinite),yy=axis(name,top,field==='streak'?62:82,vs.concat(alt).reduce((a,b)=>Math.min(a,b),0),vs.concat(alt).reduce((a,b)=>Math.max(a,b),0),n);
+  alt.forEach((v,i)=>{if(i)line(x(fill+i-1),yy(alt[i-1]),x(fill+i),yy(v),'white',2);else rect(x(fill)-2,yy(v)-2,4,4,'white')});
+  vs.forEach((v,i)=>{if(field==='pct'){if(i)line(x(i-1),yy(vs[i-1]),x(i),yy(v),v<0?red:green,2)}else if(v)rect(x(i)-dx*.36,Math.min(yy(0),yy(v)),dx*.72,Math.abs(yy(v)-yy(0)),field==='streak'?red:v<0?red:green)});
+ }
+ if(fill>=0&&fill<pts.length){line(x(fill),10,x(fill),497,green,2);label(x(fill)+4,48,'Giriş',green);rect(left+dx*fill,211,width-dx*fill,6,'#fff')}
+ if(hit>=0){line(x(hit),10,x(hit),497,gold,2);label(x(hit)+4,26,'Teyit',gold)}
+ $('plot').innerHTML=svg+'<g id="line"><line x1="0" x2="0" y1="8" y2="502" stroke="white" stroke-width="1.3"/></g>';
+ $('rows').innerHTML=pts.map((p,i)=>'<tr id="r'+i+'"><td>'+(t.a+i)+'</td><td>'+p.time.slice(11)+'</td><td>'+(i+1)+'</td><td>'+f(p.c)+'</td>'+[p.point,p.gross,p.net,p.gross*100/base,p.net*100/base].map((v,k)=>'<td class="'+style(v)+'">'+f(v,k>2?3:2)+'</td>').join('')+'<td>'+p.streak+'</td></tr>').join('');
+ pts.forEach((_,i)=>$('r'+i).onclick=()=>focusBar(i,true));focusBar(low>=0?low:0,false);
+}
+function index(e){let bounds=$('plot').getBoundingClientRect();return Math.floor(((e.clientX-bounds.left)*1160/bounds.width-left)/dx)}
+$('plot').onpointermove=e=>{if(!pin)focusBar(index(e),false)};$('plot').onclick=e=>focusBar(index(e),true);
+document.onkeydown=e=>{if(e.key==='Escape')focusBar(idx,false);if(['ArrowLeft','ArrowRight'].includes(e.key)&&!['INPUT','SELECT'].includes(e.target.tagName)){e.preventDefault();focusBar(idx+(e.key==='ArrowLeft'?-1:1),true)}};
+$('basis').onchange=$('trade').onchange=render;$('status').onchange=$('side').onchange=list;
+$('number').onchange=()=>{const i=data.findIndex(p=>p.id===+$('number').value);if(i>=0){$('side').selectedIndex=$('status').selectedIndex=0;list();$('trade').value=i;render()}else $('number').value=''};
+function step(d){const e=$('trade');if(e.selectedIndex+d>=0&&e.selectedIndex+d<e.length){e.selectedIndex+=d;render()}}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);list();
+</script></html>

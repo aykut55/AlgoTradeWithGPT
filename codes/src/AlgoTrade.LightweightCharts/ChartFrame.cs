@@ -12,13 +12,15 @@ public sealed record ChildSignal(string Id, string Name, sbyte[] Values, sbyte[]
             new ChildSignal(result.Id, result.Name, group.Children[i].SignalsList.ToArray(), group.Children[i].Lists.PositionsList.ToArray())).ToArray();
 }
 
+public sealed record ConfirmedSeries(TraderLists Virtual, TraderLists Actual, sbyte[] Waiting);
+
 internal static class ChartFrame
 {
     // Her istekte tek bir sabit boyutlu tampon kullanılır.
     //Aykut Boorkmark 130 - Bar sütunlarını HTTP yanıtına yaz.
 #nullable disable
     public static async Task WriteAsync(HttpContext context, IReadOnlyList<StockData> bars, int precision, TraderLists lists, bool analysisOnly = false,
-        IReadOnlyList<ChildSignal> childSignals = null)
+        IReadOnlyList<ChildSignal> childSignals = null, ConfirmedSeries confirmation = null)
 #nullable restore
     {
         if (!BitConverter.IsLittleEndian)
@@ -34,7 +36,10 @@ internal static class ChartFrame
             throw new InvalidDataException("Child sinyalleri ana grafikle eşleşmiyor.");
 
         int childStart = 11 + indicators.Length;
-        int columns = barColumns + (lists == null ? 0 : childStart + 2 * childSignals.Count);
+        int extra = childStart + 2 * childSignals.Count;
+        if (confirmation != null && (confirmation.Waiting.Length != bars.Count || confirmation.Actual != lists))
+            throw new InvalidDataException("Teyitli grafik verisi ana hesapla eşleşmiyor.");
+        int columns = barColumns + (lists == null ? 0 : extra + (confirmation == null ? 0 : 10));
         int firstColumn = analysisOnly ? barColumns : 0;
         response.Headers["X-Columns"] = (columns - firstColumn).ToString();
         if (lists != null)
@@ -66,6 +71,25 @@ internal static class ChartFrame
                         if (lists == null)
                             throw new InvalidOperationException("Missing trader results.");
 
+                        if (confirmation != null && column >= barColumns + extra)
+                        {
+                            var virtualLists = confirmation.Virtual;
+                            value = (column - barColumns - extra) switch
+                            {
+                                0 => confirmation.Waiting[i],
+                                1 => virtualLists.PositionsList[i],
+                                2 => virtualLists.GrossUnrealizedProfitAmountList[i],
+                                3 => virtualLists.GrossUnrealizedProfitPercentList[i],
+                                4 => virtualLists.GrossRealizedProfitAmountList[i],
+                                5 => virtualLists.GrossRealizedProfitPercentList[i],
+                                6 => virtualLists.NetReturnAmountList[i],
+                                7 => virtualLists.NetReturnAmountPercentList[i],
+                                8 => virtualLists.GrossReturnAmountList[i],
+                                9 => virtualLists.GrossReturnAmountPercentList[i],
+                                _ => throw new InvalidDataException()
+                            };
+                            break;
+                        }
                         value = (column - barColumns) switch
                         {
                             0 => lists.PositionsList[i],

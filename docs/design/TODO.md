@@ -1,5 +1,10 @@
 # Yapılacaklar
 
+## Grafik renkleri — 29.12.2026
+
+- [ ] Plotlar için renk skalaları hazırla.
+- [ ] Renk skalalarını gerçek grafiklerde görsel olarak test et. Koyu zeminde kontrastı, üst üste gelen çizgileri ve değer yazılarının okunabilirliğini kontrol et.
+
 ## Optimization Viewer [9h] — 28.12.2026
 
 - [x] Getiri eğrilerinde çizim, X ekseni, imleç, sabitleme, yakın adaylar ve bölge özeti aynı sıfır tabanlı kaynak barları kullanıyor. Bar numaraları binlik ayırıcı olmadan gösteriliyor.

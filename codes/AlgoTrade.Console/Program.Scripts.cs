@@ -239,6 +239,14 @@ internal sealed partial class Program
             return app.Optimize(charts, startMode, cancellation);
         });
 
+        public void ConfirmedChart(AlgoTrade.Core.Trading.Analysis.ConfirmedTrader pair) => Execute(() =>
+        {
+            RequireData();
+            if (!ReferenceEquals(pair.Actual.Data, Engine.GetData()) || !pair.Virtual.AnalysisCompleted || !pair.Actual.AnalysisCompleted)
+                throw new InvalidOperationException("Teyit grafiği için etkin veride tamamlanmış iki hesap gerekli.");
+            if (charts.Enabled) charts.ShowConfirmed(pair, Path.Combine(Home, "outputs/logs/confirmedTrader/Current"));
+        });
+
         public void MultipleTrader() => RunMultipleTrader();
 
         public MultipleTraderSummary RunMultipleTrader() => Execute(() =>

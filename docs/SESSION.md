@@ -1,3 +1,28 @@
+# Oturum notu — 29 Aralık 2026
+
+## Kaldığımız yer
+
+Kullanıcı incelemeyi tamamlayamadı ve commit atmadı. Son commit b9a91c5. Stage boş. Aşağıdaki kod, ayarlar, testler ve belgeler çalışma ağacında, yeni dosyalar untracked. Silme veya geri alma. Commit kullanıcıya ait.
+
+Önce [11] teyitli SingleTrader grafiğini ve %0,75 sonuçlarını kullanıcıyla incele. Renkler henüz kesinleşmedi. [TODO](design/TODO.md) içinde plot renk skalaları ve koyu zeminde görsel test bekliyor. Kullanıcı istemeden uygulamayı başlatma. OPT yalnız [tasarım önerisi](design/PositionAnalysis.md), henüz uygulanmayacak.
+
+Kullanıcı 12 bar sınırının sonucu etkileyebileceğini düşünüyor. Önerilen karşılaştırmada her iki eşik %0,75 ve MaxWaitMinutes 0 kalacak. Önce MaxWaitBars 0 (sınırsız) ile mevcut 12 barı, ardından 24, 48 ve 96 barı karşılaştır. Henüz denenmedi, kayıtlı ayar 12 bar.
+
+## Uygulanan akış ve ayarlar
+
+- [11] ve [8] → 05_RunConfirmedSingleTrader.csx aynı akış. Seçili SingleTrader stratejisi sanal hesapta çalışır. Gerçekleşen sanal girişten sonraki yönlü hareket teyit edilince ikinci SingleTrader kendi merkezi emir, TP/SL ve filtre kurallarını uygular. Canlı emir yok. Mevcut SingleTrader kodu değişmedi.
+- AppConfig.json Interactive, ChartConfig.Enabled 1, LightweightCharts, SimpleStrategy v1, TradeParamsConfig Id 1. ConfirmedTraderConfig.json Id 0, Buy ve Sell için FirstReached, ters ve lehte eşikler %0,75, MaxWaitBars 12, MaxWaitMinutes 0. Kullanıcı %1 fazla geldiği için %0,75 istedi. Pozitif dakika öncelikli, ikisi sıfırsa süresiz.
+- OHLC sanal AL limon yeşili, sanal SAT turuncu, gerçek AL yeşil ve SAT kırmızı. Sanal Signals beyaz ve Gerçek Signals altın sarısı ayrı panellerde. PnL, Realized PnL, Net Return ve Gross Return tutar ve yüzde panellerinde sanal #F23645, gerçek #00FF00, 1 piksel. Loglar outputs/logs/confirmedTrader/Current ve Archive altında.
+- [10] pozisyon sonrası zarar ve [12] sabit çıkışlı giriş teyidi STB analizleri korunacak, kullanıcı daha sonra inceleyecek. a ve b son grafik ve arşiv. Ayrıntılar [PositionAnalysis.md](design/PositionAnalysis.md) içinde. [12] farklı profil kullanır.
+
+## Doğrulama
+
+- Son kod değişikliklerinden sonra Release 110 test geçti. Grafik seri eşlemesi Node ile kontrol edildi. Sonraki %0,50, %1 ve %0,75 profil düzenlemelerinde JSON ve satır sonları doğrulandı. Son %0,75 ile asistan koşumu ve [11] tarayıcı görsel kontrolü yapılmadı.
+- İzole 567.983 bar testinde eski %2 ters / %1 lehte ile 610 kapalı işlem ve −255 TL net, %0,20 / %0,20 ile 7.314 kapalı işlem ve −220.142,50 TL net görüldü. İkinci koşumda 72.437,50 TL brüt, 292.580 TL komisyon. Bunlar %0,75 sonuçları değildir. Yerel karşılaştırma codes/outputs/ThresholdVerification altında.
+- Önceki not aşağıda tarihsel kayıt olarak saklandı. [9h] bar eşlemesi TODO listesinde tamamlandı.
+
+---
+
 # Oturum notu — 28 Aralık 2026
 
 ## Bir sonraki çalışma — Optimization Viewer [9h]

@@ -71,6 +71,69 @@ internal sealed class ChartManager
         chart.ShowAsync(trader.Settings.ChartSettings.Charts.LightweightCharts.OpenBrowser == 1).GetAwaiter().GetResult();
     }
 
+    public void ShowConfirmed(AlgoTrade.Core.Trading.Analysis.ConfirmedTrader pair, string folder)
+    {
+        var options = trader.Settings.ForSymbol(trader.SymbolName).ChartSettings.Charts.LightweightCharts;
+        ShowConfirmed(folder, pair.Actual.Data, new ConfirmedSeries(pair.Virtual.Lists, pair.Actual.Lists, pair.Waiting),
+            options, options.OpenBrowser == 1, pair.Actual.Reports,
+            pair.Virtual.CreateReportWriter(pair.Virtual.Data), pair.Actual.CreateReportWriter(pair.Actual.Data));
+    }
+
+    public void ShowConfirmed(AlgoTrade.Core.Trading.Analysis.ConfirmedArchive archive, string folder)
+    {
+        var series = new ConfirmedSeries(archive.Virtual.Lists, archive.Actual.Lists, archive.Waiting);
+        ShowConfirmed(folder, archive.Actual.Data, series, archive.Actual.ChartSettings.Charts.LightweightCharts,
+            trader.Settings.ChartSettings.Charts.LightweightCharts.OpenBrowser == 1,
+            trader.Settings.ForSymbol(archive.Actual.Data.Metadata["GrafikSembol"]).Reports,
+            archive.Virtual.WriteReports, archive.Actual.WriteReports);
+    }
+
+    private void ShowConfirmed(string folder, LoadedStockData data, ConfirmedSeries series, LightweightChartsSettings options,
+        bool openBrowser, ReportSettings reports, Action<string, ReportSettings> writeVirtual, Action<string, ReportSettings> writeActual)
+    {
+        var chart = new LightweightChartsPlotter(options)
+        {
+            Confirmation = series,
+            ConfirmedReports = reports,
+            ReportDirectory = Path.Combine(chartLogs, "confirmedTrader")
+        };
+        if (Interactive) chart.ExitApplication = RequestExit;
+        chart.Add(data);
+        if (AlgoTrade.Core.Trading.Analysis.ConfirmedArchive.IsComplete(folder))
+        {
+            chart.ViewerArchives = ConfirmedViewerArchives(folder);
+            chart.OpenViewer = openViewer;
+        }
+        chart.SetAnalysis(data, series.Actual, (directory, files) =>
+            WriteConfirmedReports(directory, files, writeVirtual, writeActual));
+        chart.ShowAsync(openBrowser).GetAwaiter().GetResult();
+    }
+
+    internal static IReadOnlyDictionary<int, Func<string>> ConfirmedViewerArchives(string folder)
+    {
+        string id = RunOutput.ReadId(folder);
+        string Account(string name)
+        {
+            if (id.Length == 0 || RunOutput.ReadId(folder) != id)
+                throw new InvalidOperationException("Teyitli koşum değişti. Grafiği arşivden açın.");
+            return Path.Combine(folder, name + ".stb");
+        }
+
+        return new Dictionary<int, Func<string>> { [0] = () => Account("Virtual"), [1] = () => Account("Actual") };
+    }
+
+    internal static void WriteConfirmedReports(string directory, ReportSettings reports,
+        Action<string, ReportSettings> writeVirtual, Action<string, ReportSettings> writeActual)
+    {
+        using var output = new RunOutput(directory);
+        writeVirtual(Path.Combine(output.Pending, "Virtual"), reports);
+        if (RunStop.Check()) throw new OperationCanceledException();
+        writeActual(Path.Combine(output.Pending, "Actual"), reports);
+        if (RunStop.Check()) throw new OperationCanceledException();
+        output.Publish();
+        Console.WriteLine($"Sanal ve gerçek hesap raporları · {output.Current}");
+    }
+
     public void SetMultipleAnalysis(LoadedStockData data, MultipleTrader group,
         IReadOnlyDictionary<int, Func<string>> archives, MultipleTraderReport report)
     {

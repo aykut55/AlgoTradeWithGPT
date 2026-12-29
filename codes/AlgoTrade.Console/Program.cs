@@ -115,6 +115,15 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                         SelectMultipleTraderArchive(chartManager, readScriptInput ?? MenuManager.ReadSubmenuInput,
                             latest: selection == "9k", reportsOnly: selection == "9l");
                         break;
+                    case "11" or "11a" or "11b" or "12" or "12a" or "12b":
+                        AnalyzePositions(selection, readScriptInput ?? MenuManager.ReadSubmenuInput);
+                        break;
+                    case "10":
+                        RunScript(chartManager, RunDirectory, "05_RunConfirmedSingleTrader.csx");
+                        break;
+                    case "10a" or "10b" or "10c":
+                        OpenConfirmedRun(selection, chartManager, readScriptInput ?? MenuManager.ReadSubmenuInput);
+                        break;
                     case "9i":
                         SelectZigZagArchive(chartManager, readScriptInput ?? MenuManager.ReadSubmenuInput);
                         break;
@@ -187,7 +196,10 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                 File.WriteAllText(Path.ChangeExtension(info.FileName, ".selection"), "/optimization");
             else if (archivePath.Length > 0)
             {
-                string relative = Path.GetRelativePath(Path.Combine(rootDirectory, "inputs", "binaries"), archivePath);
+                string confirmedRoot = Path.Combine(rootDirectory, "outputs", "logs", "confirmedTrader") + Path.DirectorySeparatorChar;
+                string relative = Path.GetFullPath(archivePath).StartsWith(confirmedRoot, StringComparison.OrdinalIgnoreCase)
+                    ? AlgoTrade.Core.Trading.Analysis.ConfirmedArchive.ViewerName(archivePath)
+                    : Path.GetRelativePath(Path.Combine(rootDirectory, "inputs", "binaries"), archivePath);
                 File.WriteAllText(Path.ChangeExtension(info.FileName, ".selection"), relative.Replace('\\', '/'));
             }
             var viewer = System.Diagnostics.Process.Start(info);
@@ -949,7 +961,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
         logger.RegisterSink(new LogSink(logDirectory));
 
         logger.WriteLine("Application started", ConsoleColor.Green);
-        logger.WriteSection($"{logDirectory} cleared (singleTrader and multipleTrader preserved)...");
+        logger.WriteSection($"{logDirectory} cleared (singleTrader, multipleTrader and confirmedTrader preserved)...");
         logger.WriteLine();
     }
 
@@ -1006,6 +1018,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
         {
             if (preserveTraderLogs && entry is DirectoryInfo &&
                 (entry.Name.Equals("multipleTrader", StringComparison.OrdinalIgnoreCase) ||
+                 entry.Name.Equals("confirmedTrader", StringComparison.OrdinalIgnoreCase) ||
                  entry.Name.Equals("singleTrader", StringComparison.OrdinalIgnoreCase)))
                 continue;
             if (entry is DirectoryInfo directory && !entry.Attributes.HasFlag(FileAttributes.ReparsePoint))

@@ -1,0 +1,21 @@
+{
+  "ConfirmedTraderConfig": [
+    {
+      "Id": 0,
+      "Buy": {
+        "Trigger": "FirstReached",
+        "Adverse": { "Match": "Any", "Rules": [{ "Unit": "Percent", "Value": 0.75 }] },
+        "Favorable": { "Match": "Any", "Rules": [{ "Unit": "Percent", "Value": 0.75 }] },
+        "MaxWaitBars": 0,
+        "MaxWaitMinutes": 0
+      },
+      "Sell": {
+        "Trigger": "FirstReached",
+        "Adverse": { "Match": "Any", "Rules": [{ "Unit": "Percent", "Value": 0.75 }] },
+        "Favorable": { "Match": "Any", "Rules": [{ "Unit": "Percent", "Value": 0.75 }] },
+        "MaxWaitBars": 0,
+        "MaxWaitMinutes": 0
+      }
+    }
+  ]
+}

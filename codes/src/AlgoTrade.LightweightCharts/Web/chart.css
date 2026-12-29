@@ -282,6 +282,18 @@ header,#tools,header .actions.chartControls,.toolbox.leftTools,#rightTools,foote
 .menu strong{display:block;padding:7px 10px 12px;border-bottom:1px solid #35465e;margin-bottom:4px}
 .menu label{display:flex;align-items:center;gap:10px;padding:9px;border-radius:5px;cursor:pointer}
 .menu label:hover{background:#22354e}
+#signalView[hidden]+#signalViewMenu+.divider{display:none}
+#signalView{min-width:134px;padding:6px 8px;white-space:nowrap}
+#signalView:has(+ #signalViewMenu:popover-open){background:#253957;color:#90dcff}
+#confirmedViewerMenu{width:170px;padding:6px}
+#confirmedViewerMenu button{display:flex;width:100%;gap:9px;align-items:center;border:0;border-radius:5px;padding:9px;background:transparent;color:inherit;font:inherit}
+#confirmedViewerMenu button:hover{background:#253957}
+#confirmedViewerMenu button::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--account-color)}
+#signalViewMenu{width:156px;padding:5px}
+#signalViewMenu button{display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;text-align:left}
+#signalViewMenu button::before{content:'';width:14px}
+#signalViewMenu button[aria-pressed=true]{color:#90dcff;background:#203951}
+#signalViewMenu button[aria-pressed=true]::before{content:'✓'}
 .menu input{accent-color:#39b8db}
 @media(max-width:1150px){header{gap:3px}header button,#symbols button,#period button,.actions button{padding:5px;font-size:14px}#period{padding-left:4px}}
 #baseGrip{position:fixed;z-index:12;height:14px;transform:translateY(-50%);cursor:ns-resize;touch-action:none;user-select:none}
@@ -408,6 +420,7 @@ header,#tools,header .actions.chartControls,.toolbox.leftTools,#rightTools,foote
 #priceOverlay{position:absolute;z-index:14;left:4px;top:3px;max-width:calc(100vw - 201px);pointer-events:none;font-size:13px}
 #priceOverlay button{pointer-events:auto;padding:0 5px;height:24px;display:flex;align-items:center;gap:5px;border:none;background:#101925dd;color:#dbe4ef;border-radius:4px}
 #priceOverlay button:hover{background:#253957}
+#confirmedPosition{width:84px;line-height:27px;text-align:center;white-space:nowrap}
 #legend{display:flex;align-items:flex-start;flex-wrap:wrap;gap:3px;white-space:nowrap;margin-bottom:2px}
 #plotSymbol{font-size:14px;font-weight:600;min-width:0;max-width:100%}
 #instrumentName{max-width:min(330px,33vw);overflow:hidden;text-overflow:ellipsis}

@@ -1,0 +1,40 @@
+{
+  "EntryConfirmationConfig": [
+    {
+      "Id": 0,
+      "ArchiveFile": "",
+      "DefaultBasis": "Gross",
+      "Trigger": "FirstReached",
+      "Adverse": {
+        "Match": "Any",
+        "Rules": [
+          {
+            "Unit": "Percent",
+            "Value": 2.0
+          }
+        ]
+      },
+      "Favorable": {
+        "Match": "Any",
+        "Rules": [
+          {
+            "Unit": "Percent",
+            "Value": 1.0
+          }
+        ]
+      },
+      "MaxWaitBars": 12,
+      "MaxWaitMinutes": 0,
+      "CancelOnSessionEnd": true,
+      "Logs": {
+        "Decisions": [
+          "Csv"
+        ],
+        "Comparison": [
+          "Csv",
+          "Txt"
+        ]
+      }
+    }
+  ]
+}

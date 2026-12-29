@@ -39,7 +39,7 @@
         "SingleSymbolMultiPeriod": {
           "Symbol": ["VIP-X030-T"],
           "Periods": ["01", "05", "10", "15", "20", "30", "60", "120", "240", "G", "H", "A"],
-          "DefaultPeriod": "05",
+          "DefaultPeriod": "01",
           "UseDefaultPeriod": true
         },
         "MultiSymbolSinglePeriod": {
@@ -87,6 +87,24 @@
 
     "MultipleTraderConfig": {
       "File": "MultipleTraderConfig.json",
+      "Id": 0,
+      "Args": {}
+    },
+
+    "PositionAnalysisConfig": {
+      "File": "PositionAnalysisConfig.json",
+      "Id": 0,
+      "Args": {}
+    },
+
+    "EntryConfirmationConfig": {
+      "File": "EntryConfirmationConfig.json",
+      "Id": 0,
+      "Args": {}
+    },
+
+    "ConfirmedTraderConfig": {
+      "File": "ConfirmedTraderConfig.json",
       "Id": 0,
       "Args": {}
     },

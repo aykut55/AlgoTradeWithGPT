@@ -64,11 +64,30 @@ internal sealed class MenuManager
         Row("[9h]  Optimization Viewer");
         Divider("ZigZag");
         Row("[9i]  Plot ZigZag Archive");
+        Divider("Entry Confirmation");
+        Row("[10]  Read Data + Confirmed SingleTrader");
+        Row("[10a] Plot Last Confirmed SingleTrader Run");
+        Row("[10b] Plot Confirmed SingleTrader Archive");
+        Row("[10c] Write Confirmed SingleTrader Archive Reports");
+        // 11 ve 12 numarayla erişilebilir. Ana menüde yalnızca teyitli koşum grubunu göster.
+        // PrintArchiveAnalyses();
         Divider();
         Row("[0]  Exit (Q / Esc)");
         Row();
         Console.WriteLine("╚════════════════════════════════════════════════════════════════════╝");
         Console.WriteLine();
+    }
+
+    private static void PrintArchiveAnalyses()
+    {
+        Divider("Position Analysis");
+        Row("[11]  Position Analysis");
+        Row("[11a] Plot Last Position Analysis");
+        Row("[11b] Plot Position Analysis Archive");
+        Divider("Entry Confirmation Analysis");
+        Row("[12]  Entry Confirmation Analysis");
+        Row("[12a] Plot Last Entry Confirmation");
+        Row("[12b] Plot Entry Confirmation Archive");
     }
 
     private static void Row(string text = "") => Console.WriteLine($"║    {text,-64}║");

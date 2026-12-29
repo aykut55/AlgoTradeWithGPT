@@ -43,6 +43,7 @@ public abstract partial class StrategyBase : IStrategy
 {
     private Trader _owner = null!;
     public virtual string Name => GetType().Name;
+    internal virtual bool ReturnsPositionTarget => false;
     public virtual string Version => "1.0.0";
     public virtual string VersionDate => string.Empty;
     internal string ScriptSource { get; set; } = "";

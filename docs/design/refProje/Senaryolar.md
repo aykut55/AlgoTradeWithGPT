@@ -63,6 +63,17 @@ Bir sonraki barda yeni bir sinyal çıkmasa da çocuk açık pozisyon taşımaya
 4. `ProfitOnly` için sonuç ≥ ProfitThreshold, `LossOnly` için sonuç ≤ LossThreshold aranır. Diğer kolda iki koşuldan biri yeterlidir. Örneğin A konumunda giriş 100, fiyat 102, yüzde eşiği 2 ise kâr koşulu sağlanır.
 5. Teyit edilen yön ana trader'a iletilir. Ana trader'ın kendi filtreleri hâlâ geçerlidir. Teyitli durumdayken düz konuma dönüş yeni döngünün sınırıdır.
 
+### Teyit ve işlem içi zarar ölçümü · 28.12.2026
+
+refProje d5ef151 kaynakları yeniden incelendi.
+
+- [ConfirmingSingleTrader.ResolveConfirmedSignal](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Traders/ConfirmingSingleTrader.cs#L181) ilk olarak sinyal trader'ının SonYon değerini, strategySignal alanını ve bar kapanışını alır. [Run](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Traders/ConfirmingSingleTrader.cs#L190) ana hesabın zaman ve özsermaye filtrelerini sonradan uygular. Buradaki strategySignal, AlgoTradeWithGPT içindeki RawStrategySignal ile otomatik olarak eşdeğer kabul edilmemelidir.
+- [VirtualPositionConfirmer](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Core/VirtualPositionConfirmer.cs#L88) sanal referansı ilk yönün görüldüğü kapanıştan alır. Yüzde kapalıyken eşik yönlü fiyat farkıdır. Miktar, kontrat çarpanı ve komisyon burada hesaba girmez. Both iki eşikten herhangi birini kabul eder. Teyit sonrası rawSignal aktarılır. Teyitli durumda yön doğrudan tersine dönerse FLAT görülmeden yeni bekleme başlatılmaz. İlk sanal giriş barında eşik değerlendirilmez.
+- [ConfirmingSingleTraderLists](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Traders/ConfirmingSingleTrader.cs#L381) bar, kapanış, sinyal hesabı, sanal yön, teyit ve ana hesap bilgilerini kaydeder. Bu tabloda her zararlı dönemin süresi ve parasal dibi bulunmaz.
+- [KarZarar](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Core/KarZarar.cs#L159) normal hesap yolunda yönlü puanı miktarla çarpar, yüzdeyi giriş fiyatına oranlar. [Sayaçlar](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Core/KarZarar.cs#L230) kârda ve zararda ters yönde artıp azalır, sıfırda ikisi de sıfırlanır. Bunlar toplam zararlı kapanış sayısını veya en uzun kesintisiz süreyi vermez.
+
+AlgoTradeWithGPT içinde [bağımsız analiz](../PositionAnalysis.md) arşivde gerçekleşen giriş fiyatını sanal referans alır. Eşik bar kapanışında değerlendirilir. Sonraki açılışta giriş simüle edilir ve kaynak çıkışı korunur. SingleTrader emir akışı değişmez.
+
 ## Optimizasyon
 
 Referans projede `03_RunSingleTraderOptWithProgressAsync.csx`, `Config_03_SingleTraderOpt.csx` dosyasını yükler. Strateji fabrikası sabit parametreleri kopyalar ve aynı adlı alanlara aday değerlerini yazar.

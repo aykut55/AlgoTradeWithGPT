@@ -267,10 +267,10 @@ public class SingleTrader : Trader
         if (isFirstBar)
             _logger.WriteLine($"        Running strategy... {Strategy.GetType().Name} (Trader #{Id})");
 
-        // Bileşke hedefi ancak önceki emrin açılışta işlenmesinden sonra uygulanabilir.
-        StrategySignal = target.HasValue
-            ? ResolveTarget(target.Value)
-            : Strategy.Run(barIndex, isFirstBar, isLastBar);
+        // Önceki emir işlendikten sonra bileşke ve teyit hedeflerini aynı kurallarla çöz.
+        bool isTarget = target.HasValue || Strategy is StrategyBase { ReturnsPositionTarget: true };
+        var signal = target ?? Strategy.Run(barIndex, isFirstBar, isLastBar);
+        StrategySignal = isTarget ? ResolveTarget(signal) : signal;
 
         if (isLastBar)
             _logger.WriteLine($"        Strategy completed. {Strategy.GetType().Name} (Trader #{Id})");
@@ -300,7 +300,7 @@ public class SingleTrader : Trader
         LastSignal = exit.HasValue ? exit.Value.Signal : StrategySignal;
         if (!exit.HasValue && TradeParams.ExitManagementMode == ManagementMode.Central &&
             (LastSignal is TradeSignals.TakeProfit or TradeSignals.StopLoss ||
-             (LastSignal == TradeSignals.Flat && !target.HasValue && _strategyBlock == EntryBlockReason.None)))
+             (LastSignal == TradeSignals.Flat && !isTarget && _strategyBlock == EntryBlockReason.None)))
             LastSignal = TradeSignals.None;
         if (TradeParams.FilterManagementMode == ManagementMode.Central && LastSignal == TradeSignals.Skip)
             LastSignal = TradeSignals.None;

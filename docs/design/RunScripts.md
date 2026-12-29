@@ -2,6 +2,16 @@
 
 25 Aralık 2026 · Uygulama öncesi tasarım ve kabul ölçütleri. Alttaki doğrulama kaydı uygulanmış kısmı belirtir.
 
+## Teyitli koşum
+
+[05_RunConfirmedSingleTrader.csx](../../codes/inputs/scripts/runs/05_RunConfirmedSingleTrader.csx) doğrudan [10] veya [8] listesinden çalışır. CSX, AppConfig.json üzerinden yeni motoru hazırlayıp ConfirmedTrader oluşturur. Koşumun bar döngüsü ve arşiv yazımı ConfirmedTrader.Run içindedir. Script iki hesabın sonuçlarını ve net farkını yazdıktan sonra IWorkflowSession.ConfirmedChart çağırır. İki hesabın özetleri LastRun.json içine yazılır.
+
+ScriptConfig.Args.ReadData varsayılan olarak true değerindedir. False seçilirse önce [1] ile yüklenmiş veriler yeni motorla paylaşılır. ScriptConfig.Args.ProgressEveryPercent verilmezse SingleTraderProgressEveryPercent kullanılır. Geçerli aralık 1–100 arasındadır. İlerleme, iki hesabın da işlediği bar sayısına göre hesaplanır.
+
+Sanal strateji AppSettings.StrategyConfig.Id ve Version ile seçilir. Örneğin SuperTrendStrategy, SimpleSuperTrendStrategy ve SimpleMostStrategy profilleri v1 ile kullanılabilir. Profile özel varsayılanlar için Args boş bırakılır. Aynı strateji [5] ile doğrudan, [10] ile ConfirmationStrategy üzerinden teyitli çalışır. Her strateji için ayrı bir teyit betiği gerekmez.
+
+[Ayarlar ve grafik](PositionAnalysis.md#teyitli-singletrader) bağımsız STB analizinden ayrıdır.
+
 ## Bağımsız analiz
 
 [04_ZigZagAnalysis.csx](ZigZag.md) ana menüde [9] ZigZag Analysis ile doğrudan veya [8] Run Script ile listeden çalışır. IWorkflowSession.Home, etkin oturumun girdi ve çıktı kökünü sağlar. Script analiz ayarlarını buradan okur ve etkin veriyi Run.ReadData ile yükler. Run.ZigZagChart grafik açıksa bu koşumu bellekteki veriyle gösterir. [9i] Plot ZigZag Archive scripti çalıştırmadan arşivi açar.

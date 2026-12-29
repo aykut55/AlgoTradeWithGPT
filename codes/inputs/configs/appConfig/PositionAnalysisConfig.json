@@ -1,0 +1,22 @@
+{
+  "PositionAnalysisConfig": [
+    {
+      "Id": 0,
+      "ArchiveFile": "",
+      "DefaultBasis": "Gross",
+      "Logs": {
+        "Trades": [
+          "Csv",
+          "Txt"
+        ],
+        "LossEpisodes": [
+          "Csv",
+          "Txt"
+        ],
+        "Bars": [
+          "Csv"
+        ]
+      }
+    }
+  ]
+}

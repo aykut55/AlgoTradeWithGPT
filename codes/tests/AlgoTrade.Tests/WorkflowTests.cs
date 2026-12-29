@@ -152,6 +152,204 @@ public sealed class WorkflowTests
         return JsonSerializer.SerializeToElement(run(session));
     }
 
+    [TestMethod]
+    public void PositionAnalysisMenuWritesOfflineChartsAndRotatesRuns()
+    {
+        CopyRealData();
+        App["ReportConfig"]!["Args"]!["Enabled"] = true;
+        StandardRun(session => session.SingleTrader());
+        App["RunMode"] = "Interactive";
+        App["EntryConfirmationConfig"]!["Args"]!["MaxWaitBars"] = 1;
+        App["EntryConfirmationConfig"]!["Args"]!["Trigger"] = "AdverseOnly";
+        App["EntryConfirmationConfig"]!["Args"]!["Adverse"] = JsonNode.Parse(
+            """{"Rules":[{"Unit":"Percent","Value":1000}]}""");
+        File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        var choices = new Queue<string>(["11", "11", "11a", "12", "12a", "0"]);
+        new global::Program(engine, _home).Start(choices.Dequeue);
+        string position = Path.Combine(_home, "outputs/positionAnalysis");
+        Assert.AreEqual(1, Directory.GetDirectories(Path.Combine(position, "Archive")).Length);
+        string[] trades = File.ReadAllLines(Path.Combine(position, "Current/Trades.csv"));
+        Assert.IsTrue(trades.Length > 1);
+        string entry = Path.Combine(_home, "outputs/entryConfirmation/Current");
+        Assert.AreEqual(trades.Length, File.ReadAllLines(Path.Combine(entry, "Comparison.csv")).Length);
+        Assert.IsTrue(File.ReadAllText(Path.Combine(entry, "Chart.html")).Contains("const data=[{"));
+        var summary = JsonNode.Parse(File.ReadAllText(Path.Combine(entry, "Summary.json")))!["Totals"]!["All"]!;
+        Assert.AreEqual(0, summary["Filled"]!.GetValue<int>());
+        Assert.AreEqual(0d, summary["ScenarioNet"]!.GetValue<double>());
+    }
+
+    [TestMethod]
+    public void ConfirmedSingleTraderUsesBothScriptAndMenu()
+    {
+        CopyRealData();
+        App["ReportConfig"]!["Args"]!["Enabled"] = true;
+        var args = App["ConfirmedTraderConfig"]!["Args"]!;
+        args["Buy"] = JsonNode.Parse("""{"Trigger":"AdverseOnly","Adverse":{"Rules":[{"Unit":"Points","Value":999999}]}}""");
+        args["Sell"] = args["Buy"]!.DeepClone();
+        Execute("05_RunConfirmedSingleTrader.csx");
+        string root = Path.Combine(_home, "outputs/logs/confirmedTrader");
+        string bars = Path.Combine(root, "Current/Bars.csv");
+        var rows = File.ReadAllLines(bars).Skip(1).Select(line => line.Split(';')).ToArray();
+        Assert.AreEqual(512, rows.Length);
+        Assert.IsTrue(rows.Any(row => row[3] != "Flat"));
+        Assert.IsTrue(rows.All(row => row[6] == "Flat"));
+        args["Buy"] = JsonNode.Parse("""{"Adverse":{"Rules":[{"Unit":"Points","Value":0.001}]},"Favorable":{"Rules":[{"Unit":"Points","Value":0.001}]}}""");
+        args["Sell"] = args["Buy"]!.DeepClone();
+        App["RunMode"] = "Interactive";
+        File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        var choices = new Queue<string>(["10", "10a", "10b", "2", "10c", "1", "0"]);
+        new global::Program(engine, _home).Start(choices.Dequeue);
+        string id = RunOutput.ReadId(Path.Combine(root, "Current"));
+        string replay = Path.Combine(_home, "outputs/logs/replay/confirmedTrader", id, "Current");
+        foreach (string account in new[] { "Virtual", "Actual" })
+            Assert.IsTrue(File.Exists(Path.Combine(replay, account, "SingleTraderMetrics.csv")));
+        Assert.AreEqual(1, Directory.GetDirectories(Path.Combine(root, "Archive")).Length);
+        rows = File.ReadAllLines(bars).Skip(1).Select(line => line.Split(';')).ToArray();
+        int entry = Array.FindIndex(rows, row => row[6] != "Flat");
+        Assert.IsTrue(entry > 0);
+        Assert.IsTrue(rows[entry - 1][5] is "Buy" or "Sell");
+        Assert.AreEqual(rows[entry][3], rows[entry][6]);
+    }
+
+    [TestMethod]
+    public void ConfirmationStrategyClearsPendingEntryOnInitAndReset()
+    {
+        CopyRealData();
+        File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        new global::Program(engine, _home).CreateWorkflow().ReadData();
+        var rule = new MovementThreshold("Any", [new MovementRule("Points", 999999)]);
+        var entry = new EntryRules("FirstReached", rule, rule, 0, 0);
+        var pair = new ConfirmedTrader(engine, new ConfirmedSettings(0, entry, entry));
+        var strategy = (ConfirmationStrategy)pair.Actual.Strategy;
+        foreach (bool reset in new[] { false, true })
+        {
+            pair.Virtual.Init();
+            pair.Actual.Init();
+            for (int i = 0; i < pair.Waiting.Length && strategy.State != "Waiting"; i++)
+            {
+                pair.Virtual.RunOneStep(i);
+                pair.Actual.RunOneStep(i);
+            }
+            Assert.AreEqual("Waiting", strategy.State);
+            Assert.AreNotEqual((sbyte)0, strategy.Waiting);
+            if (reset) pair.Actual.Reset();
+            else pair.Actual.Init();
+            Assert.AreSame(strategy, pair.Actual.Strategy);
+            Assert.AreEqual("Flat", strategy.State);
+            Assert.AreEqual((sbyte)0, strategy.Waiting);
+            Assert.AreEqual(TradeSignals.None, strategy.Target);
+            pair.Actual.Terminate();
+            pair.Virtual.Terminate();
+        }
+    }
+
+    [TestMethod]
+    public async Task ConfirmedChartMatchesSeparateAccountSeries()
+    {
+        CopyRealData();
+        App["ReportConfig"]!["Args"]!["Enabled"] = true;
+        File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        new global::Program(engine, _home).CreateWorkflow().ReadData();
+        var pair = new ConfirmedTrader(engine, AppConfigLoader.LoadConfirmedTrader(ConfigPath));
+        string root = Path.Combine(_home, "outputs", "logs", "confirmedTrader");
+        pair.Run(root, CancellationToken.None);
+        var bars = engine.GetData().Bars;
+        var lists = pair.Actual.Lists;
+        var original = pair.Virtual.Lists;
+        var context = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        using var body = new MemoryStream();
+        context.Response.Body = body;
+        var series = new AlgoTrade.LightweightCharts.ConfirmedSeries(original, lists, pair.Waiting);
+        await AlgoTrade.LightweightCharts.ChartFrame.WriteAsync(context, bars, 2, lists, confirmation: series);
+        var saved = ConfirmedArchive.Load(Path.Combine(root, "Current"));
+        Assert.IsInstanceOfType<ConfirmationStrategy>(pair.Actual.Strategy);
+        Assert.AreEqual(nameof(ConfirmationStrategy), saved.Actual.Lists.StrategyName);
+        Assert.AreEqual(original.StrategyName, saved.Virtual.Lists.StrategyName);
+        CollectionAssert.AreEqual(pair.Waiting, saved.Waiting);
+        var replay = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        using var replayBody = new MemoryStream();
+        replay.Response.Body = replayBody;
+        var restored = new AlgoTrade.LightweightCharts.ConfirmedSeries(saved.Virtual.Lists, saved.Actual.Lists, saved.Waiting);
+        await AlgoTrade.LightweightCharts.ChartFrame.WriteAsync(replay, saved.Actual.Data.Bars, 2, saved.Actual.Lists, confirmation: restored);
+        CollectionAssert.AreEqual(body.ToArray(), replayBody.ToArray());
+
+        string openedArchive = "";
+        string sourceFolder = Path.Combine(root, "Current");
+        var catalog = new report::AlgoTrade.ReportViewer.Catalog(_home);
+        var entries = JsonSerializer.SerializeToElement(catalog.Scan());
+        var plotter = new AlgoTrade.LightweightCharts.LightweightChartsPlotter(saved.Actual.ChartSettings.Charts.LightweightCharts)
+        {
+            Confirmation = restored,
+            ViewerArchives = global::ChartManager.ConfirmedViewerArchives(sourceFolder),
+            OpenViewer = path => openedArchive = path,
+            ConfirmedReports = pair.Actual.Reports,
+            ReportDirectory = Path.Combine(_home, "chart")
+        };
+        plotter.Add(saved.Actual.Data);
+        plotter.SetAnalysis(saved.Actual.Data, restored.Actual, (directory, files) =>
+            global::ChartManager.WriteConfirmedReports(directory, files, saved.Virtual.WriteReports, saved.Actual.WriteReports));
+        string symbol = AppSettings.SymbolKey(engine.SymbolName);
+        string period = AlgoTrade.Core.Data.StockPeriod.Normalize(engine.SymbolPeriod);
+        var request = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        request.Request.Host = new("localhost");
+        request.Request.Headers.Origin = "http://localhost";
+        request.Request.ContentType = "application/json";
+        request.Request.ContentLength = 2;
+        request.Request.QueryString = new($"?symbol={symbol}&tf={period}&reports=custom&files=Metrics.csv");
+        using var response = new MemoryStream();
+        request.Response.Body = response;
+        await plotter.GenerateReportsAsync(request);
+        Assert.AreEqual(200, request.Response.StatusCode);
+        Assert.AreEqual(2, JsonDocument.Parse(response.ToArray()).RootElement.GetProperty("count").GetInt32());
+        foreach (string account in new[] { "Virtual", "Actual" })
+        {
+            string folder = Path.Combine(plotter.ReportDirectory, symbol, period, "Chart", "Current", account);
+            Assert.IsTrue(File.Exists(Path.Combine(folder, "SingleTraderMetrics.csv")));
+            Assert.IsFalse(File.Exists(Path.Combine(folder, "SingleTraderStatistics.csv")));
+        }
+        foreach (var (index, account) in new[] { (0, "Virtual"), (1, "Actual") })
+        {
+            var viewer = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+            viewer.Request.Host = new("localhost");
+            viewer.Request.Headers.Origin = "http://localhost";
+            viewer.Request.ContentType = "application/json";
+            viewer.Request.ContentLength = 2;
+            viewer.Request.QueryString = new($"?symbol={symbol}&tf={period}&account={index}");
+            await plotter.UseArchiveAsync(viewer, false);
+            Assert.AreEqual(202, viewer.Response.StatusCode);
+            Assert.AreEqual(Path.Combine(sourceFolder, account + ".stb"), openedArchive);
+            var item = entries.EnumerateArray().Single(x => x.GetProperty("name").GetString() == ConfirmedArchive.ViewerName(openedArchive));
+            Assert.IsTrue(item.GetProperty("archive").GetBoolean());
+            Assert.AreEqual(openedArchive, catalog.Find(item.GetProperty("id").GetString()!, true).FullName);
+        }
+        int start = 18 + lists.PlotIndicators.Count + lists.PlotSeries.Count;
+        Assert.AreEqual((start + 10).ToString(), context.Response.Headers["X-Columns"].ToString());
+        double Value(int column, int i) => BitConverter.ToDouble(body.GetBuffer(), (column * bars.Count + i) * sizeof(double));
+        Assert.IsTrue(pair.Waiting.Any(x => x != 0));
+        for (int i = 0; i < bars.Count; i++)
+        {
+            Assert.AreEqual((double)lists.PositionsList[i], Value(7, i));
+            Assert.AreEqual((double)pair.Waiting[i], Value(start, i));
+            Assert.AreEqual((double)original.PositionsList[i], Value(start + 1, i));
+            Assert.AreEqual(original.GrossUnrealizedProfitAmountList[i], Value(start + 2, i));
+            Assert.AreEqual(original.GrossUnrealizedProfitPercentList[i], Value(start + 3, i));
+            Assert.AreEqual(original.GrossRealizedProfitAmountList[i], Value(start + 4, i));
+            Assert.AreEqual(original.GrossRealizedProfitPercentList[i], Value(start + 5, i));
+            Assert.AreEqual(original.NetReturnAmountList[i], Value(start + 6, i));
+            Assert.AreEqual(original.NetReturnAmountPercentList[i], Value(start + 7, i));
+            Assert.AreEqual(original.GrossReturnAmountList[i], Value(start + 8, i));
+            Assert.AreEqual(original.GrossReturnAmountPercentList[i], Value(start + 9, i));
+            Assert.AreEqual(lists.NetReturnAmountList[i], Value(11, i));
+            Assert.AreEqual(lists.NetReturnAmountPercentList[i], Value(12, i));
+            Assert.AreEqual(lists.GrossReturnAmountList[i], Value(13, i));
+            Assert.AreEqual(lists.GrossReturnAmountPercentList[i], Value(14, i));
+        }
+    }
+
     private JsonElement StandardOptimization() => StandardRun(session => session.Optimize());
 
     private JsonElement Execute(string file, string expected = "Completed")

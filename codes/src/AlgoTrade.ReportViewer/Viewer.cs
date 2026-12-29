@@ -1,3 +1,4 @@
+using AlgoTrade.Core.Trading.Analysis;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
@@ -269,20 +270,27 @@ internal sealed class Catalog(string home)
     {
         var items = new List<object>();
         var found = new Dictionary<string, FileInfo>();
-        foreach (bool archive in new[] { true, false })
+        foreach (bool inputs in new[] { true, false })
         {
-            var folder = new DirectoryInfo(Path.Combine(home, archive ? "inputs/binaries" : "outputs/logs"));
+            var folder = new DirectoryInfo(Path.Combine(home, inputs ? "inputs/binaries" : "outputs/logs"));
             var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
             if (folder.Exists && folder.LinkTarget == null && folder.Parent!.LinkTarget == null)
             {
                 foreach (var file in folder.EnumerateFiles("*", options).OrderByDescending(f => f.LastWriteTimeUtc))
                 {
                     string ext = file.Extension.ToLowerInvariant();
+                    string name = Path.GetRelativePath(folder.FullName, file.FullName).Replace('\\','/');
+                    if (name.StartsWith("multipleTrader/.pending-") || name.StartsWith("singleTrader/.pending-") ||
+                        name.StartsWith("confirmedTrader/.pending-"))
+                        continue;
+                    bool confirmed = !inputs && ext == ".stb" &&
+                        name.Split('/') is ["confirmedTrader", "Current", "Virtual.stb" or "Actual.stb"]
+                            or ["confirmedTrader", "Archive", _, "Virtual.stb" or "Actual.stb"] &&
+                        ConfirmedArchive.IsComplete(file.DirectoryName!);
+                    bool archive = inputs || confirmed;
                     if (archive ? ext == ".stb" : ext is ".csv" or ".txt")
                     {
-                        string name = Path.GetRelativePath(folder.FullName, file.FullName).Replace('\\','/');
-                        if (name.StartsWith("multipleTrader/.pending-") || name.StartsWith("singleTrader/.pending-"))
-                            continue;
+                        if (confirmed) name = ConfirmedArchive.ViewerName(file.FullName);
                         string runId = "";
                         if (!archive && name.StartsWith("multipleTrader/Current/") && name.Count(c => c == '/') == 2)
                             runId = AlgoTrade.Core.Trading.RunOutput.ReadId(file.DirectoryName!);

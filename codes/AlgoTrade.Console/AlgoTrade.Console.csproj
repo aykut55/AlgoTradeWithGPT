@@ -17,6 +17,9 @@
     <None Include="..\inputs\configs\appConfig\MultipleTraderConfig.json" Link="inputs\configs\appConfig\MultipleTraderConfig.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\inputs\configs\appConfig\OptimizationConfig.json" Link="inputs\configs\appConfig\OptimizationConfig.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\inputs\configs\appConfig\ZigZagConfig.json" Link="inputs\configs\appConfig\ZigZagConfig.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\inputs\configs\appConfig\PositionAnalysisConfig.json" Link="inputs\configs\appConfig\PositionAnalysisConfig.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\inputs\configs\appConfig\EntryConfirmationConfig.json" Link="inputs\configs\appConfig\EntryConfirmationConfig.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\inputs\configs\appConfig\ConfirmedTraderConfig.json" Link="inputs\configs\appConfig\ConfirmedTraderConfig.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\inputs\configs\appConfig\OptimizationStatisticsConfig.json" Link="inputs\configs\appConfig\OptimizationStatisticsConfig.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\inputs\configs\appConfig\ChartConfig.json" Link="inputs\configs\appConfig\ChartConfig.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\inputs\configs\appConfig\ReportConfig.json" Link="inputs\configs\appConfig\ReportConfig.json" CopyToOutputDirectory="PreserveNewest" />

@@ -30,11 +30,14 @@ public sealed class LightweightChartsPlotter
     public bool ZigZagArchive { get; init; }
     private string defaultPeriod = "";
     public Func<string, Task<PeriodAnalysis?>>? WaitForPeriod { get; set; }
+    public ConfirmedSeries? Confirmation { get; init; }
     public MultipleTraderReport? GroupReport { get; init; }
     public IReadOnlyList<ChildSignal> ChildSignals { get; init; } = [];
     public string ArchiveDirectory { get; set; } = "";
     public string OutputDirectory { get; set; } = "";
     public string ReportDirectory { get; set; } = "";
+    public ReportSettings? ConfirmedReports { get; init; }
+    private ReportSettings? ChartReports => Confirmation == null ? source?.Settings.Reports : ConfirmedReports;
     private Task pendingReports = Task.CompletedTask;
     public const string MenuHint = "Grafik açık. Enter grafiği kapatır, Esc veya Ctrl+C işlemi durdurur, Q uygulamadan çıkar.";
     public Action? ExitApplication { get; set; }
@@ -158,6 +161,7 @@ public sealed class LightweightChartsPlotter
                         Integer = p.Value is int
                     }).ToArray(),
                     viewerAccounts = ViewerArchives.Keys.ToArray(),
+                    confirmed = Confirmation != null,
                     childSignals = ChildSignals.Select(child => new { id = child.Id, name = child.Name }).ToArray(),
                     names = analyses[item.Value].PlotIndicators.Keys.ToArray(),
                     plots = analyses[item.Value].PlotSeries.Select(plot => new
@@ -169,10 +173,11 @@ public sealed class LightweightChartsPlotter
                 }),
             periods = series.Keys.Where(k => k.Symbol == pair.Key).Select(k => k.Period)
         });
-        var reportOptions = source != null && analyses.Count > 0 ? new
+        var reports = ChartReports;
+        var reportOptions = reports != null && analyses.Count > 0 ? new
         {
-            profiles = source.Settings.Reports.ChartProfiles,
-            files = source.Settings.Reports.AvailableReports
+            profiles = reports.ChartProfiles,
+            files = reports.AvailableReports
         } : null;
         SingleTraderChartTemplate template = GroupReport == null
             ? new SingleTraderChartTemplate()
@@ -437,7 +442,7 @@ public sealed class LightweightChartsPlotter
 
         //Aykut Boorkmark 129 - Seriyi grafik yanıtına dönüştür.
         analyses.TryGetValue(data, out var lists);
-        await ChartFrame.WriteAsync(context, data.Bars, markets[key.Item1] == "CRP" ? 8 : 2, lists, childSignals: ChildSignals);
+        await ChartFrame.WriteAsync(context, data.Bars, markets[key.Item1] == "CRP" ? 8 : 2, lists, childSignals: ChildSignals, confirmation: Confirmation);
     }
 
     private async Task RerunAsync(HttpContext context)
@@ -637,7 +642,7 @@ public sealed class LightweightChartsPlotter
         if (open == null || request.Headers.Origin != "http://" + request.Host ||
             !request.HasJsonContentType() || request.ContentLength is null or > 32)
             response.StatusCode = 403;
-        else if (ChildSignals.Count > 0)
+        else if (ChildSignals.Count > 0 || Confirmation != null)
         {
             if (script || id.Length != 0 || !series.ContainsKey(key) ||
                 !int.TryParse(request.Query["account"].ToString(), out int index) ||
@@ -708,13 +713,14 @@ public sealed class LightweightChartsPlotter
         }
     }
 
-    private async Task GenerateReportsAsync(HttpContext context)
+    internal async Task GenerateReportsAsync(HttpContext context)
     {
         var request = context.Request;
         var response = context.Response;
         var key = (request.Query["symbol"].ToString(), request.Query["tf"].ToString());
         string id = request.Query["run"].ToString();
-        if (source == null || ReportDirectory.Length == 0 || request.Headers.Origin != "http://" + request.Host ||
+        var reports = ChartReports;
+        if (reports == null || ReportDirectory.Length == 0 || request.Headers.Origin != "http://" + request.Host ||
             !request.HasJsonContentType() || request.ContentLength is null or > 32)
             response.StatusCode = 403;
         else if (!series.TryGetValue(key, out var data))
@@ -723,7 +729,7 @@ public sealed class LightweightChartsPlotter
         {
             try
             {
-                var files = ReadChartOutput(request, source.Settings.Reports).Files;
+                var files = ReadChartOutput(request, reports).Files;
                 if (!files.HasReports)
                     throw new ArgumentException("En az bir rapor seçin.");
                 Task<bool> writing;
@@ -746,7 +752,7 @@ public sealed class LightweightChartsPlotter
                     executionGate.Release();
                 }
                 if (await writing)
-                    await response.WriteAsJsonAsync(new { count = files.AvailableReports.Count() });
+                    await response.WriteAsJsonAsync(new { count = files.AvailableReports.Count() * (Confirmation == null ? 1 : 2) });
                 else
                 {
                     response.StatusCode = 500;
