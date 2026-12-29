@@ -281,11 +281,11 @@ internal sealed class Catalog(string home)
                     string ext = file.Extension.ToLowerInvariant();
                     string name = Path.GetRelativePath(folder.FullName, file.FullName).Replace('\\','/');
                     if (name.StartsWith("multipleTrader/.pending-") || name.StartsWith("singleTrader/.pending-") ||
-                        name.StartsWith("confirmedTrader/.pending-"))
+                        name.StartsWith("confirmedTrader/.pending-") || name.StartsWith("confirmedMultipleTrader/.pending-"))
                         continue;
                     bool confirmed = !inputs && ext == ".stb" &&
-                        name.Split('/') is ["confirmedTrader", "Current", "Virtual.stb" or "Actual.stb"]
-                            or ["confirmedTrader", "Archive", _, "Virtual.stb" or "Actual.stb"] &&
+                        name.Split('/') is ["confirmedTrader" or "confirmedMultipleTrader", "Current", "Virtual.stb" or "Actual.stb"]
+                            or ["confirmedTrader" or "confirmedMultipleTrader", "Archive", _, "Virtual.stb" or "Actual.stb"] &&
                         ConfirmedArchive.IsComplete(file.DirectoryName!);
                     bool archive = inputs || confirmed;
                     if (archive ? ext == ".stb" : ext is ".csv" or ".txt")

@@ -657,10 +657,18 @@ public sealed class LightweightChartsPlotter
                 try
                 {
                     string archive = await Task.Run(prepare, context.RequestAborted);
-                    if (!File.Exists(archive))
-                        throw new IOException("Hesap arşivi oluşturulamadı.");
-                    await Task.Run(() => open(archive), context.RequestAborted);
-                    response.StatusCode = 202;
+                    if (Confirmation != null && archive.Length == 0)
+                    {
+                        response.StatusCode = 409;
+                        await response.WriteAsync("Bu koşumun arşivi henüz hazır değil. Dosyalar hazır olduğunda tekrar deneyin.");
+                    }
+                    else
+                    {
+                        if (!File.Exists(archive))
+                            throw new IOException("Hesap arşivi oluşturulamadı.");
+                        await Task.Run(() => open(archive), context.RequestAborted);
+                        response.StatusCode = 202;
+                    }
                 }
                 catch (Exception ex) when (!context.RequestAborted.IsCancellationRequested)
                 {

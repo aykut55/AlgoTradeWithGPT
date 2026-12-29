@@ -23,7 +23,7 @@ public sealed partial class TraderLists
         _executions.AddRange(states);
     }
 
-    internal void WriteBars(BinaryWriter output)
+    internal void WriteBars(BinaryWriter output, BarProgress? progress = null)
     {
         output.Write(FirstBarIndex);
         output.Write(BarCount);
@@ -47,6 +47,7 @@ public sealed partial class TraderLists
             output.Write(b.SessionEnded);
             output.Write((byte)b.Command);
             output.Write((byte)b.Exit);
+            if (progress != null) progress.Report(processed, BarCount);
         }
         processed = 0;
         foreach (var (trail, step) in _dynamicLevels)

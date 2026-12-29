@@ -6,15 +6,17 @@ internal sealed partial class Program
 {
     private void OpenConfirmedRun(string selection, ChartManager charts, Func<string> input)
     {
-        string root = Path.Combine(rootDirectory, "outputs", "logs", "confirmedTrader");
+        string key = selection[..^1];
+        string outputName = key == "13" ? ConfirmedMultipleTrader.DirectoryName : "confirmedTrader";
+        string root = Path.Combine(rootDirectory, "outputs", "logs", outputName);
         string current = Path.Combine(root, "Current");
         string folder = "";
-        if (selection == "10a")
+        if (selection.EndsWith('a'))
         {
             if (ConfirmedArchive.IsComplete(current))
                 folder = current;
             else
-                Console.WriteLine("Son koşumda teyit arşivi yok. SaveBinary açıkken [10] çalıştırın.");
+                Console.WriteLine($"Son koşumda teyit arşivi yok. SaveBinary açıkken [{key}] çalıştırın.");
         }
         else
         {
@@ -24,7 +26,7 @@ internal sealed partial class Program
             if (Directory.Exists(archive))
                 folders.AddRange(Directory.EnumerateDirectories(archive).Where(ConfirmedArchive.IsComplete).OrderDescending());
             if (folders.Count == 0)
-                Console.WriteLine("Teyit arşivi bulunamadı. SaveBinary açıkken [10] çalıştırın.");
+                Console.WriteLine($"Teyit arşivi bulunamadı. SaveBinary açıkken [{key}] çalıştırın.");
             else
             {
                 for (int i = 0; i < folders.Count; i++)
@@ -46,13 +48,13 @@ internal sealed partial class Program
             var data = run.Actual.Data;
             string symbol = data.Metadata["GrafikSembol"];
             Console.WriteLine($"[Teyit] {symbol} · {data.Metadata["GrafikPeriyot"]} · {data.Bars.Count} bar · {id}");
-            if (selection == "10c")
+            if (selection.EndsWith('c'))
             {
                 var reports = algoTrader.Settings.ForSymbol(symbol).Reports;
                 if (reports.Enabled && reports.HasReports)
                 {
-                    string path = Path.Combine(rootDirectory, "outputs", "logs", "replay", "confirmedTrader", id);
-                    ChartManager.WriteConfirmedReports(path, reports, run.Virtual.WriteReports, run.Actual.WriteReports);
+                    string path = Path.Combine(rootDirectory, "outputs", "logs", "replay", outputName, id);
+                    ChartManager.WriteConfirmedReports(path, reports, run.Virtual.WriteReports, run.Actual.WriteReports, run.GroupReport);
                 }
                 else Console.WriteLine("ReportConfig.json içinde raporlar kapalı.");
             }

@@ -1,8 +1,22 @@
 # MultipleTrader tasarımı
 
-28.12.2026 · **İlk çalışan sürüm** · Profil yönetimi, çocuklar, ana hesap, seri ve paralel bar döngüsü, Majority ve Net CSX kuralları, menü ve 02 scripti uygulandı. Ana hesap grafiği ve ortak Signals paneli eklendi. Hesap raporları ayrı klasörlere yazılır. Grup arşivi ve optimizasyon bu sürümde yok.
+28.12.2026 · **İlk çalışan sürüm** · Profil yönetimi, çocuklar, ana hesap, seri ve paralel bar döngüsü, Majority ve Net CSX kuralları, menü ve 02 scripti uygulandı. Ana hesap grafiği ve ortak Signals paneli eklendi. Hesap raporları ayrı klasörlere yazılır. Grup arşivi ve teyitli koşum sonraki sürümlerde eklendi. Çoklu optimizasyon uygulanmadı.
 
 [Mevcut motor](Trader.md) · [SingleTrader incelemesi](SingleTraderAnaliz.md) · [refProje](refProje/Senaryolar.md#birden-fazla-kararın-birleşmesi) · [Koşum scriptleri](RunScripts.md)
+
+## Teyitli MultipleTrader
+
+29.12.2026 · [13] ve [06_RunConfirmedMultipleTrader.csx](../../codes/inputs/scripts/runs/06_RunConfirmedMultipleTrader.csx) aynı akışı çalıştırır. AppConfig.json içindeki MultipleTraderConfig çocuk stratejileri, bileşkeyi ve ana hesabı belirler. ConfirmedTraderConfig profilinin Buy ve Sell kuralları [10] ile ortaktır. Bu profili değiştirince iki koşumun da teyit ayarları değişir.
+
+1. Çocuklar [6] ile aynı seri veya paralel düzende çalışır. Bileşke ve yeniden giriş kuralları ana hesaba gönderilecek hedefi belirler.
+2. Sanal hesap MainTrader’dır. NextBarOpen kullanıldığında emir gerçekleşmeden teyit süresi başlamaz. Çocukların her biri için ayrı teyit hesabı açılmaz.
+3. Gerçek hesap ana hesabın işlem parametrelerini kopyalar. Çıkış ve filtre yönetimi merkezidir. ConfirmationStrategy gerçekleşen sanal pozisyonu izler. Her bar sonunda iki hesap Bars.csv içinde karşılaştırılır.
+
+[13] grafiğinin açılması için MultipleTraderLists CSV/TXT ve arşiv dosyalarının tamamlanması gerekmez. Bar Kararları tablosu bellekteki grup verisini kullanır. Dosyalar hazır olunca koşum klasörü tek seferde yayımlanır. Bu sırada grafikten Report Viewer açılırsa koşum kimliği denetlenir. Önceki koşumun dosyası açılmaz.
+
+Koşum dizini `outputs/logs/confirmedMultipleTrader/Current` olur. Önceki sonuç Archive altına taşınır. Ana hesap rapor profilinde etkin olan MultipleTraderLists dosyaları çocuk kararlarını ve ana hesabı gösterir. SaveBinary açıksa Virtual.stb, Actual.stb ve Waiting.bin ile birlikte MultipleTrader.mtb kaydedilir. Bu dosyada çocukların ortak tablo için gereken sinyal, pozisyon, yön ve işlem fiyatları ile grup kararları saklanır. Çocuk başına ayrı STB üretilmez.
+
+[13a] son koşumu, [13b] seçilen koşumu açar. Grafikte Entry Confirmation sanal ve gerçek sinyalleri seçer. MultipleTrader menüsündeki Bar Kararları çocukların oylarını gösterir. Report Viewer iki hesabı Teyitli MultipleTrader grubunda listeler. [13c] güncel ReportConfig ile `outputs/logs/replay/confirmedMultipleTrader/<RunId>/Current` altında Virtual ve Actual raporlarını ve etkin ortak grup dosyalarını üretir.
 
 ## Hızlı kullanım
 

@@ -63,15 +63,15 @@ navButtons[2].after(navButtons[9],navButtons[8]);
 navButtons[9].hidden=true;
 let archives=[],groupRun='';
 function confirmedAccount(path){
- const match=path.match(/^confirmedTrader\/([^/]+)\/(Virtual|Actual)\.stb$/i);
- return match?{id:match[1],label:match[2]==='Virtual'?'Sanal':'Gerçek'}:null;
+ const match=path.match(/^confirmed(Multiple)?Trader\/([^/]+)\/(Virtual|Actual)\.stb$/i);
+ return match?{multiple:!!match[1],id:match[2],label:match[3]==='Virtual'?'Sanal':'Gerçek'}:null;
 }
 function selectAccount(id){
  const path=archives.find(item=>item.id===id)?.name||'';
  const match=path.match(/(?:^|\/)multipleTrader\/([^/]+)\/(Main|Children\/[^/]+)\/[^/]+\.stb$/i);
  groupRun=match?.[1]||'';
  const account=confirmedAccount(path);
- const type=account?'Teyit · '+account.label:groupRun?'MultipleTrader':'SingleTrader';
+ const type=account?(account.multiple?'Teyitli MultipleTrader · ':'Teyit · ')+account.label:groupRun?'MultipleTrader':'SingleTrader';
  document.title=type+' · Report Viewer';
  $('traderType').textContent=type.toUpperCase();
  navButtons[9].hidden=!groupRun;
@@ -97,13 +97,14 @@ async function refresh(){
   filesIndex=0;
   const list=files.filter(x=>x.archive);
   archives=list;
-  const regular=[],confirmed=[];
+  const regular=[],confirmed=[],multiple=[];
   for(const x of list){
    const account=confirmedAccount(x.name);
-   if(account)confirmed.push(option(x.id,account.label+' · '+date(x.modified,true)+' · '+account.id));
+   if(account)(account.multiple?multiple:confirmed).push(option(x.id,account.label+' · '+date(x.modified,true)+' · '+account.id));
    else regular.push(option(x.id,x.name+'  ·  '+date(x.modified,true)));
   }
   if(confirmed.length)regular.push('<optgroup label="Teyitli SingleTrader">'+confirmed.join('')+'</optgroup>');
+  if(multiple.length)regular.push('<optgroup label="Teyitli MultipleTrader">'+multiple.join('')+'</optgroup>');
   archive.innerHTML=regular.join('')||option('','STB bulunamadı');
   const selected=decodeURIComponent(location.hash.slice(1));
   if(!old&&selected){

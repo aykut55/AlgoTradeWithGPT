@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using AlgoTrade.Core.Trading.Reports;
 using AlgoTrade.Core.Trading.Strategies;
 using AlgoTrade.Core.Trading.Traders;
 
@@ -21,22 +22,33 @@ public sealed record EntryRules(string Trigger, MovementThreshold Adverse, Movem
     }
 }
 
-public sealed class ConfirmedTrader
+public class ConfirmedTrader
 {
+    private readonly Trader source;
+    public string RunId { get; private set; } = "";
+    public virtual string OutputName => "confirmedTrader";
+    public MultipleTraderReport? GroupReport { get; private set; }
     public SingleTrader Virtual { get; }
     public SingleTrader Actual { get; }
     public sbyte[] Waiting { get; }
-    private readonly ConfirmedSettings settings;
+    internal ConfirmedSettings Settings { get; }
     private readonly ConfirmationStrategy confirmation;
     private readonly AlgoTrade.Core.Configuration.AppSettings profile;
 
     public ConfirmedTrader(AlgoTrader engine, ConfirmedSettings settings)
+        : this(engine, settings, CreateVirtual(engine, engine.Settings.ForSymbol(engine.SymbolName)))
     {
-        this.settings = settings;
+    }
+
+    private protected ConfirmedTrader(AlgoTrader engine, ConfirmedSettings settings, Trader source)
+    {
+        this.source = source;
+        Settings = settings;
         profile = engine.Settings.ForSymbol(engine.SymbolName);
         var data = engine.GetData();
         Waiting = new sbyte[data.Bars.Count];
-        Virtual = CreateVirtual(engine, profile);
+        Virtual = source is MultipleTrader group ? group.MainTrader : (SingleTrader)source;
+        profile = profile with { TradeParams = Virtual.TradeParams, Reports = Virtual.Reports };
         Actual = Account(engine, profile);
         confirmation = new ConfirmationStrategy(Virtual, settings);
         Actual.SetStrategy(confirmation);
@@ -65,22 +77,25 @@ public sealed class ConfirmedTrader
         trade.FilterManagementMode = ManagementMode.Central;
     }
 
-    public void Run(string root, CancellationToken token, BarProgress? progress = null)
+    public void Run(string root, CancellationToken token, BarProgress? progress = null,
+        Action<Action>? showChart = null, Action<string>? log = null)
     {
+        GroupReport = null;
         Array.Clear(Waiting);
         using var output = new RunOutput(root, $"{DateTime.Now:yyyyMMdd_HHmmss_fff}_{Guid.NewGuid():N}");
+        RunId = output.RunId;
         Directory.CreateDirectory(output.Pending);
         var format = new AnalysisSettings { Logs = new() { ["Bars"] = ["Csv"] } };
-        using (var log = new AnalysisLog(output.Pending, format, "Bars",
+        using (var barsLog = new AnalysisLog(output.Pending, format, "Bars",
             "Bar Time Close VirtualSide State Target ActualSide VirtualPnLPercent ActualPnLPercent VirtualPnL ActualPnL VirtualRealizedPercent ActualRealizedPercent VirtualRealized ActualRealized " +
             "VirtualNetReturn ActualNetReturn VirtualNetReturnPercent ActualNetReturnPercent " +
             "VirtualGrossReturn ActualGrossReturn VirtualGrossReturnPercent ActualGrossReturnPercent"))
         {
-            Virtual.Reset();
+            source.Reset();
             Actual.Reset();
-            Virtual.Init();
             try
             {
+                source.Init();
                 Actual.Init();
                 try
                 {
@@ -88,13 +103,13 @@ public sealed class ConfirmedTrader
                     {
                         if (RunStop.AtBoundary(i)) throw new OperationCanceledException();
                         token.ThrowIfCancellationRequested();
-                        Virtual.RunOneStep(i);
+                        source.Run(i, i == 0, i == Waiting.Length - 1);
                         Actual.RunOneStep(i);
                         Waiting[i] = Actual.Position.IsOpen ? (sbyte)0 : confirmation.Waiting;
                         var bar = Virtual.Data.Bars[i];
                         var v = Virtual.Lists;
                         var a = Actual.Lists;
-                        log.Write(i, bar.DateTime, bar.Close, Virtual.Position.Type, confirmation.State, confirmation.Target, Actual.Position.Type,
+                        barsLog.Write(i, bar.DateTime, bar.Close, Virtual.Position.Type, confirmation.State, confirmation.Target, Actual.Position.Type,
                             v.GrossUnrealizedProfitPercentList[i], a.GrossUnrealizedProfitPercentList[i],
                             v.GrossUnrealizedProfitAmountList[i], a.GrossUnrealizedProfitAmountList[i],
                             v.GrossRealizedProfitPercentList[i], a.GrossRealizedProfitPercentList[i],
@@ -109,15 +124,70 @@ public sealed class ConfirmedTrader
                 }
                 finally { Actual.Terminate(); }
             }
-            finally { Virtual.Terminate(); }
+            finally { source.Terminate(); }
         }
-        Actual.Lists.PlotIndicators = Virtual.Lists.PlotIndicators;
-        Actual.Lists.PlotSeries = Virtual.Lists.PlotSeries;
-        File.WriteAllText(Path.Combine(output.Pending, "Config.json"), JsonSerializer.Serialize(settings) + "\r\n");
-        if (profile.Reports.Enabled && profile.Reports.SaveBinary)
-            ConfirmedArchive.Save(output.Pending, this, profile, token);
         token.ThrowIfCancellationRequested();
         if (RunStop.Check()) throw new OperationCanceledException();
-        output.Publish();
+        if (source is MultipleTrader group)
+            GroupReport = new MultipleTraderReport(Virtual.Data, group);
+        Actual.Lists.PlotIndicators = Virtual.Lists.PlotIndicators;
+        Actual.Lists.PlotSeries = Virtual.Lists.PlotSeries;
+
+        void Publish()
+        {
+            long started = Environment.TickCount64;
+            log?.Invoke("[Teyit] Raporlar ve koşum dosyaları hazırlanıyor...");
+            try
+            {
+                int step = progress != null ? progress.EveryPercent : profile.SingleTraderProgressEveryPercent;
+                var files = new ConfirmedFileProgress(output.Pending, step, log, token);
+                files.Write(["Config.json"], _ =>
+                    File.WriteAllText(Path.Combine(output.Pending, "Config.json"), JsonSerializer.Serialize(Settings) + "\r\n"));
+                if (profile.Reports.SaveBinary)
+                    ConfirmedArchive.Save(output.Pending, this, profile, files);
+                if (GroupReport != null)
+                {
+                    string[] names = new[] { profile.Reports.MultipleTraderListsCsv, profile.Reports.MultipleTraderListsTxt }
+                        .Where(name => name.Length > 0).ToArray();
+                    if (names.Length > 0)
+                        files.Write(names, bars => GroupReport.Save(output.Pending, profile.Reports, bars));
+                }
+                token.ThrowIfCancellationRequested();
+                if (RunStop.Check()) throw new OperationCanceledException();
+                output.Publish();
+                log?.Invoke($"[Teyit] Dosyalar hazır · {Environment.TickCount64 - started} ms · {output.Current}");
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                log?.Invoke($"[Teyit] Dosyalar yazılamadı · {error.Message}");
+                throw;
+            }
+        }
+
+        // Grafik sunucusu hazır olduğunda başlat. Grafik kapalıysa veya başlatılamazsa
+        // aynı çıktıyı burada tamamla. Yazıcı bitmeden RunOutput serbest bırakılmaz.
+        Task writing = Task.CompletedTask;
+        bool startedWriting = false;
+        void StartWriting()
+        {
+            if (!startedWriting)
+            {
+                startedWriting = true;
+                writing = Task.Run(Publish);
+            }
+        }
+
+        try
+        {
+            if (showChart != null)
+                showChart(StartWriting);
+        }
+        finally
+        {
+            if (startedWriting)
+                writing.GetAwaiter().GetResult();
+            else
+                Publish();
+        }
     }
 }

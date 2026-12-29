@@ -31,7 +31,7 @@ public sealed partial class MultipleTraderReport
 
     // Çocukların tam STB dosyalarını belleğe almadan grup grafiğini açabilmek için
     // yalnızca ortak tablodaki dört alan ve kararlar bir kez sıkıştırılır.
-    public void SaveArchive(string folder, string[] files)
+    public void SaveArchive(string folder, string[] files, BarProgress? progress = null)
     {
         if (files.Length != accounts.Length || files[0].Length == 0)
             throw new InvalidDataException("Ana hesap STB kaydı gerekli.");
@@ -67,6 +67,7 @@ public sealed partial class MultipleTraderReport
                         writer.Write(changed);
                         if (changed) writer.Write(a.ExecutionPriceList[i]);
                     }
+                    if (progress != null) progress.Report(i - First + 1, Last - First + 1);
                 }
             }
             if (!RunStop.Check()) File.Move(temp, path);
@@ -98,7 +99,9 @@ public sealed partial class MultipleTraderReport
         return h;
     }
 
-    public static SavedGroup LoadArchive(string folder)
+    public static SavedGroup LoadArchive(string folder) => LoadArchive(folder, false);
+
+    internal static SavedGroup LoadArchive(string folder, bool confirmed)
     {
         string path = Path.Combine(folder, ArchiveName);
         using var archive = ZipFile.OpenRead(path);
@@ -115,7 +118,9 @@ public sealed partial class MultipleTraderReport
             if (i > 0) CheckName(h.Ids[i - 1]);
             if (h.Files[i].Length == 0) continue;
             CheckName(h.Files[i]);
-            string account = i == 0 ? "Main" : Path.Combine("Children", h.Ids[i - 1]);
+            if (confirmed && (i != 0 || h.Files[i] != "Virtual.stb"))
+                throw new InvalidDataException("Geçersiz teyitli grup hesabı.");
+            string account = i == 0 ? (confirmed ? "" : "Main") : Path.Combine("Children", h.Ids[i - 1]);
             var file = new FileInfo(Path.Combine(folder, account, h.Files[i]));
             if (file.LinkTarget != null || file.Directory!.LinkTarget != null || file.Directory.Parent!.LinkTarget != null
                 || !file.Extension.Equals(".stb", StringComparison.OrdinalIgnoreCase))

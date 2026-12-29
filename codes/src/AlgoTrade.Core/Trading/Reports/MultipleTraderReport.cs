@@ -174,7 +174,7 @@ public sealed partial class MultipleTraderReport
         return widths;
     }
 
-    public void Save(string directory, ReportSettings settings)
+    public void Save(string directory, ReportSettings settings, BarProgress? progress = null)
     {
         var target = new DirectoryInfo(directory);
         for (var parent = target; parent != null; parent = parent.Parent)
@@ -225,6 +225,7 @@ public sealed partial class MultipleTraderReport
                     else
                         line.Write(output.Writer, cells);
                 }
+                if (progress != null) progress.Report(i - First + 1, Last - First + 1);
             }
             foreach (var output in outputs)
                 output.Writer.Dispose();

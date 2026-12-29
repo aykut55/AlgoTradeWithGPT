@@ -105,6 +105,8 @@
   const index=data===sourceData?selectedCopyBar??Math.floor((viewStart+viewEnd-1)/2):0;
   dialog.showModal();show(index);
  };
+ // Teyitli grafikte OHLC seçimini Entry Confirmation menüsü yönetir.
+ $('mtSignals').hidden=confirmed;
  $('mtSignals').onclick=()=>{menu.hidePopover();openSignalDialog(panelById.pane4)};
  $('mtFind').onsubmit=e=>{e.preventDefault();show(input.valueAsNumber)};
  firstButton.onclick=()=>show(page.first);

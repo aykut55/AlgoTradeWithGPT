@@ -7,6 +7,7 @@ public sealed class BarProgress
     private readonly Action<string> _write;
     private int _next;
 
+    internal int EveryPercent => _step;
     public bool SeparateBlocks { get; init; }
 
     public BarProgress(int everyPercent, Action<string> write)

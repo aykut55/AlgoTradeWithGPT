@@ -71,12 +71,12 @@ internal sealed class ChartManager
         chart.ShowAsync(trader.Settings.ChartSettings.Charts.LightweightCharts.OpenBrowser == 1).GetAwaiter().GetResult();
     }
 
-    public void ShowConfirmed(AlgoTrade.Core.Trading.Analysis.ConfirmedTrader pair, string folder)
+    public void ShowConfirmed(AlgoTrade.Core.Trading.Analysis.ConfirmedTrader pair, string folder, Action? onStarted = null)
     {
         var options = trader.Settings.ForSymbol(trader.SymbolName).ChartSettings.Charts.LightweightCharts;
         ShowConfirmed(folder, pair.Actual.Data, new ConfirmedSeries(pair.Virtual.Lists, pair.Actual.Lists, pair.Waiting),
             options, options.OpenBrowser == 1, pair.Actual.Reports,
-            pair.Virtual.CreateReportWriter(pair.Virtual.Data), pair.Actual.CreateReportWriter(pair.Actual.Data));
+            pair.Virtual.CreateReportWriter(pair.Virtual.Data), pair.Actual.CreateReportWriter(pair.Actual.Data), pair.GroupReport, pair.RunId, onStarted);
     }
 
     public void ShowConfirmed(AlgoTrade.Core.Trading.Analysis.ConfirmedArchive archive, string folder)
@@ -85,50 +85,58 @@ internal sealed class ChartManager
         ShowConfirmed(folder, archive.Actual.Data, series, archive.Actual.ChartSettings.Charts.LightweightCharts,
             trader.Settings.ChartSettings.Charts.LightweightCharts.OpenBrowser == 1,
             trader.Settings.ForSymbol(archive.Actual.Data.Metadata["GrafikSembol"]).Reports,
-            archive.Virtual.WriteReports, archive.Actual.WriteReports);
+            archive.Virtual.WriteReports, archive.Actual.WriteReports, archive.GroupReport);
     }
 
     private void ShowConfirmed(string folder, LoadedStockData data, ConfirmedSeries series, LightweightChartsSettings options,
-        bool openBrowser, ReportSettings reports, Action<string, ReportSettings> writeVirtual, Action<string, ReportSettings> writeActual)
+        bool openBrowser, ReportSettings reports, Action<string, ReportSettings> writeVirtual, Action<string, ReportSettings> writeActual,
+        MultipleTraderReport? group, string runId = "", Action? onStarted = null)
     {
         var chart = new LightweightChartsPlotter(options)
         {
             Confirmation = series,
             ConfirmedReports = reports,
-            ReportDirectory = Path.Combine(chartLogs, "confirmedTrader")
+            GroupReport = group,
+            ReportDirectory = Path.Combine(chartLogs, AlgoTrade.Core.Trading.Analysis.ConfirmedArchive.OutputName(folder))
         };
         if (Interactive) chart.ExitApplication = RequestExit;
         chart.Add(data);
-        if (AlgoTrade.Core.Trading.Analysis.ConfirmedArchive.IsComplete(folder))
+        if (runId.Length > 0 ? reports.SaveBinary : AlgoTrade.Core.Trading.Analysis.ConfirmedArchive.IsComplete(folder))
         {
-            chart.ViewerArchives = ConfirmedViewerArchives(folder);
+            chart.ViewerArchives = ConfirmedViewerArchives(folder, runId);
             chart.OpenViewer = openViewer;
         }
         chart.SetAnalysis(data, series.Actual, (directory, files) =>
             WriteConfirmedReports(directory, files, writeVirtual, writeActual));
-        chart.ShowAsync(openBrowser).GetAwaiter().GetResult();
+        chart.ShowAsync(openBrowser, onStarted: onStarted).GetAwaiter().GetResult();
     }
 
-    internal static IReadOnlyDictionary<int, Func<string>> ConfirmedViewerArchives(string folder)
+    internal static IReadOnlyDictionary<int, Func<string>> ConfirmedViewerArchives(string folder, string runId = "")
     {
-        string id = RunOutput.ReadId(folder);
+        string id = runId.Length > 0 ? runId : RunOutput.ReadId(folder);
         string Account(string name)
         {
-            if (id.Length == 0 || RunOutput.ReadId(folder) != id)
+            // Current yazım bitene kadar önceki koşumu gösterir.
+            string path = "";
+            if (id.Length > 0 && RunOutput.ReadId(folder) == id)
+                path = Path.Combine(folder, name + ".stb");
+            else if (runId.Length == 0)
                 throw new InvalidOperationException("Teyitli koşum değişti. Grafiği arşivden açın.");
-            return Path.Combine(folder, name + ".stb");
+            return path;
         }
 
         return new Dictionary<int, Func<string>> { [0] = () => Account("Virtual"), [1] = () => Account("Actual") };
     }
 
     internal static void WriteConfirmedReports(string directory, ReportSettings reports,
-        Action<string, ReportSettings> writeVirtual, Action<string, ReportSettings> writeActual)
+        Action<string, ReportSettings> writeVirtual, Action<string, ReportSettings> writeActual, MultipleTraderReport? group = null)
     {
         using var output = new RunOutput(directory);
         writeVirtual(Path.Combine(output.Pending, "Virtual"), reports);
         if (RunStop.Check()) throw new OperationCanceledException();
         writeActual(Path.Combine(output.Pending, "Actual"), reports);
+        if (group != null && (reports.MultipleTraderListsCsv.Length > 0 || reports.MultipleTraderListsTxt.Length > 0))
+            group.Save(output.Pending, reports);
         if (RunStop.Check()) throw new OperationCanceledException();
         output.Publish();
         Console.WriteLine($"Sanal ve gerçek hesap raporları · {output.Current}");

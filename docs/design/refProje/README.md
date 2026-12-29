@@ -4,7 +4,7 @@
 
 ## Nereden başlamalı?
 
-[01–19 numaralı betikler ve AlgoTradeWithGPT karşılıkları](NumaraliScriptler.md)
+[Tüm scriptlerin karşılaştırma tablosu](ScriptKarsilastirma.md) · [01–19 için ayrıntılı menü ve kaynak eşlemesi](NumaraliScriptler.md)
 
 Bir CSV'nin sonuca dönüşmesini takip etmek için önce [Program.cs](../../../../AlgoTrade/AlgoTrade.Console/Program.cs#L740) içindeki `readStockData` fonksiyonunu aç. Okuma bittikten sonra menüden aynı veriyi başka bir stratejide kullanabilirsin. `AlgoTrader` çalışmayı kurar. `SingleTrader` her barı işler. Strateji işlem yönünü önerir. İşlem motoru filtreleri ve pozisyon kurallarını uygular. İstatistikler ve grafikler bu çalışmanın sonuçlarını kullanır.
 

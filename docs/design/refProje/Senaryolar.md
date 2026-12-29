@@ -74,6 +74,8 @@ refProje d5ef151 kaynakları yeniden incelendi.
 
 AlgoTradeWithGPT içinde [bağımsız analiz](../PositionAnalysis.md) arşivde gerçekleşen giriş fiyatını sanal referans alır. Eşik bar kapanışında değerlendirilir. Sonraki açılışta giriş simüle edilir ve kaynak çıkışı korunur. SingleTrader emir akışı değişmez.
 
+refProje 07 bileşke sinyaline teyit uygular. AlgoTradeWithGPT [13] [Teyitli MultipleTrader](../MultipleTrader.md#teyitli-multipletrader) koşumunda sanal referans MainTrader’ın gerçekleşen girişidir. Bileşke kararının verildiği bar ile giriş barı farklı olabilir.
+
 ## Optimizasyon
 
 Referans projede `03_RunSingleTraderOptWithProgressAsync.csx`, `Config_03_SingleTraderOpt.csx` dosyasını yükler. Strateji fabrikası sabit parametreleri kopyalar ve aynı adlı alanlara aday değerlerini yazar.

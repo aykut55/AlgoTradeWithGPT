@@ -214,6 +214,125 @@ public sealed class WorkflowTests
     }
 
     [TestMethod]
+    public void ConfirmedGroupKeepsConsensusAndResetsBothAccounts()
+    {
+        CopyRealData();
+        File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        new global::Program(engine, _home).CreateWorkflow().ReadData();
+        var baseline = engine.ConfigureMultipleTrader();
+        engine.Init();
+        engine.Run();
+        engine.Terminate();
+        var decisions = baseline.Decisions.ToArray();
+        var positions = baseline.Lists.PositionsList.ToArray();
+        var rule = new MovementThreshold("Any", [new MovementRule("Points", 999999)]);
+        var entry = new EntryRules("FirstReached", rule, rule, 0, 0);
+        var pair = new ConfirmedMultipleTrader(engine, new ConfirmedSettings(0, entry, entry));
+        Assert.AreSame(pair.Group.MainTrader, pair.Virtual);
+        Assert.AreNotSame(pair.Virtual.TradeParams, pair.Actual.TradeParams);
+        Assert.AreEqual(pair.Virtual.TradeParams.ExecutionMode, pair.Actual.TradeParams.ExecutionMode);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            pair.Run(Path.Combine(_home, "outputs/logs", pair.OutputName), CancellationToken.None);
+            CollectionAssert.AreEqual(decisions, pair.Group.Decisions.ToArray());
+            CollectionAssert.AreEqual(positions, pair.Virtual.Lists.PositionsList.ToArray());
+            Assert.IsTrue(pair.Group.Children.All(child => child.ProcessedBarCount == 512));
+            Assert.IsTrue(pair.Actual.Lists.PositionsList.All(side => side == 0));
+            Assert.AreEqual(512, pair.Actual.ProcessedBarCount);
+        }
+    }
+
+    [TestMethod]
+    public void ConfirmedChartStartsBeforePublicationAndNeverOpensPreviousRun()
+    {
+        CopyRealData();
+        App["ReportConfig"]!["Args"]!["Enabled"] = true;
+        File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        new global::Program(engine, _home).CreateWorkflow().ReadData();
+        var pair = new ConfirmedMultipleTrader(engine, AppConfigLoader.LoadConfirmedTrader(ConfigPath));
+        string root = Path.Combine(_home, "outputs/logs", pair.OutputName);
+        string current = Path.Combine(root, "Current");
+        pair.Run(root, CancellationToken.None);
+        string previous = RunOutput.ReadId(current);
+        using var writing = new ManualResetEventSlim();
+        using var resume = new ManualResetEventSlim();
+        int starts = 0;
+        var messages = new List<string>();
+        pair.Run(root, CancellationToken.None, new BarProgress(25, _ => { }), showChart: start =>
+        {
+            Assert.IsTrue(pair.Actual.AnalysisCompleted && pair.Virtual.AnalysisCompleted);
+            Assert.IsNotNull(pair.GroupReport);
+            Assert.AreEqual(0, starts);
+            var accounts = global::ChartManager.ConfirmedViewerArchives(current, pair.RunId);
+            try
+            {
+                start();
+                start();
+                Assert.IsTrue(writing.Wait(TimeSpan.FromSeconds(10)));
+                Assert.AreEqual(previous, RunOutput.ReadId(current));
+                Assert.AreEqual("", accounts[0]());
+                Assert.AreEqual("", accounts[1]());
+            }
+            finally { resume.Set(); }
+        }, log: message =>
+        {
+            messages.Add(message);
+            if (message.Contains("hazırlanıyor"))
+            {
+                Interlocked.Increment(ref starts);
+                writing.Set();
+                if (!resume.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException();
+            }
+        });
+        Assert.AreEqual(1, starts);
+        foreach (string file in new[] { "Virtual.stb", "Actual.stb", "MultipleTrader.mtb", "MultipleTraderLists.csv + MultipleTraderLists.txt" })
+        {
+            var lines = messages.Where(line => line.StartsWith($"[Teyit] {file} · ")).ToArray();
+            Assert.AreEqual(4, lines.Count(line => line.Contains("Progress: ")));
+            Assert.IsTrue(lines[1].Contains("128/512"));
+            Assert.IsTrue(lines[^2].Contains("512/512"));
+            Assert.IsTrue(lines[^1].Contains("Tamamlandı"));
+        }
+        Assert.AreNotEqual(previous, pair.RunId);
+        Assert.AreEqual(pair.RunId, RunOutput.ReadId(current));
+        Assert.IsTrue(ConfirmedArchive.IsComplete(current));
+        Assert.IsTrue(File.Exists(global::ChartManager.ConfirmedViewerArchives(current, pair.RunId)[1]()));
+        Assert.IsTrue(File.Exists(Path.Combine(current, "MultipleTraderLists.csv")));
+    }
+
+    [TestMethod]
+    public void ConfirmedMultipleTraderScriptAndMenuKeepGroupArchiveSeparate()
+    {
+        CopyRealData();
+        App["ReportConfig"]!["Args"]!["Enabled"] = true;
+        Execute("06_RunConfirmedMultipleTrader.csx");
+        string root = Path.Combine(_home, "outputs/logs/confirmedMultipleTrader");
+        string current = Path.Combine(root, "Current");
+        Assert.IsTrue(ConfirmedArchive.IsComplete(current));
+        Assert.IsNotNull(ConfirmedArchive.Load(current).GroupReport);
+        string id = RunOutput.ReadId(current);
+        string name = ConfirmedArchive.ViewerName(Path.Combine(current, "Virtual.stb"));
+        Assert.AreEqual($"confirmedMultipleTrader/{id}/Virtual.stb", name);
+        App["RunMode"] = "Interactive";
+        File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        var choices = new Queue<string>(["13", "13a", "13b", "2", "13c", "2", "0"]);
+        new global::Program(engine, _home).Start(choices.Dequeue);
+        var folder = Directory.GetDirectories(Path.Combine(root, "Archive")).Single();
+        Assert.AreEqual(name, ConfirmedArchive.ViewerName(Path.Combine(folder, "Virtual.stb")));
+        string replay = Path.Combine(_home, "outputs/logs/replay/confirmedMultipleTrader", id, "Current");
+        foreach (string account in new[] { "Virtual", "Actual" })
+            Assert.IsTrue(File.Exists(Path.Combine(replay, account, "SingleTraderMetrics.csv")));
+        CollectionAssert.AreEqual(File.ReadAllLines(Path.Combine(folder, "MultipleTraderLists.csv")),
+            File.ReadAllLines(Path.Combine(replay, "MultipleTraderLists.csv")));
+        Assert.IsFalse(Directory.Exists(Path.Combine(_home, "outputs/logs/confirmedTrader/Current")));
+        File.Delete(Path.Combine(folder, "MultipleTrader.mtb"));
+        Assert.IsFalse(ConfirmedArchive.IsComplete(folder));
+    }
+
+    [TestMethod]
     public void ConfirmationStrategyClearsPendingEntryOnInitAndReset()
     {
         CopyRealData();
@@ -328,7 +447,11 @@ public sealed class WorkflowTests
         new global::Program(engine, _home).CreateWorkflow().ReadData();
         var pair = new ConfirmedTrader(engine, AppConfigLoader.LoadConfirmedTrader(ConfigPath));
         string root = Path.Combine(_home, "outputs", "logs", "confirmedTrader");
-        pair.Run(root, CancellationToken.None);
+        var logs = new List<string>();
+        pair.Run(root, CancellationToken.None, log: logs.Add);
+        foreach (string file in new[] { "Virtual.stb", "Actual.stb" })
+            Assert.AreEqual(1, logs.Count(line => line.Contains($"{file} · Progress: 512/512")));
+        Assert.IsFalse(logs.Any(line => line.Contains("MultipleTraderLists")));
         var bars = engine.GetData().Bars;
         var lists = pair.Actual.Lists;
         var original = pair.Virtual.Lists;

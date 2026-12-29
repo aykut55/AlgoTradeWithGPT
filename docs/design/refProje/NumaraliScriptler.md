@@ -1,10 +1,12 @@
 # Numaralı CSX betikleri ve AlgoTradeWithGPT karşılıkları
 
-29 Aralık 2026 · refProje `d5ef151` · AlgoTradeWithGPT `d1159da` ve çalışma dizini
+29 Aralık 2026 · refProje `d5ef151` · AlgoTradeWithGPT `4cf27a6` ve çalışma dizini
 
-**19 betiğin 4’ünün ana işlevi var, 1’inin karşılığı kısmi, 14’ünün hazır karşılığı yok.** Dosya ve çağrı listesi [Girdiler](Girdiler.md#inputsscripts) belgesinde, tarama sınıfları [Senaryolar](Senaryolar.md#on-iki-tarama-yolu) belgesinde yer alıyordu. Aşağıdaki karşılaştırma ana işlevi esas alır. “Var” tüm seçeneklerin, çıktı şemalarının veya sonuçların birebir aynı olduğu anlamına gelmez.
+**19 betiğin 5’inin ana işlevi var, 1’inin karşılığı kısmi, 13’ünün hazır karşılığı yok.** Dosya ve çağrı listesi [Girdiler](Girdiler.md#inputsscripts) belgesinde, tarama sınıfları [Senaryolar](Senaryolar.md#on-iki-tarama-yolu) belgesinde yer alıyordu. Aşağıdaki karşılaştırma ana işlevi esas alır. “Var” tüm seçeneklerin, çıktı şemalarının veya sonuçların birebir aynı olduğu anlamına gelmez.
 
 Her iki konsolda [8] betik seçimidir. Tablonun ikinci sütunu refProje’deki ilgili menü işlemini, son sütunu AlgoTradeWithGPT’deki betik numarasını ve menü yolunu gösterir. Kaynaklar okundu, betikler çalıştırılmadı.
+
+[Numaralı ve numarasız tüm scriptlerin özet tablosu](ScriptKarsilastirma.md)
 
 ## Koşumlar ve grafik araçları
 
@@ -16,7 +18,7 @@ Her iki konsolda [8] betik seçimidir. Tablonun ikinci sütunu refProje’deki i
 | [04_GenerateDearPyGuiDataPlotterBundle.csx](../../../../AlgoTrade/inputs/scripts/04_GenerateDearPyGuiDataPlotterBundle.csx) | — | 01’in ayarlarıyla SingleTrader çalıştırır. DearPyGui giriş klasörüne `latest_bundle.npz` ve `latest_bundle.view.json` yazar. | **Kısmi** | [SingleTrader raporu](../../../codes/src/AlgoTrade.Core/Trading/Reports/SingleTraderReport.cs#L159) `Bundle.npz` ve `Bundle.view.json` yazabilir. DearPyGui için ayrı hazırlama betiği yok. Paket uyumluluğu doğrulanmadı. |
 | [05_RunDearPyGuiDataPlotterTest.csx](../../../../AlgoTrade/inputs/scripts/05_RunDearPyGuiDataPlotterTest.csx) | 9 | DearPyGui sürecini başlatır. Varsa 04’ün paketini yükler, 10 saniyeye kadar bekler, paneli temizler ve süreci durdurur. | **Yok** | Menüde [9c] adı var. [İşlem dalı](../../../codes/AlgoTrade.Console/Program.cs#L167) henüz uygulanmadığı mesajını verir. |
 | [06_RunConfirmingSingleTraderWithProgressAsync.csx](../../../../AlgoTrade/inputs/scripts/06_RunConfirmingSingleTraderWithProgressAsync.csx) | 22 / 23 | Tek stratejinin sinyalini sanal pozisyonda izler. Kâr veya zarar eşiğiyle teyit edilen sinyali ana hesaba iletir. | **Var** | [05](../../../codes/inputs/scripts/runs/05_RunConfirmedSingleTrader.csx) · [10] ile [ConfirmedTrader](../PositionAnalysis.md). Sanal hesabın gerçekleşen girişi esas alınır. AL ve SAT eşikleri ile bekleme süreleri ayrı ayarlanır. |
-| [07_RunConfirmingMultipleTraderWithProgressAsync.csx](../../../../AlgoTrade/inputs/scripts/07_RunConfirmingMultipleTraderWithProgressAsync.csx) | 24 / 25 | Çocuk stratejilerinin bileşke sinyalini sanal teyitten geçirir. Ana hesap ve sinyal grubunun çıktılarını yönetir. | **Yok** | [6] çoklu hesap ve [10] tek strateji teyidi ayrı çalışır. Bileşke sinyalini teyide veren hazır koşum yok. |
+| [07_RunConfirmingMultipleTraderWithProgressAsync.csx](../../../../AlgoTrade/inputs/scripts/07_RunConfirmingMultipleTraderWithProgressAsync.csx) | 24 / 25 | Çocuk stratejilerinin bileşke sinyalini sanal teyitten geçirir. Ana hesap ve sinyal grubunun çıktılarını yönetir. | **Var** | [06](../../../codes/inputs/scripts/runs/06_RunConfirmedMultipleTrader.csx) · [13] ile [Teyitli MultipleTrader](../MultipleTrader.md#teyitli-multipletrader). Ana hesabın gerçekleşen pozisyonu teyide girer. [13a]–[13c] grafik ve raporlar içindir. |
 
 ## Strateji ve sorgu taramaları
 
