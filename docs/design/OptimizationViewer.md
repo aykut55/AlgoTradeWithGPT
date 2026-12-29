@@ -1,5 +1,23 @@
 # OptimizationViewer
 
+Her iki OPT ekranında ondalık ayıracı noktadır. Örneğin 0.75 ve 12345.67 gösterilir. Binlik ayıracı kullanılmaz.
+
+## ConfirmedOptimizationViewer
+
+[10g] ile açılan /confirmed-optimization, OptimizationViewer sınıfından türetilir. /confirmed-opt üzerinden yalnız teyit optimizasyonunun Current ve Archive kayıtlarına erişir. Ortak tablo, filtre, sıralama ve karşılaştırma bileşenlerini kullanır. Tek adayı tekrar çalıştırma, güncel sanal stratejiyi hazırlayıp kayıt kimliğini ve metrikleri doğrular. Teyitli hesabın STB dosyasını inputs/binaries/ConfirmedOptimization altına yazar.
+
+Viewer.json içindeki Reference, sanal hesabın sonuçlarını ve etkinse örneklenmiş getiri eğrilerini tutar. Sanal satır tablo başlığında sabit kalır. Filtre, sıralama, seçim ve aday sayısına katılmaz. Kesikli beyaz çizgi sanal getiridir. DeltaPnL net kâr farkını, DeltaReturn net getiri farkını yüzde puan olarak gösterir. Pozitif fark yeşil, negatif fark kırmızıdır.
+
+Entries kapalı işlemlerle varsa son açık pozisyonun toplamıdır. MissedEntries sanal ve gerçek giriş sayılarının farkıdır. CoveragePercent gerçek giriş sayısının sanal giriş sayısına yüzde oranıdır. Sanal giriş yoksa oran boş kalır.
+
+### Teyitli koşumda Son Kayıtlar
+
+ConfirmedOptimizationConfig.json içinde ConsoleFields terminale yazılan metrikleri ve sıralarını belirler. Konsol görünümü kaydedilen satırı aynen kullanır. Entries girişleri, Trades pozisyon değişimlerini sayar. Önceden kaydedilmiş satırlarda eski başlıklar korunur.
+
+Custom görünümünde Number ve Status sabittir. Diğer sütunlar koşumun CustomFields sırasını izler. Metrikler ResultFields içinden seçilir. Taranmayan yönün parametreleri gösterilmez. Sonuçlar tablosunda sütun gizlemek Custom seçimini değiştirmez. Sanal giriş varsa referansın CoveragePercent değeri 100 olur.
+
+Yeni taramalarda sütun seçimi Viewer.json içinde Reference.CustomFields alanında saklanır. Bu alanı içermeyen kayıtlar ve boş seçimler için ResultFields, taranan parametreler ve Milliseconds kullanılır. StatisticsProfile içindeki Custom ayrıntılı CSV/TXT istatistik profilidir ve bu görünümden bağımsızdır.
+
 ## HeatMap
 
 Sol menüde Getiri Eğrileri ile Koşum Bilgisi arasındadır. En az iki taranan parametre gerekir. İlk parametre satırları (Y), ikinci parametre sütunları (X) oluşturur. SimpleStrategy v1 için FastEmaPeriod satırda ve SlowEmaPeriod sütundadır. İlk renk metriği varsa NetReturnPercent olur. Diğer parametreler tek bir değere sabitlenir. Örneğin v2’de alış ve satış modlarını seçerek aynı EMA çiftini farklı modlarda inceleyebilirsin. Aday Dağılımı değişmedi.

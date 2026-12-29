@@ -103,7 +103,7 @@ public static partial class AppConfigLoader
                 : new ScriptSettings(),
             Optimization = ReadOptimization(files, settings, Path.GetFullPath(configPath)),
             ConfigLinks = settings.EnumerateObject()
-                .Where(p => p.Name is "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "MultipleTraderConfig" or "OptimizationConfig" or "ChartConfig" or "ReportConfig")
+                .Where(p => p.Name is "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "MultipleTraderConfig" or "OptimizationConfig" or "ConfirmedOptimizationConfig" or "ConfirmedTraderConfig" or "ChartConfig" or "ReportConfig")
                 .ToDictionary(p => p.Name, p => p.Value.Clone()).AsReadOnly(),
             ConfigPath = Path.GetFullPath(configPath),
             ConfigFiles = files,
@@ -114,6 +114,13 @@ public static partial class AppConfigLoader
             throw new InvalidDataException("ScriptConfig requires a file and an Args object.");
         if (app.RunMode == RunMode.Automatic && app.ScriptConfig.RunOnAutomatic && app.Optimization.RunOnAutomatic)
             throw new InvalidDataException("Select only one automatic job: ScriptConfig or OptimizationConfig.");
+        if (app.RunMode == RunMode.Automatic && app.ConfigLinks.ContainsKey("ConfirmedOptimizationConfig") &&
+            ReadConfirmedOptimization(app, new()).RunOnAutomatic)
+        {
+            if (app.ScriptConfig.RunOnAutomatic || app.Optimization.RunOnAutomatic)
+                throw new InvalidDataException("Otomatik koşum için yalnız bir görev seçin.");
+            app = app with { RunConfirmedOptimizationOnAutomatic = true };
+        }
         return new AppConfig(LoadProfiles(app, settings, Path.GetFullPath(configPath), tradeOverrides));
     }
 

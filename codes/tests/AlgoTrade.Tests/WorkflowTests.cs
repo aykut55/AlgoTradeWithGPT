@@ -247,6 +247,78 @@ public sealed class WorkflowTests
     }
 
     [TestMethod]
+    [DataRow("BuyOnly", 75)]
+    [DataRow("SellOnly", 75)]
+    [DataRow("Both", 5625)]
+    public void ConfirmedOptimizationUsesOnlyActiveThresholds(string side, int count)
+    {
+        App["ConfirmedOptimizationConfig"]!["Args"]!["Side"] = side;
+        File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
+        var profile = AppConfigLoader.Load(ConfigPath).AppSettings;
+        var options = AppConfigLoader.ReadConfirmedOptimization(profile, new());
+        var config = AppConfigLoader.LoadConfirmedTrader(ConfigPath);
+        var strategy = new ConfirmationStrategy([], config, _ => default);
+        var plan = new OptimizationPlan(options, strategy, profile.StrategyArgs);
+        Assert.AreEqual((long)count, plan.Total);
+        Assert.IsTrue(plan.Names.All(key => side == "Both" || key.StartsWith(side[..^4] + ".")));
+        var unique = new HashSet<string>();
+        for (long i = 1; i <= plan.Total; i++)
+        {
+            var values = plan.Names.Zip(plan.Values(i)).ToDictionary(x => x.First, x => x.Second.ToString());
+            foreach (string prefix in new[] { "Buy.", "Sell." })
+            {
+                if (values.TryGetValue(prefix + "Trigger", out string? mode))
+                {
+                    if (mode == "AdverseOnly") values.Remove(prefix + "Favorable");
+                    if (mode == "FavorableOnly") values.Remove(prefix + "Adverse");
+                }
+            }
+            Assert.IsTrue(unique.Add(JsonSerializer.Serialize(values)));
+        }
+    }
+
+    [TestMethod]
+    public void ConfirmedOptimizationMatchesPairAndResumesInSeparateFolder()
+    {
+        CopyRealData();
+        var args = App["ConfirmedOptimizationConfig"]!["Args"]!;
+        args["Side"] = "BuyOnly";
+        args["OptimizationTo"] = 1;
+        args["StrategyParameters"] = JsonSerializer.SerializeToNode(new Dictionary<string, object>
+        {
+            ["Buy.Trigger"] = new { Values = new[] { "FirstReached" } },
+            ["Buy.Adverse"] = new { Values = new[] { 0.75, 1.0, 1.25 } },
+            ["Buy.Favorable"] = new { Values = new[] { 0.75 } },
+            ["Buy.MaxWaitBars"] = new { Values = new[] { 0 } }
+        });
+        File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        new global::Program(engine, _home).CreateWorkflow().ReadData();
+        var pair = new ConfirmedTrader(engine, AppConfigLoader.LoadConfirmedTrader(ConfigPath));
+        pair.Run(Path.Combine(_home, "outputs/logs/confirmedTrader"), CancellationToken.None);
+        var first = engine.RunOptimization(_home, _ => { }, _ => { }, startMode: "New", confirmed: true);
+        Assert.AreEqual(1L, first.Completed);
+        var viewer = new report::AlgoTrade.ReportViewer.ConfirmedOptimizationViewer(_home);
+        var snapshot = JsonSerializer.SerializeToElement(viewer.Read("Current", 0, 0));
+        var keys = snapshot.GetProperty("selected").Deserialize<string[]>()!;
+        var row = snapshot.GetProperty("rows")[0].GetProperty("values");
+        Assert.AreEqual(pair.Virtual.Metrics.NetProfit, snapshot.GetProperty("meta").GetProperty("Reference").GetProperty("Profit").GetDouble());
+        Assert.AreEqual(pair.Actual.Metrics.NetProfit, row[Array.IndexOf(keys, "NetProfit")].GetDouble());
+        Assert.AreEqual(pair.Actual.TradeHistory.Count, row[Array.IndexOf(keys, "ClosedTrades")].GetInt32());
+        Assert.AreEqual(pair.Actual.Metrics.MaximumDrawdownPercent, row[Array.IndexOf(keys, "MaxDrawdownPercent")].GetDouble());
+        args["OptimizationTo"] = 3;
+        File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
+        using var resumed = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        new global::Program(resumed, _home).CreateWorkflow().ReadData();
+        var next = resumed.RunOptimization(_home, _ => { }, _ => { }, startMode: "Continue", confirmed: true);
+        Assert.AreEqual(2L, next.First);
+        Assert.AreEqual(2L, next.Completed);
+        Assert.IsTrue(File.Exists(Path.Combine(_home, "inputs/confirmedOptimization/OptimizationState.json")));
+        Assert.IsFalse(File.Exists(Path.Combine(_home, "inputs/optimization/OptimizationState.json")));
+        Assert.IsFalse(Directory.Exists(Path.Combine(_home, "outputs/optimization/Current")));
+    }
+
+    [TestMethod]
     public async Task ConfirmedChartMatchesSeparateAccountSeries()
     {
         CopyRealData();

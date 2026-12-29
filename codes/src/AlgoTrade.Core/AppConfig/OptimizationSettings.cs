@@ -9,6 +9,9 @@ public sealed record OptimizationSettings
 {
     public string Id { get; init; } = "";
     public string Version { get; init; } = "";
+    public string Side { get; init; } = "Both";
+    internal Trading.Optimization.ConfirmationReference? Reference { get; init; }
+    internal string DirectoryName => Reference == null ? "optimization" : "confirmedOptimization";
     public bool RunOnAutomatic { get; init; }
     public string StartMode { get; init; } = "Auto";
     public long OptimizationFrom { get; init; } = 1;
@@ -34,6 +37,7 @@ public sealed record OptimizationSettings
     public bool SaveReturnCurves { get; init; }
     public int ReturnCurveSampleCount { get; init; } = 512;
     public string[] ConsoleFields { get; init; } = [];
+    public string[] CustomFields { get; init; } = [];
     public bool SavePerformanceLog { get; init; }
     public bool IncludeStatistics { get; init; }
     public string StatisticsProfile { get; init; } = "";
@@ -88,6 +92,37 @@ public sealed record ParameterRange(decimal? Min, decimal? Max, decimal? Step, J
 
 public static partial class AppConfigLoader
 {
+    internal static OptimizationSettings ReadConfirmedOptimization(AppSettings profile, Dictionary<string, byte[]> files)
+    {
+        if (!profile.ConfigLinks.TryGetValue("ConfirmedOptimizationConfig", out var link))
+            throw new InvalidDataException("ConfirmedOptimizationConfig bulunamadı.");
+        var settings = JsonSerializer.SerializeToElement(new { OptimizationConfig = link });
+        var options = ReadOptimization(files, settings, profile.ConfigPath);
+        if (options.Id != "ConfirmationStrategy" || options.Side is not ("Both" or "BuyOnly" or "SellOnly") ||
+            options.TradeParams.Count + options.FixedTradeParams.Count + options.FixedStrategyParameters.Count > 0)
+            throw new InvalidDataException("Teyit OPT için ConfirmationStrategy, Side ve yalnız StrategyParameters kullanın.");
+        if (options.CustomFields.Distinct().Count() != options.CustomFields.Length)
+            throw new InvalidDataException("CustomFields içinde tekrarlanan sütun var.");
+        foreach (string field in options.CustomFields)
+        {
+            if (!options.ResultFields.Contains(field) && field is not ("Milliseconds" or "Message" or "GrossProfit" or "GrossProfitFactor" or "NetProfit"
+                or "Buy.Trigger" or "Buy.Adverse" or "Buy.Favorable" or "Buy.MaxWaitBars"
+                or "Sell.Trigger" or "Sell.Adverse" or "Sell.Favorable" or "Sell.MaxWaitBars"))
+                throw new InvalidDataException($"CustomFields için ResultFields içinde bulunmayan sütun: {field}");
+        }
+        var axes = new Dictionary<string, ParameterRange>();
+        foreach (var (name, range) in options.StrategyParameters)
+        {
+            string[] parts = name.Split('.');
+            if (parts.Length != 2 || parts[0] is not ("Buy" or "Sell") ||
+                parts[1] is not ("Trigger" or "Adverse" or "Favorable" or "MaxWaitBars"))
+                throw new InvalidDataException($"Geçersiz teyit parametresi: {name}");
+            if (options.Side == "Both" || options.Side == parts[0] + "Only")
+                axes.Add(name, range);
+        }
+        return options with { StrategyParameters = axes };
+    }
+
     private static OptimizationSettings ReadOptimization(Dictionary<string, byte[]> files, JsonElement settings, string path)
     {
         var options = new OptimizationSettings();

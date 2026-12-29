@@ -25,7 +25,7 @@ try
     if (menuCopy && File.Exists(selection))
     {
         string target = File.ReadAllText(selection);
-        url += target == "/optimization" ? target : "#" + Uri.EscapeDataString(target);
+        url += target is "/optimization" or "/confirmed-optimization" ? target : "#" + Uri.EscapeDataString(target);
     }
     Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 }

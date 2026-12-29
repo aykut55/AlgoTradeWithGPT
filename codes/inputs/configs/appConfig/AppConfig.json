@@ -109,6 +109,15 @@
       "Args": {}
     },
 
+    "ConfirmedOptimizationConfig": {
+      "File": "ConfirmedOptimizationConfig.json",
+      "Id": "ConfirmationStrategy",
+      "Version": "v1",
+      "Args": {
+        "Side": "Both"
+      }
+    },
+
     "OptimizationConfig": {
       "File": "OptimizationConfig.json",
       "Id": "SimpleStrategy",

@@ -7,24 +7,35 @@ using System.Text.RegularExpressions;
 namespace AlgoTrade.ReportViewer;
 
 // Dosya tanıtıcıları istek süresince tutulur. Current klasörünü motor taşıyabilir.
-public sealed class OptimizationViewer(string home)
+public class OptimizationViewer(string home)
 {
-    private readonly string root = Path.Combine(home, "outputs", "optimization");
+    protected virtual string DirectoryName => "optimization";
+    protected virtual string ConfigKey => "OptimizationConfig";
+    protected virtual string ReplayFolder => "Optimization";
+    protected virtual string Api => "/opt";
+    protected virtual string Page => "/optimization";
+    private string root => Path.Combine(home, "outputs", DirectoryName);
     private static readonly Regex Id = new(@"\A\d{8}_\d{6}_[0-9a-f]{32}\z");
     private const string Index = "Results.jsonl", Binary = "Optimization.stb";
     private const string Csv = "Optimization.csv", Txt = "Optimization.txt";
 
     public static void Map(WebApplication app, string home)
     {
-        var viewer = new OptimizationViewer(home);
+        new OptimizationViewer(home).MapRoutes(app);
+        new ConfirmedOptimizationViewer(home).MapRoutes(app);
+    }
+
+    private void MapRoutes(WebApplication app)
+    {
         foreach (var file in new[] { "optimization.html", "optimization.css", "metric-comparison.js", "optimization.js" })
         {
+            if (Page != "/optimization" && !file.EndsWith("html")) continue;
             string type = file.EndsWith("js") ? "text/javascript" : file.EndsWith("css") ? "text/css" : "text/html";
-            app.MapGet(file.EndsWith("html") ? "/optimization" : "/" + file, () =>
+            app.MapGet(file.EndsWith("html") ? Page : "/" + file, () =>
                 Results.Stream(typeof(Viewer).Assembly.GetManifestResourceStream("AlgoTrade.ReportViewer.Web." + file)!, type + "; charset=utf-8"));
         }
         var replay = new SemaphoreSlim(1);
-        app.MapPost("/opt/replay", async (HttpContext context, string run, string id, long offset, long number) =>
+        app.MapPost(Api + "/replay", async (HttpContext context, string run, string id, long offset, long number) =>
         {
             var request = context.Request;
             if (request.Headers.Origin != "http://" + request.Host || !request.HasJsonContentType()
@@ -33,7 +44,7 @@ public sealed class OptimizationViewer(string home)
             if (!replay.Wait(0)) return Results.Conflict(new { error = "Diğer aday hâlâ çalışıyor." });
             try
             {
-                string file = await Task.Run(() => viewer.Replay(run, id, offset, number, context.RequestAborted));
+                string file = await Task.Run(() => Replay(run, id, offset, number, context.RequestAborted));
                 return Results.Json(new { file });
             }
             catch (Exception ex) when (!context.RequestAborted.IsCancellationRequested)
@@ -42,11 +53,11 @@ public sealed class OptimizationViewer(string home)
             }
             finally { replay.Release(); }
         });
-        app.MapGet("/opt/curves", (string run, string id, string indexes) =>
-            Results.Bytes(viewer.Curves(run, id, indexes), "application/octet-stream"));
-        app.MapGet("/opt/runs", () => Results.Json(viewer.Runs()));
-        app.MapGet("/opt/read", (string run, long offset, long binary, string? columns, bool? detail, string? previous) =>
-            Results.Json(viewer.Read(run, offset, binary, columns, detail == true, previous)));
+        app.MapGet(Api + "/curves", (string run, string id, string indexes) =>
+            Results.Bytes(Curves(run, id, indexes), "application/octet-stream"));
+        app.MapGet(Api + "/runs", () => Results.Json(Runs()));
+        app.MapGet(Api + "/read", (string run, long offset, long binary, string? columns, bool? detail, string? previous) =>
+            Results.Json(Read(run, offset, binary, columns, detail == true, previous)));
     }
 
     private static bool Regular(string path) =>
@@ -146,10 +157,10 @@ public sealed class OptimizationViewer(string home)
         long Milliseconds, string Message, Range? Csv, Range? Txt, string? ConsoleCells, string[]? ConsoleTitles, double? NetProfit, double? GrossProfit, double? GrossProfitFactor);
 
     // İlk sürümde JSONL içinde konsol yoktu. Sadece dosyada bulunan değerleri göster.
-    private static string[] LegacyKeys(string folder, string[] available)
+    private string[] LegacyKeys(string folder, string[] available)
     {
         string config = Path.Combine(folder, "Config");
-        string path = Path.Combine(config, "OptimizationConfig.json");
+        string path = Path.Combine(config, ConfigKey + ".json");
         string app = Path.Combine(config, "AppConfig.json");
         string[] keys = [];
         if (Regular(config) && Regular(path))
@@ -158,7 +169,7 @@ public sealed class OptimizationViewer(string home)
             if (root.TryGetProperty("Default", out var defaults) && defaults.TryGetProperty("ConsoleFields", out var fields))
                 keys = fields.Deserialize<string[]>() ?? [];
             if (Regular(app) && Json(app).TryGetProperty("AppSettings", out var settings) &&
-                settings.TryGetProperty("OptimizationConfig", out var opt) && opt.TryGetProperty("Args", out var args) &&
+                settings.TryGetProperty(ConfigKey, out var opt) && opt.TryGetProperty("Args", out var args) &&
                 args.TryGetProperty("ConsoleFields", out var custom))
                 keys = custom.Deserialize<string[]>() ?? [];
         }
@@ -190,7 +201,7 @@ public sealed class OptimizationViewer(string home)
         long end = input.Length;
         if (run == "Current")
         {
-            var state = Json(Path.Combine(home, "inputs", "optimization", "OptimizationState.json"));
+            var state = Json(Path.Combine(home, "inputs", DirectoryName, "OptimizationState.json"));
             if (state.GetProperty("RunId").GetString() != id) throw new IOException("Tarama değişti.");
             end = state.GetProperty("Files").GetProperty(name).GetProperty("Length").GetInt64();
         }
@@ -228,7 +239,7 @@ public sealed class OptimizationViewer(string home)
         long end = index.Length;
         if (run == "Current")
         {
-            var state = Json(Path.Combine(home, "inputs", "optimization", "OptimizationState.json"));
+            var state = Json(Path.Combine(home, "inputs", DirectoryName, "OptimizationState.json"));
             if (state.GetProperty("RunId").GetString() != id) throw new IOException("Tarama değişti.");
             end = state.GetProperty("Files").GetProperty(Index).GetProperty("Length").GetInt64();
         }
@@ -240,7 +251,7 @@ public sealed class OptimizationViewer(string home)
         if (row == null || row.Status != "Completed" || row.Number != number || offset + Encoding.UTF8.GetByteCount(line) + 2 > end)
             throw new InvalidDataException("Yalnızca tamamlanan adaylar çalıştırılabilir.");
         string folderOut = home;
-        foreach (string part in new[] { "inputs", "binaries", "Optimization" })
+        foreach (string part in new[] { "inputs", "binaries", ReplayFolder })
         {
             folderOut = Path.Combine(folderOut, part);
             if (Directory.CreateDirectory(folderOut).Attributes.HasFlag(FileAttributes.ReparsePoint))
@@ -250,20 +261,20 @@ public sealed class OptimizationViewer(string home)
         var config = AppConfigLoader.Load(Path.Combine(home, "inputs", "configs", "appConfig", "AppConfig.json"));
         OptimizationReplay.Save(config, manifest.GetProperty("fingerprint").GetString()!, source,
             number, row.Metrics, Path.Combine(folderOut, filename), token);
-        return "Optimization/" + filename;
+        return ReplayFolder + "/" + filename;
     }
 
     // Eski arşivlerde yalnızca taramayla birlikte saklanmış profili kullan.
-    private static Dictionary<string, JsonElement> ArchivedRanges(string folder, JsonElement meta)
+    private Dictionary<string, JsonElement> ArchivedRanges(string folder, JsonElement meta)
     {
         var ranges = new Dictionary<string, JsonElement>();
         string app = Path.Combine(folder, "AppConfig.json");
-        string config = Path.Combine(folder, "OptimizationConfig.json");
+        string config = Path.Combine(folder, ConfigKey + ".json");
         if (Regular(app) && Regular(config))
         {
             try
             {
-                var link = Json(app).GetProperty("AppSettings").GetProperty("OptimizationConfig");
+                var link = Json(app).GetProperty("AppSettings").GetProperty(ConfigKey);
                 var root = Json(config);
                 var profile = root.GetProperty("Optimizations").EnumerateArray()
                     .First(p => p.GetProperty("Id").GetString() == link.GetProperty("Id").GetString());
@@ -305,7 +316,7 @@ public sealed class OptimizationViewer(string home)
         string PathOf(string file) => Path.Combine(folder, file);
         var manifest = Json(PathOf("Run.json"));
         string id = manifest.GetProperty("RunId").GetString()!;
-        var state = current ? Json(Path.Combine(home, "inputs", "optimization", "OptimizationState.json")) : manifest;
+        var state = current ? Json(Path.Combine(home, "inputs", DirectoryName, "OptimizationState.json")) : manifest;
         if (state.GetProperty("RunId").GetString() != id)
             throw new IOException("Yeni tarama hazırlanıyor.");
         var meta = Regular(PathOf("Viewer.json")) ? Json(PathOf("Viewer.json")) : state;
@@ -371,9 +382,9 @@ public sealed class OptimizationViewer(string home)
                 string[] metrics = keys.Skip(2 + count).Take(row.Metrics.Length).ToArray();
                 if (metrics.Length == 0 && titles.FirstOrDefault() == "Number")
                     metrics = titles.Skip(2 + count).Take(row.Metrics.Length).ToArray();
-                if (metrics.Length == 0 && Regular(PathOf("Config")) && Regular(PathOf("Config/OptimizationConfig.json")))
+                if (metrics.Length == 0 && Regular(PathOf("Config")) && Regular(PathOf("Config/" + ConfigKey + ".json")))
                 {
-                    var config = Json(PathOf("Config/OptimizationConfig.json"));
+                    var config = Json(PathOf("Config/" + ConfigKey + ".json"));
                     if (config.TryGetProperty("Default", out var defaults) && defaults.TryGetProperty("ResultFields", out var f))
                         metrics = f.Deserialize<string[]>()!;
                 }
@@ -399,6 +410,8 @@ public sealed class OptimizationViewer(string home)
                 // Tablo sütunu gizlendiğinde grafik için yalnızca eksik hızlı metrikleri ekle.
                 string[] quick = ["NetReturnPercent", "GrossReturnPercent", "NetScore", "Commission",
                     "MaxDrawdown", "MaxDrawdownPercent", "GrossMaxDrawdownPercent", "WinRate", "ProfitFactor", "GrossProfitFactor", "Trades"];
+                if (meta.TryGetProperty("Reference", out var reference) && reference.ValueKind == JsonValueKind.Object)
+                    quick = [.. quick, .. metrics, "Milliseconds", "Message"];
                 hidden = quick.Concat(parameters).Intersect(fields).Except(selected).ToArray();
                 hiddenMap = hidden.Select(MapColumn).ToArray();
                 if (row.ConsoleCells == null)

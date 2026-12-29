@@ -13,6 +13,8 @@ internal sealed class OptimizationPlan
         Action<TradeParams, JsonElement>? SetTrade, StrategyParameter? Parameter);
 
     private readonly List<Axis> _axes = [];
+    private sealed record Block(long End, int[] Counts, int[] First);
+    private readonly List<Block> _blocks = [];
     public long Total { get; } = 1;
     public string[] Names => _axes.Select(a => a.Name).ToArray();
     private static readonly JsonSerializerOptions Options = new()
@@ -80,8 +82,64 @@ internal sealed class OptimizationPlan
 
         if (_axes.Count == 0)
             throw new InvalidDataException("No optimization parameters.");
+        if (strategy is ConfirmationStrategy)
+        {
+            BuildConfirmationBlocks(parameters);
+            Total = _blocks[^1].End;
+        }
+        else
+        {
+            foreach (var axis in _axes)
+                Total = checked(Total * axis.Count);
+        }
+    }
+
+    // Her tetikleyici çifti için yalnız etkin eşikleri çarp. Aday numarası devam ve replay için kararlıdır.
+    private void BuildConfirmationBlocks(Dictionary<string, StrategyParameter> parameters)
+    {
         foreach (var axis in _axes)
-            Total = checked(Total * axis.Count);
+        {
+            int checks = axis.Range.Values != null ? axis.Count : Math.Min(axis.Count, 2);
+            for (int i = 0; i < checks; i++)
+                if (!axis.Parameter!.Accepts(axis.Range.At(i)))
+                    throw new InvalidDataException($"Geçersiz teyit değeri: {axis.Name}");
+            if (!axis.Parameter!.Accepts(axis.Range.At(axis.Count - 1)))
+                throw new InvalidDataException($"Geçersiz teyit aralığı: {axis.Name}");
+        }
+
+        string[] Modes(string key)
+        {
+            var axis = _axes.Find(a => a.Name == key);
+            var modes = axis == null ? new[] { (string)parameters[key].Value }
+                : axis.Range.Values!.Select(v => v.GetString()!).ToArray();
+            if (modes.Distinct().Count() != modes.Length)
+                throw new InvalidDataException($"Tekrarlanan tetikleyici: {key}");
+            return modes;
+        }
+
+        string[] buys = Modes("Buy.Trigger"), sells = Modes("Sell.Trigger");
+        long end = 0;
+        for (int buy = 0; buy < buys.Length; buy++)
+        for (int sell = 0; sell < sells.Length; sell++)
+        {
+            int[] counts = new int[_axes.Count], first = new int[_axes.Count];
+            long size = 1;
+            for (int i = 0; i < counts.Length; i++)
+            {
+                var axis = _axes[i];
+                var parts = axis.Name.Split('.');
+                bool isBuy = parts[0] == "Buy";
+                string mode = isBuy ? buys[buy] : sells[sell];
+                bool trigger = parts[1] == "Trigger";
+                bool inactive = (mode == "AdverseOnly" && parts[1] == "Favorable") ||
+                    (mode == "FavorableOnly" && parts[1] == "Adverse");
+                counts[i] = trigger || inactive ? 1 : axis.Count;
+                if (trigger) first[i] = isBuy ? buy : sell;
+                size = checked(size * counts[i]);
+            }
+            end = checked(end + size);
+            _blocks.Add(new(end, counts, first));
+        }
     }
 
     // Özellik yolu yalnızca plan kurulurken çözülür.
@@ -114,11 +172,15 @@ internal sealed class OptimizationPlan
     {
         var values = new JsonElement[_axes.Count];
         long index = number - 1;
+        int block = _blocks.FindIndex(b => number <= b.End);
+        if (block > 0) index -= _blocks[block - 1].End;
         for (int i = _axes.Count - 1; i >= 0; i--)
         {
             var axis = _axes[i];
-            values[i] = axis.Range.At((int)(index % axis.Count));
-            index /= axis.Count;
+            int count = block < 0 ? axis.Count : _blocks[block].Counts[i];
+            int first = block < 0 ? 0 : _blocks[block].First[i];
+            values[i] = axis.Range.At(first + (int)(index % count));
+            index /= count;
         }
         return values;
     }

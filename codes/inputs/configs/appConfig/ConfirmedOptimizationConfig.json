@@ -1,0 +1,171 @@
+{
+  "Default": {
+    "RunOnAutomatic": false,
+    "StartMode": "Auto",
+    "OptimizationFrom": 1,
+    "OptimizationTo": -1,
+    "ParallelEnabled": true,
+    "ThreadCount": 2,
+    "ContinueOnError": true,
+    "ShowProgress": true,
+    "ShowProgressEveryN": 1,
+    "ShowProgressBar": true,
+    "ShowElapsedTime": true,
+    "ShowRemainingTime": true,
+    "ShowEstimatedEndTime": true,
+    "ShowAverageExecutionTime": true,
+    "ShowMemoryUsage": true,
+    "WriteRunLogs": false,
+    "ValidateTrader": false,
+    "SaveReports": false,
+    "ShowChart": false,
+    "SaveTxt": true,
+    "SaveCsv": true,
+    "SaveBinary": false,
+    "SaveReturnCurves": true,
+    "ReturnCurveSampleCount": 512,
+    "ConsoleFields": [
+      "NetProfit",
+      "DeltaPnL",
+      "NetReturnPercent",
+      "DeltaReturn",
+      "MaxDrawdownPercent",
+      "ProfitFactor",
+      "WinRate",
+      "Entries",
+      "CoveragePercent",
+      "MissedEntries",
+      "Commission",
+      "Milliseconds"
+    ],
+    "CustomFields": [
+      "NetProfit",
+      "DeltaPnL",
+      "NetReturnPercent",
+      "DeltaReturn",
+      "MaxDrawdownPercent",
+      "ProfitFactor",
+      "WinRate",
+      "Entries",
+      "CoveragePercent",
+      "MissedEntries",
+      "Commission",
+      "Buy.Trigger",
+      "Buy.Adverse",
+      "Buy.Favorable",
+      "Buy.MaxWaitBars",
+      "Sell.Trigger",
+      "Sell.Adverse",
+      "Sell.Favorable",
+      "Sell.MaxWaitBars",
+      "Milliseconds"
+    ],
+    "SavePerformanceLog": true,
+    "IncludeStatistics": false,
+    "StatisticsProfile": "Custom",
+    "ResultFields": [
+      "NetProfit",
+      "DeltaPnL",
+      "NetReturnPercent",
+      "DeltaReturn",
+      "MaxDrawdownPercent",
+      "Entries",
+      "CoveragePercent",
+      "MissedEntries",
+      "Commission",
+      "ProfitFactor",
+      "WinRate",
+      "ClosedTrades"
+    ],
+    "SortEveryN": 100,
+    "SortIntervalSeconds": 60,
+    "Sorting": [
+      {
+        "Field": "NetProfit",
+        "Direction": "Descending",
+        "TopN": -1,
+        "Enabled": true
+      },
+      {
+        "Field": "NetReturnPercent",
+        "Direction": "Descending",
+        "TopN": -1,
+        "Enabled": true
+      },
+      {
+        "Field": "MaxDrawdownPercent",
+        "Direction": "Ascending",
+        "TopN": -1,
+        "Enabled": true
+      }
+    ]
+  },
+  "Optimizations": [
+    {
+      "Id": "ConfirmationStrategy",
+      "Overrides": {
+        "StrategyParameters": {
+          "Buy.Trigger": {
+            "Values": [
+              "FirstReached",
+              "AdverseOnly",
+              "FavorableOnly"
+            ]
+          },
+          "Buy.Adverse": {
+            "Min": 0.5,
+            "Max": 1,
+            "Step": 0.25
+          },
+          "Buy.Favorable": {
+            "Min": 0.5,
+            "Max": 1,
+            "Step": 0.25
+          },
+          "Buy.MaxWaitBars": {
+            "Values": [
+              0,
+              12,
+              24,
+              48,
+              96
+            ]
+          },
+          "Sell.Trigger": {
+            "Values": [
+              "FirstReached",
+              "AdverseOnly",
+              "FavorableOnly"
+            ]
+          },
+          "Sell.Adverse": {
+            "Min": 0.5,
+            "Max": 1,
+            "Step": 0.25
+          },
+          "Sell.Favorable": {
+            "Min": 0.5,
+            "Max": 1,
+            "Step": 0.25
+          },
+          "Sell.MaxWaitBars": {
+            "Values": [
+              0,
+              12,
+              24,
+              48,
+              96
+            ]
+          }
+        }
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "EntryConfirmation",
+          "Overrides": {}
+        }
+      ]
+    }
+  ]
+}

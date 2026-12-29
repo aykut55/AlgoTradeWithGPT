@@ -89,14 +89,14 @@ internal sealed class OptimizationStore : IDisposable
         var settings = profile.Optimization;
         int samples = settings.SaveReturnCurves ? Math.Min(data.Bars.Count, settings.ReturnCurveSampleCount) : 0;
         curveBuffer = samples == 0 ? [] : new byte[16 + samples * 16];
-        string folder = Directory.CreateDirectory(Path.Combine(root, "inputs", "optimization")).FullName;
+        string folder = Directory.CreateDirectory(Path.Combine(root, "inputs", settings.DirectoryName)).FullName;
         _statePath = Path.Combine(folder, "OptimizationState.json");
         _lock = File.Open(_statePath + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         try
         {
             string symbol = data.Metadata["GrafikSembol"], period = data.Metadata["GrafikPeriyot"];
             var (compactFingerprint, fingerprint) = Identities(profile, data, script, results, sourceIdentity);
-            string outputRoot = Path.GetFullPath(Path.Combine(root, "outputs", "optimization"));
+            string outputRoot = Path.GetFullPath(Path.Combine(root, "outputs", settings.DirectoryName));
             string current = Path.Combine(outputRoot, "Current");
             string runId = $"{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid():N}";
             var fresh = new State(runId, fingerprint, profile.StrategyId, profile.StrategyVersion, settings.Id, settings.Version,
@@ -138,7 +138,7 @@ internal sealed class OptimizationStore : IDisposable
                 File.WriteAllBytes(Path.Combine(Folder, "Viewer.json"), Line(JsonSerializer.Serialize(new
                 {
                     _state.RunId, _state.StrategyId, _state.StrategyVersion, _state.Symbol, _state.Period,
-                    _state.TotalCombinations, _state.FirstCombination, settings.OptimizationTo, results.Header, SourceIdentity = sourceIdentity,
+                    _state.TotalCombinations, _state.FirstCombination, settings.OptimizationTo, results.Header, SourceIdentity = sourceIdentity, settings.Reference,
                     settings.ResultFields, settings.FixedStrategyParameters, settings.FixedTradeParams,
                     Ranges = settings.StrategyParameters.Concat(settings.TradeParams.Select(pair =>
                         KeyValuePair.Create("TradeParams." + pair.Key, pair.Value))).ToDictionary(),

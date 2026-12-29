@@ -1,11 +1,18 @@
 'use strict';
 const $ = id => document.getElementById(id);
+const confirmedView=location.pathname==='/confirmed-optimization';
+const optApi=confirmedView?'/confirmed-opt':'/opt';
+if(confirmedView){
+ document.title='AlgoTrade · Confirmed Optimization Viewer';
+ document.querySelector('.brand small').textContent='CONFIRMED OPTIMIZATION VIEWER';
+ document.querySelector('aside .eyebrow').textContent='TEYİT OPTİMİZASYONU';
+}
 const pages = ['Genel Bakış','Sonuçlar','Karşılaştırma','Getiri Eğrileri','HeatMap','Metrik Karşılaştırma','Koşum Bilgisi','Konsol'];
 const icons = ['◫','≡','⇄','∿','▦','⠿','⚙','›_'];
 const palette = ['#5ce0bd','#87b5ff','#ffbb70','#ff8293','#bb9dfa','#80d8ff','#f2df79','#ff97d1','#aada78','#dfac90'];
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = v => v==null || String(v).trim()==='' ? NaN : Number(v);
-const nf = new Intl.NumberFormat('tr-TR',{maximumFractionDigits:4});
+const nf = new Intl.NumberFormat('en-US',{useGrouping:false,maximumFractionDigits:4});
 const fmt = v => Number.isFinite(num(v)) ? nf.format(num(v)) : esc(v || '—');
 const option = (v,label=v) => '<option value="'+esc(v)+'">'+esc(label)+'</option>';
 const pair = (k,v) => '<div class="pair"><span>'+esc(k)+'</span><strong>'+v+'</strong></div>';
@@ -36,7 +43,9 @@ function applyReturnFilter(){
  const conditions=[];
  for(const prefix of ['filter','commission']){
   const input=$(prefix+'Value'), enabled=$(prefix+'On').checked;
-  const limit=num(input.value.trim().replace(',','.'));
+  const normalized=input.value.trim().replace(',','.');
+  if(input.value!==normalized)input.value=normalized;
+  const limit=num(normalized);
   input.setCustomValidity(enabled&&!Number.isFinite(limit)?'Geçerli bir sayı girin.':'');
   if(!input.reportValidity())return;
   if(enabled)conditions.push({field:prefix==='filter'?$('filterField').value:'Commission',op:$(prefix+'Op').value,limit});
@@ -106,7 +115,7 @@ async function fetchJson(url) {
 }
 async function catalog(){
  const before=$('run').value;
- const runs=await fetchJson('/opt/runs');
+ const runs=await fetchJson(optApi+'/runs');
  $('run').innerHTML=runs.map(v=>option(v,v==='Current'?'Current · Son Tarama':v.replace('Archive/','').slice(0,22)+'…')).join('');
  if(runs.includes(before)) $('run').value=before;
 }
@@ -124,7 +133,7 @@ async function loadBatch(items,seq){
  if(!missing.length)return;
  if(hasCurves){
   const q=new URLSearchParams({run:$('run').value,id,indexes:missing.map(r=>r.curveIndex).join(',')});
-  const response=await fetch('/opt/curves?'+q,{cache:'no-store'});
+  const response=await fetch(optApi+'/curves?'+q,{cache:'no-store'});
   if(!response.ok)throw Error('Eğri kaydı okunamadı. Taramayı yenileyin.');
   const bytes=await response.arrayBuffer(), samples=meta.CurveSamples, stride=16+samples*16;
   if(seq!==epoch)return;
@@ -222,14 +231,14 @@ function reset(keep=false){
 function url(at,bin,detail=false){
  const q=new URLSearchParams({run:$('run').value,offset:at,binary:bin,detail,previous:id});
  if(projected && !detail) q.set('columns',projected.join(','));
- return '/opt/read?'+q;
+ return optApi+'/read?'+q;
 }
 function setup(data){
  keys=data.selected; fields=data.fields; parameters=data.parameters.filter(k=>keys.includes(k));
  heat.names=data.parameters; heat.ranges=data.meta.Ranges || data.ranges || {};
  const old=metric();
  hiddenMetrics=data.hidden || [];
- const options=[...new Set([...profits,...hiddenMetrics,...keys.filter(k=>!['Number','Status','Message'].includes(k))])];
+ const options=[...new Set([...profits,...hiddenMetrics,...keys])].filter(k=>!['Number','Status','Message'].includes(k));
  $('metric').innerHTML=options.map(k=>option(k)).join('');
  $('metric').value=[old,'NetReturnPercent','NetProfit','NetScore',options[0]].find(k=>options.includes(k)) || '';
 }
@@ -345,7 +354,10 @@ function recentPanel(key,ranked){
  const ordered=recentOrder==='metric';
  const source=isConsole?terminal:rows;
  const items=ordered?(isConsole?ranked.filter(r=>r.console):ranked).slice(0,6):source.slice(-6).reverse();
- const columns=[...new Set(['Number','Status',...parameters,key,'NetProfit','MaxDrawdownPercent','Milliseconds'])]
+ const configured=meta.Reference?.CustomFields;
+ const custom=configured?.length?configured:[...(meta.ResultFields||[]),...(heat.names||[]),'Milliseconds'];
+ const columns=[...new Set(confirmedView?['Number','Status',...custom]:
+  ['Number','Status',...parameters,key,'NetProfit','MaxDrawdownPercent','Milliseconds'])]
   .filter(k=>keys.includes(k)||hiddenMetrics.includes(k)||profits.includes(k));
  const label='Seçili Metriğe Göre '+(direction<0?'↓':'↑');
  return '<article><div class="row"><h2>Son Kayıtlar</h2><div class="actions">'+
@@ -420,10 +432,24 @@ function table(items,cols,sortable){
  }).join('');
  const endHead=sortable?'<th class="tradeSpacer" aria-hidden="true"></th>':'';
  const endCell=sortable?'<td class="tradeSpacer" aria-hidden="true"></td>':'';
- return '<div class="scroll"><table><thead><tr><th>Seç</th>'+head+endHead+'</tr></thead><tbody>'+items.map(r=>{
+ const ref=confirmedView&&meta.Reference;
+ function referenceValue(k){
+  if(k==='Number')return 'Referans';
+  if(k==='CoveragePercent'&&ref.Count>0)return fmt(100);
+  return fmt(ref.Metrics[k]);
+ }
+ const baseline=ref?'<tr class="reference"><th>Sanal</th>'+cols.map(k=>
+  '<th>'+referenceValue(k)+'</th>').join('')+endHead+'</tr>':'';
+ function cellClass(r,k){
+  if(k==='Message')return 'wrap';
+  if(k==='Status')return completed(r)?'up':val(r,k)==='Error'?'down':'muted';
+  if(ref&&(k==='DeltaPnL'||k==='DeltaReturn'))return val(r,k)>0?'up':val(r,k)<0?'down':'';
+  return '';
+ }
+ return '<div class="scroll"><table><thead><tr><th>Seç</th>'+head+endHead+'</tr>'+baseline+'</thead><tbody>'+items.map(r=>{
   const n=number(r), on=chosen.has(n);
   return '<tr class="'+(on?'chosen':'')+'"><td><input type="checkbox" aria-label="Aday '+n+'" data-pick="'+n+'" '+(on?'checked':'')+'></td>'+
-   cols.map(k=>'<td class="'+(k==='Message'?'wrap':k==='Status'?(completed(r)?'up':val(r,k)==='Error'?'down':'muted'):'')+'">'+(k==='Number'?link(r):fmt(val(r,k)))+'</td>').join('')+endCell+'</tr>';
+   cols.map(k=>'<td class="'+cellClass(r,k)+'">'+(k==='Number'?link(r):fmt(val(r,k)))+'</td>').join('')+endCell+'</tr>';
  }).join('')+'</tbody></table></div>';
 }
 function results(){
@@ -463,7 +489,7 @@ async function replay(n){
  const query=new URLSearchParams({run:$('run').value,id,offset:d.at,number:n});
  working=true;render();
  try{
-  const response=await fetch('/opt/replay?'+query,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  const response=await fetch(optApi+'/replay?'+query,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
   const data=await response.json();
   if(!response.ok)throw Error(data.error);
   replays.set(key,data.file);
@@ -748,13 +774,19 @@ async function curves(compact=false){
    box.innerHTML=empty(curveNames[type],'Seçilen adaylarda getiri serisi bulunamadı.');return;
   }
   const action=all?btn('İlk 5’i karşılaştır','data-top="5"'):mode?btn(mode==='ten'?'İlk 8’i karşılaştır':'Bu grubu karşılaştır','data-group="1"'):btn('Karşılaştırma','data-tab="2"');
+  const ref=confirmedView&&meta.Reference;
+  const samples=ref&&(type.startsWith('gross')?ref.Gross:ref.Net);
+  const factor=ref&&type.endsWith('Pct')?100/ref.Capital:1;
+  const baseline=samples?.length&&Number.isFinite(factor)?{
+   name:'Sanal referans',color:'#f2f5ff',width:2,points:samples.map((y,i)=>[sourceBar(i,samples.length),y*factor])
+  }:null;
   if(compact){
    $('curveCount').textContent=fmt(layer.count)+' eğri · İlk 5 renkli';
    box.innerHTML=plot(false,true);
   }else box.innerHTML='<article><div class="row"><h2>'+curveNames[type]+'</h2><div class="actions">'+infoToggle()+zoomControls()+action+'</div></div>'+
    '<p class="hint">'+(all?fmt(layer.count)+' eğri · İlk 5 renkli · ':'')+'Bar indeksi · '+fmt(curveCount())+' örnek · Ara zirveler ve dipler görünmeyebilir. Tekerlekle yakınlaştır veya bir bölge seç. Tıkla: sabitle · Çift tıkla: incele · Esc: bırak.</p>'+
-   '<div class="legend">'+series.map(s=>'<b style="color:'+s.color+'">'+s.name+'</b>').join('')+'</div>'+plot(true,true)+'</article>';
-  chart={mode,type,series,background:all?layer:null};draw();
+   '<div class="legend">'+(baseline?[baseline,...series]:series).map(s=>'<b style="color:'+s.color+'">'+s.name+'</b>').join('')+'</div>'+plot(true,true)+'</article>';
+  chart={mode,type,series,baseline,background:all?layer:null};draw();
  }catch(e){if(valid())box.innerHTML='<article>'+esc(e.message)+'</article>';}
 }
 // Görünür eğrileri tek bir sabit boyutlu aday haritasında tut.
@@ -1356,7 +1388,8 @@ function draw(){
  canvas.width=w*scale; canvas.height=h*scale;
  const ctx=canvas.getContext('2d');ctx.scale(scale,scale);
  let lo=Infinity,hi=-Infinity,left=Infinity,right=-Infinity;
- for(const s of chart.series) for(const [x,y] of s.points){
+ const plotted=chart.baseline?[...chart.series,chart.baseline]:chart.series;
+ for(const s of plotted) for(const [x,y] of s.points){
   lo=Math.min(lo,y);hi=Math.max(hi,y);left=Math.min(left,x);right=Math.max(right,x);
  }
  const bg=chart.background;
@@ -1401,7 +1434,8 @@ function draw(){
    }
   }else ctx.drawImage(bg.canvas,X(full.left),Y(bg.hi),X(full.right)-X(full.left),Y(bg.lo)-Y(bg.hi));
  }
- chart.series.forEach((s,i)=>{
+ plotted.forEach((s,i)=>{
+  if(s===chart.baseline)ctx.setLineDash([6,4]);
   ctx.strokeStyle=ctx.fillStyle=s.color||palette[i];ctx.lineWidth=s.width||1.8;ctx.beginPath();
   for(const [x,y] of s.points){
    if(chart.dots||s.points.length===1){if(s.points.length>3000)ctx.fillRect(X(x),Y(y),2,2);else{ctx.moveTo(X(x)+3,Y(y));ctx.arc(X(x),Y(y),3,0,Math.PI*2);}}

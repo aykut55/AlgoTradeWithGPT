@@ -9,7 +9,7 @@ const metricComparison=(()=>{
   NetReturnPercent:'Net Getiri %',NetProfit:'Net Getiri (TL)',GrossProfit:'Brüt Getiri (TL)',
   GrossReturnPercent:'Brüt Getiri %',WinRate:'Kazanma Oranı %',GrossProfitFactor:'Brüt Profit Factor'};
  const label=k=>labels[k]||k;
- const tick=new Intl.NumberFormat('tr-TR',{maximumSignificantDigits:5});
+ const tick=new Intl.NumberFormat('en-US',{useGrouping:false,maximumSignificantDigits:5});
  const modes={run:'Koşum Bazlı',metric:'Metrik Bazlı',free:'Bağımsız'};
  const windows=new Map();
  let mode,axes,large,selected,guide;

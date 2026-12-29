@@ -4,8 +4,79 @@ using AlgoTrade.Core.Trading.Traders;
 namespace AlgoTrade.Core.Trading.Strategies;
 
 // Bir sanal işlem en çok bir teyitli emir üretebilir. Gerçek stop sonrası aynı işlem tekrar açılmaz.
-internal sealed class ConfirmationStrategy(SingleTrader source, ConfirmedSettings settings) : StrategyBase
+internal sealed class ConfirmationStrategy : StrategyBase
 {
+    internal readonly record struct Frame(PositionType Type, int EntryBarIndex, double EntryPrice, double Quantity, bool Closing);
+
+    internal static Frame Capture(SingleTrader source)
+    {
+        var position = source.Position;
+        bool next = source.TradeParams.ExecutionMode == ExecutionMode.NextBarOpen;
+        bool closing = next && source.LastSignal switch
+        {
+            TradeSignals.Buy => position.Type == PositionType.Short,
+            TradeSignals.Sell => position.Type == PositionType.Long,
+            TradeSignals.Flat or TradeSignals.TakeProfit or TradeSignals.StopLoss => true,
+            _ => false
+        };
+        return new(position.Type, position.EntryBarIndex, position.EntryPrice, position.Quantity, closing);
+    }
+
+    private readonly Func<int, Frame> read;
+    private readonly ConfirmedSettings defaults;
+    private ConfirmedSettings settings;
+    private readonly IReadOnlyList<StockData> sourceBars;
+
+    internal ConfirmationStrategy(SingleTrader source, ConfirmedSettings rules)
+        : this(source.Data.Bars, rules, i =>
+        {
+            if (source.CurrentBarIndex != i)
+                throw new InvalidOperationException("Teyit öncesinde sanal hesap aynı barı işlemeli.");
+            return Capture(source);
+        }) { }
+
+    internal ConfirmationStrategy(IReadOnlyList<StockData> bars, ConfirmedSettings rules, Func<int, Frame> reader)
+    {
+        sourceBars = bars;
+        defaults = settings = rules;
+        read = reader;
+    }
+
+    public override IReadOnlyList<StrategyParameter> GetParameters()
+    {
+        var parameters = new List<StrategyParameter>();
+        void Add(string side, EntryRules rules)
+        {
+            parameters.Add(new(side + ".Trigger", side + " Trigger", rules.Trigger,
+                Choices: ["FirstReached", "AdverseOnly", "FavorableOnly"]));
+            if (rules.Adverse.Rules.Length == 1)
+                parameters.Add(new(side + ".Adverse", side + " Adverse", rules.Adverse.Rules[0].Value, double.Epsilon));
+            if (rules.Favorable.Rules.Length == 1)
+                parameters.Add(new(side + ".Favorable", side + " Favorable", rules.Favorable.Rules[0].Value, double.Epsilon));
+            parameters.Add(new(side + ".MaxWaitBars", side + " MaxWaitBars", rules.MaxWaitBars, 0));
+        }
+        Add("Buy", settings.Buy);
+        Add("Sell", settings.Sell);
+        return parameters;
+    }
+
+    private EntryRules Resolve(string side, EntryRules rules)
+    {
+        MovementThreshold Threshold(string key, MovementThreshold value) =>
+            value.Rules.Length == 1 ? value with
+            {
+                Rules = [value.Rules[0] with { Value = GetArgument(side + key, value.Rules[0].Value) }]
+            } : value;
+        return rules with
+        {
+            Trigger = GetArgument(side + ".Trigger", rules.Trigger),
+            Adverse = Threshold(".Adverse", rules.Adverse),
+            Favorable = Threshold(".Favorable", rules.Favorable),
+            MaxWaitBars = GetArgument(side + ".MaxWaitBars", rules.MaxWaitBars)
+        };
+    }
+
+    internal Optimization.ConfirmationReference? Reference { get; init; }
     private int start = -1;
     private int observed;
     public string State { get; private set; } = "Flat";
@@ -26,15 +97,13 @@ internal sealed class ConfirmationStrategy(SingleTrader source, ConfirmedSetting
     protected override void OnInit(IReadOnlyList<StockData> bars)
     {
         OnReset();
-        if (ReferenceEquals(source, Trader) || !ReferenceEquals(source.Data.Bars, bars))
+        settings = defaults with { Buy = Resolve("Buy", defaults.Buy), Sell = Resolve("Sell", defaults.Sell) };
+        if (!ReferenceEquals(sourceBars, bars))
             throw new InvalidOperationException("Teyit için aynı barları kullanan ayrı bir sanal hesap gerekli.");
     }
 
     protected override TradeSignals OnStep(int barIndex, bool isFirstBar, bool isLastBar)
     {
-        if (source.CurrentBarIndex != barIndex)
-            throw new InvalidOperationException("Teyit öncesinde sanal hesap aynı barı işlemeli.");
-
         Target = Evaluate(barIndex);
         return Target;
     }
@@ -43,15 +112,9 @@ internal sealed class ConfirmationStrategy(SingleTrader source, ConfirmedSetting
 
     private TradeSignals Evaluate(int i)
     {
-        var position = source.Position;
-        bool next = source.TradeParams.ExecutionMode == ExecutionMode.NextBarOpen;
-        bool closing = next && source.LastSignal switch
-        {
-            TradeSignals.Buy => position.Type == PositionType.Short,
-            TradeSignals.Sell => position.Type == PositionType.Long,
-            TradeSignals.Flat or TradeSignals.TakeProfit or TradeSignals.StopLoss => true,
-            _ => false
-        };
+        var position = read(i);
+        bool closing = position.Closing;
+        bool next = Trader.TradeParams.ExecutionMode == ExecutionMode.NextBarOpen;
         TradeSignals command = TradeSignals.None;
         Waiting = 0;
         if (position.Type == PositionType.Flat || closing)
@@ -74,11 +137,11 @@ internal sealed class ConfirmationStrategy(SingleTrader source, ConfirmedSetting
                 if (next || i > start)
                 {
                     var rules = position.Type == PositionType.Long ? settings.Buy : settings.Sell;
-                    double points = (source.Data.Bars[i].Close - position.EntryPrice) * (int)position.Type;
-                    var barOpen = source.Data.Bars[i].DateTime;
-                    int period = (int)(source.BarCloseTime - barOpen).TotalMinutes;
+                    double points = (Trader.Data.Bars[i].Close - position.EntryPrice) * (int)position.Type;
+                    var barOpen = Trader.Data.Bars[i].DateTime;
+                    int period = (int)(Trader.BarCloseTime - barOpen).TotalMinutes;
                     var window = ConfirmationWindow.Check(rules.MaxWaitBars, rules.MaxWaitMinutes, ++observed,
-                        source.Data.Bars[start].DateTime, barOpen, period, source.TradeParams.ExecutionMode);
+                        Trader.Data.Bars[start].DateTime, barOpen, period, Trader.TradeParams.ExecutionMode);
                     if (window == WindowPoint.Expired) Waiting = 0;
                     string hit = window == WindowPoint.Expired ? "" : AnalysisSettings.EvaluateMovement(
                         rules.Trigger, rules.Adverse, rules.Favorable, points, position.EntryPrice, position.Quantity);

@@ -33,6 +33,7 @@ public sealed record AppSettings(
     public string StrategyVersionName { get; init; } = "";
     public string ChartId { get; init; } = "";
     public OptimizationSettings Optimization { get; init; } = new();
+    public bool RunConfirmedOptimizationOnAutomatic { get; init; }
     public int SingleTraderProgressEveryPercent { get; init; } = 5;
     public bool ValidateTrader { get; init; }
     public ScriptSettings ScriptConfig { get; init; } = new();

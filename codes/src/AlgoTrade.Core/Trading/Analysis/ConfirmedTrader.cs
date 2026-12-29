@@ -36,21 +36,33 @@ public sealed class ConfirmedTrader
         profile = engine.Settings.ForSymbol(engine.SymbolName);
         var data = engine.GetData();
         Waiting = new sbyte[data.Bars.Count];
-        SingleTrader Account()
-        {
-            var trader = new SingleTrader(profile.Reports) { ValidateTrader = profile.ValidateTrader };
-            trader.SetData(data);
-            trader.SetIndicators(engine.Indicators, engine.GetIndicators);
-            trader.SetTradeParams(profile.TradeParams.Copy());
-            return trader;
-        }
-        Virtual = Account();
-        Virtual.SetStrategy(engine.StrategyManager.Load(profile.StrategyFile, profile.StrategyArgs)());
-        Actual = Account();
+        Virtual = CreateVirtual(engine, profile);
+        Actual = Account(engine, profile);
         confirmation = new ConfirmationStrategy(Virtual, settings);
         Actual.SetStrategy(confirmation);
-        Actual.TradeParams.ExitManagementMode = ManagementMode.Central;
-        Actual.TradeParams.FilterManagementMode = ManagementMode.Central;
+        ConfigureActual(Actual.TradeParams);
+    }
+
+    private static SingleTrader Account(AlgoTrader engine, Configuration.AppSettings profile)
+    {
+        var trader = new SingleTrader(profile.Reports) { ValidateTrader = profile.ValidateTrader };
+        trader.SetData(engine.GetData());
+        trader.SetIndicators(engine.Indicators, engine.GetIndicators);
+        trader.SetTradeParams(profile.TradeParams.Copy());
+        return trader;
+    }
+
+    internal static SingleTrader CreateVirtual(AlgoTrader engine, Configuration.AppSettings profile)
+    {
+        var trader = Account(engine, profile);
+        trader.SetStrategy(engine.StrategyManager.Load(profile.StrategyFile, profile.StrategyArgs)());
+        return trader;
+    }
+
+    internal static void ConfigureActual(TradeParams trade)
+    {
+        trade.ExitManagementMode = ManagementMode.Central;
+        trade.FilterManagementMode = ManagementMode.Central;
     }
 
     public void Run(string root, CancellationToken token, BarProgress? progress = null)

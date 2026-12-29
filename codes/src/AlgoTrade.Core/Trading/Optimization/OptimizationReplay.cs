@@ -24,8 +24,16 @@ public static class OptimizationReplay
         if (!engine.IsDataReady) throw new InvalidDataException("Aktif seri bulunamadı.");
         var data = engine.GetData();
         var original = engine.Settings.ForSymbol(engine.SymbolName);
-        var profile = OptimizationPlan.PrepareProfile(original);
-        var strategy = (StrategyBase)engine.StrategyManager.Load(profile.StrategyFile, profile.StrategyArgs)();
+        AppSettings profile;
+        Func<IStrategy> factory;
+        if (sourceIdentity == ConfirmedOptimization.Identity)
+            (profile, factory) = ConfirmedOptimization.Prepare(engine, original, cancellation, _ => { });
+        else
+        {
+            profile = OptimizationPlan.PrepareProfile(original);
+            factory = engine.StrategyManager.Load(profile.StrategyFile, profile.StrategyArgs);
+        }
+        var strategy = (StrategyBase)factory();
         var plan = new OptimizationPlan(profile.Optimization, strategy, original.StrategyArgs);
         var results = new OptimizationResults(profile.Optimization, plan.Names, data.Bars);
         var keys = OptimizationStore.Identities(profile, data, strategy.ScriptSource, results, sourceIdentity);

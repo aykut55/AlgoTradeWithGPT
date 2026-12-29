@@ -37,6 +37,10 @@ dialog::backdrop{background:#040911bd}
 #view>article+article{margin-top:16px}
 #view .scroll{max-height:63vh}
 th[data-key]{cursor:pointer;user-select:none}
+table:has(.reference) thead{position:sticky;top:0;z-index:3}
+table:has(.reference) thead th{position:static}
+table:has(.reference) thead th:first-child{position:sticky;left:0;top:auto}
+thead .reference th,thead .reference th:first-child{background:#1b3641;color:#a8ebef;border-bottom:1px solid #43717a}
 td:first-child,th:first-child{position:sticky;left:0;background:var(--panel)}
 th:first-child{z-index:2;background:#18212e}
 td,th{font-size:14px}

@@ -35,6 +35,15 @@ internal sealed class OptimizationResults
 {
     private static readonly Dictionary<string, Func<SingleTrader, double?>> Fields = new()
     {
+        ["Entries"] = t => ConfirmationReference.Entries(t),
+        ["DeltaPnL"] = t => t.Strategy is Strategies.ConfirmationStrategy { Reference: { } r }
+            ? t.Metrics.NetProfit - r.Profit : null,
+        ["DeltaReturn"] = t => t.Strategy is Strategies.ConfirmationStrategy { Reference: { } r }
+            ? t.Metrics.TotalReturnPercent - r.ReturnPercent : null,
+        ["MissedEntries"] = t => t.Strategy is Strategies.ConfirmationStrategy { Reference: { } r }
+            ? r.Count - ConfirmationReference.Entries(t) : null,
+        ["CoveragePercent"] = t => t.Strategy is Strategies.ConfirmationStrategy { Reference: { Count: > 0 } r }
+            ? 100.0 * ConfirmationReference.Entries(t) / r.Count : null,
         ["NetProfit"] = t => t.Metrics.NetProfit,
         ["GrossProfit"] = t => t.Lists.GrossReturnAmountList[t.Lists.LastBarIndex],
         ["NetReturnPercent"] = t => t.Metrics.TotalReturnPercent,

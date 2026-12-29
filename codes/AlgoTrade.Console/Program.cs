@@ -69,6 +69,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
             //Aykut Boorkmark 024 - Menüyü göster ve seçimi al.
             string selection = select();
             using var keyboard = new ConsoleStop(readScriptInput == null,
+                selection is "10d" or "10e" or "10f" ? OpenConfirmedOptimizationViewer :
                 selection is "4" or "4a" or "4b" or "7" or "7a" or "7b" or "8" ? OpenOptimizationViewer : null);
             try
             {
@@ -124,6 +125,9 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                     case "10a" or "10b" or "10c":
                         OpenConfirmedRun(selection, chartManager, readScriptInput ?? MenuManager.ReadSubmenuInput);
                         break;
+                    case "10g":
+                        OpenConfirmedOptimizationViewer();
+                        break;
                     case "9i":
                         SelectZigZagArchive(chartManager, readScriptInput ?? MenuManager.ReadSubmenuInput);
                         break;
@@ -142,15 +146,16 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                     case "7":
                     case "7a":
                     case "7b":
+                    case "10d" or "10e" or "10f":
                         if (selection[0] == '4' ? EnsureData() : ReadData())
                         {
                             string startMode = selection switch
                             {
-                                "4a" or "7a" => "New",
-                                "4b" or "7b" => "Continue",
+                                "4a" or "7a" or "10e" => "New",
+                                "4b" or "7b" or "10f" => "Continue",
                                 _ => "Auto"
                             };
-                            RunOptimization(chartManager, startMode);
+                            RunOptimization(chartManager, startMode, confirmed: selection.StartsWith("10"));
                         }
                         break;
                     case "8":
@@ -187,13 +192,15 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
 
     private void OpenOptimizationViewer() => LaunchViewer("", true);
 
-    private void LaunchViewer(string archivePath, bool optimization)
+    private void OpenConfirmedOptimizationViewer() => LaunchViewer("", true, confirmed: true);
+
+    private void LaunchViewer(string archivePath, bool optimization, bool confirmed = false)
     {
         var info = PrepareReportViewer(AppContext.BaseDirectory, rootDirectory);
         try
         {
             if (optimization)
-                File.WriteAllText(Path.ChangeExtension(info.FileName, ".selection"), "/optimization");
+                File.WriteAllText(Path.ChangeExtension(info.FileName, ".selection"), confirmed ? "/confirmed-optimization" : "/optimization");
             else if (archivePath.Length > 0)
             {
                 string confirmedRoot = Path.Combine(rootDirectory, "outputs", "logs", "confirmedTrader") + Path.DirectorySeparatorChar;
@@ -887,7 +894,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
     }
 
     private OptimizationSummary Optimize(ChartManager chartManager, string startMode, CancellationToken cancellation,
-        Action<OptimizationLoop>? loop = null, string sourceIdentity = "")
+        Action<OptimizationLoop>? loop = null, string sourceIdentity = "", bool confirmed = false)
     {
         if (chartManager.Interactive) Console.WriteLine("[V] Optimization Viewer    [Esc / Ctrl+C] Stop");
         return algoTrader.RunOptimization(rootDirectory, Console.WriteLine, trader =>
@@ -898,12 +905,12 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                 chart.ExitApplication = chartManager.RequestExit;
                 chart.SetAnalysis(trader.Data, trader.Lists);
                 chart.ShowAsync(options.OpenBrowser == 1).GetAwaiter().GetResult();
-            }, cancellation, startMode, loop, sourceIdentity);
+            }, cancellation, startMode, loop, sourceIdentity, confirmed);
     }
 
-    private void RunOptimization(ChartManager chartManager, string startMode)
+    private void RunOptimization(ChartManager chartManager, string startMode, bool confirmed = false)
     {
-        if (!RunStop.Check()) Optimize(chartManager, startMode, token);
+        if (!RunStop.Check()) Optimize(chartManager, startMode, token, confirmed: confirmed);
         if (RunStop.Check())
             Console.WriteLine("Use Continue to resume from the last saved result.");
     }
@@ -924,6 +931,11 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                 return;
             }
 
+            if (algoTrader.Settings.RunConfirmedOptimizationOnAutomatic)
+            {
+                RunOptimization(chartManager, "", confirmed: true);
+                return;
+            }
             if (algoTrader.Settings.Optimization.RunOnAutomatic)
             {
                 RunOptimization(chartManager, algoTrader.Settings.Optimization.StartMode);

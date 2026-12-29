@@ -46,6 +46,11 @@ internal sealed class OptimizationConsole
                 (t, _) => t.Lists.CommissionTradeCountList[t.Lists.LastBarIndex]),
             "Commission" => Metric("Commission", "Toplam komisyon tutarı", 12),
             "Milliseconds" => new("ExecTime(ms)", "Kombinasyonun çalışma süresi (ms)", 12, "F0", (_, ms) => ms),
+            "DeltaPnL" => Metric("Delta PnL", "Teyitli net kâr ile sanal net kâr farkı", 13),
+            "DeltaReturn" => Metric("Delta Return", "Net getiri farkı (yüzde puan)", 12),
+            "Entries" => Metric("Entries", "Açık pozisyon dahil giriş sayısı", 8, "F0"),
+            "CoveragePercent" => Metric("Coverage %", "Sanal girişlerin teyitli hesaba yansıma oranı (%)"),
+            "MissedEntries" => Metric("Missed Entries", "Sanal ve teyitli giriş sayıları arasındaki fark", 14, "F0"),
             "ClosedTrades" => Metric("Closed", "Kapanan işlem sayısı", 7, "F0"),
             "GrossProfit" => Metric("Gross Profit", "Brüt portföy kârı", 13),
             "NetProfit" => Metric("Net Profit", "Net portföy kârı", 13),
@@ -111,7 +116,7 @@ internal sealed class OptimizationConsole
     public void Start(AlgoTrader engine, AppSettings profile, string folder, long start, long end, string startDecision)
     {
         _write("");
-        _write("Running SingleTraderOptimization");
+        _write(_settings.Reference == null ? "Running SingleTraderOptimization" : "Running Confirmed Optimization");
         _write($"Strategy   : {profile.StrategyId} {profile.StrategyVersion} | Optimization {_settings.Version} | {startDecision}");
         _write($"Symbol     : {engine.SymbolName} | Period {engine.SymbolPeriod}");
         _write($"Total Bars : {engine.Bars.Count}");

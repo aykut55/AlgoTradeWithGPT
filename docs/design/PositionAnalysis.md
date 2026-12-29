@@ -43,9 +43,13 @@ OHLC çubuklarında sanal AL açık mavi (#80BFFF), sanal SAT açık lila (#F0B8
 
 Varsayılan sıralamada en sonda bağımsız Delta Return (TL) histogramı bulunur. Her barda gerçek net getiriden sanal net getiri çıkarılır. Sıfır çizgisinin üstündeki yeşil sütunlar gerçek hesabın önde, altındaki kırmızı sütunlar geride olduğunu gösterir. İki hesap da zarardayken fark pozitif olabilir. Grafik farkı mevcut serilerden hesaplar. Bars.csv dosyasına ek sütun yazılmaz.
 
-### OPT önerisi · uygulanmadı
+### Teyit optimizasyonu · uygulandı
 
-Auto, New ve Continue için [7] akışı örnek alınabilir. Strateji sabitken sanal hesap barları bir kez üretilir. Her adayda gerçek hesap yeniden başlatılır. AL ve SAT için ters ve lehte hareket ile bekleme süresi birlikte veya ayrı taranabilir. Veri, strateji, işlem ayarları ve tarama aralıkları uyumluysa kayıt sürdürülebilir. Net sonuçla birlikte giriş sayısı, işlem kapsamı, komisyon, düşüş ve zararlı bar sayısı gösterilmelidir. Çok az işlem yapan adaylar ayrıca işaretlenmelidir.
+[10d] Auto, [10e] New ve [10f] Continue veriyi yeniden okuyarak [SingleTrader OPT motorunu](Optimization.md) çalıştırır. [10g] ayrı [Confirmed Optimization Viewer](OptimizationViewer.md) açar.
+
+[10] ve OPT aynı sanal hesap kurulumunu ve ConfirmationStrategy karar mantığını kullanır. OPT sanal stratejiyi bir kez çalıştırır. Her barın yönünü, giriş barını, fiyatını, miktarını ve sonraki açılışa bekleyen kapanışı saklar. Her aday kendi gerçek hesabında bu diziyi okur. Sanal hesap sabittir. Teyitli hesapta çıkış ve filtre yönetimi merkezidir.
+
+Zararlı bar sayısı ve az işlem yapan adayların işaretlenmesi öneri aşamasındadır.
 
 ## Bekleme süresi · [10] ve [12]
 

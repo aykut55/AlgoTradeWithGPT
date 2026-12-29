@@ -71,7 +71,7 @@ public partial class AlgoTrader
 {
     public OptimizationSummary RunOptimization(string root, Action<string> progress, Action<SingleTrader> showChart,
         CancellationToken cancellationToken = default, string startMode = "",
-        Action<OptimizationLoop>? loop = null, string sourceIdentity = "")
+        Action<OptimizationLoop>? loop = null, string sourceIdentity = "", bool confirmed = false)
     {
         lock (_lifecycleLock)
         {
@@ -83,15 +83,24 @@ public partial class AlgoTrader
         try
         {
             var profile = Settings.ForSymbol(SymbolName);
+            var inheritedArgs = profile.StrategyArgs;
+            Func<IStrategy> factory;
+            if (confirmed)
+            {
+                (profile, factory) = ConfirmedOptimization.Prepare(this, profile, cancellationToken, progress);
+                sourceIdentity = ConfirmedOptimization.Identity;
+            }
+            else
+            {
+                profile = OptimizationPlan.PrepareProfile(profile);
+                factory = StrategyManager.Load(profile.StrategyFile, profile.StrategyArgs);
+            }
             // Menü seçimi yalnızca o koşumun profil kopyasına uygulanır.
             if (startMode.Length > 0)
                 profile = profile with { Optimization = profile.Optimization with { StartMode = startMode } };
             var options = profile.Optimization;
-            if (options.Id != profile.StrategyId || options.StartMode is not ("New" or "Continue" or "Auto"))
+            if ((!confirmed && options.Id != profile.StrategyId) || options.StartMode is not ("New" or "Continue" or "Auto"))
                 throw new InvalidDataException("Check OptimizationConfig.Id and StartMode.");
-            var inheritedArgs = profile.StrategyArgs;
-            profile = OptimizationPlan.PrepareProfile(profile);
-            var factory = StrategyManager.Load(profile.StrategyFile, profile.StrategyArgs);
             var optimizer = new SingleTraderOptimizer(this, profile, factory, inheritedArgs);
             return optimizer.Run(root, progress, showChart, cancellationToken, loop, sourceIdentity);
         }
