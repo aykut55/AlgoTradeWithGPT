@@ -134,10 +134,25 @@ Kalite alanı bulunmayan eski bir ZZB1 kaydında üç senaryo bağımsız hesapl
 
 567.983 barlık ayrı grafik testinde 23 profil ve 253 profil çifti bağımsız hesapla karşılaştırıldı. #566476 için tüm profillerde 6, varsayılan görünür profillerde 1 tepe görüldü. Özel görünürlük listesiyle Defaults ve sürükleme denendi. [Trend testleri](../../codes/tests/AlgoTrade.Tests/ZigZagTrendTests.cs) ve [rapor testleri](../../codes/tests/AlgoTrade.Tests/ZigZagReportTests.cs) teyit zamanını, eşleşmeleri, gelecek barların etkisini ve kısa serileri kapsar.
 
+## Erken aday kontrolü
+
+29.12.2026 kontrolünde her serinin son 10000 barı ve ZigZagConfig içindeki 23 sapma profili kullanıldı. 5 dakikalık veriler 21.07.2026, 60 dakikalık veriler 05.12.2022 tarihinde başlıyor. Tümü 11.12.2026 tarihinde bitiyor.
+
+Her seride %1 profilinin teyit barlarından eşit aralıklı 12 örnek ile 789 bar aralıklı 12 kapanış seçildi. Her kapanışta tam seriyle bulunan erken adaylar, erken teyit özeti, yöntem oyları ve puan, seri o kapanışta kesilip yeniden hesaplandığında aynı kaldı. 96 karşılaştırmada fark yoktu. Genel Değerlendirme puanı, Dönüş Analizi puanı ve yöntemlerin oy toplamı da eşleşti.
+
+| Seri | %1 uyarı | %5 hedef | Daha erken eşleşen | Ortalama öncülük (bar) | Pozitif / nötr / negatif puan |
+|---|---:|---:|---:|---:|---|
+| GARAN 5 dk | 400 | 13 | 13 | 201.62 | 15 / 2 / 7 |
+| GARAN 60 dk | 3080 | 278 | 239 | 12.52 | 4 / 6 / 14 |
+| THYAO 5 dk | 309 | 19 | 19 | 192.00 | 7 / 5 / 12 |
+| THYAO 60 dk | 2163 | 175 | 160 | 20.74 | 13 / 2 / 9 |
+
+İlk dört sayısal sütun tüm 10000 barı, puan dağılımı seçilen 24 kapanışı kapsar. Eşleşme aynı dönüş barını ve aynı yönü gerektirir. Örneğin GARAN 5 dakikada 13 hedefin tümü yakalansa da 400 uyarıdan yalnız 13’ü bu koşulu sağladı. Bu çalışma hesap tutarlılığını kontrol eder. Yön tahmininin başarısı ve işlem getirisi ölçülmedi.
+
 ## Sonraki aşamalar
 
 1. Aynı bar içindeki çift olaylar için filtre kararını görsel örneklerle doğrula.
-2. Yön puanının ve erken adayların farklı sembol ve periyotlardaki tutarlılığını incele.
+2. [Yön puanı ve erken aday tutarlılığı](#erken-aday-kontrolü) dört seride kontrol edildi.
 3. Dönüş çevresinde −2, −1, 0, +1, +2 ve AL/SAT etiketlerini üret. Çakışan pencereleri ve seri sınırlarını ele al. Etiketleri grafikte göster.
 4. OHLC, hacim ve geçmişe dayalı göstergelerle eğitim verisi oluştur. Zaman sıralı ayırma, model eğitimi ve SingleTrader testlerini planla.
 

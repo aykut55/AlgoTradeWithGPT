@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AlgoTrade · Plot Renkleri</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080e17;color:#e7eef7;font:14px/1.5 "Segoe UI",sans-serif;color-scheme:dark;--muted:#9aafc6;--line:#253345;--accent:#67e4c6}
+main,header{max-width:1550px;margin:auto;padding:0 clamp(14px,3vw,52px)}header,nav,.row,.controls,.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{height:66px;border-bottom:1px solid var(--line);justify-content:space-between}.brand{font-size:17px;font-weight:650}.brand svg{width:29px}small,p,label{color:var(--muted)}small,.mono,code,output{font:12px/1.5 Consolas,monospace}
+h1{font-size:clamp(26px,3vw,38px);letter-spacing:-1px;margin:24px 0 0}p{margin:4px 0 17px}h2{font-size:18px;margin:0}button,select,input{font:inherit;border-radius:7px;border:1px solid #314158;color:inherit;background:#182537;padding:7px 12px;cursor:pointer}
+button:hover,select:hover{border-color:#83acd5}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-pressed=true]{color:var(--accent);border-color:#448e86;background:#133132}button.primary{background:var(--accent);color:#082822;border-color:transparent;font-weight:650}
+nav{margin:0 0 16px;gap:7px}section,article{background:#101b2a;border:1px solid var(--line);border-radius:13px;min-width:0}
+section{padding:16px}.row{justify-content:space-between}.controls{gap:10px}.controls label{display:flex;align-items:center;gap:6px;font-size:13px}select{padding:5px 8px;color:#eff5ff}
+#focus{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(390px,1fr);gap:16px;margin-top:14px}.chart{position:relative;min-width:0;background:#0c1420;border:1px solid #22344b;border-radius:9px;overflow:hidden}
+canvas{display:block;width:100%;height:100%}#big{height:296px;cursor:crosshair}.tag{position:absolute;top:10px;left:13px;font:12px Consolas,monospace;color:#9aafc6;pointer-events:none}
+#swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex:1}.chip{background:#0c1420;border:1px solid #273449;padding:4px 6px;display:flex;align-items:center;gap:6px;text-align:left;min-width:0}
+.chip i{width:12px;align-self:stretch;min-height:24px;border-radius:3px;background:var(--ink)}.chip code{color:var(--ink)}.chip small{font-size:11px}.chip b{display:block;font-weight:400}.chip.active{border-color:var(--ink)}
+.side{display:flex;flex-direction:column;gap:8px}.side>small{display:flex;justify-content:space-between}
+#edit{border-top:1px solid var(--line);margin-top:15px;padding-top:14px}#picker{width:44px;height:36px;padding:2px}#hex{width:96px;font-family:Consolas,monospace;cursor:text}#ratio{color:var(--accent)}.warn{color:#ffbc80!important}
+#cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,305px),1fr));gap:12px;margin:12px 0 25px}
+article{padding:13px}article.selected{border-color:#51ad9b}article button{font-size:12px;padding:4px 9px}article strong{font-size:16px}article canvas{height:128px}.strip{display:flex;gap:3px;margin:12px 0;height:18px}.strip i{flex:1;border-radius:3px}.compare{margin-top:26px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);border-radius:10px;padding:10px 20px;background:#bdf8e9;color:#0b2b27;font-weight:600;z-index:3}
+details{padding:12px 0 45px}summary{cursor:pointer;color:var(--accent)}textarea{width:100%;min-height:125px;margin-top:10px;background:#0c1420;color:#c6deff;padding:12px;border:1px solid var(--line);border-radius:8px}
+@media(max-width:1000px){#focus{grid-template-columns:1fr}#big{height:255px}#swatches{grid-template-columns:repeat(5,1fr)}}
+@media(max-width:640px){#swatches{grid-template-columns:repeat(3,1fr)}section{padding:10px}header>small{display:none}.chip{padding:3px}.chip code{font-size:11px}#big{height:220px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#67e4c6"/><path d="M5 21L11 13L16 18L26 7M6 25L13 20L17 23L26 15" fill="none" stroke="#082622" stroke-width="2.3"/></svg>AlgoTrade</div><small>STRATEJİ PLOTLARI &nbsp; / &nbsp; #0C1420</small></header>
+<main>
+<h1>Plot renkleri</h1>
+<p>Aynı örnek veride 7 paleti karşılaştır. Bir renk seçerek grafikte hangi çizgiye karşılık geldiğini gör.</p>
+<nav id="tabs" aria-label="Paletler"></nav>
+<section>
+<div class="row"><h2 id="name"></h2><div class="controls">
+<label>Örnek<select id="mode"><option value="ma">Hareketli ortalamalar</option><option value="osc">Osilatör</option><option value="step">Basamaklı plot</option></select></label>
+<label>Çizgi<select id="count"><option>2</option><option>3</option><option selected>5</option><option>8</option><option>10</option><option>15</option><option>20</option></select></label>
+<label>Kalınlık<select id="width"><option value="1">1 px</option><option value="2" selected>2 px</option><option value="3">3 px</option></select></label>
+</div></div>
+<div id="focus"><div class="chart"><canvas id="big" aria-label="Seçili plot örneği"></canvas><span id="readout" class="tag"></span></div>
+<div class="side"><small>RENK SIRASI <span>01 – 20</span></small><div id="swatches"></div></div></div>
+<div class="row" id="edit"><div class="controls"><strong id="line"></strong><input type="color" id="picker" aria-label="Özel renk"><input id="hex" aria-label="HEX kodu" maxlength="7" spellcheck="false"><button id="copy">HEX kopyala</button><output id="ratio"></output></div>
+<div class="controls"><button id="reset" hidden>Custom’ı sıfırla</button><button id="download">JSON indir</button><button id="export" class="primary">PlotColors kopyala</button></div></div>
+</section>
+<div class="row compare"><h2>Palet karşılaştırması</h2><small>AYNI VERİ · AYNI ÖLÇEK</small></div>
+<div id="cards"></div>
+<details id="details"><summary>AppConfig.json içinde kullan</summary>
+<p>Paletin JSON nesnesini <code>AppSettings → ChartConfig → Args</code> bölümüne ekle. Başka ayarlar varsa yalnızca <code>PlotColors</code> alanını aktar. Yeni koşumda her plot paneli ilk renkten başlar. Sinyal ve getiri renkleri korunur.</p>
+<textarea id="json" readonly aria-label="PlotColors JSON"></textarea>
+<p>TradingView adlı palet projedeki ilk beş rengi korur. Bir HEX kodu veya renk seçiciyle yaptığın değişiklikler Custom paletine aktarılır ve bu tarayıcıda saklanır. Dosya uygulama ayarlarına kendiliğinden yazmaz.</p>
+</details>
+<div id="toast" role="status" hidden></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const palettes={
+ "TradingView": "5AB3FF FFBE5B 57DBC1 C3A5FF F48FB1 A8DD72 FF906A 62DEFF F4E273 889EFF 48E296 FF728A C3D0DB E590FF 5BDACC FFACDA C6E459 FBA363 95CFFF E3B994",
+ "Pastel": "99CEFF FFC18F 9EE6CA D8BCFF FFAFCA D1E99C FFA99E A9E3F4 F9E69F B7C0FF 8DE5E0 FFC7DC DAE3ED EDBCF7 BBE3AF FFDDA5 9CB6EC E1F0AD F1AFB5 C9D8F4",
+ "Neon": "00E5FF FF5EA9 B1FF34 A78BFF FFE600 00FFA3 FF7849 349CFF FD72FA 5EFC55 FF466A 7DFAFF FFBA08 9F75FF 01EFD1 FFFF95 FF7AC6 70BFFF D4FF00 FFA568",
+ "Ocean": "47CEFF 58F7C4 8898FF D4F5FF 21B4BC 7DC1FF 70F1E7 6784ED ABECC2 00B5E9 BCB6FF 39E7BA 96C3DA 4B9BFD 8FFFFF 46B89F C3E0FF 8FAEF4 16D4D9 94E8D3",
+ "Sunset": "FFAC57 FF6E91 C398FF FFE388 F47561 E487EB FFCDAB FC538B A88AFF FF913D FFBBDF E47577 F5B4FF F5D65A FF7960 D8BEFF FF9BA7 FCAA79 FF79D4 F7E3C4",
+ "High Contrast": "FFF36B 39CEFF FF6681 65FF9A C59BFF FFA941 F1FCFF 12DFD8 FF6AE1 B9ED31 6E99FF FF7754 EAC2FF 04CC7A FFDE90 9AD8FF FF97B0 9BFFDE E1A738 BA85FF"
+};
+for(const name in palettes)palettes[name]=palettes[name].split(' ').map(c=>'#'+c);
+const storage='algotrade.plotcolors.v1',valid=s=>/^#[0-9a-f]{6}$/i.test(s);
+palettes.Custom=palettes.TradingView.slice();
+try{const saved=JSON.parse(localStorage.getItem(storage));if(Array.isArray(saved)&&saved.length===20&&saved.every(valid))palettes.Custom=saved}catch{}
+const names=Object.keys(palettes);
+let active=names[0],selected=0,hover=-1,cursor=-1,timer;
+const colors=()=>palettes[active],n=()=>+$('count').value;
+function lum(hex){
+ const a=hex.slice(1).match(/../g).map(x=>parseInt(x,16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+ return a[0]*.2126+a[1]*.7152+a[2]*.0722;
+}
+const contrast=c=>(lum(c)+.05)/(lum('#0C1420')+.05);
+const num=i=>String(i+1).padStart(2,'0');
+const periods=[3,7,14,26,45,54,64,74,83,95,105,115,125,136,148,160,171,180,190,200];
+const base=Array.from({length:480},(_,i)=>100+Math.sin(i*.064)*5+Math.cos(i*.145)*2.2+Math.sin(i*.33)*1.2+Math.sin(i*.78)*.7+Math.cos(i*1.1)*.4+(i-300)*.022);
+let series=[],low,high;
+function calculate(){
+ series=periods.map((period,j)=>{
+  let ema=base[0];
+  return base.map((value,i)=>{
+   ema+=2*(value-ema)/(period+1);
+   const osc=55*Math.sin(i*.073+j*.45)+23*Math.cos(i*.21+j*.72)+9*Math.sin(i*.52);
+   return $('mode').value==='ma'?ema:$('mode').value==='osc'?osc:Math.round(osc/38);
+  }).slice(-220);
+ });
+ const data=series.slice(0,n()).flat();low=Math.min(...data);high=Math.max(...data);
+}
+function draw(canvas,inks,big=false){
+ const w=canvas.clientWidth,h=canvas.clientHeight,d=devicePixelRatio||1;
+ canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);
+ const ctx=canvas.getContext('2d');ctx.scale(d,d);
+ const top=big?40:10,bottom=big?25:10,left=big?12:4,right=w-(big?55:4);
+ const X=i=>left+i/219*(right-left),Y=v=>top+(high-v)/(high-low)*(h-top-bottom);
+ ctx.font='11px Consolas,monospace';ctx.fillStyle='#91a4bb';ctx.strokeStyle='#1b2a3d';
+ for(let i=0;i<=4;i++){
+  const v=low+i*(high-low)/4,y=Y(v);
+  ctx.beginPath();ctx.moveTo(left,y);ctx.lineTo(right,y);ctx.stroke();
+  if(big)ctx.fillText(v.toFixed(2),right+8,y+4);
+ }
+ for(let i=0;i<=6;i++){
+  const x=X(i*36);ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,h-bottom);ctx.stroke();
+  if(big)ctx.fillText(i*36,x-4,h-6);
+ }
+ const focus=big?hover:-1;
+ for(const j of Array.from({length:n()},(_,i)=>i).reverse().sort((a,b)=>(a===focus)-(b===focus))){
+  ctx.strokeStyle=inks[j];ctx.lineJoin='round';ctx.lineWidth=+$('width').value;
+  ctx.globalAlpha=focus>=0&&focus<n()&&j!==focus ? .18 : 1;
+  ctx.beginPath();series[j].forEach((v,i)=>{
+   if(i&&$('mode').value==='step')ctx.lineTo(X(i),Y(series[j][i-1]));
+   ctx.lineTo(X(i),Y(v));
+  });ctx.stroke();
+ }
+ ctx.globalAlpha=1;
+ if(big){
+  const k=hover<0?selected:hover;
+  const label=$('mode').value==='ma'?'EMA '+periods[k]:'Plot '+num(k);
+  const i=cursor<0?219:Math.round(Math.max(0,Math.min(1,(cursor-left)/(right-left)))*219);
+  $('readout').style.color=inks[k];
+  $('readout').textContent=label+'   ·   '+inks[k]+'   ·   '+(k<n()?'Bar '+i+'   '+series[k][i].toFixed(2):'Görünüm dışında');
+  if(cursor>=0){
+   ctx.lineWidth=1;ctx.strokeStyle='#8495ac';ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(X(i),top);ctx.lineTo(X(i),h-bottom);ctx.stroke();
+   for(let j=0;j<n();j++){ctx.fillStyle=inks[j];ctx.beginPath();ctx.arc(X(i),Y(series[j][i]),3,0,Math.PI*2);ctx.fill()}
+  }
+ }
+}
+const cards=[],chips=[],tabs=[];
+const paint=()=>draw($('big'),colors(),true);
+function select(name){
+ active=name;hover=-1;cursor=-1;refresh();
+}
+for(const name of names){
+ const tab=document.createElement('button');tab.textContent=name;tab.onclick=()=>select(name);
+ $('tabs').append(tab);tabs.push(tab);
+ const card=document.createElement('article');
+ card.innerHTML='<div class="row"><strong>'+name+'</strong><button>İncele ↑</button></div><div class="strip"></div><div class="chart"><canvas></canvas></div>';
+ card.querySelector('button').onclick=()=>{select(name);$('tabs').scrollIntoView({block:'start'})};
+ cards.push(card);$('cards').append(card);
+}
+for(let i=0;i<20;i++){
+ const b=document.createElement('button');b.className='chip';
+ b.innerHTML='<i></i><b><small>'+num(i)+'</small><br><code></code></b>';
+ b.onmouseenter=()=>{hover=i;paint()};
+ b.onmouseleave=()=>{hover=-1;paint()};
+ b.onclick=()=>{
+  selected=i;
+  if(i>=n())$('count').value=Array.from($('count').options).find(o=>+o.value>i).value;
+  refresh();
+ };
+ chips.push(b);$('swatches').append(b);
+}
+function refresh(){
+ calculate();
+ $('name').textContent=active+'  /  '+n()+' çizgi';
+ $('reset').hidden=active!=='Custom';
+ const ink=colors()[selected],ratio=contrast(ink);
+ $('picker').value=ink;$('hex').value=ink;$('line').textContent='Plot '+num(selected);
+ $('ratio').textContent='Kontrast '+ratio.toFixed(2)+':1'+(ratio<3?' · Düşük':'');
+ $('ratio').classList.toggle('warn',ratio<3);
+ $('json').value=JSON.stringify({PlotColors:colors()},null,2);
+ chips.forEach((b,i)=>{
+  b.style.setProperty('--ink',colors()[i]);b.querySelector('code').textContent=colors()[i];
+  b.title='Plot '+num(i)+' · '+contrast(colors()[i]).toFixed(2)+':1';
+  b.classList.toggle('active',i===selected);b.setAttribute('aria-pressed',String(i===selected));
+ });
+ cards.forEach((card,i)=>{
+  const name=names[i],inks=palettes[name];
+  tabs[i].setAttribute('aria-pressed',String(name===active));card.classList.toggle('selected',name===active);
+  card.querySelector('button').textContent=name===active?'Seçili ↑':'İncele ↑';
+  card.querySelector('.strip').innerHTML=inks.map(c=>'<i style="background:'+c+'" title="'+c+'"></i>').join('');
+  draw(card.querySelector('canvas'),inks);
+ });
+ paint();
+}
+function toast(msg){
+ $('toast').hidden=false;$('toast').textContent=msg;
+ clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,2500);
+}
+function change(value){
+ const c=value.trim().toUpperCase();
+ if(!valid(c)){toast('Örnek HEX kodu  #5AB3FF');$('hex').value=colors()[selected];return}
+ if(active!=='Custom')palettes.Custom=colors().slice();
+ palettes.Custom[selected]=c;
+ select('Custom');save();
+}
+function save(){
+ try{localStorage.setItem(storage,JSON.stringify(colors()))}
+ catch{toast('Kalıcı kayıt kapalı. Paleti JSON olarak indir.')}
+}
+$('picker').oninput=e=>change(e.target.value);
+$('hex').onchange=e=>change(e.target.value);
+$('hex').onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
+$('reset').onclick=()=>{palettes.Custom=palettes.TradingView.slice();refresh();save()};
+$('big').onpointermove=e=>{cursor=e.clientX-$('big').getBoundingClientRect().left;paint()};
+$('big').onpointerleave=()=>{cursor=-1;paint()};
+for(const id of ['count','mode','width'])$(id).onchange=()=>{if(selected>=n())selected=0;refresh()};
+async function copy(input){
+ try{await navigator.clipboard.writeText(input.value);toast('Kopyalandı')}
+ catch{
+  if(input===$('json'))$('details').open=true;
+  input.focus();input.select();
+  toast(document.execCommand('copy')?'Kopyalandı':'Kopyalamak için Ctrl+C kullan.');
+ }
+}
+$('copy').onclick=()=>copy($('hex'));$('export').onclick=()=>copy($('json'));
+$('download').onclick=()=>{
+ const link=document.createElement('a');
+ link.download='PlotColors-'+active.replaceAll(' ','-')+'.json';
+ link.href=URL.createObjectURL(new Blob([$('json').value.replaceAll('\n','\r\n')+'\r\n'],{type:'application/json'}));
+ link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000);
+};
+window.addEventListener('resize',refresh);
+refresh();
+</script>
+</body>
+</html>

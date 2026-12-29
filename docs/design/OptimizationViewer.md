@@ -18,6 +18,23 @@ Custom görünümünde Number ve Status sabittir. Diğer sütunlar koşumun Cust
 
 Yeni taramalarda sütun seçimi Viewer.json içinde Reference.CustomFields alanında saklanır. Bu alanı içermeyen kayıtlar ve boş seçimler için ResultFields, taranan parametreler ve Milliseconds kullanılır. StatisticsProfile içindeki Custom ayrıntılı CSV/TXT istatistik profilidir ve bu görünümden bağımsızdır.
 
+### Metrik Karşılaştırma kontrolleri
+
+Teyitli görünümde Koşum Bazlı ekranının sekiz Y alanı NetReturnPercent, DeltaReturn, NetProfit, DeltaPnL, Entries, CoveragePercent, MaxDrawdownPercent ve MissedEntries olarak başlar. Normal OPT görünümünün önceki varsayılanları korunur. Kılavuzun bilgi satırları metin türündeki Trigger parametrelerini de gösterir.
+
+29.12.2026 tarihinde Chrome’da izole kopyada normal OPT için 804 kayıt (590 tamamlanan), teyitli OPT için 5625 tamamlanan aday okundu. Sayfa yenileme, canlı izleme, sabit kılavuz, fare tekerleğiyle yakınlaştırma, Shift ile sürükleme ve Tam Görünüm kontrol edildi. Koşum bazlı seçimler #412 ve #2867 olarak korundu. Kopyada son kaydın görünürlük sınırı 5624’ten 5625’e taşındığında canlı güncelleme 5625 farklı aday gösterdi.
+
+### Yerel ölçüm
+
+Release derlemesinde aynı makinedeki test sunucusuna bir ısınma sonrası 20 sıralı okuma yapıldı. Tam okuma, /read uç noktasının tüm sayfalarının aktarımı ve istemcide JSON çözümlemesidir. Getiri eğrilerinin ayrı indirilmesini ve tarayıcı çizimini içermez.
+
+| Kayıt | Sayfa | Tam okuma medyan / p95 (ms) | Yeni kayıt yokken medyan / p95 (ms) | OPT RAM medyan / en yüksek (MiB) | Tamamlanan aday süresi medyan / p95 (ms) |
+|---|---:|---:|---:|---:|---:|
+| Normal 804 | 1 | 9.65 / 10.36 | 1.10 / 2.44 | 1744 / 1884 | 1272 / 1548 |
+| Teyitli 5625 | 4 | 73.52 / 83.73 | 1.38 / 1.73 | 790 / 884 | 1523 / 2414 |
+
+RAM ve aday süreleri özgün taramalardaki Results.jsonl kayıtlarından alındı. RAM, aday kaydı anındaki süreç çalışma kümesidir. Ara zirveler örneklenmemiş olabilir. Farklı bar sayıları ve işçi ayarları nedeniyle iki satır performans yarışı olarak yorumlanmamalıdır. Ayrı test sunucusu çalışma kümesi 20 okuma boyunca en fazla 150 MiB örneklendi. Son tarayıcı kontrolünde Metrik Karşılaştırma sekmesinin açılışından ikinci animasyon karesine kadar geçen süre normal sonuçlarda 11.4 ms, teyitli sonuçlarda 28 ms oldu. Sekiz panelin her birinde normal taramada 590, teyitli taramada 5625 nokta vardı. Bu çizim ölçümleri tek koşuma aittir.
+
 ## HeatMap
 
 Sol menüde Getiri Eğrileri ile Koşum Bilgisi arasındadır. En az iki taranan parametre gerekir. İlk parametre satırları (Y), ikinci parametre sütunları (X) oluşturur. SimpleStrategy v1 için FastEmaPeriod satırda ve SlowEmaPeriod sütundadır. İlk renk metriği varsa NetReturnPercent olur. Diğer parametreler tek bir değere sabitlenir. Örneğin v2’de alış ve satış modlarını seçerek aynı EMA çiftini farklı modlarda inceleyebilirsin. Aday Dağılımı değişmedi.

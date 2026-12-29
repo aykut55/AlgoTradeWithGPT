@@ -4,6 +4,12 @@
       "Id": "LightweightCharts",
       "OpenBrowser": 1,
       "ShowWatermark": 0,
+      "PlotColors": [
+        "#5AB3FF", "#FFBE5B", "#57DBC1", "#C3A5FF", "#F48FB1",
+        "#A8DD72", "#FF906A", "#62DEFF", "#F4E273", "#889EFF",
+        "#48E296", "#FF728A", "#C3D0DB", "#E590FF", "#5BDACC",
+        "#FFACDA", "#C6E459", "#FBA363", "#95CFFF", "#E3B994"
+      ],
 
       "ViewRange": {
         "Mode": "FitToScreen (Ultra)",

@@ -383,6 +383,9 @@ public static partial class AppConfigLoader
             var provider = chartItem.TryGetProperty("Provider", out var name)
                 ? name.GetString()! : Required(chartItem, "Id");
             var options = Overlay(chartItem, chart.Args).Deserialize<LightweightChartsSettings>()!;
+            if (options.PlotColors == null || options.PlotColors.Any(color =>
+                color == null || color.Length != 7 || color[0] != '#' || !color.Skip(1).All(Uri.IsHexDigit)))
+                throw new InvalidDataException("ChartConfig.PlotColors için #RRGGBB biçiminde renkler girin.");
             if (options.StrategyExecution != null &&
                 !app.Reports.ChartProfiles.Any(p => p.Id == options.StrategyExecution.ReportProfileId))
                 throw new InvalidDataException("ChartConfig.StrategyExecution.ReportProfileId bulunamadı.");

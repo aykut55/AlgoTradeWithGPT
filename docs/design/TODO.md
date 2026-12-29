@@ -2,8 +2,8 @@
 
 ## Grafik renkleri — 29.12.2026
 
-- [ ] Plotlar için renk skalaları hazırla.
-- [ ] Renk skalalarını gerçek grafiklerde görsel olarak test et. Koyu zeminde kontrastı, üst üste gelen çizgileri ve değer yazılarının okunabilirliğini kontrol et.
+- [x] [Plot renk kataloğu](PlotColors.html) ve 20 renkli PlotColors ayarı hazırlandı. Strateji göstergeleri ve özel plot panelleri renkleri aynı sırayla kullanıyor.
+- [x] THYAO 5 dakikalık gerçek veride 20 EMA ile yedi palet kontrol edildi. [Plot değerleri](Trader.md) artık satıra sığıp alt satıra geçiyor. Birbirine yakın çizgiler aynı pikselde hâlâ örtüşebilir.
 
 ## Optimization Viewer [9h] — 28.12.2026
 
@@ -60,9 +60,9 @@ MultipleTrader ilk sürümü çalışıyor. [SingleTrader geçiş incelemesi ve 
 
 ## Sonraya bırakılan kontroller — 28.12.2026
 
-- [ ] F5 ile canlı açılışı ve Metrik Karşılaştırma ekranındaki sabit kılavuz, yakınlaştırma ve kaydırma davranışını tarayıcıda doğrula.
-- [ ] Büyük optimizasyon taramalarında bellek kullanımını ve yanıt süresini ölç.
-- [ ] ZigZag erken adaylarının ve yön puanının tutarlılığını farklı sembol ve periyotlarda incele.
+- [x] [Canlı yenileme ve Metrik Karşılaştırma](OptimizationViewer.md#metrik-karşılaştırma-kontrolleri) için Chrome’da sayfa yenileme, sabit kılavuz, yakınlaştırma ve kaydırma doğrulandı.
+- [x] [OPT bellek ve yanıt ölçümü](OptimizationViewer.md#yerel-ölçüm) 804 ve 5625 kayıtla yapıldı.
+- [x] [ZigZag erken adayları ve yön puanı](ZigZag.md#erken-aday-kontrolü) GARAN ve THYAO için 5 ve 60 dakikada toplam 96 kapanışta doğrulandı.
 
 ## Önceki kararlar
 

@@ -104,6 +104,7 @@ const num=x=>Number.isFinite(x)?fmt.format(x):'—',int=x=>x.toLocaleString('tr-
 const iso=t=>new Date(t*1000).toISOString().slice(0,10),day=t=>iso(t).split('-').reverse().join('.');
 const clock=(t,seconds=false)=>new Date(t*1000).toISOString().slice(11,seconds?19:16);
 const up='#23c6a4',down='#fa6578',gold='#ffbe5b',blue='#5ab3ff';
+const plotColors=chartSettings.PlotColors?.length?chartSettings.PlotColors:[blue,gold,'#57dbc1','#c3a5ff','#f48fb1'];
 let sym=catalog[0].symbol,tf=catalog[0].defaultPeriod||catalog[0].periods[0],data,N=0,lo=0,hi=0,busy=false,token=0,job,key='',loaded=false;
 window.addEventListener('keydown',e=>{
  if(e.target!==$('pineCode'))return;
@@ -272,7 +273,7 @@ if(analysisMode){
   panels.push({id:'pane'+(column+3),name,analysis:true,levels:[0],lines,equity,signals,separateScale:equity&&!equityPercent});
  });
  if(indicatorNames.length){
-  const colors=[blue,gold,'#57dbc1','#c3a5ff','#f48fb1'];
+  const colors=plotColors;
   const lines=indicatorNames.map((name,j)=>[name,colors[j%colors.length],
    i=>analysis&&data===sourceData?analysis.plotIndicators.get(name)?.[i]??NaN:NaN]);
   panels.push({id:'pane14',name:'Strateji göstergeleri',analysis:true,strategy:true,levels:[],lines});
@@ -291,7 +292,7 @@ if(analysisMode){
    group.plotPanels.set(id,plots.map(p=>p.index));
    if(known.has(id))continue;
    known.add(id);
-   const colors=[blue,gold,'#57dbc1','#c3a5ff','#f48fb1'];
+   const colors=plotColors;
    const lines=plots.map((plot,j)=>[plot.name,colors[j%colors.length],
     i=>analysis&&data===sourceData?analysis.plots.get(id)?.[j][i]??NaN:NaN,false,plot.signal]);
    panels.push({id,name,analysis:true,customPlot:true,levels:[],lines});
@@ -2969,6 +2970,7 @@ function registerStudyRow(id){
  const panel=panelById[id],row=panel&&!panel.equity&&!panel.strategy?panel.tag:document.createElement('div'),title=document.createElement('span');
  const output=document.createElement('output'),actions=document.createElement('div');
  row.classList.add('studyRow');row.tabIndex=0;actions.className='studyActions';
+ if(panel?.customPlot)row.classList.add('plotReadout');
  output.id=id+'Value';output.setAttribute('aria-live','off');
  const action=studyActionFactory(actions);
  const eye=action('eye','Gizle',()=>{

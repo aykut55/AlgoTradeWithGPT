@@ -471,6 +471,9 @@ body.studiesFolded #verticalInfo,body.studiesFolded #priceOverlay > #ohlc{displa
 #chartStudies{margin-top:-2px}
 #chartStudies .muted{color:#8493a7}
 .studyRow output{font-weight:600;margin-left:4px}
+.studyRow.plotReadout{max-width:calc(100% - 100px);grid-template-columns:auto minmax(0,1fr);height:auto;min-height:25px}
+.studyRow.plotReadout output{display:flex;flex-wrap:wrap;column-gap:10px;line-height:18px;min-width:0}
+.studyRow.plotReadout output span{white-space:nowrap;margin-left:0}
 .studyRow .studyActions{display:flex;align-items:center;width:0;overflow:hidden;visibility:hidden}
 .studyRow:is(:hover,:focus-visible,:has(:focus-visible),.editing,.muted) .studyActions{visibility:visible;width:auto}
 .studyRow.muted:not(:hover,:focus-visible,:has(:focus-visible),.editing) button:not(:first-child){display:none}

@@ -145,6 +145,7 @@ public sealed record LightweightChartsSettings
 {
     public int OpenBrowser { get; init; } = 1;
     public int ShowWatermark { get; init; }
+    public string[] PlotColors { get; init; } = [];
     public ViewRangeSettings ViewRange { get; init; } = new();
     public StrategyExecutionSettings StrategyExecution { get; init; } = new();
     public PanStepSettings PanStep { get; init; } = new();

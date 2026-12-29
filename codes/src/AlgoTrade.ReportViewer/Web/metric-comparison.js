@@ -1,10 +1,14 @@
 'use strict';
 // Aynı adaylar ve filtreler tüm grafikleri besler. Koşum numarası seçim anahtarıdır.
 const metricComparison=(()=>{
- const runMetrics=['NetReturnPercent','GrossReturnPercent','ProfitFactor','GrossProfitFactor',
+ const confirmed=location.pathname==='/confirmed-optimization';
+ const runMetrics=confirmed?
+  ['NetReturnPercent','DeltaReturn','NetProfit','DeltaPnL','Entries','CoveragePercent','MaxDrawdownPercent','MissedEntries']:
+  ['NetReturnPercent','GrossReturnPercent','ProfitFactor','GrossProfitFactor',
   'Trades','Commission','MaxDrawdownPercent','GrossMaxDrawdownPercent'];
- const defaults=['MaxDrawdownPercent','Trades','Commission','ProfitFactor'];
- const labels={Number:'Koşum No',MaxDrawdownPercent:'Net MaxDD %',GrossMaxDrawdownPercent:'Brüt MaxDD %',MaxDrawdown:'MaxDD (TL)',Trades:'İşlem Sayısı',
+ const defaults=['MaxDrawdownPercent',confirmed?'Entries':'Trades','Commission','ProfitFactor'];
+ const labels={DeltaReturn:'Getiri farkı (puan)',DeltaPnL:'Net kâr farkı',Entries:'Giriş sayısı',
+  CoveragePercent:'Teyit oranı %',MissedEntries:'Kaçırılan giriş',Number:'Koşum No',MaxDrawdownPercent:'Net MaxDD %',GrossMaxDrawdownPercent:'Brüt MaxDD %',MaxDrawdown:'MaxDD (TL)',Trades:'İşlem Sayısı',
   ClosedTrades:'Kapanan İşlem Sayısı',Commission:'Komisyon (TL)',ProfitFactor:'Net Profit Factor',
   NetReturnPercent:'Net Getiri %',NetProfit:'Net Getiri (TL)',GrossProfit:'Brüt Getiri (TL)',
   GrossReturnPercent:'Brüt Getiri %',WinRate:'Kazanma Oranı %',GrossProfitFactor:'Brüt Profit Factor'};
@@ -329,7 +333,14 @@ const metricComparison=(()=>{
    return row;
   }
   function info(title,n,row,hint){
-   const value=k=>{const v=num(val(row,k));return esc(label(k))+' <b>'+(Number.isFinite(v)?fmt(v):'—')+'</b>';};
+   const value=k=>{
+    const raw=val(row,k);
+    let text=raw;
+    if(typeof raw==='string'&&raw.startsWith('"')&&raw.endsWith('"')){
+     try{text=JSON.parse(raw)}catch{ /* Eski kayıttaki metni koru. */ }
+    }
+    return esc(label(k))+' <b>'+fmt(text)+'</b>';
+   };
    return '<strong>'+title+(n==null?'':' · #'+n)+'</strong> '+(row?infoKeys.map(value).join(' · '):hint);
   }
   let lastHover;
