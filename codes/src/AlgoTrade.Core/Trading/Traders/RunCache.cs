@@ -52,7 +52,9 @@ public static class RunCache
     public static SavedRun? Find(string folder, LoadedStockData data, AppSettings profile)
     {
         SavedRun? match = null;
-        if (profile.Reports.LoadBinary && Directory.Exists(folder) && File.Exists(profile.StrategyFile))
+        // Harici CSV aynı yolda değişebilir. Replay yeniden çalıştırıldığında güncel girdiyi oku.
+        if (profile.StrategyId != nameof(Strategies.ReplaySignalStrategy) &&
+            profile.Reports.LoadBinary && Directory.Exists(folder) && File.Exists(profile.StrategyFile))
         {
             string key = Key(data, profile, File.ReadAllText(profile.StrategyFile));
             var options = new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint };

@@ -49,6 +49,24 @@ public class SingleTrader : Trader
 
     public TakeProfitStopLoss TakeProfitStopLoss { get; } = new();
     public SignalPermissions Signals => TradeParams.Signals;
+    internal bool SuppressSignalExport { get; set; }
+    private SignalWriter _signalWriter = null!;
+    private bool _finalReplay;
+
+    public Action PrepareSignalExport(string directory)
+    {
+        var writer = _signalWriter;
+        if (writer == null || !Lists.IsFinalized || ProcessedBarCount != Data.Bars.Count)
+            throw new InvalidOperationException("Sinyal aktarımı için etkin ve tam koşum gerekli.");
+        return () => writer.Save(directory);
+    }
+
+    internal override void ReleaseRunData()
+    {
+        _signalWriter = null!;
+        base.ReleaseRunData();
+    }
+
     // Yalnızca güncel barın filtre ve otomatik çıkış öncesi strateji kararı.
     private TradeSignals? _rawStrategySignal;
     [System.Text.Json.Serialization.JsonIgnore]
@@ -147,6 +165,8 @@ public class SingleTrader : Trader
     private void ResetRunState()
     {
         ReportIndicators.Clear();
+        _signalWriter = null!;
+        _finalReplay = false;
         ResetTime = DateTime.Now;
         RunStart = RunEnd = default;
         Position.Reset();
@@ -200,6 +220,9 @@ public class SingleTrader : Trader
 
         //Aykut Boorkmark 092 - Barları stratejiye bir kez bağla.
         Strategy.Init(Data.Bars);
+        _finalReplay = Strategy is ReplaySignalStrategy { Final: true };
+        if (Reports.ExportSignals && !OptEnabled && !SuppressSignalExport)
+            _signalWriter = new SignalWriter(Data, Reports.FullSignals);
         var indicators = Strategy.GetPlotIndicators();
         foreach (var (name, values) in indicators)
             RegisterReportIndicator(name, values);
@@ -258,7 +281,7 @@ public class SingleTrader : Trader
         if (Position.IsOpen)
         {
             Position.UpdatePrice(CurrentBar.Close);
-            if (TradeParams.ExitManagementMode == ManagementMode.Central)
+            if (!_finalReplay && TradeParams.ExitManagementMode == ManagementMode.Central)
                 exit = TakeProfitStopLoss.Evaluate(Position.Type, CurrentBar, barIndex, TradeParams);
         }
 
@@ -290,7 +313,7 @@ public class SingleTrader : Trader
                 TradeHistory.OpenTrade.Update(barIndex, CurrentBar.High, CurrentBar.Low);
         }
 
-        if (Position.IsOpen && !exit.HasValue && (TradeParams.TrailingStop.Enabled || TradeParams.SteppedExit.Enabled))
+        if (!_finalReplay && Position.IsOpen && !exit.HasValue && (TradeParams.TrailingStop.Enabled || TradeParams.SteppedExit.Enabled))
         {
             double best = TradeParams.ExitTrigger == ExitTriggerMode.Close ? CurrentBar.Close
                 : Position.Type == PositionType.Long ? CurrentBar.High : CurrentBar.Low;
@@ -298,11 +321,11 @@ public class SingleTrader : Trader
         }
 
         LastSignal = exit.HasValue ? exit.Value.Signal : StrategySignal;
-        if (!exit.HasValue && TradeParams.ExitManagementMode == ManagementMode.Central &&
+        if (!_finalReplay && !exit.HasValue && TradeParams.ExitManagementMode == ManagementMode.Central &&
             (LastSignal is TradeSignals.TakeProfit or TradeSignals.StopLoss ||
              (LastSignal == TradeSignals.Flat && !isTarget && _strategyBlock == EntryBlockReason.None)))
             LastSignal = TradeSignals.None;
-        if (TradeParams.FilterManagementMode == ManagementMode.Central && LastSignal == TradeSignals.Skip)
+        if (!_finalReplay && TradeParams.FilterManagementMode == ManagementMode.Central && LastSignal == TradeSignals.Skip)
             LastSignal = TradeSignals.None;
         if (SessionEnded && !exit.HasValue)
         {
@@ -342,6 +365,8 @@ public class SingleTrader : Trader
         }
 
         Lists.UpdateAfterStrategy(this);
+        if (_signalWriter != null)
+            _signalWriter.Capture(this);
 
         ProcessedBarCount++;
 
@@ -479,11 +504,11 @@ public class SingleTrader : Trader
         ExecutionTime = TradeParams.ExecutionMode == ExecutionMode.NextBarOpen ? open : BarCloseTime;
         var filter = TradeParams.TradeFilter;
         bool central = TradeParams.FilterManagementMode == ManagementMode.Central;
-        SessionEnded = central
+        SessionEnded = !_finalReplay && (central
             ? filter.IsSessionEnd(open, BarCloseTime)
-            : Strategy is StrategyBase strategy && strategy.ShouldCloseSession(open, BarCloseTime);
+            : Strategy is StrategyBase strategy && strategy.ShouldCloseSession(open, BarCloseTime));
         _timeBlock = SessionEnded ? EntryBlockReason.EndOfSession
-            : central ? filter.CheckTime(ExecutionTime) : EntryBlockReason.None;
+            : central && !_finalReplay ? filter.CheckTime(ExecutionTime) : EntryBlockReason.None;
     }
 
     // Filtre sadece giriş bacağını etkiler. Ters sinyal mevcut pozisyonu kapatabilir.
@@ -503,7 +528,7 @@ public class SingleTrader : Trader
                         reason = EntryBlockReason.LongDisabled;
                     else if (!buy && !TradeParams.EnableShort)
                         reason = EntryBlockReason.ShortDisabled;
-                    else if (TradeParams.FilterManagementMode == ManagementMode.Strategy &&
+                    else if (!_finalReplay && TradeParams.FilterManagementMode == ManagementMode.Strategy &&
                         Strategy is StrategyBase strategy && !strategy.AllowEntry(direction, ExecutionTime))
                         reason = EntryBlockReason.Strategy;
                 }

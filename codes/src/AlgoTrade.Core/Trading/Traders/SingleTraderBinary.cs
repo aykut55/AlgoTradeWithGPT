@@ -81,7 +81,7 @@ public sealed class SingleTraderBinary
 
     public SingleTraderBinary(SingleTrader trader, AppSettings settings, bool cacheable = true)
     {
-        this.cacheable = cacheable;
+        this.cacheable = cacheable && trader.Strategy is not ReplaySignalStrategy;
         this.trader = trader;
         this.settings = settings;
         data = trader.Data;

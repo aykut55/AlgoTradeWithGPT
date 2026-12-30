@@ -65,6 +65,7 @@ internal sealed class ScanExecution(ScanPlan plan, CancellationToken token,
         }
         Check();
         series.Verify();
+        plan.VerifySignals(series);
         if (problem != "" && replay != null) throw new InvalidDataException(problem);
         int step = independent ? 1 : plan.Width;
         for (int offset = skip; offset < plan.Width; offset += step)
@@ -90,6 +91,7 @@ internal sealed class ScanExecution(ScanPlan plan, CancellationToken token,
                     {
                         engine.ConfigureSingleTraders(1);
                         var trader = engine.TraderManager.GetSingleTrader(0);
+                        trader.SuppressSignalExport = true;
                         var binaries = Run(engine, replay != null, () => [new SingleTraderBinary(trader, engine.Settings, false)]);
                         results = [Capture(entries[0], trader, data)];
                         if (replay != null)
@@ -101,6 +103,8 @@ internal sealed class ScanExecution(ScanPlan plan, CancellationToken token,
                     else
                     {
                         var group = engine.ConfigureScannerGroup(plan.Group(series), plan.Consensus);
+                        group.MainTrader.SuppressSignalExport = true;
+                        foreach (var child in group.Children) child.SuppressSignalExport = true;
                         var binaries = Run(engine, replay != null, () => Enumerable.Range(0, group.Children.Count + 1)
                             .Select(i => group.CreateViewerSnapshot(i, engine.Settings)).ToArray());
                         results = entries.Select((r, i) => Capture(r, r.Key == "Main" ? group.MainTrader : group.Children[i], data)).ToArray();
@@ -127,6 +131,7 @@ internal sealed class ScanExecution(ScanPlan plan, CancellationToken token,
                     results = Failed(e.GetBaseException().Message);
                 }
             }
+            plan.VerifySignals(series);
             long elapsed = Environment.TickCount64 - started;
             for (int i = 0; i < results.Length; i++)
                 results[i] = results[i] with { Milliseconds = elapsed };

@@ -3,6 +3,7 @@
     {
       "Id": 0,
       "Enabled": true,
+      "SignalExport": { "Enabled": false, "RecordMode": "Sparse" },
       "ChartProfiles": [
         { "Id": 2, "Name": "Minimal", "Include": [
           "StatisticsMinimalCsv", "StatisticsMinimalTxt", "MetricsCsv", "MetricsTxt"

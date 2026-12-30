@@ -103,6 +103,9 @@ internal static class ConfirmedOptimization
             runner = source;
         }
         var preparation = new BarProgress(original.SingleTraderProgressEveryPercent, line => progress($"[Sanal] {line}"));
+        source.SuppressSignalExport = true;
+        if (runner is MultipleTrader batch)
+            foreach (var child in batch.Children) child.SuppressSignalExport = true;
         runner.Reset();
         try
         {

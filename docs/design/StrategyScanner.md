@@ -143,6 +143,8 @@ Id 0 ve 1 Detailed ve seri çalışır. Id 2 Compact, ParallelEnabled açık ve 
 
 ## Kayıt ve devam
 
+[ReplaySignalStrategy](ReplaySignalStrategy.md) seçiliyse sembol ve periyot bazında çözülen sinyal dosyalarının içerik özeti plana katılır. Dosya yokluğu ayrı işaretlenir. Tarama sırasında değişen boyut veya yazma zamanı koşumu durdurur. Scanner toplu sinyal dışa aktarımını kapatır.
+
 Menü girişleri [14] Auto, [14a] New, [14b] Continue ve [8] üzerinden 09_RunStrategyScannerWithProgressAsync.csx. Hepsi aynı StrategyScanner.Run metoduna gider. ParallelEnabled kapalıyken seriler sırayla işlenir. Betik ScriptConfig.Args.StartMode verilmezse tarama profilindeki StartMode değerini kullanır. Paralel seçenek açıldığında eşzamanlılık sembol ve periyot çiftleriyle sınırlanır. İç grup paralelliğiyle çalışan sayısı çarpılmaz.
 
 - [ScannerStore](../../codes/src/AlgoTrade.Core/Trading/Scanning/ScannerStore.cs) outputs/strategyScanner/Current altında Run.json, State.json, Rows.jsonl, Results.csv, Results.txt ve Curves dosyalarını tutar. inputs/strategyScanner/ScannerState.json güncel durumun kopyasıdır. Devam için Current içindeki State.json ve tamamlanmış çıktılar gereklidir.

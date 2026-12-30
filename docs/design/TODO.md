@@ -20,7 +20,38 @@
 - [x] Independent, Consensus ve Both, keşif, paralel çalışma, arşiv, devam, karşılaştırma ve seçilen hesabın tekrar çalıştırılması eklendi.
 - [x] Piyasa listesi, tüm piyasalar, ortak sembol ve periyot ayarları ile piyasa bazlı Overrides eklendi. Tek piyasa biçimi korundu. ExcludeSymbols ve ExcludeTimeFrames ile ortak veya piyasa bazında eleme yapılabilir.
 - [ ] Tekli sonuçları [5], bileşkeyi aynı hesap ayarlarıyla [6] ve Both çocuklarını Independent ile karşılaştır. Kesinti, devam, paralel çalışma ve Viewer rapor bağlantısını doğrula.
-- [ ] refProje 14–19 için Query Scanner kapsamını değerlendir.
+
+### Query — uygulama bekliyor
+
+- [x] [Query yol haritası](QueryRoadmap.md) hazırlandı. 34 strateji karşılığı, menü, CSX ve refProje 14–19 eşlemeleri belirlendi.
+- [ ] Kullanıcı Query için “başlayalım” dediğinde önce yol haritasını oku ve ilk açık adımdan uygulamaya geç. Başlangıç Q01.
+- [ ] Q01–Q05 çekirdek, tekli ve çoklu sorgular, birlikte çalışma, grafik ve raporlar.
+- [ ] Q06–Q08 Query Scanner, Viewer ve tam sorgu kataloğu.
+- [ ] Q09–Q11 teyit, optimizasyon ve geriye uyumluluk kontrolleri.
+
+### ReplaySignalStrategy — gerçek veri ve betik kontrolleri tamamlandı
+
+- [x] [Replay ve sinyal aktarımı](ReplaySignalStrategy.md) için CSV, bellek, ham ve son karar modları, dışa aktarım ve devam kontrolleri kodlandı. Test senaryoları yazıldı.
+- [x] Release paketinde 138 test geçti. [5] FinalSignals, [8] → 01 ile altı RawSignals senaryosu ve 02, 05–09 betikleri ayrı kopyalarda kontrol edildi. [Sonuçlar ve kapsam](ReplaySignalStrategy.md).
+- [ ] Replay işaretlerini OHLC grafiğinde görsel olarak kontrol et.
+- [ ] Arşiv ve STB dosyasından doğrudan karar okuma ihtiyacını ayrıca değerlendir.
+
+### CSharpBridge — [iki yönlü tasarım](CSharpBridge.md)
+
+30.12.2026 · Tasarım notu, henüz uygulanmadı. Aynı C# CSX betiğini Python, C++, C# ve Lua üzerinden çalıştırabilmek hedefleniyor. Mevcut CSX çalıştırıcısını ortak bir .NET sınıfına bağla. Küçük bir .NET uygulaması bu sınıfı diğer süreçlere açsın. Her dil için ayrı derleyici kurma.
+
+| Dil | Önerilen çağrı |
+|---|---|
+| Python | subprocess.run ile .NET çalıştırıcısı |
+| C++ | CreateProcessW ile aynı çalıştırıcı, işlem sonunu ve çıkış kodunu bekle |
+| C# | Ortak .NET sınıfını doğrudan çağır |
+| Lua | os.execute ile aynı çalıştırıcıyı çağır, sonucu JSON dosyasından oku |
+
+**JavaScript ve Lightweight Charts da iki yönlü kapsamda.** WebChart tarafında chart.js üzerinden mevcut yerel HTTP sunucusuna kayıtlı CSX kimliği ve parametrelerle istek gönder, hesaplanan seri ve işaretleri çiz. Ters yönde C# açık grafik oturumuna kayıtlı JavaScript grafik komutları göndersin (seri ekleme, görünür zaman aralığı, işaretler, seçim okuma). WebSocket veya mevcut HTTP akışıyla istek kimliği, sonuç, hata, iptal ve bağlantı kopmasını yönet. Oturum ile kaynak doğrulaması yap. Serbest kod veya istemciden dosya yolu kabul etme. Kapalı grafik için açık hata üret. İki yönü de gerçek grafikle doğrula.
+
+Ters yön de planlanıyor. C# üzerinden Python ve Lua yorumlayıcılarını veya derlenmiş C++ programını çalıştır, aynı JSON sözleşmesiyle sonuç al. C# tarafında ProcessStartInfo.ArgumentList kullan. Her iki yön için ayrı başarı ve hata örnekleri hazırla.
+
+Girdi ve sonuç için ortak sürümlü JSON sözleşmesi tasarla. Her çağrıya ayrı çalışma dizini, istek ve sonuç dosyası ver. Logları sonuçtan ayır. Komut metnine kullanıcı girdisi ekleme. Yalnız güvenilen CSX dosyaları çalıştırılmalı. Zaman aşımı, iptal, hata ve çıkış kodlarını tanımla. Ana uygulamanın AppConfig düzenini ve argümansız çalışma şeklini koru. Dört dilden aynı örneği çağırıp sonuç eşitliğini doğrulamak kabul ölçütü olacak.
 
 ### Ertelenen entegrasyonlar
 
@@ -94,7 +125,7 @@ MultipleTrader ilk sürümü çalışıyor. [SingleTrader geçiş incelemesi ve 
 
 ## Önceki kararlar
 
-24.12.2026 güncellemesi. Grafikten SingleTrader koşumu eklendi. Sabit lot yeterli. Pozisyon artırma (pyramiding) ve parçalı kapatma ileride değerlendirilebilir. Sermaye ve teminat kontrolü ile risk bazlı miktar için karar verilmedi.
+24.12.2026 güncellemesi. Grafikten SingleTrader koşumu eklendi. Sabit lot yeterli. Pozisyon artırma (pyramiding) ve parçalı kapatma ileride değerlendirilebilir. Sermaye kontrolü ve risk bazlı miktar için karar verilmedi. Teminat kontrolü şimdilik yapılmayacak.
 
 ## Grafikten stratejiyi yeniden çalıştırma
 
@@ -132,7 +163,7 @@ FX ve kripto işleri [Piyasa desteği](#piyasa-desteği), log biçimi [Loglama](
 
 ### İleride değerlendirilecek ortak portföy işleri
 
-Çoklu sembol ve periyot, ortak sermaye, VİOP teminatı ve portföy düzeyinde performans ve risk ölçümü ayrı değerlendirilecek. Kontrollerde gerçek veri kullanılacak.
+Çoklu sembol ve periyot, ortak sermaye ve portföy düzeyinde performans ve risk ölçümü ayrı değerlendirilecek. Kontrollerde gerçek veri kullanılacak.
 
 ## Optimizasyon
 
@@ -183,17 +214,7 @@ FX ve kripto işleri [Piyasa desteği](#piyasa-desteği), log biçimi [Loglama](
 
 - [x] SingleTrader ve MultipleTrader liste yazımı hızlandırıldı. [Ölçüm sonuçları](Trader.md#liste-yazım-süreleri) ve içerik karşılaştırması kaydedildi.
 
-- [ ] Logları sabit genişlikli, hizalı sütunlar halinde göster.
-
-Alanları `;` ile ayır. Sırasıyla zaman, log seviyesi, thread ID, satır numarası, `Sınıf::Metot` ve mesaj yer alsın. Satır numarasını soldan sıfırla doldurarak en az beş hane göster. Dosya adını gösterme. Mesajlar aynı sütundan başlasın.
-
-```text
-19:45:12.123; INFO ; 01; 00025; Program::Main       ; Program started.
-19:45:12.125; INFO ; 03; 00048; AlgoTrader::Run     ; Trading started.
-19:45:12.130; ERROR; 05; 00152; DataReader::Read    ; File not found.
-```
-
-Örnekteki sütun genişlikleri geçici. Kesin genişlikleri uygulama aşamasında belirleyeceğiz.
+30.12.2026 — Genel loglarda mevcut biçim korunacak. İlk tasarımdaki sabit genişlikli, noktalı virgülle ayrılmış sütun düzeninden vazgeçildi. Bu konuda açık iş kalmadı.
 
 ## İşlem zamanı
 
@@ -203,11 +224,25 @@ Alanları `;` ile ayır. Sırasıyla zaman, log seviyesi, thread ID, satır numa
 
 - [x] Miktar, çarpan, birim komisyon, FX ve kripto para birimi ve oransal ücret piyasa profillerine taşındı.
 - [x] EURUSD / 05 gerçek CSV’siyle 0,01 lot, sıfır komisyon ve NextBarOpen koşumu doğrulandı. Geçici kopyada 1 ve 100.000 çarpan denendi. İki koşumda da 537.548 bar işlendi ve 3.819 işlem kapandı.
-- [ ] EURUSD CSV dışa aktarımında fiyat hassasiyetini kontrol et. Mevcut 05 dosyasında fiyatlar iki ondalık basamakla sınırlı. Kaynak hassasiyetini koruyan veriyle testi tekrarla ve sözleşme çarpanını doğrula.
 - [x] Gerçek KIYM GLD ve SLV 05 verilerinde FxMetal, 0,01 sabit lot ve sıfır komisyon ile tüm işlemler doğrulandı.
 - [x] GLD için kullanıcı örneğine göre çarpan 100 olarak ayarlandı. 0,01 lot ve 10 USD fiyat artışı Long için +10 USD, Short için -10 USD olarak doğrulandı.
 - [x] FxMetal XAGUSD ve SLV çarpanını iki kullanıcı örneğine göre 5000 olarak ayarla. 0,01 lot ve 0,026 USD düşüş masrafsız Short işlemde +1,30 USD verir.
-- [ ] FX için spread ve swap maliyetlerini ekle.
-- [ ] Kripto için fonlama (funding) maliyetlerini ekle.
-- [ ] Para birimleri arasında kur dönüşümü ekle.
-- [ ] ABD borsası desteği.
+
+### Piyasa öncelikleri — 30.12.2026
+
+Öncelik BIST ve VİOP. Mevcut alan bazlı ondalık gösterim kuralları korunacak. 1–6 şimdilik yapılmayacak. ABD borsaları desteği değerlendirmeye açık.
+
+| No | İş | Durum |
+|---|---|---|
+| 1a | Fiyat gösterim hassasiyeti (`PricePrecision`) | Şimdilik yapılmayacak |
+| 1b | Fiyat adımı (`TickSize`) | Şimdilik yapılmayacak |
+| 2 | Spread maliyeti | Şimdilik yapılmayacak |
+| 3 | Swap maliyeti | Şimdilik yapılmayacak |
+| 4 | Kripto fonlama (funding) maliyeti | Şimdilik yapılmayacak |
+| 5 | Para birimleri arasında kur dönüşümü | Şimdilik yapılmayacak |
+| 6 | Teminat kontrolü (VİOP dahil) | Şimdilik yapılmayacak |
+| 7 | ABD borsaları desteği | Değerlendirmeye açık. Önerilen ilk adım örnek CSV ile tek sembol, USD raporlama, seans ve saat dilimi kontrolü. |
+
+Fiyat hassasiyeti için önceki FX notu, BIST ve VİOP çalışmasından ayrı tutulur.
+
+- [ ] EURUSD CSV dışa aktarımında fiyat hassasiyetini kontrol et. Mevcut 05 dosyasında fiyatlar iki ondalık basamakla sınırlı. Kaynak hassasiyetini koruyan veriyle testi tekrarla ve sözleşme çarpanını doğrula.

@@ -537,6 +537,8 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                     });
                     viewerArchives.Add(index, () => saved.Value);
                 }
+                if (account.Reports.ExportSignals)
+                    exports.Add(account.PrepareSignalExport(Path.Combine(run, folder)));
                 if (account.Reports.Enabled && account.Reports.HasReports)
                     exports.Add(account.PrepareLogExport(Path.Combine(run, folder)));
             }
@@ -715,6 +717,8 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                         if (!RunStop.Check()) logger.WriteLine($"        Input copy       : {copy}");
                     });
                 }
+                if (options.ExportSignals)
+                    exports.Add(trader.PrepareSignalExport(directory));
                 if (trader.Reports.HasReports)
                 {
                     // Grafik ve rapor aynı arşivi yalnızca bir kez çözer.

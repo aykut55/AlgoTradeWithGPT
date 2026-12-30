@@ -1,5 +1,7 @@
 # SingleTrader optimizasyonu
 
+[ReplaySignalStrategy](ReplaySignalStrategy.md) kaynaklı profillerde sinyal CSV içeriği devam kontrolüne dahil edilir. Teyitli optimizasyonda sanal strateji ve çoklu hesap çocuklarının girdileri de kontrol edilir. Ayrı bir Replay OPT profili eklenmedi.
+
 ## Teyitli optimizasyon
 
 [10d] Auto, [10e] New, [10f] Continue seçer. [V] veya [10g] teyit sonuçlarını açar. Otomatik çalışmada ConfirmedOptimizationConfig profilinde RunOnAutomatic açılıp ScriptConfig ve normal OPT için kapatılır. Menüden seçilen başlangıç modu yalnız ilgili koşumu etkiler.

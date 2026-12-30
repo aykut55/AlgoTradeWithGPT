@@ -295,6 +295,13 @@ internal sealed class OptimizationStore : IDisposable
             o.Id, o.Version, o.StrategyParameters, TradeRanges = o.TradeParams, o.ResultFields, o.SaveCsv, o.SaveTxt, o.SaveBinary,
             data.Metadata, data.Bars.Count
         }));
+        if (profile.StrategyId is "ReplaySignalStrategy" or "MultipleTrader")
+        {
+            string symbol = AppSettings.SymbolKey(data.Metadata.GetValueOrDefault("GrafikSembol", ""));
+            string period = StockPeriod.Normalize(data.Metadata.GetValueOrDefault("GrafikPeriyot", ""));
+            foreach (string file in Strategies.SignalReader.Inputs(profile.StrategyArgs, symbol, period))
+                hash.AppendData(Encoding.ASCII.GetBytes(Strategies.SignalReader.Digest(file)));
+        }
         // Boş gruplarda önceki koşumların parmak izini koru.
         if (o.FixedStrategyParameters.Count > 0 || o.FixedTradeParams.Count > 0)
             hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(new { o.FixedStrategyParameters, o.FixedTradeParams }));

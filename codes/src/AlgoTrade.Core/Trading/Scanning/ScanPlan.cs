@@ -50,6 +50,21 @@ internal sealed class ScanPlan
     internal readonly ScanSeries[] Series;
     private readonly Dictionary<string, AppSettings[]> profiles = new();
     internal readonly string Fingerprint;
+    private readonly Dictionary<string, (long Length, long Modified, string Digest)> signals = new();
+    private readonly Dictionary<ScanSeries, string[]> inputs = new();
+
+    internal void VerifySignals(ScanSeries series)
+    {
+        if (inputs.TryGetValue(series, out var paths))
+            foreach (string file in paths)
+            {
+                var info = new FileInfo(file);
+                var expected = signals[file];
+                if ((info.Exists ? info.Length : -1) != expected.Length ||
+                    (info.Exists && info.LastWriteTimeUtc.Ticks != expected.Modified))
+                    throw new InvalidDataException($"Sinyal dosyası değişti: {file}");
+            }
+    }
     internal readonly StrategyManager Scripts;
     internal readonly AppSettings App;
     private readonly Dictionary<(string Market, string Symbol), MultipleTraderProfile> groups = new();
@@ -117,7 +132,30 @@ internal sealed class ScanPlan
                 new { x.MarketId, x.StrategyArgs, x.TradeParams })),
             Groups = groups.Values.Select(g => new { g.Id, g.Name, g.ConsensusArgs, g.ReEntry, g.Main.Parameters })
         };
-        Fingerprint = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(identity)));
+        byte[] plan = JsonSerializer.SerializeToUtf8Bytes(identity);
+        if (Settings.Strategies.Any(x => x.Id == "ReplaySignalStrategy"))
+        {
+            foreach (var series in Series.Where(x => x.Size >= 0))
+            {
+                string[] paths = profiles[series.Market].Select(x => x.ForSymbol(series.Symbol))
+                    .Where(p => p.StrategyId == "ReplaySignalStrategy")
+                    .SelectMany(p => SignalReader.Inputs(p.StrategyArgs, series.Symbol, series.Period)).Distinct().ToArray();
+                inputs.Add(series, paths);
+                foreach (string file in paths)
+                    if (!signals.ContainsKey(file))
+                    {
+                        var info = new FileInfo(file);
+                        signals.Add(file, info.Exists
+                            ? (info.Length, info.LastWriteTimeUtc.Ticks, SignalReader.Digest(file))
+                            : (-1, 0, "missing"));
+                    }
+            }
+        }
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(plan);
+        foreach (var pair in signals)
+            hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(new { pair.Key, pair.Value.Digest }));
+        Fingerprint = Convert.ToHexString(hash.GetHashAndReset());
     }
 
     internal MultipleTraderProfile Group(ScanSeries series) => groups[(series.Market, series.Symbol)];

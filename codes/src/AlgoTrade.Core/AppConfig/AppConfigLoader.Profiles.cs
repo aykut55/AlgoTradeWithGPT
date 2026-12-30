@@ -71,6 +71,11 @@ public static partial class AppConfigLoader
                 Apply(changes);
             Apply(_versionOverrides);
             Apply(Args);
+            if (Selected.GetProperty("Id").GetString() == "ReplaySignalStrategy")
+            {
+                string file = Path.GetFullPath(Required(result, "SignalFile"), Path.GetDirectoryName(FileName)!);
+                result = Overlay(result, JsonSerializer.SerializeToElement(new { SignalFile = file }));
+            }
             return result;
         }
 

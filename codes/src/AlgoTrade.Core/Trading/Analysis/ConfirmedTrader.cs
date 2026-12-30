@@ -143,6 +143,19 @@ public class ConfirmedTrader
                 var files = new ConfirmedFileProgress(output.Pending, step, log, token);
                 files.Write(["Config.json"], _ =>
                     File.WriteAllText(Path.Combine(output.Pending, "Config.json"), JsonSerializer.Serialize(Settings) + "\r\n"));
+                void ExportSignals(SingleTrader account, string folder)
+                {
+                    if (account.Reports.ExportSignals)
+                    {
+                        var save = account.PrepareSignalExport(Path.Combine(output.Pending, folder));
+                        files.Write([Path.Combine(folder, "Signals.csv")], _ => save());
+                    }
+                }
+                ExportSignals(Virtual, "Virtual");
+                ExportSignals(Actual, "Actual");
+                if (source is MultipleTrader multiple)
+                    for (int i = 0; i < multiple.Children.Count; i++)
+                        ExportSignals(multiple.Children[i], Path.Combine("Children", multiple.Results[i].Id));
                 if (profile.Reports.SaveBinary)
                     ConfirmedArchive.Save(output.Pending, this, profile, files);
                 if (GroupReport != null)

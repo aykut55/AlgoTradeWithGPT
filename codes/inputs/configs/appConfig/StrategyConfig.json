@@ -677,6 +677,20 @@
         { "Id": "v1", "Name": "Default", "Overrides": {} },
         { "Id": "v2", "Name": "Ma1Period 4", "Overrides": { "Ma1Period": 4 } }
       ]
+    },
+    {
+      "Id": "ReplaySignalStrategy",
+      "File": "../../scripts/strategies/ReplaySignalStrategy.csx",
+      "Args": {
+        "SignalFile": "../../signals/{Symbol}_{Period}.csv",
+        "SignalColumn": "Signal",
+        "SignalMode": "RawSignals",
+        "RecordMode": "Sparse"
+      },
+      "Overrides": {},
+      "Versions": [
+        { "Id": "v1", "Name": "CSV", "Overrides": {} }
+      ]
     }
   ]
 }

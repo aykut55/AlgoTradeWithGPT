@@ -1,6 +1,8 @@
 # AlgoTrade mimarisi
 
-[Menü 5 kod akışı](Aykut-05.md) · [Yapılacaklar](TODO.md) · [Strategy Scanner ve Viewer](StrategyScanner.md) · [İşlem motoru kararları](Trader.md) · [MultipleTrader çalışma akışı](MultipleTrader.md) · [refProje kaynak haritası](refProje/README.md) · [Pozisyon analizi ve giriş teyidi](PositionAnalysis.md)
+[ReplaySignalStrategy ve sinyal aktarımı](ReplaySignalStrategy.md) · [CSharpBridge tasarım notları](CSharpBridge.md)
+
+[Menü 5 kod akışı](Aykut-05.md) · [Yapılacaklar](TODO.md) · [Query yol haritası](QueryRoadmap.md) · [Strategy Scanner ve Viewer](StrategyScanner.md) · [İşlem motoru kararları](Trader.md) · [MultipleTrader çalışma akışı](MultipleTrader.md) · [refProje kaynak haritası](refProje/README.md) · [Pozisyon analizi ve giriş teyidi](PositionAnalysis.md)
 
 [Çözüm](../../codes/AlgoTrade.sln) üç uygulama, iki .NET 10 kütüphanesi ve AlgoTrade.Tests test projesinden oluşur. Aşağıdaki oklar proje bağımlılıklarını gösterir.
 

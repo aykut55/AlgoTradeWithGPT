@@ -264,8 +264,13 @@ public static partial class AppConfigLoader
             return name;
         }
 
+        bool export = profile.TryGetProperty("SignalExport", out var signals) && Enabled(signals, "SignalExport");
+        string mode = export ? Required(signals, "RecordMode") : "Sparse";
+        if (mode is not ("Sparse" or "Full"))
+            throw new InvalidDataException("SignalExport.RecordMode için Sparse veya Full bekleniyor.");
         return new ReportSettings(files)
         {
+            ExportSignals = writeReports && export, FullSignals = mode == "Full",
             MultipleTraderListsCsv = GroupFile("ListsCsv", ".csv"),
             MultipleTraderListsTxt = GroupFile("ListsTxt", ".txt"),
             ChartProfiles = chartProfiles.AsReadOnly(),

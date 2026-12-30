@@ -93,6 +93,8 @@ public sealed class ReportSettings
     internal IReadOnlyDictionary<string, string> Files { get; }
     public string MultipleTraderListsCsv { get; internal init; } = "";
     public string MultipleTraderListsTxt { get; internal init; } = "";
+    public bool ExportSignals { get; internal init; }
+    public bool FullSignals { get; internal init; }
     public bool HasReports => Files.Count > 0;
     public IReadOnlyList<ChartReportProfile> ChartProfiles { get; internal init; } = [];
     public IEnumerable<string> AvailableReports => Files.Keys;
@@ -117,7 +119,7 @@ public sealed class ReportSettings
     public string BinaryFileName { get; init; } = "SingleTrader.stb";
     public string BinaryInputDirectory { get; init; } = "inputs/binaries";
     public string BinaryFilePath { get; init; } = "";
-    public int EnabledCount => Files.Count + (SaveBinary ? (KeepHistory ? 2 : 1) : 0);
+    public int EnabledCount => Files.Count + (ExportSignals ? 1 : 0) + (SaveBinary ? (KeepHistory ? 2 : 1) : 0);
     public bool Enabled => EnabledCount > 0;
 
     internal ReportSettings(Dictionary<string, string> files) => Files = files.AsReadOnly();

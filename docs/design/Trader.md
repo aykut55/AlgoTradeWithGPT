@@ -1,5 +1,7 @@
 # İşlem motoru için tasarım kararları
 
+[ReplaySignalStrategy](ReplaySignalStrategy.md) dosya veya bellekten karar alır. RawSignals ortak filtreleri kullanır. FinalSignals yalnız ilgili hesapta otomatik çıkış ve zaman filtrelerini atlar. SingleTrader emir zamanlamasını ve muhasebeyi korur. İsteğe bağlı SignalExport dört karar aşamasını kaydeder.
+
 22 Aralık 2026 · [Mevcut mimari](README.md)
 
 ## Bugünkü sınır
