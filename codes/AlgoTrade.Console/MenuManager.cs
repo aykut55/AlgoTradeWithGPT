@@ -91,6 +91,19 @@ internal sealed class MenuManager
         Row("[14b] Strategy Scanner - Continue");
         Row("[14c] Strategy Scanner Viewer");
         Row();
+        Divider("Query");
+        Row("[15]  Single Query");
+        Row("[15a] Read Data + Single Query");
+        Row("[16]  Multiple Query");
+        Row("[16a] Read Data + Multiple Query");
+        Row("[16g] Query Report Viewer");
+        Row();
+        Divider("Query Scanner");
+        Row("[17]  Query Scanner - Auto");
+        Row("[17a] Query Scanner - New");
+        Row("[17b] Query Scanner - Continue");
+        Row("[17c] Query Scanner Viewer");
+        Row();
         // 11 ve 12 numarayla erişilebilir. Ana menüde yalnızca teyitli koşum grubunu göster.
         // PrintArchiveAnalyses();
         Divider();

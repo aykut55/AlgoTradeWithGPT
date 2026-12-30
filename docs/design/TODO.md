@@ -4,6 +4,12 @@
 
 [Script karşılaştırması](refProje/ScriptKarsilastirma.md) · [Menü ve betik eşlemesi](refProje/NumaraliScriptler.md) · [Koşum betikleri](RunScripts.md)
 
+### Geliştirme sırası
+
+1. Query ve Query Scanner
+2. ReplaySignalStrategy için STB üzerinden sinyal okuma
+3. CSharpBridge ile grafiğe seri ve işaret ekleme
+
 ### Entry Confirmation — tamamlanan işler
 
 - [x] [10] ve [13] ile tekli ve çoklu teyit koşumları, grafik, arşiv ve rapor seçenekleri eklendi. Çoklu teyit, bileşke sonrası MainTrader hesabında gerçekleşen pozisyonu izliyor.
@@ -21,13 +27,13 @@
 - [x] Piyasa listesi, tüm piyasalar, ortak sembol ve periyot ayarları ile piyasa bazlı Overrides eklendi. Tek piyasa biçimi korundu. ExcludeSymbols ve ExcludeTimeFrames ile ortak veya piyasa bazında eleme yapılabilir.
 - [ ] Tekli sonuçları [5], bileşkeyi aynı hesap ayarlarıyla [6] ve Both çocuklarını Independent ile karşılaştır. Kesinti, devam, paralel çalışma ve Viewer rapor bağlantısını doğrula.
 
-### Query — uygulama bekliyor
+### Query ve Query Scanner — ilk sürüm, koşum kontrolü bekliyor
 
-- [x] [Query yol haritası](QueryRoadmap.md) hazırlandı. 34 strateji karşılığı, menü, CSX ve refProje 14–19 eşlemeleri belirlendi.
-- [ ] Kullanıcı Query için “başlayalım” dediğinde önce yol haritasını oku ve ilk açık adımdan uygulamaya geç. Başlangıç Q01.
-- [ ] Q01–Q05 çekirdek, tekli ve çoklu sorgular, birlikte çalışma, grafik ve raporlar.
-- [ ] Q06–Q08 Query Scanner, Viewer ve tam sorgu kataloğu.
-- [ ] Q09–Q11 teyit, optimizasyon ve geriye uyumluluk kontrolleri.
+- [x] [Tekli ve çoklu sorgu](Query.md), SimpleQuery, SuperTrendQuery, SimpleMostQuery, menü [15]–[16a], CSX 11 ve 12 eklendi.
+- [x] [16g] Query Report Viewer, tekli ve çoklu koşum özeti, arşiv seçimi, yön ve tarih filtreleri eklendi.
+- [x] [17]–[17c], CSX 10, tarama profilleri, arşiv ve ilk Query Scanner Viewer eklendi.
+- [ ] [QueryTests](../../codes/tests/AlgoTrade.Tests/QueryTests.cs) ve mevcut strateji regresyonlarını çalıştır. Menü ile betik eşitliğini, devam davranışını ve canlı Viewer'ı doğrula.
+- [ ] [Yol haritasındaki](QueryRoadmap.md) grafik, arşiv menüleri, Viewer geliştirmeleri, diğer 31 sorgu, teyit ve OPT işleri tamamlanacak.
 
 ### ReplaySignalStrategy — gerçek veri ve betik kontrolleri tamamlandı
 
@@ -43,6 +49,10 @@
 - [x] Menü [8] ve Bridge 01 sonuçları ayrı kopyada eşleşti. Üç dilde iki yön, hata, süre aşımı ve iptal doğrulandı.
 - [x] WebChart üzerinde görünür aralık, çoklu sekme, iptal ve bağlantı kopması doğrulandı.
 - [ ] Grafik betiklerinden seri ve işaret ekleme ihtiyacını değerlendir.
+
+### Proje geçmişinin belgelenmesi
+
+- [ ] Git geçmişini değiştirmeden eski commitleri ve ilgili dosya farklarını inceleyerek proje kökünde ayrıntılı bir `CHANGELOG.md` hazırla. Her kayıtta tarihi ve kısa commit kimliğini belirt. Mimari kararları, eklenen sınıfları ve sorumluluklarını, özellikleri, yapılandırma değişikliklerini, kullanım örneklerini ve belgelenmiş test sonuçlarını özetle. Tamamlanan işleri ileriye dönük önerilerden ayır.
 
 ### Ertelenen entegrasyonlar
 

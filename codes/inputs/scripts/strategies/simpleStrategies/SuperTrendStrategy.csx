@@ -59,9 +59,9 @@ public sealed class SuperTrendStrategy : StrategyBase
         var signals = Trader.Signals;
         bool ready = barIndex >= _period;
         bool buy = ready && buyModeIndex == 0 && signals.BuyEnabled &&
-                   _direction[barIndex - 1] < 0 && _direction[barIndex] > 0;
+                   EntryConditions.TrendTurn(_direction[barIndex - 1], _direction[barIndex], true);
         bool sell = ready && sellModeIndex == 0 && signals.SellEnabled &&
-                    _direction[barIndex - 1] > 0 && _direction[barIndex] < 0;
+                    EntryConditions.TrendTurn(_direction[barIndex - 1], _direction[barIndex], false);
 
         CaptureRawStrategySignal(buy, sell);
         TradeSignals exit = TradeSignals.None;

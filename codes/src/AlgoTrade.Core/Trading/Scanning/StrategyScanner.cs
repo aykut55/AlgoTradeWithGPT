@@ -16,65 +16,12 @@ public static class StrategyScanner
         using var quiet = plan.Settings.ConsoleMode == "Compact" ? Logging.LogManager.GetInstance().SuppressConsole() : null;
         try
         {
-            int first = store.State.Done / plan.Width;
-            int skip = store.State.Done % plan.Width;
-            int next = first;
-            var pending = new Dictionary<int, ScanResult[]>();
-            var gate = new object();
-            bool failed = false;
-
-            // Sırası gelen kayıt son çalışanı beklemeden diske ve konsola çıkar.
-            void Publish(ScanResult[] batch)
-            {
-                lock (gate)
+            ScanBatchRunner.Run<ScanResult>(plan.Series.Length, plan.Width, threads, activity,
+                () => store.State.Done, item => item.Row.Number, store.Publish, slot =>
                 {
-                    pending.Add(batch[0].Row.Number, batch);
-                    while (pending.Remove(store.State.Done + 1, out var ready))
-                        store.Publish(ready);
-                    Monitor.PulseAll(gate);
-                }
-            }
-
-            void Process(int slot)
-            {
-                var worker = new ScanExecution(plan, token, activity, slot + 1);
-                try
-                {
-                    while (true)
-                    {
-                        worker.Check();
-                        int index;
-                        lock (gate)
-                        {
-                            // Yavaş bir serinin arkasında sınırsız eğri biriktirme.
-                            if (failed || next >= plan.Series.Length) break;
-                            if (next >= store.State.Done / plan.Width + 2 * threads)
-                            {
-                                Monitor.Wait(gate, 200);
-                                continue;
-                            }
-                            index = next++;
-                        }
-                        worker.Execute(index, Publish, index == first ? skip : 0);
-                    }
-                }
-                catch (OperationCanceledException) when (token.IsCancellationRequested || RunStop.Check()) { }
-                catch
-                {
-                    lock (gate)
-                    {
-                        failed = true;
-                        Monitor.PulseAll(gate);
-                    }
-                    throw;
-                }
-                finally { activity.Clear(slot + 1); }
-            }
-
-            if (threads == 1) Process(0);
-            else Parallel.For(0, threads, new ParallelOptions { MaxDegreeOfParallelism = threads }, Process);
-            token.ThrowIfCancellationRequested();
-            if (RunStop.Check()) throw new OperationCanceledException();
+                    var worker = new ScanExecution(plan, token, activity, slot);
+                    return (index, publish, skip) => worker.Execute(index, publish, skip);
+                }, token);
             store.Update("Completed");
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested || RunStop.Check())

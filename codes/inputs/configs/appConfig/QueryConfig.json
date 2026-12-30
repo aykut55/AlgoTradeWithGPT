@@ -1,0 +1,98 @@
+{
+  "Queries": [
+    {
+      "Id": "SimpleQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleQuery.csx",
+      "Args": {
+        "MaType": "EMA",
+        "FastEmaPeriod": 20,
+        "SlowEmaPeriod": 50,
+        "FirstSignalBarIndex": 0,
+        "BandThreshold": 0.01,
+        "RetestLookback": 10,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "FastEmaPeriod 12",
+          "Overrides": {
+            "FastEmaPeriod": 12
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleMostQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleMostQuery.csx",
+      "Args": {
+        "Period": 21,
+        "Percent": 1,
+        "MostMaMethod": "EMA",
+        "PriceSource": "Close",
+        "BandThreshold": 0.01,
+        "RetestLookback": 10,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Period 14",
+          "Overrides": {
+            "Period": 14
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SuperTrendQuery",
+      "File": "../../scripts/queries/simpleQueries/SuperTrendQuery.csx",
+      "Args": {
+        "Period": 10,
+        "Multiplier": 3.0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Period 21",
+          "Overrides": {
+            "Period": 21
+          }
+        }
+      ]
+    }
+  ]
+}

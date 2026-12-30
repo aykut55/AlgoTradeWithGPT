@@ -1,5 +1,7 @@
 # C# koşum scriptleri
 
+[Query betikleri](Query.md) için [8] altında 10 tarama, 11 tekli sorgu, 12 çoklu sorgu çalıştırır. [15]–[17a] aynı hizmetleri kullanır.
+
 25 Aralık 2026 · Uygulama öncesi tasarım ve kabul ölçütleri. Alttaki doğrulama kaydı uygulanmış kısmı belirtir.
 
 ## Teyitli koşum

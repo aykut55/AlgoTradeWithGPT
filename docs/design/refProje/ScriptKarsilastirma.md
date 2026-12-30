@@ -15,12 +15,12 @@
 | 11 | [RunSymbolTimeframeScan](../../../../AlgoTrade/inputs/scripts/11_RunSymbolTimeframeScan.csx) | Tek strateji, çok sembol ve periyot | ✅ [14] · 09 |
 | 12 | [RunMultiStrategySymbolScan](../../../../AlgoTrade/inputs/scripts/12_RunMultiStrategySymbolScan.csx) | Çok strateji, çok sembol | ✅ [14] · 09 |
 | 13 | [RunMultiStrategySymbolTimeframeScan](../../../../AlgoTrade/inputs/scripts/13_RunMultiStrategySymbolTimeframeScan.csx) | Çok strateji, çok sembol ve periyot | ✅ [14] · 09 |
-| 14 | [RunQuerySymbolScan](../../../../AlgoTrade/inputs/scripts/14_RunQuerySymbolScan.csx) | Tek sorgu, çok sembol | ❌ Yok |
-| 15 | [RunQueryTimeframeScan](../../../../AlgoTrade/inputs/scripts/15_RunQueryTimeframeScan.csx) | Tek sorgu, çok periyot | ❌ Yok |
-| 16 | [RunMultiQueryTimeframeScan](../../../../AlgoTrade/inputs/scripts/16_RunMultiQueryTimeframeScan.csx) | Çok sorgu, çok periyot | ❌ Yok |
-| 17 | [RunQuerySymbolTimeframeScan](../../../../AlgoTrade/inputs/scripts/17_RunQuerySymbolTimeframeScan.csx) | Tek sorgu, çok sembol ve periyot | ❌ Yok |
-| 18 | [RunMultiQuerySymbolScan](../../../../AlgoTrade/inputs/scripts/18_RunMultiQuerySymbolScan.csx) | Çok sorgu, çok sembol | ❌ Yok |
-| 19 | [RunMultiQuerySymbolTimeframeScan](../../../../AlgoTrade/inputs/scripts/19_RunMultiQuerySymbolTimeframeScan.csx) | Çok sorgu, çok sembol ve periyot | ❌ Yok |
+| 14 | [RunQuerySymbolScan](../../../../AlgoTrade/inputs/scripts/14_RunQuerySymbolScan.csx) | Tek sorgu, çok sembol | 🟡 [15] · 10, doğrulama bekliyor |
+| 15 | [RunQueryTimeframeScan](../../../../AlgoTrade/inputs/scripts/15_RunQueryTimeframeScan.csx) | Tek sorgu, çok periyot | 🟡 [15] · 10, doğrulama bekliyor |
+| 16 | [RunMultiQueryTimeframeScan](../../../../AlgoTrade/inputs/scripts/16_RunMultiQueryTimeframeScan.csx) | Çok sorgu, çok periyot | 🟡 [15] · 10, doğrulama bekliyor |
+| 17 | [RunQuerySymbolTimeframeScan](../../../../AlgoTrade/inputs/scripts/17_RunQuerySymbolTimeframeScan.csx) | Tek sorgu, çok sembol ve periyot | 🟡 [15] · 10, doğrulama bekliyor |
+| 18 | [RunMultiQuerySymbolScan](../../../../AlgoTrade/inputs/scripts/18_RunMultiQuerySymbolScan.csx) | Çok sorgu, çok sembol | 🟡 [15] · 10, doğrulama bekliyor |
+| 19 | [RunMultiQuerySymbolTimeframeScan](../../../../AlgoTrade/inputs/scripts/19_RunMultiQuerySymbolTimeframeScan.csx) | Çok sorgu, çok sembol ve periyot | 🟡 [15] · 10, doğrulama bekliyor |
 
 ### İşlev grupları
 
@@ -30,9 +30,9 @@
 | DearPyGui | 04–05 | 🟡 Kısmen |
 | Entry Confirmation | 06–07 | ✅ Var |
 | Strategy Scanner | 08–13 | ✅ [14] · 09 |
-| Query Scanner | 14–19 | ❌ Yok |
+| Query Scanner | 14–19 | 🟡 [15] · 10, doğrulama bekliyor |
 
-**19 numaralı scriptin 11’inin ana işlevi var, 1’i kısmen karşılanıyor, 7’sinin hazır karşılığı yok.** Bu sayılar yalnız numaralı grubu kapsar. Örneğin 01 ve 02’de işlem akışı mevcut, sorgu modları eksik. [Menü karşılıkları ve kapsam farkları](NumaraliScriptler.md) ayrı belgede yer alıyor.
+**19 betiğin 11’inin ana işlevi mevcut, 7’si kısmen karşılanıyor, 1’inin karşılığı yok.** Altı sorgu taramasının ortak uygulaması eklendi. Koşum doğrulaması bekleniyor. [Menü karşılıkları](NumaraliScriptler.md) ayrı belgededir.
 
 ### AlgoTradeWithGPT — [8] menüsündeki betikler
 
@@ -47,6 +47,9 @@
 | [07](../../../codes/inputs/scripts/runs/07_RunConfirmedSingleTraderOptWithProgressAsync.csx) | — | Confirmed SingleTrader Optimization | [10d]–[10f] · Viewer [10g] |
 | [08](../../../codes/inputs/scripts/runs/08_RunConfirmedMultipleTraderOptWithProgressAsync.csx) | — | Confirmed MultipleTrader Optimization | [13d]–[13f] · Viewer [13g] |
 | [09](../../../codes/inputs/scripts/runs/09_RunStrategyScannerWithProgressAsync.csx) | 08–13 | Strategy Scanner | [14]–[14b] · Viewer [14c] |
+| [10](../../../codes/inputs/scripts/runs/10_RunQueryScannerWithProgressAsync.csx) | 14–19 | Query Scanner | [15]–[15b] · Viewer [15c] |
+| [11](../../../codes/inputs/scripts/runs/11_RunSingleQueryWithProgressAsync.csx) | 01 sorgu modu | Single Query | [16] / [16a] |
+| [12](../../../codes/inputs/scripts/runs/12_RunMultipleQueryWithProgressAsync.csx) | 02 sorgu modu | Multiple Query | [17] / [17a] |
 
 **08 numarası iki projede farklı işler yapar.** Bizde 08 çoklu teyit parametrelerini tarar. refProje 08 aynı stratejiyi birden fazla sembolde çalıştırır. Bizdeki 04, 07 ve 08 için refProje’nin 19 numaralı betiği arasında doğrudan karşılık bulunmuyor.
 
@@ -54,7 +57,7 @@
 
 ### Önerilen sonraki işler
 
-[Strategy Scanner](../StrategyScanner.md) için ana işlevler kodda mevcut. Koşum ve Viewer doğrulaması bekliyor. [İş listesinde](../TODO.md) refProje 14–19 sorgu taramaları ayrıca değerlendirilecek. DearPyGui, DearPyGuiDataPlotter, DearImGuiBundleDataPlotter ve PythonPlotter entegrasyonları ertelendi.
+[Strategy Scanner](../StrategyScanner.md) için ana işlevler kodda mevcut. Koşum ve Viewer doğrulaması bekliyor. [Query Scanner](../Query.md) için altı kombinasyon aynı profilden seçilebilir. DearPyGui, DearPyGuiDataPlotter, DearImGuiBundleDataPlotter ve PythonPlotter entegrasyonları ertelendi.
 
 ## refProje — Numarasız scriptlerin karşılaştırılması
 

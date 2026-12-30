@@ -71,7 +71,8 @@ internal static class ConfigLog
         {
             yield return "";
             yield return Row(name, link.GetProperty("File"), 0);
-            yield return Row("Id", link.GetProperty("Id"));
+            if (link.TryGetProperty("Id", out var id))
+                yield return Row("Id", id);
             if (name == "ReportConfig")
             {
                 yield return Row("Active Files", app.Reports.EnabledCount);

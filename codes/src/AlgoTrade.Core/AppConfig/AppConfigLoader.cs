@@ -45,7 +45,7 @@ public static partial class AppConfigLoader
         if (overrides.ValueKind != JsonValueKind.Undefined)
         {
             foreach (var field in overrides.EnumerateObject())
-                if (field.Name is not ("ReadData" or "TradeParamsConfig" or "StrategyConfig" or "MultipleTraderConfig" or "OptimizationConfig"
+                if (field.Name is not ("ReadData" or "MultipleQueryConfig" or "QueryConfig" or "TradeParamsConfig" or "StrategyConfig" or "MultipleTraderConfig" or "OptimizationConfig"
                     or "MarketConfig" or "ChartConfig" or "ReportConfig" or "SingleTraderCount" or "SingleTraderProgressEveryPercent" or "ValidateTrader"))
                     throw new InvalidDataException($"Unsupported script setting: {field.Name}");
             settings = Overlay(settings, overrides, recursive: true);
@@ -123,7 +123,7 @@ public static partial class AppConfigLoader
                 : new ScriptSettings(),
             Optimization = ReadOptimization(files, settings, Path.GetFullPath(configPath)),
             ConfigLinks = settings.EnumerateObject()
-                .Where(p => p.Name is "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "MultipleTraderConfig" or "OptimizationConfig" or "ConfirmedOptimizationConfig" or "ConfirmedMultipleOptimizationConfig" or "ConfirmedTraderConfig" or "ChartConfig" or "ReportConfig")
+                .Where(p => p.Name is "MultipleQueryConfig" or "QueryConfig" or "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "MultipleTraderConfig" or "OptimizationConfig" or "ConfirmedOptimizationConfig" or "ConfirmedMultipleOptimizationConfig" or "ConfirmedTraderConfig" or "ChartConfig" or "ReportConfig")
                 .ToDictionary(p => p.Name, p => p.Value.Clone()).AsReadOnly(),
             ConfigPath = Path.GetFullPath(configPath),
             ConfigFiles = files,

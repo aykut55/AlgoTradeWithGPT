@@ -5,6 +5,9 @@ namespace AlgoTrade.Core.Configuration;
 
 public static partial class AppConfigLoader
 {
+    internal static JsonElement ReadQueryScanner(string path) =>
+        ReadAnalysisProfile<JsonElement>(path, "QueryScannerConfig");
+
     internal static ScannerSettings ReadScanner(string path) =>
         ReadAnalysisProfile<ScannerSettings>(path, "StrategyScannerConfig");
 

@@ -190,6 +190,8 @@ public partial class AlgoTrader : IDisposable
                     //Aykut Boorkmark 087 - Önceden oluşturulan stratejiyi ilgili trader ile eşleştir.
                     var trader = TraderManager.GetSingleTrader(i);
                     //Aykut Boorkmark 089 - Koşum girdilerini setter'larla bağla.
+                    if (trader.RunMode != Queries.TraderRunMode.StrategyOnly)
+                        trader.SetQueries([], Queries.TraderRunMode.StrategyOnly);
                     trader.SetData(series);
                     trader.SetTradeParams(defaults.Copy());
                     trader.SetIndicators(indicators, GetIndicators);

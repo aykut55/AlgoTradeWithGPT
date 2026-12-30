@@ -70,6 +70,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
             //Aykut Boorkmark 024 - Menüyü göster ve seçimi al.
             string selection = select();
             using var keyboard = new ConsoleStop(readScriptInput == null,
+                selection is "17" or "17a" or "17b" ? OpenQueryScannerViewer :
                 selection is "14" or "14a" or "14b" ? OpenScannerViewer :
                 selection is "13d" or "13e" or "13f" ? OpenConfirmedMultipleOptimizationViewer :
                 selection is "10d" or "10e" or "10f" ? OpenConfirmedOptimizationViewer :
@@ -131,6 +132,25 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                         break;
                     case "14" or "14a" or "14b":
                         RunStrategyScanner(selection);
+                        break;
+                    case "17c":
+                        OpenQueryScannerViewer();
+                        break;
+                    case "17" or "17a" or "17b":
+                        RunQueryScanner(selection);
+                        if (readScriptInput == null) WaitForQueryResult(OpenQueryScannerViewer);
+                        break;
+                    case "16g":
+                        LaunchViewer("", true, "/query-report");
+                        break;
+                    case "15" or "15a" or "16" or "16a":
+                        if (selection.EndsWith('a') ? ReadData() : EnsureData())
+                        {
+                            RunScript(chartManager, RunDirectory, selection.StartsWith("15", StringComparison.Ordinal)
+                                ? "11_RunSingleQueryWithProgressAsync.csx"
+                                : "12_RunMultipleQueryWithProgressAsync.csx", queryMenu: true);
+                            if (readScriptInput == null) WaitForQueryResult(() => LaunchViewer("", true, "/query-report"));
+                        }
                         break;
                     case "14c":
                         OpenScannerViewer();
@@ -201,6 +221,20 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
         }
     }
 
+    private static void WaitForQueryResult(Action open)
+    {
+        if (!Console.IsInputRedirected && !Console.IsOutputRedirected && !RunStop.Check())
+        {
+            ConsoleOutput.WriteLine("V · Kayıtlı sonuçları aç    Enter / Esc · Menüye dön");
+            ConsoleKey key;
+            do
+            {
+                key = Console.ReadKey(true).Key;
+            } while (key is not (ConsoleKey.Enter or ConsoleKey.Escape or ConsoleKey.V));
+            if (key == ConsoleKey.V) open();
+        }
+    }
+
     // [9g] çalışan görüntüleyicinin derleme çıktılarını kilitlemesini önle.
     internal void OpenReportViewer(string archivePath = "") => LaunchViewer(archivePath, false);
 
@@ -232,7 +266,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                 throw new InvalidOperationException("Report Viewer başlatılamadı.");
             int pid = viewer.Id;
             _ = CleanupAfterViewerExit(viewer, info.FileName);
-            logger.WriteLine($"{(page == "/strategy-scanner" ? "Strategy Scanner" : optimization ? "Optimization" : "SingleTrader Report")} Viewer started (PID {pid}).");
+            logger.WriteLine($"{(page == "/query-report" ? "Query Report" : page == "/query-scanner" ? "Query Scanner" : page == "/strategy-scanner" ? "Strategy Scanner" : optimization ? "Optimization" : "SingleTrader Report")} Viewer started (PID {pid}).");
         }
         catch
         {

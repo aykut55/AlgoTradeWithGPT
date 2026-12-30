@@ -1,0 +1,9 @@
+{
+  "Output": "Independent",
+  "Rule": "Majority",
+  "Members": [
+    { "Enabled": true, "Alias": "ema", "Id": "SimpleQuery", "Version": "v1", "Args": {} },
+    { "Enabled": true, "Alias": "trend", "Id": "SuperTrendQuery", "Version": "v1", "Args": {} },
+    { "Enabled": true, "Alias": "most", "Id": "SimpleMostQuery", "Version": "v1", "Args": {} }
+  ]
+}

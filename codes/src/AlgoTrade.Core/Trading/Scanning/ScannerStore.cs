@@ -161,7 +161,7 @@ internal sealed class ScannerStore
         return stream.Position;
     }
 
-    private static string Field(object? value)
+    internal static string Field(object? value)
     {
         string s = value is DateTime date ? date.ToString("s", CultureInfo.InvariantCulture)
             : Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";

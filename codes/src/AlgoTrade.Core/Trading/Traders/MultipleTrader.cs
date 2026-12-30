@@ -1,4 +1,5 @@
 using AlgoTrade.Core.Configuration;
+using AlgoTrade.Core.Trading.Queries;
 using AlgoTrade.Core.Trading.Strategies;
 
 namespace AlgoTrade.Core.Trading.Traders;
@@ -6,7 +7,7 @@ namespace AlgoTrade.Core.Trading.Traders;
 public readonly record struct GroupBarDecision(TradeSignals Consensus, TradeSignals Target, TradeSignals Blocked,
     int Buy, int Sell, int Flat, TradeSignals Exit, bool SessionClose);
 
-public sealed class MultipleTrader : Trader
+public sealed partial class MultipleTrader : Trader
 {
     private MultipleTraderProfile _profile = null!;
     private Func<IConsensusStrategy> _createConsensus = null!;
@@ -21,8 +22,8 @@ public sealed class MultipleTrader : Trader
     public bool UsesRawVotes => _rawVotes;
     private readonly ParallelOptions _parallel = new();
 
-    public int ProfileId => _profile.Id;
-    public string Name => _profile.Name;
+    public int ProfileId => _queryGroup != null ? 0 : _profile.Id;
+    public string Name => _queryGroup != null ? "Multiple Query" : _profile.Name;
     public int WorkerCount => _parallel.MaxDegreeOfParallelism;
     public IReadOnlyList<SingleTrader> Children { get; private set; } = [];
     public IReadOnlyList<ChildResult> Results { get; private set; } = [];
@@ -34,7 +35,7 @@ public sealed class MultipleTrader : Trader
     public Statistics Statistics => MainTrader.Statistics;
     public Performances Performances => MainTrader.Performances;
     public Metrics Metrics => MainTrader.Metrics;
-    public int ProcessedBarCount => MainTrader.ProcessedBarCount;
+    public int ProcessedBarCount => _queryGroup != null ? Children[0].ProcessedBarCount : MainTrader.ProcessedBarCount;
 
     internal void Configure(AlgoTrader engine) =>
         Configure(engine, AppConfigLoader.ReadMultipleTrader(engine.Settings, engine.SymbolName));
@@ -119,15 +120,18 @@ public sealed class MultipleTrader : Trader
         LastDecision = default;
         _reEntry.Reset();
         _decisions.Clear();
-        _decisions.EnsureCapacity(Data.Bars.Count);
+        if (_queryGroup == null) _decisions.EnsureCapacity(Data.Bars.Count);
         foreach (var trader in _accounts)
         {
             _started++;
             trader.Init();
         }
-        MainTrader.Lists.StrategyName = Path.GetFileNameWithoutExtension(_profile.ConsensusFile);
-        _consensus = _createConsensus();
-        _consensus.Init(_profile.ConsensusArgs, Children.Count);
+        if (_queryGroup == null)
+        {
+            MainTrader.Lists.StrategyName = Path.GetFileNameWithoutExtension(_profile.ConsensusFile);
+            _consensus = _createConsensus();
+            _consensus.Init(_profile.ConsensusArgs, Children.Count);
+        }
         _ready = true;
     }
 
@@ -150,7 +154,8 @@ public sealed class MultipleTrader : Trader
             }
             catch (Exception error)
             {
-                throw new InvalidOperationException($"Child {Results[index].Id}, bar {barIndex}: {error.Message}", error);
+                string id = _queryGroup == null ? Results[index].Id.ToString() : _queryGroup.Members[index].Alias;
+                throw new InvalidOperationException($"Child {id}, bar {barIndex}: {error.Message}", error);
             }
         }
 
@@ -162,6 +167,13 @@ public sealed class MultipleTrader : Trader
             for (int i = 0; i < Children.Count; i++)
                 Step(i);
 
+        if (_queryGroup == null) ApplyConsensus(barIndex, first, last);
+        else if (_queryGroup.Output != QueryOutput.Independent) MainTrader.RunOneStep(barIndex, first, last);
+        _ready = !last;
+    }
+
+    private void ApplyConsensus(int barIndex, bool first, bool last)
+    {
         var context = new ConsensusContext(barIndex, Results);
         var decision = _consensus.EvaluateConsensusSignal(context);
         if (decision.Target is not (TradeSignals.None or TradeSignals.Buy or TradeSignals.Sell or TradeSignals.Flat))
@@ -177,7 +189,6 @@ public sealed class MultipleTrader : Trader
             TradeHistory.Count > closed ? TradeHistory[^1].ExitSignal : TradeSignals.None,
             TradeHistory.Count > closed && TradeHistory[^1].AtSessionClose));
         LastDecision = decision;
-        _ready = !last;
     }
 
     private void EndConsensus()

@@ -1,5 +1,7 @@
 # MultipleTrader tasarımı
 
+[Çoklu sorgu](Query.md) modunda çocuklar emir üretmez. İstenirse grup sonucu Any, All veya Majority ile aynı bar sonunda hesaplanır. İşlem bileşkesi bu akışta başlatılmaz.
+
 [ReplaySignalStrategy](ReplaySignalStrategy.md) çocuk profili olarak seçilebilir. Her çocuk kendi dosyasını okur. Ana hesap bileşke kararını kullanır. SignalExport açık hesaplar ayrı Signals.csv üretir.
 
 28.12.2026 · **İlk çalışan sürüm** · Profil yönetimi, çocuklar, ana hesap, seri ve paralel bar döngüsü, Majority ve Net CSX kuralları, menü ve 02 scripti uygulandı. Ana hesap grafiği ve ortak Signals paneli eklendi. Hesap raporları ayrı klasörlere yazılır. Grup arşivi ve teyitli koşum sonraki sürümlerde eklendi. Çocukların ve bileşkenin parametreleri sabittir. [Confirmed MultipleTrader Optimization](Optimization.md#confirmed-multipletrader-optimization) ile yalnızca teyit parametreleri taranır.

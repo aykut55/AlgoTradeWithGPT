@@ -73,6 +73,7 @@ internal sealed partial class Program
                 "07_RunConfirmedSingleTraderOptWithProgressAsync.csx" => OpenConfirmedOptimizationViewer,
                 "08_RunConfirmedMultipleTraderOptWithProgressAsync.csx" => OpenConfirmedMultipleOptimizationViewer,
                 "09_RunStrategyScannerWithProgressAsync.csx" => OpenScannerViewer,
+                "10_RunQueryScannerWithProgressAsync.csx" => OpenQueryScannerViewer,
                 _ => OpenOptimizationViewer
             };
             string key = "";
@@ -89,11 +90,13 @@ internal sealed partial class Program
         }
     }
 
-    private void RunScript(ChartManager charts, string directory = "", string file = "")
+    private void RunScript(ChartManager charts, string directory = "", string file = "", bool queryMenu = false)
     {
         var settings = algoTrader.Settings.ScriptConfig;
         if (directory.Length == 0) directory = RunDirectory;
         else settings = settings with { File = file };
+        if (queryMenu)
+            settings = settings with { Args = JsonSerializer.SerializeToElement(new { ReadData = false, Mode = "QueryOnly" }) };
         var output = OutputFolder(rootDirectory, "scripts").FullName;
         Directory.CreateDirectory(output);
         var destination = Path.Combine(output, "LastRun.json");
@@ -138,7 +141,10 @@ internal sealed partial class Program
             else
             {
                 Save("Completed", "", value);
-                ConsoleOutput.WriteLine($"[Script] Completed | {timer.ElapsedMilliseconds} ms | {destination}");
+                if (queryMenu)
+                    ConsoleOutput.WriteLine($"[Query] TAMAMLANDI · Sonuçlar kaydedildi · {timer.ElapsedMilliseconds} ms");
+                else
+                    ConsoleOutput.WriteLine($"[Script] Completed | {timer.ElapsedMilliseconds} ms | {destination}");
             }
         }
         catch (OperationCanceledException) when (RunStop.Check() && !stop.IsCancellationRequested)

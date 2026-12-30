@@ -1,5 +1,7 @@
 # AlgoTrade mimarisi
 
+[Query ve Query Scanner](Query.md) için çalışma modları, CSX profilleri, tarama ve Viewer ayrı belgelenmiştir.
+
 [ReplaySignalStrategy ve sinyal aktarımı](ReplaySignalStrategy.md) · [CSharpBridge kullanımı ve mimarisi](CSharpBridge.md)
 
 [Menü 5 kod akışı](Aykut-05.md) · [Yapılacaklar](TODO.md) · [Query yol haritası](QueryRoadmap.md) · [Strategy Scanner ve Viewer](StrategyScanner.md) · [İşlem motoru kararları](Trader.md) · [MultipleTrader çalışma akışı](MultipleTrader.md) · [refProje kaynak haritası](refProje/README.md) · [Pozisyon analizi ve giriş teyidi](PositionAnalysis.md)

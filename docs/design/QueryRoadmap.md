@@ -1,6 +1,6 @@
 # Query geliştirme yol haritası
 
-30.12.2026 · **Plan hazır, uygulama başlamadı.** İlk açık iş Q01. Bu belgedeki yeni sınıflar, profil alanları, numaralar ve dosyalar tasarım önerisidir. Kodda mevcut olanlar ayrıca belirtilmiştir.
+30.12.2026 · [İlk uygulama ve deneme adımları](Query.md) eklendi. Aşağıdaki tablo hedef kapsamdır. Kabul ölçütleri doğrulanmadan ilgili satır kapatılmaz.
 
 ## “Query’ye başlayalım” dendiğinde
 
@@ -12,7 +12,7 @@
 ## Kapsam ve dayanak
 
 - **refProje** içinde SingleTrader, SetQuery ile sorgu alır. TraderRunMode seçenekleri TradeOnly, TradeAndQuery ve QueryOnly. 01–02 betiklerinde sorgu desteği, 02 içinde çocuk başına sorgu ataması var. QueryRegistry, BaseQuery, IQuery ve SimpleQuery mevcut. 14–19 taramaları kendi menüsünde 16–21. Bu bilgi teyitli sorgu veya sorgu optimizasyonunun orada bulunduğu anlamına gelmez.
-- **Bu projede bugün** 01–09 koşum betikleri, 34 strateji CSX’i, iki bileşke betiği, teyit ve [14] Strategy Scanner var. Query henüz yok. [11] ve [12] analiz grupları gizli kalacak.
+- **Plan öncesi durum** 01–09 koşum betikleri, 34 strateji CSX’i, iki bileşke betiği, teyit ve [14] Strategy Scanner var. Query henüz yok. [11] ve [12] analiz grupları gizli kalacak.
 - **Hedef** mevcut SingleTrader ve MultipleTrader bar döngülerinde sorgu çalıştırmak. Kullanıcı yalnız sorgu, yalnız strateji veya ikisini birlikte seçebilsin. Sorgular sonuç ve açıklayıcı sütun üretir. Emir, pozisyon, teyit veya bileşke kararını değiştiremez. Sorguyu işlem filtresi yapma ayrı bir gelecek kararıdır.
 - Kullanıcının istediği kapsam tüm strateji karşılıkları, menü, CSX, Scanner ve Viewer. Aşağıdaki sayı dağılımı, sorgu birleştirme kuralları ve OPT ölçütleri önerilen başlangıç tercihleri. Genel MultipleTraderOptimizer, Pine, Python ve AI bu işin dışında.
 
@@ -52,7 +52,7 @@ AppSettings.RunMode mevcut Interactive / Automatic anlamını korur. Yeni **Exec
 
 ## Strateji → sorgu kataloğu
 
-Her satırın sınıf adı aynı zamanda .csx dosya adıdır. Kaynak inputs/scripts/strategies, hedef inputs/scripts/queries. simpleStrategies → simpleQueries, customStrategies → customQueries. Tablodaki tüm satırlar bekliyor.
+Her satırın sınıf adı aynı zamanda .csx dosya adıdır. Kaynak inputs/scripts/strategies, hedef inputs/scripts/queries. simpleStrategies → simpleQueries, customStrategies → customQueries. P1 kodlandı, kalan 31 satır bekliyor.
 
 | Paket | Strateji | Sorgu |
 |---|---|---|
@@ -104,11 +104,11 @@ Her satırın sınıf adı aynı zamanda .csx dosya adıdır. Kaynak inputs/scri
 
 | Yeni grup | Yeni girişler | Strateji karşılığı | inputs/scripts/runs altında yeni betik |
 |---|---|---|---|
-| Query Scanner | [15] Auto · [15a] New · [15b] Continue · [15c] Query Scanner Viewer | [14]–[14c], 09 | 10_RunQueryScannerWithProgressAsync.csx |
-| Query | [16] Single Query · [16a] Read Data + Single Query | [2] / [5], 01 | 11_RunSingleQueryWithProgressAsync.csx |
-| Query | [17] Multiple Query · [17a] Read Data + Multiple Query | [3] / [6], 02 | 12_RunMultipleQueryWithProgressAsync.csx |
-| Query Archives | [16b] Plot Last · [16c] Plot Archive · [16d] Write Archive Reports | [9d] / [9e] / [9f] | Helpers/QueryArchive.csx |
-| Query Archives | [17b] Plot Last · [17c] Plot Archive · [17d] Write Archive Reports | [9k] / [9j] / [9l] | Aynı yardımcı, Multiple kapsamı |
+| Query | [15] Single Query · [15a] Read Data + Single Query | [2] / [5], 01 | 11_RunSingleQueryWithProgressAsync.csx |
+| Query | [16] Multiple Query · [16a] Read Data + Multiple Query | [3] / [6], 02 | 12_RunMultipleQueryWithProgressAsync.csx |
+| Query Scanner | [17] Auto · [17a] New · [17b] Continue · [17c] Query Scanner Viewer | [14]–[14c], 09 | 10_RunQueryScannerWithProgressAsync.csx |
+| Query Archives | [15b] Plot Last · [15c] Plot Archive · [15d] Write Archive Reports | [9d] / [9e] / [9f] | Helpers/QueryArchive.csx |
+| Query Archives | [16b] Plot Last · [16c] Plot Archive · [16d] Write Archive Reports | [9k] / [9j] / [9l] | Aynı yardımcı, Multiple kapsamı |
 | Query Archives | [16g] Query Report Viewer | [9g] | Tekli, çoklu ve teyitli sorgu arşivlerini tür filtresiyle açar. |
 | Query Optimization | [18] Auto · [18a] New · [18b] Continue · [18g] Query Optimization Viewer | [4] / [4a] / [4b] / [9h], 03 | 13_RunSingleQueryOptWithProgressAsync.csx |
 | Read Data + Query Optimization | [18c] Auto · [18d] New · [18e] Continue | [7] / [7a] / [7b] | Aynı 13, veriyi yeniden oku |
@@ -117,7 +117,7 @@ Her satırın sınıf adı aynı zamanda .csx dosya adıdır. Kaynak inputs/scri
 | Confirmed Multiple Query | [20] Read Data + Run · [20a] Plot Last · [20b] Plot Archive · [20c] Write Archive Reports | [13]–[13c], 06 | 15_RunConfirmedMultipleQuery.csx |
 | Aynı grupta boş satır sonrası | [20d] Auto · [20e] New · [20f] Continue · [20g] Optimization Viewer | [13d]–[13g], 08 | 17_RunConfirmedMultipleQueryOptWithProgressAsync.csx |
 
-[16], [17] ve [18] eldeki veriyi kullanır. Veri yoksa ilgili Read Data seçeneğini bildirir. [8] betikleri bağımsız başlangıçta profilden veriyi okuyabilir. 01, 02, 05 ve 06 mevcut adlarını korur ve birlikte modunu destekler. Tarama ve optimizasyon sırasında V ilgili Viewer’ı açar. 04 ZigZag bağımsız analizdir. Kopyası oluşturulmaz. RefProje betik numaralarıyla bu projedeki numaraları karıştırma.
+[15], [16] ve [18] eldeki veriyi kullanır. Veri yoksa ilgili Read Data seçeneğini bildirir. [8] betikleri bağımsız başlangıçta profilden veriyi okuyabilir. 01, 02, 05 ve 06 mevcut adlarını korur ve birlikte modunu destekler. Tarama ve optimizasyon sırasında V ilgili Viewer’ı açar. 04 ZigZag bağımsız analizdir. Kopyası oluşturulmaz. RefProje betik numaralarıyla bu projedeki numaraları karıştırma.
 
 ## Profil ve dosya planı
 
@@ -160,12 +160,12 @@ Profil 0 tek sembol × tek periyot × tek sorgu, profil 1 seçili piyasalar ve �
 
 | refProje CSX | Sorgu | Sembol | Periyot | Buradaki giriş |
 |---|---|---|---|---|
-| 14 | Tek | Çok | Tek | [15] / 10 |
-| 15 | Tek | Tek | Çok | [15] / 10 |
-| 16 | Çok | Tek | Çok | [15] / 10 |
-| 17 | Tek | Çok | Çok | [15] / 10 |
-| 18 | Çok | Çok | Tek | [15] / 10 |
-| 19 | Çok | Çok | Çok | [15] / 10 |
+| 14 | Tek | Çok | Tek | [17] / 10 |
+| 15 | Tek | Tek | Çok | [17] / 10 |
+| 16 | Çok | Tek | Çok | [17] / 10 |
+| 17 | Tek | Çok | Çok | [17] / 10 |
+| 18 | Çok | Çok | Tek | [17] / 10 |
+| 19 | Çok | Çok | Çok | [17] / 10 |
 
 Tek × tek × tek ve çok sorgu × tek × tek de desteklenir. Her seri bir kez okunur. Independent için iş sayısı geçerli seri çiftleri × sorgu sayısı, Consensus için seri sayısı, Both için seri sayısı × (sorgu sayısı + 1). Eşleşme sayısı tamamlanan iş sayısını değiştirmez.
 
@@ -195,11 +195,11 @@ Her adım önceki çalışan yolları korur. Numaralar menü sırasını değil 
 |---|---|---|
 | [ ] | Q01 Envanter | Menü ve profil çakışmalarını kontrol et. SimpleStrategy, SuperTrendStrategy ve SimpleMostStrategy için koşul, hazır bar, filtre ve parametre eşleme testlerini yaz. StrategyOnly için mevcut sonuçları karşılaştırma temeli yap. |
 | [ ] | Q02 Çekirdek | IQuery, QueryBase, bağlam, şema, sonuç, yönetici ve profil yükleyici. Yanlış parametre, eksik dosya, tekrar Init ve Reset kontrolü. |
-| [ ] | Q03 İlk çalışan örnek | SimpleQuery + SingleTrader + [16]/[16a] + CSX 11. Aynı girdide menü ve betiğin bar indeksleri, yönleri ve değerleri eşleşmeli. QueryOnly sıfır emir üretmeli. Birlikte modunda işlem listesi ve net sonuç değişmemeli. |
-| [ ] | Q04 Çoklu çalışma | SuperTrendQuery ve SimpleMostQuery, [17]/[17a], CSX 12, bağımsız ve grup kuralları. Aynı sorgu iki parametreyle izole çalışmalı. Çocuk sonuçları tekli koşumla eşleşmeli. |
-| [ ] | Q05 Kayıt ve grafik | Tekli ve çoklu arşiv, rapor, [16b–d], [17b–d], [16g], OHLC. Sıfır eşleşme, son bar, tarih filtresi ve arşivden tekrar kontrolü. |
-| [ ] | Q06 Scanner | Ortak tarama parçalarını ayır. [14] davranışını koru. [15–15b] ve CSX 10, üç profil ve sekiz kombinasyon. Sıralı, paralel ve kesintiden devam çıktıları aynı olmalı. |
-| [ ] | Q07 Viewer | [15c], V, canlı çalışanlar, filtreler, dışa aktarma ve grafik. Arşiv ve canlı sonuçları ayır. Tekrar koşumu [16a] veya [17a] ile karşılaştır. |
+| [ ] | Q03 İlk çalışan örnek | SimpleQuery + SingleTrader + [15]/[15a] + CSX 11. Aynı girdide menü ve betiğin bar indeksleri, yönleri ve değerleri eşleşmeli. QueryOnly sıfır emir üretmeli. Birlikte modunda işlem listesi ve net sonuç değişmemeli. |
+| [ ] | Q04 Çoklu çalışma | SuperTrendQuery ve SimpleMostQuery, [16]/[16a], CSX 12, bağımsız ve grup kuralları. Aynı sorgu iki parametreyle izole çalışmalı. Çocuk sonuçları tekli koşumla eşleşmeli. |
+| [ ] | Q05 Kayıt ve grafik | Tekli ve çoklu arşiv, rapor, [15b–d], [16b–d], [16g], OHLC. Sıfır eşleşme, son bar, tarih filtresi ve arşivden tekrar kontrolü. |
+| [ ] | Q06 Scanner | Ortak tarama parçalarını ayır. [14] davranışını koru. [17–17b] ve CSX 10, üç profil ve sekiz kombinasyon. Sıralı, paralel ve kesintiden devam çıktıları aynı olmalı. |
+| [ ] | Q07 Viewer | [17c], V, canlı çalışanlar, filtreler, dışa aktarma ve grafik. Arşiv ve canlı sonuçları ayır. Tekrar koşumu [15a] veya [16a] ile karşılaştır. |
 | [ ] | Q08 Katalog | Kalan 31 CSX’i P2 → P3 → P4 sırasıyla tamamla. Her profilde hazır bar, ilk ve son eşleşme, yön, değerler ve filtre farklarını kaydet. Toplam 34/34 eşlemeyi doğrula. |
 | [ ] | Q09 Teyit | Önce [19–19c] / 14, sonra [20–20c] / 15. Aday tekrarı, ters yön, iki eşik, sınırsız bekleme, veri sonu ve mevcut [10]/[13] sonuçlarını kontrol et. |
 | [ ] | Q10 OPT | [18] grubu / 13, sonra [19d–g] / 16 ve [20d–g] / 17. Her grupta Auto, New, Continue, Viewer, kesinti, yön izolasyonu ve normal koşum eşitliği. |
@@ -209,4 +209,10 @@ Katalog sırası P1 ilk üç örnek, P2 diğer basit göstergeler, P3 Combo ve k
 
 ## Devam kaydı
 
-30.12.2026 — Yalnız plan hazırlandı. Q01–Q11 açık. Kod, uygulama ayarı, menü ve betik değişikliği yapılmadı. Derleme, koşum ve test yapılmadı. Sonraki çalışma sırasında tamamlanan adım, değişen dosyalar, doğrulanan sonuçlar, denenmeyenler ve bir sonraki açık işi buraya ekle.
+30.12.2026 — Menü [15]–[17c] ve CSX 10–12 için çakışma bulunmadı. İşlem fiyatı için ExecutionMode zaten kullanıldığından hesapta TraderRunMode seçildi. İlk üç sorguda v1 ve v2 karşılıkları eklendi. [Query.md](Query.md) dosyasında eşlemeler ve geçerli ayarlar bulunuyor.
+
+- Q01–Q04 kapsamında çekirdek, tekli, stratejiyle birlikte ve çoklu sorgu modları kodlandı. Karma çocuk hesapları ve henüz doğrulanmamış kabul koşulları açık.
+- Q05 için Summary.json, Matches.jsonl, hizalı Matches.txt, Matches.csv ve Current/Archive eklendi. [16g] tekli ve çoklu kayıtları açar. OHLC ve arşiv raporu yazma menüleri bekliyor.
+- Q06 için üç tarama profili, paralel ve sıralı çalışma, pencere ve devam desteği eklendi. Özet dışındaki ayrıntı seçeneği bekliyor.
+- Q07 için canlı özet, sonuçlar, son eşleşmeler, sorgular, ayarlar, arşiv seçimi ve CSV eklendi. Tekrar koşum, grafik, karşılaştırma ve ısı haritası açık.
+- Release derlemesi geçti. Üç strateji, üç sorgu ve üç koşum betiği Roslyn ile derlendi. [QueryTests](../../codes/tests/AlgoTrade.Tests/QueryTests.cs) yazıldı. Uygulama ve test koşumu yapılmadı. İlk kontrol [15a], ardından [16], [17] ve [17c]. Q08–Q11 henüz uygulanmadı.

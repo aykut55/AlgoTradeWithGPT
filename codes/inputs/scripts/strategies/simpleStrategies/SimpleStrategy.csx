@@ -207,8 +207,6 @@ public sealed class SimpleStrategy : StrategyBase
         // ************************************************************************************************************************
 
         var signals = Trader.Signals;
-        double currentPrice  = _source[barIndex];
-        double prevPrice     = _source[barIndex - 1];
         double currentFastMA = _fastMa[barIndex];
         double prevFastMA    = _fastMa[barIndex - 1];
         double currentSlowMA = _slowMa[barIndex];
@@ -231,108 +229,12 @@ public sealed class SimpleStrategy : StrategyBase
         else if (isSonYonF)         { }
         // ************************************************************************************************************************
 
-        if (signals.BuyEnabled && barIndex >= _firstSignalBarIndex)
+        if (barIndex >= _firstSignalBarIndex)
         {
-            if (buyModeIndex == 0)
-            {
-                // 0: Hızlı ortalama yavaş ortalamayı yukarı keser.
-                buyEnabled = prevFastMA <= prevSlowMA && currentFastMA > currentSlowMA;
-            }
-            else if (buyModeIndex == 1)
-            {
-                // 1: Fiyat hızlı ortalamayı yukarı keser.
-                buyEnabled = prevPrice <= prevFastMA && currentPrice > currentFastMA;
-            }
-            else if (buyModeIndex == 2)
-            {
-                // 2: Yavaş ortalamanın eğimi yukarı döner.
-                buyEnabled = barIndex >= 2 && prevSlowMA <= _slowMa[barIndex - 2] && currentSlowMA > prevSlowMA;
-            }
-            else if (buyModeIndex == 3)
-            {
-                // 3: Hızlı ortalama yavaş ortalamanın üstünde kalır.
-                buyEnabled = currentFastMA > currentSlowMA;
-            }
-            else if (buyModeIndex == 4)
-            {
-                // 4: Ortalamalar arasındaki yönlü uzaklık eşiği aşar.
-                buyEnabled = currentSlowMA != 0 && (currentFastMA - currentSlowMA) / currentSlowMA > _bandThreshold;
-            }
-            else if (buyModeIndex == 5)
-            {
-                // 5: Önceki barlardaki kesişimden sonra yavaş ortalama tekrar sınanır.
-                if (CurrentBar.Low <= currentSlowMA && currentPrice > currentSlowMA)
-                {
-                    for (int k = Math.Max(1, barIndex - _retestLookback); k < barIndex && !buyEnabled; k++)
-                        buyEnabled = _fastMa[k - 1] <= _slowMa[k - 1] && _fastMa[k] > _slowMa[k];
-                }
-            }
-            else if (buyModeIndex == 6)
-            {
-                // 6: Kesişimden sonra onay süresince yön korunur.
-                int crossBar = barIndex - _confirmBars;
-                buyEnabled = crossBar >= 1 && _fastMa[crossBar - 1] <= _slowMa[crossBar - 1] &&
-                              _fastMa[crossBar] > _slowMa[crossBar];
-                for (int k = crossBar + 1; buyEnabled && k <= barIndex; k++)
-                    buyEnabled = _fastMa[k] > _slowMa[k];
-            }
-            else if (buyModeIndex == 7)
-            {
-                // 7: Hızlı ortalamanın konumu ve eğimi aynı yöndedir.
-                buyEnabled = barIndex >= _slopeLookback && currentFastMA > currentSlowMA && currentFastMA > _fastMa[barIndex - _slopeLookback];
-            }
-        }
-
-        if (signals.SellEnabled && barIndex >= _firstSignalBarIndex)
-        {
-            if (sellModeIndex == 0)
-            {
-                // 0: Hızlı ortalama yavaş ortalamayı aşağı keser.
-                sellEnabled = prevFastMA >= prevSlowMA && currentFastMA < currentSlowMA;
-            }
-            else if (sellModeIndex == 1)
-            {
-                // 1: Fiyat hızlı ortalamayı aşağı keser.
-                sellEnabled = prevPrice >= prevFastMA && currentPrice < currentFastMA;
-            }
-            else if (sellModeIndex == 2)
-            {
-                // 2: Yavaş ortalamanın eğimi aşağı döner.
-                sellEnabled = barIndex >= 2 && prevSlowMA >= _slowMa[barIndex - 2] && currentSlowMA < prevSlowMA;
-            }
-            else if (sellModeIndex == 3)
-            {
-                // 3: Hızlı ortalama yavaş ortalamanın altında kalır.
-                sellEnabled = currentFastMA < currentSlowMA;
-            }
-            else if (sellModeIndex == 4)
-            {
-                // 4: Ortalamalar arasındaki yönlü uzaklık eşiği aşar.
-                sellEnabled = currentSlowMA != 0 && (currentFastMA - currentSlowMA) / currentSlowMA < -_bandThreshold;
-            }
-            else if (sellModeIndex == 5)
-            {
-                // 5: Önceki barlardaki kesişimden sonra yavaş ortalama tekrar sınanır.
-                if (CurrentBar.High >= currentSlowMA && currentPrice < currentSlowMA)
-                {
-                    for (int k = Math.Max(1, barIndex - _retestLookback); k < barIndex && !sellEnabled; k++)
-                        sellEnabled = _fastMa[k - 1] >= _slowMa[k - 1] && _fastMa[k] < _slowMa[k];
-                }
-            }
-            else if (sellModeIndex == 6)
-            {
-                // 6: Kesişimden sonra onay süresince yön korunur.
-                int crossBar = barIndex - _confirmBars;
-                sellEnabled = crossBar >= 1 && _fastMa[crossBar - 1] >= _slowMa[crossBar - 1] &&
-                              _fastMa[crossBar] < _slowMa[crossBar];
-                for (int k = crossBar + 1; sellEnabled && k <= barIndex; k++)
-                    sellEnabled = _fastMa[k] < _slowMa[k];
-            }
-            else if (sellModeIndex == 7)
-            {
-                // 7: Hızlı ortalamanın konumu ve eğimi aynı yöndedir.
-                sellEnabled = barIndex >= _slopeLookback && currentFastMA < currentSlowMA && currentFastMA < _fastMa[barIndex - _slopeLookback];
-            }
+            buyEnabled = signals.BuyEnabled && EntryConditions.Line(barIndex, true, buyModeIndex, false,
+                CurrentBar.Low, CurrentBar.High, _source, _fastMa, _slowMa, _bandThreshold, _retestLookback, _confirmBars, _slopeLookback);
+            sellEnabled = signals.SellEnabled && EntryConditions.Line(barIndex, false, sellModeIndex, false,
+                CurrentBar.Low, CurrentBar.High, _source, _fastMa, _slowMa, _bandThreshold, _retestLookback, _confirmBars, _slopeLookback);
         }
 
         if (IsExitManagedByStrategy)

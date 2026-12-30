@@ -1,0 +1,142 @@
+{
+  "QueryScannerConfig": [
+    {
+      "Id": 0,
+      "Markets": [
+        "Viop"
+      ],
+      "Symbols": [
+        "VIP-X030-T"
+      ],
+      "TimeFrames": [
+        "01"
+      ],
+      "Queries": [
+        {
+          "Enabled": true,
+          "Alias": "ema",
+          "Id": "SimpleQuery",
+          "Version": "v1",
+          "Args": {}
+        }
+      ],
+      "Mode": "Independent",
+      "Rule": "Majority",
+      "ResultScope": "AllBars",
+      "LastNBars": 100,
+      "StartMode": "Auto",
+      "ConsoleMode": "Compact",
+      "ParallelEnabled": false,
+      "ThreadCount": 4
+    },
+    {
+      "Id": 1,
+      "Markets": [
+        "BistHisse",
+        "Viop"
+      ],
+      "Symbols": [
+        "*"
+      ],
+      "TimeFrames": [
+        "05",
+        "60"
+      ],
+      "Overrides": {
+        "BistHisse": {
+          "Symbols": [
+            "THYAO",
+            "GARAN"
+          ]
+        },
+        "Viop": {
+          "Symbols": [
+            "VIP-X030-T"
+          ]
+        }
+      },
+      "Queries": [
+        {
+          "Enabled": true,
+          "Alias": "ema",
+          "Id": "SimpleQuery",
+          "Version": "v1",
+          "Args": {}
+        },
+        {
+          "Enabled": true,
+          "Alias": "trend",
+          "Id": "SuperTrendQuery",
+          "Version": "v1",
+          "Args": {}
+        },
+        {
+          "Enabled": true,
+          "Alias": "most",
+          "Id": "SimpleMostQuery",
+          "Version": "v1",
+          "Args": {}
+        }
+      ],
+      "Mode": "Independent",
+      "Rule": "Majority",
+      "ResultScope": "AllBars",
+      "LastNBars": 100,
+      "StartMode": "Auto",
+      "ConsoleMode": "Compact",
+      "ParallelEnabled": true,
+      "ThreadCount": 4
+    },
+    {
+      "Id": 2,
+      "Markets": [
+        "BistHisse",
+        "Viop"
+      ],
+      "Symbols": [
+        "*"
+      ],
+      "TimeFrames": [
+        "*"
+      ],
+      "Overrides": {
+        "BistHisse": {
+          "ExcludeTimeFrames": [
+            "01"
+          ]
+        }
+      },
+      "Queries": [
+        {
+          "Enabled": true,
+          "Alias": "ema",
+          "Id": "SimpleQuery",
+          "Version": "v1",
+          "Args": {}
+        },
+        {
+          "Enabled": true,
+          "Alias": "trend",
+          "Id": "SuperTrendQuery",
+          "Version": "v1",
+          "Args": {}
+        },
+        {
+          "Enabled": true,
+          "Alias": "most",
+          "Id": "SimpleMostQuery",
+          "Version": "v1",
+          "Args": {}
+        }
+      ],
+      "Mode": "Independent",
+      "Rule": "Majority",
+      "ResultScope": "AllBars",
+      "LastNBars": 100,
+      "StartMode": "Auto",
+      "ConsoleMode": "Compact",
+      "ParallelEnabled": true,
+      "ThreadCount": 4
+    }
+  ]
+}

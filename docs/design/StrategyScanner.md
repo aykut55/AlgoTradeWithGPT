@@ -1,5 +1,7 @@
 # Strategy Scanner ve Viewer
 
+[Query Scanner](Query.md) ile piyasa keşfi, filtreler, çalışan takibi ve ScanBatchRunner paylaşılır. Sorguların çıktı ve devam dizini outputs/queryScanner olarak ayrılmıştır.
+
 30.12.2026 · Menü, profil, betik ve Viewer eklendi. Çalışma zamanı doğrulaması bekliyor.
 
 ## Temel karar

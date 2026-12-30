@@ -1,11 +1,12 @@
 using System.Diagnostics;
+using AlgoTrade.Core.Trading.Queries;
 using AlgoTrade.Core.Configuration;
 using AlgoTrade.Core.Trading.Strategies;
 using AlgoTrade.Core.Logging;
 
 namespace AlgoTrade.Core.Trading.Traders;
 
-public class SingleTrader : Trader
+public partial class SingleTrader : Trader
 {
     public bool OptEnabled { get; internal init; }
     public bool ValidateTrader { get; set; }
@@ -199,7 +200,8 @@ public class SingleTrader : Trader
     {
         ResetRunState();
         Lists.Reset(Data.Bars.Count, TradeParams.InitialCapital);
-        Strategy.Reset();
+        foreach (var runner in _queries) runner.Reset();
+        if (RunMode != TraderRunMode.QueryOnly) Strategy.Reset();
         _logger.WriteDetail($"SingleTrader #{Id} | Reset | Position={Position.Type}");
     }
 
@@ -209,6 +211,22 @@ public class SingleTrader : Trader
         long started = Stopwatch.GetTimestamp();
         ResetRunState();
 
+        if (RunMode == TraderRunMode.QueryOnly) Lists.Reset(Data.Bars.Count, TradeParams.InitialCapital);
+        foreach (var runner in _queries) runner.ClearSummary();
+        if (RunMode != TraderRunMode.StrategyOnly && _queries.Length == 0)
+            throw new InvalidOperationException("Sorgu seçilmedi.");
+        if (RunMode != TraderRunMode.QueryOnly) InitStrategy();
+        else RunStart = DateTime.Now;
+        if (RunMode != TraderRunMode.StrategyOnly)
+        {
+            var indicators = new QueryIndicators(Indicators, Data.Metadata.GetValueOrDefault("GrafikPeriyot", ""));
+            foreach (var runner in _queries) runner.Query.Init(indicators);
+        }
+        Timings.Init = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+    }
+
+    private void InitStrategy()
+    {
         // Doğrulama başarısız olsa da Terminate önceki koşumun listelerini kullanmamalı.
         Lists.Init(Data.Bars.Count, TradeParams.InitialCapital);
         RunStart = DateTime.Now;
@@ -243,8 +261,6 @@ public class SingleTrader : Trader
         }
         Lists.PlotSeries = plots;
         Lists.StrategyParameters = Strategy.GetParameters().ToArray();
-        Timings.Init = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-
         var symbol = Data.Metadata.GetValueOrDefault("GrafikSembol", "N/A");
         var period = Data.Metadata.GetValueOrDefault("GrafikPeriyot", "N/A");
         _logger.WriteDetail($"SingleTrader #{Id} | Init | Strategy={Strategy.GetType().Name} | Symbol={symbol} | Period={period} | Bars={Data.Bars.Count}");
@@ -259,10 +275,23 @@ public class SingleTrader : Trader
 
     internal void RunOneStep(int barIndex, bool isFirstBar, bool isLastBar, TradeSignals? target = null)
     {
-        _rawStrategySignal = null;
-        var previousPosition = Position.Type;
         CurrentBar = Data.Bars[barIndex];
         CurrentBarIndex = barIndex;
+        bool trade = RunMode != TraderRunMode.QueryOnly;
+        if (trade) RunStrategyStep(barIndex, isFirstBar, isLastBar, target);
+        else ProcessedBarCount++;
+        if (RunMode != TraderRunMode.StrategyOnly)
+        {
+            var context = new QueryContext(barIndex, CurrentBar, isFirstBar, isLastBar,
+                trade ? StrategySignal : null, trade ? AppliedCommand : null);
+            foreach (var runner in _queries) runner.Run(context);
+        }
+    }
+
+    private void RunStrategyStep(int barIndex, bool isFirstBar, bool isLastBar, TradeSignals? target)
+    {
+        _rawStrategySignal = null;
+        var previousPosition = Position.Type;
 
         if (isFirstBar)
             Lists.OnFirstBar(this);
@@ -688,6 +717,20 @@ public class SingleTrader : Trader
 
     //Aykut Boorkmark 111 - Önce stratejiyi sonlandır.
     public override void Terminate()
+    {
+        try
+        {
+            if (RunMode != TraderRunMode.QueryOnly) TerminateStrategy();
+            else RunEnd = DateTime.Now;
+        }
+        finally
+        {
+            if (RunMode != TraderRunMode.StrategyOnly)
+                foreach (var runner in _queries) runner.Query.Terminate();
+        }
+    }
+
+    private void TerminateStrategy()
     {
         _pendingSignal = TradeSignals.None;
         _pendingExit = null;

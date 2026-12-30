@@ -104,6 +104,18 @@
       "Args": {}
     },
 
+    "QueryConfig": {
+      "File": "QueryConfig.json",
+      "Id": "SimpleQuery",
+      "Version": "v1",
+      "Args": {}
+    },
+
+    "MultipleQueryConfig": {
+      "File": "MultipleQueryConfig.json",
+      "Args": {}
+    },
+
     "StrategyConfig": {
       "File": "StrategyConfig.json",
       "Id": "SimpleStrategy",
@@ -114,6 +126,12 @@
     "MultipleTraderConfig": {
       "File": "MultipleTraderConfig.json",
       "Id": 0,
+      "Args": {}
+    },
+
+    "QueryScannerConfig": {
+      "File": "QueryScannerConfig.json",
+      "Id": 2,
       "Args": {}
     },
 

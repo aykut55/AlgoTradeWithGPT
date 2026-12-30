@@ -161,11 +161,12 @@ internal sealed class ScanPlan
     internal MultipleTraderProfile Group(ScanSeries series) => groups[(series.Market, series.Symbol)];
     internal Func<IConsensusStrategy> Consensus => consensus;
 
-    internal ReadDataSettings Filter(string file) => App.ReadData.ReadMode switch
+    internal ReadDataSettings Filter(string file) => Filter(App, file);
+    internal static ReadDataSettings Filter(AppSettings app, string file) => app.ReadData.ReadMode switch
     {
-        ReadMode.SingleData => App.ReadData.ReadSingleData.SingleData with { StockDataFile = file },
-        ReadMode.SingleSymbolSinglePeriod => App.ReadData.ReadSingleData.SingleSymbolSinglePeriod.ForFile(file),
-        _ => App.ReadData.ReadMultipleData.ForFile(file)
+        ReadMode.SingleData => app.ReadData.ReadSingleData.SingleData with { StockDataFile = file },
+        ReadMode.SingleSymbolSinglePeriod => app.ReadData.ReadSingleData.SingleSymbolSinglePeriod.ForFile(file),
+        _ => app.ReadData.ReadMultipleData.ForFile(file)
     };
 
     internal AppConfig Account(int index, ScanSeries series)
