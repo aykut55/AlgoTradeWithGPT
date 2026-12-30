@@ -85,6 +85,12 @@ internal sealed class MenuManager
         Row("[13f] Confirmed MultipleTrader Optimization - Continue");
         Row("[13g] Confirmed MultipleTrader Optimization Viewer");
         Row();
+        Divider("Strategy Scanner");
+        Row("[14]  Strategy Scanner - Auto");
+        Row("[14a] Strategy Scanner - New");
+        Row("[14b] Strategy Scanner - Continue");
+        Row("[14c] Strategy Scanner Viewer");
+        Row();
         // 11 ve 12 numarayla erişilebilir. Ana menüde yalnızca teyitli koşum grubunu göster.
         // PrintArchiveAnalyses();
         Divider();

@@ -112,7 +112,7 @@ public sealed class TraderManager : IDisposable
     }
 
     // Önceki menü koşumlarının kayıtlarını gruba dahil etme.
-    internal void ConfigureGroup(MultipleTrader group, AlgoTrader engine)
+    internal void ConfigureGroup(MultipleTrader group, Action configure)
     {
         lock (_lock)
         {
@@ -125,7 +125,7 @@ public sealed class TraderManager : IDisposable
 
         try
         {
-            group.Configure(engine);
+            configure();
         }
         catch
         {

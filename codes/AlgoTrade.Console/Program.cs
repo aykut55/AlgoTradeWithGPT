@@ -69,6 +69,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
             //Aykut Boorkmark 024 - Menüyü göster ve seçimi al.
             string selection = select();
             using var keyboard = new ConsoleStop(readScriptInput == null,
+                selection is "14" or "14a" or "14b" ? OpenScannerViewer :
                 selection is "13d" or "13e" or "13f" ? OpenConfirmedMultipleOptimizationViewer :
                 selection is "10d" or "10e" or "10f" ? OpenConfirmedOptimizationViewer :
                 selection is "4" or "4a" or "4b" or "7" or "7a" or "7b" or "8" ? OpenOptimizationViewer : null);
@@ -126,6 +127,12 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                         break;
                     case "10a" or "10b" or "10c" or "13a" or "13b" or "13c":
                         OpenConfirmedRun(selection, chartManager, readScriptInput ?? MenuManager.ReadSubmenuInput);
+                        break;
+                    case "14" or "14a" or "14b":
+                        RunStrategyScanner(selection);
+                        break;
+                    case "14c":
+                        OpenScannerViewer();
                         break;
                     case "13g":
                         OpenConfirmedMultipleOptimizationViewer();
@@ -224,7 +231,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                 throw new InvalidOperationException("Report Viewer başlatılamadı.");
             int pid = viewer.Id;
             _ = CleanupAfterViewerExit(viewer, info.FileName);
-            logger.WriteLine($"{(optimization ? "Optimization" : "SingleTrader Report")} Viewer started (PID {pid}).");
+            logger.WriteLine($"{(page == "/strategy-scanner" ? "Strategy Scanner" : optimization ? "Optimization" : "SingleTrader Report")} Viewer started (PID {pid}).");
         }
         catch
         {

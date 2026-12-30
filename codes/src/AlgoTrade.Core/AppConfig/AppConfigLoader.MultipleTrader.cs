@@ -24,7 +24,8 @@ public static partial class AppConfigLoader
         public ReEntrySettings ReEntry { get; init; } = new();
     }
 
-    internal static MultipleTraderProfile ReadMultipleTrader(AppSettings app, string symbol, Dictionary<string, byte[]>? snapshot = null)
+    internal static MultipleTraderProfile ReadMultipleTrader(AppSettings app, string symbol, Dictionary<string, byte[]>? snapshot = null,
+        IReadOnlyList<ChildProfile>? scanChildren = null)
     {
         if (!app.ConfigLinks.TryGetValue("MultipleTraderConfig", out var link))
             throw new InvalidDataException("AppSettings.MultipleTraderConfig is required for MultipleTrader.");
@@ -95,7 +96,13 @@ public static partial class AppConfigLoader
 
         var children = new List<ChildProfile>();
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var item in group.Children)
+        if (scanChildren != null)
+        {
+            // Tarayıcı kendi strateji listesini ve [5] ile aynı hesap ayarlarını getirir.
+            changes.Clear();
+            children.AddRange(scanChildren);
+        }
+        foreach (var item in scanChildren == null ? group.Children : Array.Empty<JsonElement>())
         {
             string id = Required(item, "Id");
             if (id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || id.EndsWith('.') || id != id.Trim() ||

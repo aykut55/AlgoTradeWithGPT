@@ -72,6 +72,7 @@ internal sealed partial class Program
             {
                 "07_RunConfirmedSingleTraderOptWithProgressAsync.csx" => OpenConfirmedOptimizationViewer,
                 "08_RunConfirmedMultipleTraderOptWithProgressAsync.csx" => OpenConfirmedMultipleOptimizationViewer,
+                "09_RunStrategyScannerWithProgressAsync.csx" => OpenScannerViewer,
                 _ => OpenOptimizationViewer
             };
             string key = "";

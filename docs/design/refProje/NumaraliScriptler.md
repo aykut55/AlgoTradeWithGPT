@@ -1,10 +1,10 @@
 # Numaralı CSX betikleri ve AlgoTradeWithGPT karşılıkları
 
-29 Aralık 2026 · refProje `d5ef151` · AlgoTradeWithGPT `4cf27a6` ve çalışma dizini
+30 Aralık 2026 · refProje `d5ef151` · AlgoTradeWithGPT `dc59837`
 
 **19 betiğin 5’inin ana işlevi var, 1’inin karşılığı kısmi, 13’ünün hazır karşılığı yok.** Dosya ve çağrı listesi [Girdiler](Girdiler.md#inputsscripts) belgesinde, tarama sınıfları [Senaryolar](Senaryolar.md#on-iki-tarama-yolu) belgesinde yer alıyordu. Aşağıdaki karşılaştırma ana işlevi esas alır. “Var” tüm seçeneklerin, çıktı şemalarının veya sonuçların birebir aynı olduğu anlamına gelmez.
 
-Her iki konsolda [8] betik seçimidir. Tablonun ikinci sütunu refProje’deki ilgili menü işlemini, son sütunu AlgoTradeWithGPT’deki betik numarasını ve menü yolunu gösterir. Kaynaklar okundu, betikler çalıştırılmadı.
+Her iki konsolda [8] betik seçimidir. Tablonun ikinci sütunu refProje’deki ilgili menü işlemini, son sütunu AlgoTradeWithGPT’deki betik numarasını ve menü yolunu gösterir. refProje betikleri kaynak koddan incelendi. AlgoTradeWithGPT’deki [teyitli optimizasyon betikleri](../RunScripts.md#teyitli-optimizasyon-betikleri) çalıştırılarak doğrulandı.
 
 [Numaralı ve numarasız tüm scriptlerin özet tablosu](ScriptKarsilastirma.md)
 
@@ -26,12 +26,12 @@ Her iki konsolda [8] betik seçimidir. Tablonun ikinci sütunu refProje’deki i
 
 | refProje betiği | Menü | refProje’de değişen eksenler ve çıktı | Bizde | AlgoTradeWithGPT durumu |
 |---|---|---|---|---|
-| [08_RunSymbolScan.csx](../../../../AlgoTrade/inputs/scripts/08_RunSymbolScan.csx) | 10 | Tek strateji, sabit periyot, çok sembol. Sembol bazında sonuç ve en iyi adayı verir. | **Yok** | Sembol listesi okunabilir. Sembolleri tek stratejiyle sıralayan tarama yok. |
-| [09_RunTimeframeScan.csx](../../../../AlgoTrade/inputs/scripts/09_RunTimeframeScan.csx) | 11 | Tek strateji, sabit sembol, çok periyot. Periyotları karşılaştırır. | **Yok** | Grafikte periyot değiştirilebilir. Tüm periyotların sıralı tarama raporu yok. |
-| [10_RunMultiStrategyTimeframeScan.csx](../../../../AlgoTrade/inputs/scripts/10_RunMultiStrategyTimeframeScan.csx) | 12 | Tek sembol, çok periyot, çok strateji. Her periyotta bileşkeyi ve çocuk sinyallerini raporlar. | **Yok** | [6] etkin seride bileşke üretir. Periyot taraması yok. |
-| [11_RunSymbolTimeframeScan.csx](../../../../AlgoTrade/inputs/scripts/11_RunSymbolTimeframeScan.csx) | 13 | Tek stratejiyle sembol × periyot çiftlerini ayrı ayrı çalıştırıp sıralar. | **Yok** | Çoklu veri yükleme var. Her çift için sonuç üreten tarama yok. |
-| [12_RunMultiStrategySymbolScan.csx](../../../../AlgoTrade/inputs/scripts/12_RunMultiStrategySymbolScan.csx) | 14 | Sabit periyotta sembolleri çok stratejili grupla tarar. Bileşke ve çocuk sinyallerini gösterir. | **Yok** | MultipleTrader için sembol taraması yok. |
-| [13_RunMultiStrategySymbolTimeframeScan.csx](../../../../AlgoTrade/inputs/scripts/13_RunMultiStrategySymbolTimeframeScan.csx) | 15 | Her sembol × periyot çiftinde strateji grubunu çalıştırır. Bileşkeyi ve çocuk sinyallerini raporlar. | **Yok** | Çok stratejili sembol × periyot taraması yok. |
+| [08_RunSymbolScan.csx](../../../../AlgoTrade/inputs/scripts/08_RunSymbolScan.csx) | 10 | Tek strateji, sabit periyot, çok sembol. Sembol bazında sonuç ve en iyi adayı verir. | 09 · [14] | Independent ile her çift için ayrı sonuç. |
+| [09_RunTimeframeScan.csx](../../../../AlgoTrade/inputs/scripts/09_RunTimeframeScan.csx) | 11 | Tek strateji, sabit sembol, çok periyot. Periyotları karşılaştırır. | 09 · [14] | Independent ile her çift için ayrı sonuç. |
+| [10_RunMultiStrategyTimeframeScan.csx](../../../../AlgoTrade/inputs/scripts/10_RunMultiStrategyTimeframeScan.csx) | 12 | Tek sembol, çok periyot, çok strateji. Her periyotta bileşkeyi ve çocuk sinyallerini raporlar. | 09 · [14] | Both ile bileşke ve çocuk satırları, Consensus ile yalnız ana hesap. |
+| [11_RunSymbolTimeframeScan.csx](../../../../AlgoTrade/inputs/scripts/11_RunSymbolTimeframeScan.csx) | 13 | Tek stratejiyle sembol × periyot çiftlerini ayrı ayrı çalıştırıp sıralar. | 09 · [14] | Independent ile her çift için ayrı sonuç. |
+| [12_RunMultiStrategySymbolScan.csx](../../../../AlgoTrade/inputs/scripts/12_RunMultiStrategySymbolScan.csx) | 14 | Sabit periyotta sembolleri çok stratejili grupla tarar. Bileşke ve çocuk sinyallerini gösterir. | 09 · [14] | Both ile bileşke ve çocuk satırları, Consensus ile yalnız ana hesap. |
+| [13_RunMultiStrategySymbolTimeframeScan.csx](../../../../AlgoTrade/inputs/scripts/13_RunMultiStrategySymbolTimeframeScan.csx) | 15 | Her sembol × periyot çiftinde strateji grubunu çalıştırır. Bileşkeyi ve çocuk sinyallerini raporlar. | 09 · [14] | Both ile bileşke ve çocuk satırları, Consensus ile yalnız ana hesap. |
 | [14_RunQuerySymbolScan.csx](../../../../AlgoTrade/inputs/scripts/14_RunQuerySymbolScan.csx) | 16 | Tek sorgu, sabit periyot, çok sembol. Sembol başına sorgu özeti üretir. | **Yok** | Sembol sorgusu yok. |
 | [15_RunQueryTimeframeScan.csx](../../../../AlgoTrade/inputs/scripts/15_RunQueryTimeframeScan.csx) | 17 | Tek sorgu, sabit sembol, çok periyot. Periyot başına sorgu özeti üretir. | **Yok** | Periyot sorgusu yok. |
 | [16_RunMultiQueryTimeframeScan.csx](../../../../AlgoTrade/inputs/scripts/16_RunMultiQueryTimeframeScan.csx) | 18 | Tek sembolde çok sayıda sorguyu farklı periyotlarda çalıştırır. Her sorgunun kimliğini, adını ve özetini gösterir. | **Yok** | Çoklu sorgu ile periyot taraması yok. |
@@ -41,6 +41,8 @@ Her iki konsolda [8] betik seçimidir. Tablonun ikinci sütunu refProje’deki i
 
 ## Numaralar ve ayarlar
 
-- AlgoTradeWithGPT’de [04](../../../codes/inputs/scripts/runs/04_ZigZagAnalysis.csx) [9] ZigZag analizini çalıştırır. [05](../../../codes/inputs/scripts/runs/05_RunConfirmedSingleTrader.csx) [10] teyitli SingleTrader koşumudur ve refProje 06 ile aynı ihtiyacı karşılar. [10d]–[10g] teyit optimizasyonu ve Viewer içindir. Bu işlev refProje’deki 19 betik arasında ayrı bir numara taşımaz.
+- [Strategy Scanner](../StrategyScanner.md) refProje 08–13 işlevlerini tek betikte toplar. Çalışma zamanı doğrulaması bekliyor.
+- [Dokuz betiğin menü eşlemesi](ScriptKarsilastirma.md) iki projenin numaralarını ayrı gösterir. Bizde 04 ZigZag, 05 ve 06 teyitli tekli ve çoklu koşumlardır. Bu iki teyit koşumu refProje 06 ve 07 ile eşleşir.
+- [07](../../../codes/inputs/scripts/runs/07_RunConfirmedSingleTraderOptWithProgressAsync.csx) tekli, [08](../../../codes/inputs/scripts/runs/08_RunConfirmedMultipleTraderOptWithProgressAsync.csx) çoklu teyit optimizasyonunu çalıştırır. İlgili menüler [10d]–[10g] ve [13d]–[13g] olur. refProje 08 ise sembol taramasıdır.
 - refProje’de 01, 02, 03, 06 ve 07 kendi `Config_XX_*.csx` dosyalarını yükler. 04, 01’in ayarını paylaşır. Bu beş yardımcı dosya ana betik sayısına dahil edilmedi. AlgoTradeWithGPT’de [koşum betikleri](../RunScripts.md) AppConfig.json üzerinden seçilen profilleri kullanır.
 - Kaynak doğrulaması için [refProje menü eşlemesi](../../../../AlgoTrade/inputs/scripts/readme.txt), [bizim menü](../../../codes/AlgoTrade.Console/MenuManager.cs), [betik oturumu](../../../codes/AlgoTrade.Console/Program.Scripts.cs) ve [çoklu veri okuma](../../../codes/AlgoTrade.Console/Program.Data.cs#L100) incelendi. `ScanFiles` veri dosyalarını bulur. [Veri dizini tarayıcısı](../../../codes/src/AlgoTrade.Core/Data/DataDirectoryScanner.cs) tek başına 08–19’da tarif edilen strateji veya sorgu sonuçlarını üretmez.

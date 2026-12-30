@@ -9,12 +9,12 @@
 | 05 | [RunDearPyGuiDataPlotterTest](../../../../AlgoTrade/inputs/scripts/05_RunDearPyGuiDataPlotterTest.csx) | DearPyGui grafik uygulaması | ❌ Yok |
 | 06 | [RunConfirmingSingleTrader](../../../../AlgoTrade/inputs/scripts/06_RunConfirmingSingleTraderWithProgressAsync.csx) | Teyitli SingleTrader | ✅ Var |
 | 07 | [RunConfirmingMultipleTrader](../../../../AlgoTrade/inputs/scripts/07_RunConfirmingMultipleTraderWithProgressAsync.csx) | Teyitli MultipleTrader | ✅ Var |
-| 08 | [RunSymbolScan](../../../../AlgoTrade/inputs/scripts/08_RunSymbolScan.csx) | Tek strateji, çok sembol | ❌ Yok |
-| 09 | [RunTimeframeScan](../../../../AlgoTrade/inputs/scripts/09_RunTimeframeScan.csx) | Tek strateji, çok periyot | ❌ Yok |
-| 10 | [RunMultiStrategyTimeframeScan](../../../../AlgoTrade/inputs/scripts/10_RunMultiStrategyTimeframeScan.csx) | Çok strateji, çok periyot | ❌ Yok |
-| 11 | [RunSymbolTimeframeScan](../../../../AlgoTrade/inputs/scripts/11_RunSymbolTimeframeScan.csx) | Tek strateji, çok sembol ve periyot | ❌ Yok |
-| 12 | [RunMultiStrategySymbolScan](../../../../AlgoTrade/inputs/scripts/12_RunMultiStrategySymbolScan.csx) | Çok strateji, çok sembol | ❌ Yok |
-| 13 | [RunMultiStrategySymbolTimeframeScan](../../../../AlgoTrade/inputs/scripts/13_RunMultiStrategySymbolTimeframeScan.csx) | Çok strateji, çok sembol ve periyot | ❌ Yok |
+| 08 | [RunSymbolScan](../../../../AlgoTrade/inputs/scripts/08_RunSymbolScan.csx) | Tek strateji, çok sembol | ✅ [14] · 09 |
+| 09 | [RunTimeframeScan](../../../../AlgoTrade/inputs/scripts/09_RunTimeframeScan.csx) | Tek strateji, çok periyot | ✅ [14] · 09 |
+| 10 | [RunMultiStrategyTimeframeScan](../../../../AlgoTrade/inputs/scripts/10_RunMultiStrategyTimeframeScan.csx) | Çok strateji, çok periyot | ✅ [14] · 09 |
+| 11 | [RunSymbolTimeframeScan](../../../../AlgoTrade/inputs/scripts/11_RunSymbolTimeframeScan.csx) | Tek strateji, çok sembol ve periyot | ✅ [14] · 09 |
+| 12 | [RunMultiStrategySymbolScan](../../../../AlgoTrade/inputs/scripts/12_RunMultiStrategySymbolScan.csx) | Çok strateji, çok sembol | ✅ [14] · 09 |
+| 13 | [RunMultiStrategySymbolTimeframeScan](../../../../AlgoTrade/inputs/scripts/13_RunMultiStrategySymbolTimeframeScan.csx) | Çok strateji, çok sembol ve periyot | ✅ [14] · 09 |
 | 14 | [RunQuerySymbolScan](../../../../AlgoTrade/inputs/scripts/14_RunQuerySymbolScan.csx) | Tek sorgu, çok sembol | ❌ Yok |
 | 15 | [RunQueryTimeframeScan](../../../../AlgoTrade/inputs/scripts/15_RunQueryTimeframeScan.csx) | Tek sorgu, çok periyot | ❌ Yok |
 | 16 | [RunMultiQueryTimeframeScan](../../../../AlgoTrade/inputs/scripts/16_RunMultiQueryTimeframeScan.csx) | Çok sorgu, çok periyot | ❌ Yok |
@@ -29,29 +29,36 @@
 | Trader | 01–03 | ✅ Ana işlevler mevcut |
 | DearPyGui | 04–05 | 🟡 Kısmen |
 | Entry Confirmation | 06–07 | ✅ Var |
-| Strategy Scanner | 08–13 | ❌ Yok |
+| Strategy Scanner | 08–13 | ✅ [14] · 09 |
 | Query Scanner | 14–19 | ❌ Yok |
 
-**19 numaralı scriptin 5’inin ana işlevi var, 1’i kısmen karşılanıyor, 13’ünün hazır karşılığı yok.** Bu sayılar yalnız numaralı grubu kapsar. Örneğin 01 ve 02’de işlem akışı mevcut, sorgu modları eksik. [Menü karşılıkları ve kapsam farkları](NumaraliScriptler.md) ayrı belgede yer alıyor.
+**19 numaralı scriptin 11’inin ana işlevi var, 1’i kısmen karşılanıyor, 7’sinin hazır karşılığı yok.** Bu sayılar yalnız numaralı grubu kapsar. Örneğin 01 ve 02’de işlem akışı mevcut, sorgu modları eksik. [Menü karşılıkları ve kapsam farkları](NumaraliScriptler.md) ayrı belgede yer alıyor.
 
-### Bizim projede ayrıca bulunanlar
+### AlgoTradeWithGPT — [8] menüsündeki betikler
 
-- [04 · ZigZag Analysis](../../../codes/inputs/scripts/runs/04_ZigZagAnalysis.csx)
-- [Confirmed SingleTrader Optimization](../Optimization.md) · [10d]–[10f]
-- [Confirmed Optimization Viewer](../OptimizationViewer.md) · [10g]
-- [Confirmed MultipleTrader Optimization](../Optimization.md#confirmed-multipletrader-optimization) ve [Viewer](../OptimizationViewer.md#confirmedmultipleoptimizationviewer) · [13d]–[13g]
+| Bizde | refProje | İşlev | Doğrudan menü |
+|---|---|---|---|
+| [01](../../../codes/inputs/scripts/runs/01_RunSingleTraderWithProgressAsync.csx) | 01 | SingleTrader | [2] / [5] |
+| [02](../../../codes/inputs/scripts/runs/02_RunMultipleTraderWithProgressAsync.csx) | 02 | MultipleTrader | [3] / [6] |
+| [03](../../../codes/inputs/scripts/runs/03_RunSingleTraderOptWithProgressAsync.csx) | 03 | SingleTrader Optimization | [4] / [7] · Viewer [9h] |
+| [04](../../../codes/inputs/scripts/runs/04_ZigZagAnalysis.csx) | — | ZigZag Analysis | [9] |
+| [05](../../../codes/inputs/scripts/runs/05_RunConfirmedSingleTrader.csx) | 06 | Confirmed SingleTrader | [10]–[10c] |
+| [06](../../../codes/inputs/scripts/runs/06_RunConfirmedMultipleTrader.csx) | 07 | Confirmed MultipleTrader | [13]–[13c] |
+| [07](../../../codes/inputs/scripts/runs/07_RunConfirmedSingleTraderOptWithProgressAsync.csx) | — | Confirmed SingleTrader Optimization | [10d]–[10f] · Viewer [10g] |
+| [08](../../../codes/inputs/scripts/runs/08_RunConfirmedMultipleTraderOptWithProgressAsync.csx) | — | Confirmed MultipleTrader Optimization | [13d]–[13f] · Viewer [13g] |
+| [09](../../../codes/inputs/scripts/runs/09_RunStrategyScannerWithProgressAsync.csx) | 08–13 | Strategy Scanner | [14]–[14b] · Viewer [14c] |
 
-Bizde [05 · Confirmed SingleTrader](../../../codes/inputs/scripts/runs/05_RunConfirmedSingleTrader.csx) referanstaki 06’ya karşılık gelir. [06 · Confirmed MultipleTrader](../../../codes/inputs/scripts/runs/06_RunConfirmedMultipleTrader.csx) referanstaki 07’ye karşılık gelir. İki projede 04 ve 05 numaraları farklı işler için kullanılıyor.
+**08 numarası iki projede farklı işler yapar.** Bizde 08 çoklu teyit parametrelerini tarar. refProje 08 aynı stratejiyi birden fazla sembolde çalıştırır. Bizdeki 04, 07 ve 08 için refProje’nin 19 numaralı betiği arasında doğrudan karşılık bulunmuyor.
 
-### Öneriler
+[07 ve 08](../RunScripts.md#teyitli-optimizasyon-betikleri) kendi menüleriyle aynı optimizasyon motorunu ve devam kayıtlarını kullanır. [Doğrulama sonuçları](../Optimization.md#menü-ve-betik-doğrulaması--30122026) ve [Viewer](../OptimizationViewer.md) ayrı belgelerde yer alıyor.
 
-- **04–05** için DearPyGui çalışmasını şimdilik erteleyelim.
-- **08–13** için ortak bir Strategy Scanner altyapısı planlayalım.
-- **14–19** için ortak bir Query Scanner altyapısı planlayalım.
+### Önerilen sonraki işler
 
-Bu öneriler henüz uygulanmadı. Sembol ve periyot taraması, strateji parametrelerini değiştiren optimizasyondan ayrı bir işlevdir.
+[Strategy Scanner](../StrategyScanner.md) için ana işlevler kodda mevcut. Koşum ve Viewer doğrulaması bekliyor. [İş listesinde](../TODO.md) refProje 14–19 sorgu taramaları ayrıca değerlendirilecek. DearPyGui, DearPyGuiDataPlotter, DearImGuiBundleDataPlotter ve PythonPlotter entegrasyonları ertelendi.
 
 ## refProje — Numarasız scriptlerin karşılaştırılması
+
+28 dosyanın 8’inde ana işlev mevcut, 12’sinde kısmi destek var, 7’sinin karşılığı yok. Kalan 1 dosya örnek metindir.
 
 Kök dizinde numarayla başlamayan 20 CSX dosyası var. Alt dizin `csharpBridge` içinde 7 CSX ve 1 Python scripti daha bulunuyor. **28 numarasız dosyanın** bir bölümü yardımcı ayar, örnek veya iş akışı adımıdır. Tek başına menüden çalıştırılabilen 28 ayrı uygulama olarak değerlendirilmemelidir.
 
@@ -107,6 +114,6 @@ Kök dizinde numarayla başlamayan 20 CSX dosyası var. Alt dizin `csharpBridge`
 
 ### Kapsam ve kaynaklar
 
-- 29.12.2026 tarihinde refProje `d5ef151` ve AlgoTradeWithGPT `4cf27a6` çalışma dizinleri karşılaştırıldı. Kaynak kod tarandı, referans scriptleri çalıştırılmadı.
+- 30.12.2026 tarihinde refProje `d5ef151` ve AlgoTradeWithGPT `dc59837` karşılaştırması güncellendi. Kaynak kod tarandı, referans scriptleri çalıştırılmadı.
 - Kök dizin ve alt klasörler toplam **48 dosya** içeriyor. 46 CSX ve 1 Python dosyası tablolarda yer alıyor. Kalan [readme.txt](../../../../AlgoTrade/inputs/scripts/readme.txt) kullanım belgesidir.
 - [Koşum scriptleri](../RunScripts.md) · [Bileşke kuralları](../MultipleTrader.md) · [Referans dosya ve çağrı listesi](Girdiler.md#inputsscripts) · [Python akışı](Python.md)

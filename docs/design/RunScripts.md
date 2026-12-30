@@ -29,6 +29,10 @@ Sanal strateji AppSettings.StrategyConfig.Id ve Version ile seçilir. Örneğin 
 
 İki betik de [Helpers/ConfirmedOptimization.csx](../../codes/inputs/scripts/runs/Helpers/ConfirmedOptimization.csx) üzerinden IWorkflowSession.OptimizeConfirmed çağırır. Adayların bar döngüsünü mevcut optimizasyon motoru yönetir. Menüde başlatılan tarama aynı veri ve ayarlarla betikten sürdürülebilir. ScriptConfig.Args.StartMode verilmezse ilgili profilin StartMode alanı kullanılır. Auto, New veya Continue seçilebilir. ReadData varsayılan olarak true olur. False seçilirse önce [1] ile okunan veri paylaşılır. Otomatik çalıştırmada yalnız ScriptConfig.RunOnAutomatic açılır. Sonuç özeti outputs/scripts/LastRun.json dosyasına, adaylar kendi [optimizasyon dizinlerine](Optimization.md) yazılır.
 
+## Strategy Scanner
+
+[09_RunStrategyScannerWithProgressAsync.csx](../../codes/inputs/scripts/runs/09_RunStrategyScannerWithProgressAsync.csx) ile [14]–[14b] aynı [tarama motorunu ve kayıtları](StrategyScanner.md) kullanır. ScriptConfig.Args.StartMode değeri Auto, New veya Continue olabilir. Verilmediğinde StrategyScannerConfig profili belirler. [14c] veya V ile Strategy Scanner Viewer açılır.
+
 ## Bağımsız analiz
 
 [04_ZigZagAnalysis.csx](ZigZag.md) ana menüde [9] ZigZag Analysis ile doğrudan veya [8] Run Script ile listeden çalışır. IWorkflowSession.Home, etkin oturumun girdi ve çıktı kökünü sağlar. Script analiz ayarlarını buradan okur ve etkin veriyi Run.ReadData ile yükler. Run.ZigZagChart grafik açıksa bu koşumu bellekteki veriyle gösterir. [9i] Plot ZigZag Archive scripti çalıştırmadan arşivi açar.

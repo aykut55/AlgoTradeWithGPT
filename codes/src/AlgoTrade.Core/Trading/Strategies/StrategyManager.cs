@@ -8,6 +8,9 @@ public sealed class StrategyManager
 {
     private readonly LogManager _logger = LogManager.GetInstance();
     private readonly Lock _lock = new();
+    // Tarama süresince farklı stratejilerin derlenmiş fabrikalarını tut, hesapları paylaşma.
+    internal IReadOnlyDictionary<string, string>? Sources { get; init; }
+    private readonly Dictionary<string, (string Code, Func<IStrategy> Factory)> _compiled = new();
     private string _scriptPath = "";
     private string _source = "";
     private Func<IStrategy> _factory = () => EmptyStrategy.Instance;
@@ -27,11 +30,17 @@ public sealed class StrategyManager
             else
             {
                 _logger.WriteDetail($"[StrategyManager] Script={scriptPath}");
-                string source = File.ReadAllText(scriptPath);
+                string source = Sources == null ? File.ReadAllText(scriptPath) : Sources[scriptPath];
                 if (_scriptPath != scriptPath || _source != source)
                 {
                     //Aykut Boorkmark 082 - İlk yüklemede veya içerik değiştiğinde derle.
-                    _factory = Compile(scriptPath, source);
+                    if (Sources != null && _compiled.TryGetValue(scriptPath, out var cached) && cached.Code == source)
+                        _factory = cached.Factory;
+                    else
+                    {
+                        _factory = Compile(scriptPath, source);
+                        if (Sources != null) _compiled[scriptPath] = (source, _factory);
+                    }
                     _scriptPath = scriptPath;
                     _source = source;
                     _logger.WriteDetail("[StrategyManager] Script compiled.");

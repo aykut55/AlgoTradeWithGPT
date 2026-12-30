@@ -317,7 +317,7 @@ public static partial class AppConfigLoader
     }
 
     private static AppSettings LoadProfiles(AppSettings app, JsonElement root, string configPath,
-        IReadOnlyDictionary<string, TradeParams> tradeOverrides)
+        IReadOnlyDictionary<string, TradeParams> tradeOverrides, string[]? scanSymbols = null, string scanMarket = "")
     {
         var market = new ProfileFile(app.ConfigFiles, root.GetProperty("MarketConfig"), configPath, "Markets");
         var strategy = new ProfileFile(app.ConfigFiles, root.GetProperty("StrategyConfig"), configPath, "Strategies");
@@ -327,12 +327,12 @@ public static partial class AppConfigLoader
         int enabled = chartLink.GetProperty("Enabled").GetInt32();
 
         var read = app.ReadData;
-        IReadOnlyList<string> selected = read.ReadMode switch
+        IReadOnlyList<string> selected = scanSymbols ?? (read.ReadMode switch
         {
             ReadMode.SingleData => [Path.GetFileNameWithoutExtension(read.ReadSingleData.SingleData.StockDataFile)],
             ReadMode.SingleSymbolSinglePeriod => [read.ReadSingleData.SingleSymbolSinglePeriod.Symbol],
             _ => read.ReadMultipleData.Symbols
-        };
+        });
 
         bool single = read.ReadMode is ReadMode.SingleData or ReadMode.SingleSymbolSinglePeriod;
         var mode = root.GetProperty("ReadData").GetProperty(single ? "ReadSingleData" : "ReadMultipleData")
@@ -369,7 +369,8 @@ public static partial class AppConfigLoader
         foreach (var rawSymbol in selected.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             string symbol = AppSettings.SymbolKey(rawSymbol);
-            var selection = choices.GetValueOrDefault(symbol, mode);
+            var selection = scanMarket.Length == 0 ? choices.GetValueOrDefault(symbol, mode)
+                : JsonSerializer.SerializeToElement(new { MarketId = scanMarket });
             var marketItem = market.SelectMarket(selection, rawSymbol, key => stocks.Value.Contains(key), FromCsv);
             string marketId = Required(marketItem, "Id");
             var parameters = tradeOverrides.GetValueOrDefault(symbol, app.TradeParams).Copy();

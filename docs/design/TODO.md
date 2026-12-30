@@ -1,5 +1,33 @@
 # Yapılacaklar
 
+## Güncel durum — 30.12.2026
+
+[Script karşılaştırması](refProje/ScriptKarsilastirma.md) · [Menü ve betik eşlemesi](refProje/NumaraliScriptler.md) · [Koşum betikleri](RunScripts.md)
+
+### Entry Confirmation — tamamlanan işler
+
+- [x] [10] ve [13] ile tekli ve çoklu teyit koşumları, grafik, arşiv ve rapor seçenekleri eklendi. Çoklu teyit, bileşke sonrası MainTrader hesabında gerçekleşen pozisyonu izliyor.
+- [x] Grafik açıldıktan sonra arşiv ve rapor yazımı arka plana alındı. Dosya adı, ilerleme, boyut ve süre konsola eklendi.
+- [x] [10d]–[10g] ve [13d]–[13g] için ayrı optimizasyon profilleri, sonuç dizinleri, Auto, New, Continue ve Viewer desteği sağlandı.
+- [x] [8] menüsünden [07 ve 08](RunScripts.md#teyitli-optimizasyon-betikleri) çalıştırıldı. Menüde başlatılan taramanın betikten sürdürülebildiği doğrulandı.
+- [x] Viewer üzerinden aday tekrarlandı. [Normal koşumla karşılaştırmada](Optimization.md#menü-ve-betik-doğrulaması--30122026) 2.040.966 barda 1 ve 82 numaralı adayların 12 metriği eşleşti. Aday 1 için 7.554 işlemin giriş ve çıkışları da eşleşti. İlgili 7 test geçti.
+
+**Kapsam kararları.** Çoklu teyit optimizasyonunda çocuk stratejiler ve bileşke sabit tutuluyor. Genel MultipleTraderOptimizer şimdilik kapsam dışında. MaxWaitMinutes ayarlanabiliyor. Bekleme süresi optimizasyonunda yalnız MaxWaitBars taranıyor.
+
+### Strategy Scanner — kod eklendi, koşum doğrulaması bekliyor
+
+- [x] [14]–[14c] ve [8] → 09 ile [Strategy Scanner ve Viewer](StrategyScanner.md) eklendi. refProje 08–13 için tekli ve çoklu strateji, sembol ve periyot kombinasyonları aynı döngüde çalışır.
+- [x] Independent, Consensus ve Both, keşif, paralel çalışma, arşiv, devam, karşılaştırma ve seçilen hesabın tekrar çalıştırılması eklendi.
+- [x] Piyasa listesi, tüm piyasalar, ortak sembol ve periyot ayarları ile piyasa bazlı Overrides eklendi. Tek piyasa biçimi korundu. ExcludeSymbols ve ExcludeTimeFrames ile ortak veya piyasa bazında eleme yapılabilir.
+- [ ] Tekli sonuçları [5], bileşkeyi aynı hesap ayarlarıyla [6] ve Both çocuklarını Independent ile karşılaştır. Kesinti, devam, paralel çalışma ve Viewer rapor bağlantısını doğrula.
+- [ ] refProje 14–19 için Query Scanner kapsamını değerlendir.
+
+### Ertelenen entegrasyonlar
+
+DearPyGui, DearPyGuiDataPlotter, DearImGuiBundleDataPlotter ve PythonPlotter entegrasyonları ertelendi. LightweightCharts kullanılmaya devam edilecek. Konu yeniden ele alındığında STB ve ilgili koşum dosyalarından veri aktarımı ile NPZ ve görünüm JSON uyumluluğu doğrulanacak.
+
+Harici gösterge kütüphaneleri, Pine Script ve yapay zekâ entegrasyonu da ertelendi. Diğer açık işler aşağıdaki konu başlıklarında izleniyor.
+
 ## Grafik renkleri — 29.12.2026
 
 - [x] [Plot renk kataloğu](PlotColors.html) ve 20 renkli PlotColors ayarı hazırlandı. Strateji göstergeleri ve özel plot panelleri renkleri aynı sırayla kullanıyor.
@@ -56,7 +84,7 @@ Kontrat geçişleri ve eski uyumsuzlukların oy süresi aktif plandan çıkarıl
 - [x] Geçersiz Init sonrasında eski koşumun sonuç listelerinin kalması giderildi.
 - [x] Emir, stop, komisyon ve pozisyon geçişleri için [19 test senaryosu](../../codes/tests/AlgoTrade.Tests/SingleTraderTests.cs) eklendi.
 
-MultipleTrader ilk sürümü çalışıyor. [SingleTrader geçiş incelemesi ve önerilen kabul örnekleri](SingleTraderAnaliz.md) hazırlandı. MultipleTraderOptimizer gereksinimi açık bırakıldı. Walk-Forward / Out-of-Sample testleri uzun vadeye ertelendi.
+MultipleTrader ilk sürümü çalışıyor. [SingleTrader geçiş incelemesi ve önerilen kabul örnekleri](SingleTraderAnaliz.md) hazırlandı. Genel MultipleTraderOptimizer şimdilik kapsam dışında tutuldu. Walk-Forward / Out-of-Sample testleri uzun vadeye ertelendi.
 
 ## Sonraya bırakılan kontroller — 28.12.2026
 

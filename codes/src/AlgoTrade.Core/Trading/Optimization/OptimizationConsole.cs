@@ -102,7 +102,7 @@ internal sealed class OptimizationConsole
         _table = new OptimizationTable(_titles, _widths, _windowWidth);
     }
 
-    private static int WindowWidth()
+    internal static int WindowWidth()
     {
         int width = 0;
         if (!Console.IsOutputRedirected)

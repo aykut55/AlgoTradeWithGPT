@@ -39,13 +39,13 @@ public sealed class MultipleTrader : Trader
     internal void Configure(AlgoTrader engine) =>
         Configure(engine, AppConfigLoader.ReadMultipleTrader(engine.Settings, engine.SymbolName));
 
-    internal void Configure(AlgoTrader engine, MultipleTraderProfile profile)
+    internal void Configure(AlgoTrader engine, MultipleTraderProfile profile, Func<IConsensusStrategy>? consensus = null)
     {
         _profile = profile;
         _parallel.MaxDegreeOfParallelism = _profile.Workers;
         _rawVotes = _profile.ConsensusArgs.TryGetProperty("Source", out var source) &&
                     source.ValueKind == System.Text.Json.JsonValueKind.String && source.GetString() == "RawStrategySignal";
-        _createConsensus = ConsensusLoader.Compile(_profile.ConsensusFile);
+        _createConsensus = consensus ?? ConsensusLoader.Compile(_profile.ConsensusFile);
         SetData(engine.GetData());
 
         void Bind(SingleTrader trader, AccountProfile account)

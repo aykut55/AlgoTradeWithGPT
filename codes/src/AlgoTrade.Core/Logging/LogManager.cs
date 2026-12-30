@@ -97,6 +97,15 @@ namespace AlgoTrade.Core.Logging
         private readonly AsyncLocal<bool> _quiet = new();
         public bool IsEnabled { get => _enabled && !_quiet.Value; set => _enabled = value; }
 
+        private readonly AsyncLocal<bool> _hideConsole = new();
+
+        internal IDisposable SuppressConsole()
+        {
+            bool previous = _hideConsole.Value;
+            _hideConsole.Value = true;
+            return new LogScope(() => _hideConsole.Value = previous);
+        }
+
         internal IDisposable SuppressRunLogs()
         {
             bool previous = _quiet.Value;
@@ -627,6 +636,9 @@ namespace AlgoTrade.Core.Logging
                             continue;
 
                         if ((entry.TargetSinks & sink.SinkType) == 0)
+                            continue;
+
+                        if (sink.SinkType == LogSinks.Console && _hideConsole.Value)
                             continue;
 
                         if (sink.SinkType == LogSinks.Console &&

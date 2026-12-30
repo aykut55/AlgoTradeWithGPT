@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlgoTrade · Strategy Scanner Viewer</title>
+<link rel="stylesheet" href="/scanner.css">
+<script defer src="/scanner.js"></script>
+</head>
+<body>
+<header>
+  <div><small>ALGOTRADE</small><h1>Strategy Scanner Viewer</h1></div>
+  <select id="runs" aria-label="Koşum"></select>
+  <button id="refresh">Yenile</button>
+</header>
+<div id="progress"><i></i></div>
+<section id="summary" aria-live="polite"></section>
+<nav aria-label="Tarama sayfaları"></nav>
+<main>
+  <section id="filters" aria-label="Sonuç filtreleri">
+    <div class="filterRow">
+      <select id="market" aria-label="Piyasa"></select>
+      <select id="period" aria-label="Periyot"></select>
+      <select id="key" aria-label="Strateji"></select>
+      <button id="positive" title="Net Getiri > 0">Yalnız kârlılar</button>
+      <button id="unfilter">Filtreleri temizle</button>
+      <span id="matches"></span>
+    </div>
+    <div class="filterRow" id="ranges"></div>
+    <div class="hint">Aralık iki sınırı da içerir. Filtreler sonuçlara uygulanır. Koşum ilerlemesi ve canlı çalışanlar tüm taramayı gösterir.</div>
+    <div id="filterError" role="alert" hidden></div>
+  </section>
+  <div id="tools">
+    <select id="limit" aria-label="Genel bakış satır sayısı"><option value="10">İlk 10</option><option value="25">İlk 25</option><option value="50">İlk 50</option><option value="100">İlk 100</option></select>
+    <input id="search" type="search" placeholder="Piyasa, sembol, periyot…" aria-label="Sonuçlarda ara">
+    <select id="status" aria-label="Durum"><option value="">Tüm durumlar</option><option>OK</option><option>Error</option><option>Skipped</option></select>
+    <select id="metric" aria-label="Metrik"></select>
+    <select id="basis" aria-label="Getiri"><option value="net">Net getiri %</option><option value="gross">Brüt getiri %</option></select>
+    <button id="clear">Seçimi temizle</button>
+    <span id="count"></span>
+  </div>
+  <div id="notice" role="status"></div>
+  <div id="panel"></div>
+</main>
+</body>
+</html>

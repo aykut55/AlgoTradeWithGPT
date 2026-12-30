@@ -39,6 +39,7 @@ public static class Viewer
         }
 
         OptimizationViewer.Map(app, home);
+        StrategyScannerViewer.Map(app, home);
         var script = AlgoTrade.Core.Scripting.ArchiveScript.ForViewer(home);
         app.MapGet("/archive-script/enabled", () => Results.Json(script.Enabled));
         if (script.Enabled)

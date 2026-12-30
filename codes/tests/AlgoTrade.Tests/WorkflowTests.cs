@@ -68,7 +68,7 @@ public sealed class EngineTests
 }
 
 [TestClass]
-public sealed class WorkflowTests
+public sealed partial class WorkflowTests
 {
     private readonly string _home = Directory.CreateTempSubdirectory("AlgoTrade-Tests-").FullName;
     private string ConfigPath => Path.Combine(_home, "inputs/configs/appConfig/AppConfig.json");

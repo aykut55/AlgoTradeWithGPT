@@ -1,0 +1,58 @@
+{
+  "StrategyScannerConfig": [
+    {
+      "Id": 0,
+      "Mode": "Independent",
+      "Market": "IMKBH",
+      "Symbols": { "AutoDiscover": false, "List": ["THYAO", "GARAN"] },
+      "TimeFrames": { "AutoDiscover": false, "List": ["05", "60"] },
+      "Strategies": [
+        { "Key": "ema", "Id": "SimpleStrategy", "Version": "v1", "Enabled": true, "Args": {} },
+        { "Key": "trend", "Id": "SuperTrendStrategy", "Version": "v1", "Enabled": true, "Args": {} }
+      ],
+      "StartMode": "Auto",
+      "ConsoleMode": "Detailed",
+      "ParallelEnabled": false,
+      "ThreadCount": 2,
+      "CurveSamples": 512
+    },
+    {
+      "Id": 1,
+      "Mode": "Independent",
+      "Markets": ["BistHisse", "Viop"],
+      "Symbols": ["*"],
+      "TimeFrames": ["60"],
+      "Overrides": {
+        "BistHisse": { "Symbols": ["THYAO", "GARAN"] }
+      },
+      "Strategies": [
+        { "Key": "ema", "Id": "SimpleStrategy", "Version": "v1", "Enabled": true, "Args": {} },
+        { "Key": "trend", "Id": "SuperTrendStrategy", "Version": "v1", "Enabled": true, "Args": {} }
+      ],
+      "StartMode": "Auto",
+      "ConsoleMode": "Detailed",
+      "ParallelEnabled": false,
+      "ThreadCount": 2,
+      "CurveSamples": 512
+    },
+    {
+      "Id": 2,
+      "Mode": "Independent",
+      "Markets": ["BistHisse", "Viop"],
+      "Symbols": ["*"],
+      "TimeFrames": ["*"],
+      "Overrides": {
+        "BistHisse": { "ExcludeTimeFrames": ["01"] }
+      },
+      "Strategies": [
+        { "Key": "ema", "Id": "SimpleStrategy", "Version": "v1", "Enabled": true, "Args": {} },
+        { "Key": "trend", "Id": "SuperTrendStrategy", "Version": "v1", "Enabled": true, "Args": {} }
+      ],
+      "StartMode": "Auto",
+      "ConsoleMode": "Compact",
+      "ParallelEnabled": true,
+      "ThreadCount": 4,
+      "CurveSamples": 512
+    }
+  ]
+}

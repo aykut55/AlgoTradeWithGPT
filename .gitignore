@@ -92,5 +92,6 @@ artifacts/
 /codes/inputs/confirmedMultipleOptimization/OptimizationState.json
 /codes/inputs/confirmedMultipleOptimization/OptimizationState.json.lock
 /codes/inputs/confirmedMultipleOptimization/OptimizationState.json.tmp
+/codes/inputs/strategyScanner/
 /codes/outputs/*
 !/codes/outputs/.gitkeep

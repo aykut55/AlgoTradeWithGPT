@@ -37,7 +37,7 @@ public partial class AlgoTrader : IDisposable
     }
 
     //Aykut Boorkmark 014 - Her AlgoTrader için strateji ve trader yöneticilerini oluştur.
-    public StrategyManager StrategyManager { get; } = new();
+    public StrategyManager StrategyManager { get; internal init; } = new();
     public TraderManager TraderManager { get; } = new();
     public DataDirectoryScanner Data { get; } = new();
     public LoadedStockData LoadedData { get; private set; } = LoadedStockData.Empty;
@@ -143,7 +143,7 @@ public partial class AlgoTrader : IDisposable
     public MultipleTrader ConfigureMultipleTrader()
     {
         var group = new MultipleTrader();
-        ConfigureRun(_ => TraderManager.ConfigureGroup(group, this));
+        ConfigureRun(_ => TraderManager.ConfigureGroup(group, () => group.Configure(this)));
         return group;
     }
 

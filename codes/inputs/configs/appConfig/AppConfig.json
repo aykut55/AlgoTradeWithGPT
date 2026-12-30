@@ -91,6 +91,12 @@
       "Args": {}
     },
 
+    "StrategyScannerConfig": {
+      "File": "StrategyScannerConfig.json",
+      "Id": 2,
+      "Args": {}
+    },
+
     "PositionAnalysisConfig": {
       "File": "PositionAnalysisConfig.json",
       "Id": 0,
