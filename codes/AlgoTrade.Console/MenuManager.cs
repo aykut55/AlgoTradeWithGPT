@@ -80,6 +80,11 @@ internal sealed class MenuManager
         Row("[13b] Plot Confirmed MultipleTrader Archive");
         Row("[13c] Write Confirmed MultipleTrader Archive Reports");
         Row();
+        Row("[13d] Confirmed MultipleTrader Optimization - Auto");
+        Row("[13e] Confirmed MultipleTrader Optimization - New");
+        Row("[13f] Confirmed MultipleTrader Optimization - Continue");
+        Row("[13g] Confirmed MultipleTrader Optimization Viewer");
+        Row();
         // 11 ve 12 numarayla erişilebilir. Ana menüde yalnızca teyitli koşum grubunu göster.
         // PrintArchiveAnalyses();
         Divider();

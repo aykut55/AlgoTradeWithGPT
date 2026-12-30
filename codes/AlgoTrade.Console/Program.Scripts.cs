@@ -21,7 +21,7 @@ internal sealed partial class Program
 
     private string RunDirectory => Path.Combine(rootDirectory, "inputs", "scripts", "runs");
 
-    private void SelectScript(ChartManager charts, Func<string>? inputReader)
+    private void SelectScript(ChartManager charts, Func<string>? inputReader, ConsoleStop keyboard)
     {
         Func<string> read = inputReader ?? MenuManager.ReadSubmenuInput;
         bool mainMenu = false;
@@ -68,6 +68,12 @@ internal sealed partial class Program
 
         bool RunSelectedScript(string file)
         {
+            keyboard.OpenViewer = Path.GetFileName(file) switch
+            {
+                "07_RunConfirmedSingleTraderOptWithProgressAsync.csx" => OpenConfirmedOptimizationViewer,
+                "08_RunConfirmedMultipleTraderOptWithProgressAsync.csx" => OpenConfirmedMultipleOptimizationViewer,
+                _ => OpenOptimizationViewer
+            };
             string key = "";
             do
             {
@@ -237,6 +243,12 @@ internal sealed partial class Program
         {
             RequireData();
             return app.Optimize(charts, startMode, cancellation);
+        });
+
+        public OptimizationSummary OptimizeConfirmed(bool multiple, string startMode = "") => Execute(() =>
+        {
+            RequireData();
+            return app.Optimize(charts, startMode, cancellation, confirmed: !multiple, confirmedMultiple: multiple);
         });
 
         public void ConfirmedChart(AlgoTrade.Core.Trading.Analysis.ConfirmedTrader pair, Action? onStarted = null) => Execute(() =>

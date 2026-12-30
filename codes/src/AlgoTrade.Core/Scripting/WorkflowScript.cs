@@ -29,6 +29,7 @@ public interface IWorkflowSession
     IReadOnlyList<TraderSummary> SingleTrader();
     void ConfirmedChart(AlgoTrade.Core.Trading.Analysis.ConfirmedTrader pair, Action? onStarted = null);
     OptimizationSummary Optimize(string startMode = "");
+    OptimizationSummary OptimizeConfirmed(bool multiple, string startMode = "");
     void MultipleTrader();
     MultipleTraderSummary RunMultipleTrader();
     void Chart();

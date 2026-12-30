@@ -89,5 +89,8 @@ artifacts/
 /codes/inputs/confirmedOptimization/OptimizationState.json
 /codes/inputs/confirmedOptimization/OptimizationState.json.lock
 /codes/inputs/confirmedOptimization/OptimizationState.json.tmp
+/codes/inputs/confirmedMultipleOptimization/OptimizationState.json
+/codes/inputs/confirmedMultipleOptimization/OptimizationState.json.lock
+/codes/inputs/confirmedMultipleOptimization/OptimizationState.json.tmp
 /codes/outputs/*
 !/codes/outputs/.gitkeep

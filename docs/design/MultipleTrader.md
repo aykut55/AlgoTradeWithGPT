@@ -1,6 +1,6 @@
 # MultipleTrader tasarımı
 
-28.12.2026 · **İlk çalışan sürüm** · Profil yönetimi, çocuklar, ana hesap, seri ve paralel bar döngüsü, Majority ve Net CSX kuralları, menü ve 02 scripti uygulandı. Ana hesap grafiği ve ortak Signals paneli eklendi. Hesap raporları ayrı klasörlere yazılır. Grup arşivi ve teyitli koşum sonraki sürümlerde eklendi. Çoklu optimizasyon uygulanmadı.
+28.12.2026 · **İlk çalışan sürüm** · Profil yönetimi, çocuklar, ana hesap, seri ve paralel bar döngüsü, Majority ve Net CSX kuralları, menü ve 02 scripti uygulandı. Ana hesap grafiği ve ortak Signals paneli eklendi. Hesap raporları ayrı klasörlere yazılır. Grup arşivi ve teyitli koşum sonraki sürümlerde eklendi. Çocukların ve bileşkenin parametreleri sabittir. [Confirmed MultipleTrader Optimization](Optimization.md#confirmed-multipletrader-optimization) ile yalnızca teyit parametreleri taranır.
 
 [Mevcut motor](Trader.md) · [SingleTrader incelemesi](SingleTraderAnaliz.md) · [refProje](refProje/Senaryolar.md#birden-fazla-kararın-birleşmesi) · [Koşum scriptleri](RunScripts.md)
 

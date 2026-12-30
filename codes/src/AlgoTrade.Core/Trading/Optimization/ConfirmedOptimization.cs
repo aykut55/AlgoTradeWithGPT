@@ -33,12 +33,43 @@ internal sealed record ConfirmationReference(double Profit, double ReturnPercent
 internal static class ConfirmedOptimization
 {
     internal const string Identity = "ConfirmedTrader:v1";
+    internal const string MultipleIdentity = "ConfirmedMultipleTrader:v1";
+
+    // Continue ve Viewer tekrarında bileşke, etkin çocuklar ve işlem kuralları aynı olmalı.
+    private static AppSettings GroupProfile(MultipleTraderProfile setup, MultipleTrader group,
+        AppSettings original, Dictionary<string, byte[]> files)
+    {
+        var children = setup.Children.Select((child, index) =>
+        {
+            var strategy = (StrategyBase)group.Children[index].Strategy;
+            byte[] source = System.Text.Encoding.UTF8.GetBytes(strategy.ScriptSource);
+            files[$"Child_{index + 1}_{Path.GetFileName(child.File)}"] = source;
+            return new
+            {
+                child.Id, child.Name, child.StrategyId, child.Version, child.Arguments, child.Account.Parameters,
+                SourceHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(source))
+            };
+        }).ToArray();
+        return original with
+        {
+            StrategyFile = setup.ConsensusFile,
+            StrategyId = "MultipleTrader",
+            StrategyVersion = setup.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            StrategyVersionName = setup.Name,
+            StrategyArgs = JsonSerializer.SerializeToElement(new
+            {
+                setup.Id, setup.Name, setup.ConsensusArgs, setup.ReEntry, Children = children
+            }),
+            TradeParams = group.MainTrader.TradeParams,
+            Reports = group.MainTrader.Reports
+        };
+    }
 
     internal static (AppSettings Profile, Func<IStrategy> Factory) Prepare(AlgoTrader engine,
-        AppSettings original, CancellationToken token, Action<string> progress)
+        AppSettings original, CancellationToken token, Action<string> progress, bool multiple = false)
     {
         var files = new Dictionary<string, byte[]>();
-        var options = AppConfigLoader.ReadConfirmedOptimization(original, files);
+        var options = AppConfigLoader.ReadConfirmedOptimization(original, files, multiple);
         var rules = AppConfigLoader.LoadConfirmedTrader(original.ConfigPath);
         string name = original.ConfigLinks["ConfirmedTraderConfig"].GetProperty("File").GetString()!;
         files[name] = File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(original.ConfigPath)!, name));
@@ -47,26 +78,49 @@ internal static class ConfirmedOptimization
 
         var bars = engine.GetData().Bars;
         var frames = new ConfirmationStrategy.Frame[bars.Count];
-        progress($"[Teyit OPT] {original.StrategyId} · {options.Side} · Sanal hesap hazırlanıyor ({bars.Count} bar)");
-        var source = ConfirmedTrader.CreateVirtual(engine, original);
-        string script = ((StrategyBase)source.Strategy).ScriptSource;
-        source.Reset();
-        source.Init();
+        Trader runner;
+        SingleTrader source;
+        string script;
+        if (multiple)
+        {
+            var snapshot = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+            var setup = AppConfigLoader.ReadMultipleTrader(original, engine.SymbolName, snapshot);
+            foreach (var (path, content) in snapshot)
+                files[Path.GetFileName(path)] = content;
+            progress($"[Confirmed MultipleTrader OPT] {setup.Name} · {setup.Children.Count} strateji · {options.Side} · Sanal hesap hazırlanıyor ({bars.Count} bar)");
+            var group = new MultipleTrader();
+            group.Configure(engine, setup);
+            original = GroupProfile(setup, group, original, files);
+            script = File.ReadAllText(setup.ConsensusFile);
+            runner = group;
+            source = group.MainTrader;
+        }
+        else
+        {
+            progress($"[Teyit OPT] {original.StrategyId} · {options.Side} · Sanal hesap hazırlanıyor ({bars.Count} bar)");
+            source = ConfirmedTrader.CreateVirtual(engine, original);
+            script = ((StrategyBase)source.Strategy).ScriptSource;
+            runner = source;
+        }
+        var preparation = new BarProgress(original.SingleTraderProgressEveryPercent, line => progress($"[Sanal] {line}"));
+        runner.Reset();
         try
         {
+            runner.Init();
             for (int i = 0; i < frames.Length; i++)
             {
                 token.ThrowIfCancellationRequested();
                 if (RunStop.AtBoundary(i)) throw new OperationCanceledException();
-                source.RunOneStep(i);
+                runner.Run(i, i == 0, i == frames.Length - 1);
                 frames[i] = ConfirmationStrategy.Capture(source);
+                if (multiple) preparation.Report(i + 1, frames.Length);
             }
         }
-        finally { source.Terminate(); }
+        finally { runner.Terminate(); }
         if (!source.AnalysisCompleted) throw new InvalidDataException("Sanal koşum tamamlanamadı.");
         var reference = ConfirmationReference.From(source, options);
         progress(FormattableString.Invariant($"[Sanal] Net PnL {reference.Profit:F2} · Getiri %{reference.ReturnPercent:F2} · Giriş {reference.Count}"));
-        source.ReleaseRunData();
+        runner.ReleaseRunData();
 
         var trade = original.TradeParams.Copy();
         ConfirmedTrader.ConfigureActual(trade);

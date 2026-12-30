@@ -116,7 +116,8 @@ internal sealed class OptimizationConsole
     public void Start(AlgoTrader engine, AppSettings profile, string folder, long start, long end, string startDecision)
     {
         _write("");
-        _write(_settings.Reference == null ? "Running SingleTraderOptimization" : "Running Confirmed Optimization");
+        _write(_settings.ConfirmedMultiple ? "Running Confirmed MultipleTrader Optimization" :
+            _settings.Reference == null ? "Running SingleTraderOptimization" : "Running Confirmed Optimization");
         _write($"Strategy   : {profile.StrategyId} {profile.StrategyVersion} | Optimization {_settings.Version} | {startDecision}");
         _write($"Symbol     : {engine.SymbolName} | Period {engine.SymbolPeriod}");
         _write($"Total Bars : {engine.Bars.Count}");

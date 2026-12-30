@@ -39,6 +39,7 @@
 - [04 · ZigZag Analysis](../../../codes/inputs/scripts/runs/04_ZigZagAnalysis.csx)
 - [Confirmed SingleTrader Optimization](../Optimization.md) · [10d]–[10f]
 - [Confirmed Optimization Viewer](../OptimizationViewer.md) · [10g]
+- [Confirmed MultipleTrader Optimization](../Optimization.md#confirmed-multipletrader-optimization) ve [Viewer](../OptimizationViewer.md#confirmedmultipleoptimizationviewer) · [13d]–[13g]
 
 Bizde [05 · Confirmed SingleTrader](../../../codes/inputs/scripts/runs/05_RunConfirmedSingleTrader.csx) referanstaki 06’ya karşılık gelir. [06 · Confirmed MultipleTrader](../../../codes/inputs/scripts/runs/06_RunConfirmedMultipleTrader.csx) referanstaki 07’ye karşılık gelir. İki projede 04 ve 05 numaraları farklı işler için kullanılıyor.
 

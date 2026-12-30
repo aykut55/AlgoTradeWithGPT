@@ -1,6 +1,6 @@
 namespace AlgoTrade.ReportViewer;
 
-public sealed class ConfirmedOptimizationViewer(string home) : OptimizationViewer(home)
+public class ConfirmedOptimizationViewer(string home) : OptimizationViewer(home)
 {
     protected override string DirectoryName => "confirmedOptimization";
     protected override string ConfigKey => "ConfirmedOptimizationConfig";

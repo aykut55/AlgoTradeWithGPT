@@ -103,7 +103,7 @@ public static partial class AppConfigLoader
                 : new ScriptSettings(),
             Optimization = ReadOptimization(files, settings, Path.GetFullPath(configPath)),
             ConfigLinks = settings.EnumerateObject()
-                .Where(p => p.Name is "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "MultipleTraderConfig" or "OptimizationConfig" or "ConfirmedOptimizationConfig" or "ConfirmedTraderConfig" or "ChartConfig" or "ReportConfig")
+                .Where(p => p.Name is "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "MultipleTraderConfig" or "OptimizationConfig" or "ConfirmedOptimizationConfig" or "ConfirmedMultipleOptimizationConfig" or "ConfirmedTraderConfig" or "ChartConfig" or "ReportConfig")
                 .ToDictionary(p => p.Name, p => p.Value.Clone()).AsReadOnly(),
             ConfigPath = Path.GetFullPath(configPath),
             ConfigFiles = files,
@@ -120,6 +120,13 @@ public static partial class AppConfigLoader
             if (app.ScriptConfig.RunOnAutomatic || app.Optimization.RunOnAutomatic)
                 throw new InvalidDataException("Otomatik koşum için yalnız bir görev seçin.");
             app = app with { RunConfirmedOptimizationOnAutomatic = true };
+        }
+        if (app.RunMode == RunMode.Automatic && app.ConfigLinks.ContainsKey("ConfirmedMultipleOptimizationConfig") &&
+            ReadConfirmedOptimization(app, new(), multiple: true).RunOnAutomatic)
+        {
+            if (app.ScriptConfig.RunOnAutomatic || app.Optimization.RunOnAutomatic || app.RunConfirmedOptimizationOnAutomatic)
+                throw new InvalidDataException("Otomatik koşum için yalnız bir görev seçin.");
+            app = app with { RunConfirmedMultipleOptimizationOnAutomatic = true };
         }
         return new AppConfig(LoadProfiles(app, settings, Path.GetFullPath(configPath), tradeOverrides));
     }

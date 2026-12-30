@@ -8,6 +8,11 @@ Her iki OPT ekranında ondalık ayıracı noktadır. Örneğin 0.75 ve 12345.67 
 
 Viewer.json içindeki Reference, sanal hesabın sonuçlarını ve etkinse örneklenmiş getiri eğrilerini tutar. Sanal satır tablo başlığında sabit kalır. Filtre, sıralama, seçim ve aday sayısına katılmaz. Kesikli beyaz çizgi sanal getiridir. DeltaPnL net kâr farkını, DeltaReturn net getiri farkını yüzde puan olarak gösterir. Pozitif fark yeşil, negatif fark kırmızıdır.
 
+## ConfirmedMultipleOptimizationViewer
+
+[13g] ve [13d]–[13f] sırasında V ile açılan /confirmed-multiple-optimization sayfası, ConfirmedOptimizationViewer sınıfından türetilir. /confirmed-multiple-opt yalnız outputs/confirmedMultipleOptimization altındaki sonuçları okur. Sabit sanal satır MultipleTrader ana hesabını gösterir. Konsolun Custom sütunları ConfirmedMultipleOptimizationConfig profilinden alınır. Aday tekrarında grup ve teyitli hesap yeniden çalıştırılır. Kayıtla eşleşen gerçek hesap inputs/binaries/ConfirmedMultipleOptimization altına STB olarak yazılır.
+
+
 Entries kapalı işlemlerle varsa son açık pozisyonun toplamıdır. MissedEntries sanal ve gerçek giriş sayılarının farkıdır. CoveragePercent gerçek giriş sayısının sanal giriş sayısına yüzde oranıdır. Sanal giriş yoksa oran boş kalır.
 
 ### Teyitli koşumda Son Kayıtlar

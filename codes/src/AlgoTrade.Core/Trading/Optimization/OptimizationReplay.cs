@@ -26,8 +26,9 @@ public static class OptimizationReplay
         var original = engine.Settings.ForSymbol(engine.SymbolName);
         AppSettings profile;
         Func<IStrategy> factory;
-        if (sourceIdentity == ConfirmedOptimization.Identity)
-            (profile, factory) = ConfirmedOptimization.Prepare(engine, original, cancellation, _ => { });
+        if (sourceIdentity is ConfirmedOptimization.Identity or ConfirmedOptimization.MultipleIdentity)
+            (profile, factory) = ConfirmedOptimization.Prepare(engine, original, cancellation, _ => { },
+                sourceIdentity == ConfirmedOptimization.MultipleIdentity);
         else
         {
             profile = OptimizationPlan.PrepareProfile(original);
@@ -61,6 +62,9 @@ public static class OptimizationReplay
         if (!trader.AnalysisCompleted || !results.Read(trader).SequenceEqual(expected))
             throw new InvalidDataException("Metrikler kayıtla eşleşmedi. Özel CSX adımlarını kontrol edin.");
         cancellation.ThrowIfCancellationRequested();
+        // Tarama kaydında sanal grup tanımlanır. Tekrarın STB dosyası gerçek hesaba aittir.
+        if (sourceIdentity == ConfirmedOptimization.MultipleIdentity)
+            profile = profile with { StrategyId = nameof(ConfirmationStrategy), StrategyVersion = "", StrategyVersionName = "" };
         new SingleTraderBinary(trader, profile, cacheable: false).SaveBinary(path);
     }
 }

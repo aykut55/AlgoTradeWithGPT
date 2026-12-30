@@ -36,9 +36,12 @@ public sealed class MultipleTrader : Trader
     public Metrics Metrics => MainTrader.Metrics;
     public int ProcessedBarCount => MainTrader.ProcessedBarCount;
 
-    internal void Configure(AlgoTrader engine)
+    internal void Configure(AlgoTrader engine) =>
+        Configure(engine, AppConfigLoader.ReadMultipleTrader(engine.Settings, engine.SymbolName));
+
+    internal void Configure(AlgoTrader engine, MultipleTraderProfile profile)
     {
-        _profile = AppConfigLoader.ReadMultipleTrader(engine.Settings, engine.SymbolName);
+        _profile = profile;
         _parallel.MaxDegreeOfParallelism = _profile.Workers;
         _rawVotes = _profile.ConsensusArgs.TryGetProperty("Source", out var source) &&
                     source.ValueKind == System.Text.Json.JsonValueKind.String && source.GetString() == "RawStrategySignal";

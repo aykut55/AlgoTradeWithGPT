@@ -24,12 +24,12 @@ public static partial class AppConfigLoader
         public ReEntrySettings ReEntry { get; init; } = new();
     }
 
-    internal static MultipleTraderProfile ReadMultipleTrader(AppSettings app, string symbol)
+    internal static MultipleTraderProfile ReadMultipleTrader(AppSettings app, string symbol, Dictionary<string, byte[]>? snapshot = null)
     {
         if (!app.ConfigLinks.TryGetValue("MultipleTraderConfig", out var link))
             throw new InvalidDataException("AppSettings.MultipleTraderConfig is required for MultipleTrader.");
 
-        var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+        var files = snapshot ?? new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         var selection = new ProfileFile(files, link, app.ConfigPath, "MultipleTrader", cacheByPath: true);
         var changes = new Dictionary<string, JsonElement>(StringComparer.OrdinalIgnoreCase);
         var config = selection.Selected;

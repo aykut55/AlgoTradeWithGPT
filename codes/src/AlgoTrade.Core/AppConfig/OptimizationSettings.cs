@@ -11,7 +11,9 @@ public sealed record OptimizationSettings
     public string Version { get; init; } = "";
     public string Side { get; init; } = "Both";
     internal Trading.Optimization.ConfirmationReference? Reference { get; init; }
-    internal string DirectoryName => Reference == null ? "optimization" : "confirmedOptimization";
+    internal bool ConfirmedMultiple { get; init; }
+    internal string DirectoryName => ConfirmedMultiple ? "confirmedMultipleOptimization"
+        : Reference == null ? "optimization" : "confirmedOptimization";
     public bool RunOnAutomatic { get; init; }
     public string StartMode { get; init; } = "Auto";
     public long OptimizationFrom { get; init; } = 1;
@@ -92,10 +94,11 @@ public sealed record ParameterRange(decimal? Min, decimal? Max, decimal? Step, J
 
 public static partial class AppConfigLoader
 {
-    internal static OptimizationSettings ReadConfirmedOptimization(AppSettings profile, Dictionary<string, byte[]> files)
+    internal static OptimizationSettings ReadConfirmedOptimization(AppSettings profile, Dictionary<string, byte[]> files, bool multiple = false)
     {
-        if (!profile.ConfigLinks.TryGetValue("ConfirmedOptimizationConfig", out var link))
-            throw new InvalidDataException("ConfirmedOptimizationConfig bulunamadı.");
+        string key = multiple ? "ConfirmedMultipleOptimizationConfig" : "ConfirmedOptimizationConfig";
+        if (!profile.ConfigLinks.TryGetValue(key, out var link))
+            throw new InvalidDataException($"{key} bulunamadı.");
         var settings = JsonSerializer.SerializeToElement(new { OptimizationConfig = link });
         var options = ReadOptimization(files, settings, profile.ConfigPath);
         if (options.Id != "ConfirmationStrategy" || options.Side is not ("Both" or "BuyOnly" or "SellOnly") ||
@@ -120,7 +123,7 @@ public static partial class AppConfigLoader
             if (options.Side == "Both" || options.Side == parts[0] + "Only")
                 axes.Add(name, range);
         }
-        return options with { StrategyParameters = axes };
+        return options with { StrategyParameters = axes, ConfirmedMultiple = multiple };
     }
 
     private static OptimizationSettings ReadOptimization(Dictionary<string, byte[]> files, JsonElement settings, string path)

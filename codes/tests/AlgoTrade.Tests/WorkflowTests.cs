@@ -397,10 +397,14 @@ public sealed class WorkflowTests
     }
 
     [TestMethod]
-    public void ConfirmedOptimizationMatchesPairAndResumesInSeparateFolder()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ConfirmedOptimizationMatchesPairAndResumesInSeparateFolder(bool multiple)
     {
         CopyRealData();
-        var args = App["ConfirmedOptimizationConfig"]!["Args"]!;
+        string directory = multiple ? "confirmedMultipleOptimization" : "confirmedOptimization";
+        string other = multiple ? "confirmedOptimization" : "confirmedMultipleOptimization";
+        var args = App[multiple ? "ConfirmedMultipleOptimizationConfig" : "ConfirmedOptimizationConfig"]!["Args"]!;
         args["Side"] = "BuyOnly";
         args["OptimizationTo"] = 1;
         args["StrategyParameters"] = JsonSerializer.SerializeToNode(new Dictionary<string, object>
@@ -413,11 +417,14 @@ public sealed class WorkflowTests
         File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
         using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
         new global::Program(engine, _home).CreateWorkflow().ReadData();
-        var pair = new ConfirmedTrader(engine, AppConfigLoader.LoadConfirmedTrader(ConfigPath));
-        pair.Run(Path.Combine(_home, "outputs/logs/confirmedTrader"), CancellationToken.None);
-        var first = engine.RunOptimization(_home, _ => { }, _ => { }, startMode: "New", confirmed: true);
+        var rules = AppConfigLoader.LoadConfirmedTrader(ConfigPath);
+        ConfirmedTrader pair = multiple ? new ConfirmedMultipleTrader(engine, rules) : new ConfirmedTrader(engine, rules);
+        pair.Run(Path.Combine(_home, "outputs/logs", pair.OutputName), CancellationToken.None);
+        var first = engine.RunOptimization(_home, _ => { }, _ => { }, startMode: "New", confirmed: !multiple, confirmedMultiple: multiple);
         Assert.AreEqual(1L, first.Completed);
-        var viewer = new report::AlgoTrade.ReportViewer.ConfirmedOptimizationViewer(_home);
+        OptimizationViewer viewer = multiple
+            ? new report::AlgoTrade.ReportViewer.ConfirmedMultipleOptimizationViewer(_home)
+            : new report::AlgoTrade.ReportViewer.ConfirmedOptimizationViewer(_home);
         var snapshot = JsonSerializer.SerializeToElement(viewer.Read("Current", 0, 0));
         var keys = snapshot.GetProperty("selected").Deserialize<string[]>()!;
         var row = snapshot.GetProperty("rows")[0].GetProperty("values");
@@ -425,14 +432,25 @@ public sealed class WorkflowTests
         Assert.AreEqual(pair.Actual.Metrics.NetProfit, row[Array.IndexOf(keys, "NetProfit")].GetDouble());
         Assert.AreEqual(pair.Actual.TradeHistory.Count, row[Array.IndexOf(keys, "ClosedTrades")].GetInt32());
         Assert.AreEqual(pair.Actual.Metrics.MaximumDrawdownPercent, row[Array.IndexOf(keys, "MaxDrawdownPercent")].GetDouble());
+        if (multiple)
+        {
+            string replay = viewer.Replay("Current", snapshot.GetProperty("id").GetString()!,
+                snapshot.GetProperty("rows")[0].GetProperty("at").GetInt64(), 1, CancellationToken.None);
+            StringAssert.StartsWith(replay, "ConfirmedMultipleOptimization/");
+            var saved = SingleTraderBinary.LoadBinary(Path.Combine(_home, "inputs/binaries", replay));
+            Assert.AreEqual(nameof(ConfirmationStrategy), saved.Results.GetProperty("StrategyId").GetString());
+            CollectionAssert.AreEqual(pair.Actual.Lists.PositionsList.ToArray(), saved.Lists.PositionsList.ToArray());
+        }
         args["OptimizationTo"] = 3;
         File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
         using var resumed = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
         new global::Program(resumed, _home).CreateWorkflow().ReadData();
-        var next = resumed.RunOptimization(_home, _ => { }, _ => { }, startMode: "Continue", confirmed: true);
+        var next = resumed.RunOptimization(_home, _ => { }, _ => { }, startMode: "Continue", confirmed: !multiple, confirmedMultiple: multiple);
         Assert.AreEqual(2L, next.First);
         Assert.AreEqual(2L, next.Completed);
-        Assert.IsTrue(File.Exists(Path.Combine(_home, "inputs/confirmedOptimization/OptimizationState.json")));
+        Assert.IsTrue(File.Exists(Path.Combine(_home, "inputs", directory, "OptimizationState.json")));
+        Assert.IsFalse(File.Exists(Path.Combine(_home, "inputs", other, "OptimizationState.json")));
+        Assert.IsFalse(Directory.Exists(Path.Combine(_home, "outputs", other)));
         Assert.IsFalse(File.Exists(Path.Combine(_home, "inputs/optimization/OptimizationState.json")));
         Assert.IsFalse(Directory.Exists(Path.Combine(_home, "outputs/optimization/Current")));
     }
@@ -1349,6 +1367,46 @@ public sealed class WorkflowTests
         File.AppendAllText(Path.Combine(Runs, file), "// changed\r\n");
         Execute(file, "Failed");
         Assert.AreEqual(4, File.ReadLines(index).Count());
+    }
+
+    [TestMethod]
+    [DataRow(false, "7", "07_RunConfirmedSingleTraderOptWithProgressAsync.csx")]
+    [DataRow(true, "8", "08_RunConfirmedMultipleTraderOptWithProgressAsync.csx")]
+    public void ConfirmedOptimizationScriptResumesMenuRun(bool multiple, string number, string file)
+    {
+        CopyRealData();
+        var args = App[multiple ? "ConfirmedMultipleOptimizationConfig" : "ConfirmedOptimizationConfig"]!["Args"]!;
+        args["Side"] = "BuyOnly";
+        args["OptimizationTo"] = 1;
+        App["RunMode"] = "Interactive";
+        File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
+        using (var first = new AlgoTrader(AppConfigLoader.Load(ConfigPath)))
+        {
+            var menu = new Queue<string>([multiple ? "13e" : "10e", "0"]);
+            new global::Program(first, _home).Start(menu.Dequeue);
+        }
+        string folder = multiple ? "confirmedMultipleOptimization" : "confirmedOptimization";
+        string results = Path.Combine(_home, "outputs", folder, "Current", "Results.jsonl");
+        string original = File.ReadLines(results).Single();
+        args["OptimizationTo"] = 2;
+        App["ScriptConfig"]!["Args"] = JsonSerializer.SerializeToNode(new { StartMode = "Continue", ReadData = !multiple });
+        File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        var choices = new Queue<string>();
+        if (multiple) choices.Enqueue("1");
+        foreach (var key in new[] { "8", "", number, "", "0" }) choices.Enqueue(key);
+        new global::Program(engine, _home).Start(choices.Dequeue);
+        var run = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(Path.Combine(_home, "outputs/scripts/LastRun.json")));
+        Assert.AreEqual(file, run.GetProperty("File").GetString());
+        Assert.AreEqual("Completed", run.GetProperty("Status").GetString(), run.GetProperty("Error").GetString());
+        var result = run.GetProperty("Result");
+        Assert.AreEqual(2L, result.GetProperty("First").GetInt64());
+        Assert.AreEqual(1L, result.GetProperty("Completed").GetInt64());
+        Assert.AreEqual(0L, result.GetProperty("Errors").GetInt64());
+        string[] rows = File.ReadAllLines(results);
+        Assert.AreEqual(2, rows.Length);
+        Assert.AreEqual(original, rows[0]);
+        Assert.AreEqual(0, choices.Count);
     }
 
     [TestMethod]

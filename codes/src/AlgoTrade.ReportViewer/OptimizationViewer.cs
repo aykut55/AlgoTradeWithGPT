@@ -23,6 +23,7 @@ public class OptimizationViewer(string home)
     {
         new OptimizationViewer(home).MapRoutes(app);
         new ConfirmedOptimizationViewer(home).MapRoutes(app);
+        new ConfirmedMultipleOptimizationViewer(home).MapRoutes(app);
     }
 
     private void MapRoutes(WebApplication app)

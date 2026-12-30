@@ -1,11 +1,13 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const confirmedView=location.pathname==='/confirmed-optimization';
-const optApi=confirmedView?'/confirmed-opt':'/opt';
+const multipleView=location.pathname==='/confirmed-multiple-optimization';
+const confirmedView=multipleView||location.pathname==='/confirmed-optimization';
+const optApi=multipleView?'/confirmed-multiple-opt':confirmedView?'/confirmed-opt':'/opt';
 if(confirmedView){
- document.title='AlgoTrade · Confirmed Optimization Viewer';
- document.querySelector('.brand small').textContent='CONFIRMED OPTIMIZATION VIEWER';
- document.querySelector('aside .eyebrow').textContent='TEYİT OPTİMİZASYONU';
+ const title=multipleView?'Confirmed MultipleTrader Optimization Viewer':'Confirmed Optimization Viewer';
+ document.title='AlgoTrade · '+title;
+ document.querySelector('.brand small').textContent=title.toUpperCase();
+ document.querySelector('aside .eyebrow').textContent=multipleView?'ÇOKLU TEYİT OPTİMİZASYONU':'TEYİT OPTİMİZASYONU';
 }
 const pages = ['Genel Bakış','Sonuçlar','Karşılaştırma','Getiri Eğrileri','HeatMap','Metrik Karşılaştırma','Koşum Bilgisi','Konsol'];
 const icons = ['◫','≡','⇄','∿','▦','⠿','⚙','›_'];
@@ -499,7 +501,7 @@ async function replay(n){
 function replayAction(n){
  const path=replays.get(id+'-'+n);
  if(path)return '<a href="/#'+encodeURIComponent(path)+'" target="_blank" rel="noopener">Raporu aç ↗</a>';
- return chosen.get(n).info.Status==='Completed'?btn(working?'Çalışıyor…':'SingleTrader ↗','data-replay="'+n+'" '+(working?'disabled':'')):'—';
+ return chosen.get(n).info.Status==='Completed'?btn(working?'Çalışıyor…':multipleView?'Teyitli hesap ↗':'SingleTrader ↗','data-replay="'+n+'" '+(working?'disabled':'')):'—';
 }
 function comparison(){
  const picks=visiblePicks();

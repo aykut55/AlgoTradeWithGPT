@@ -13,6 +13,29 @@ AppConfig.json içindeki AppSettings.ConfirmedOptimizationConfig, ConfirmedOptim
 - Aynı SingleTraderOptimizer, OptimizationPlan, sonuç yazıcıları ve devam mekanizması kullanılır. Tetikleyici çiftlerine göre etkin eksenler belirlenir. Aday numarasının anlamı tekrar çalıştırmada ve devamda aynıdır. Eşleşme denetimine sanal strateji kodu, argümanları, işlem ayarları, teyit kuralları ve yön seçimi dahildir.
 - Sonuçlar outputs/confirmedOptimization/Current ve Archive altında, devam kaydı inputs/confirmedOptimization/OptimizationState.json içindedir. Adaylar için [10] arşivi üretilmez.
 
+## Confirmed MultipleTrader Optimization
+
+30.12.2026 · [13d] Auto, [13e] New, [13f] Continue seçer. [13g] veya V ile [çoklu teyit sonuçları](OptimizationViewer.md#confirmedmultipleoptimizationviewer) açılır. Bu seçenekler [10d]–[10g] ile aynı tarama motorunu kullanır.
+
+- [13] ile aynı MultipleTraderConfig profili seçilir. Çocuk stratejiler, bileşke, yeniden giriş ve ana hesap her taramanın hazırlığında bir kez çalışır. Sanal referans, ana hesapta gerçekleşen pozisyondur. NextBarOpen bekleyen çıkışları da kaydedilir.
+- Her aday, ana hesabın işlem kurallarının kopyasını ve kendi ConfirmationStrategy nesnesini kullanır. İşçiler aynı sanal pozisyon dizisini okur. Çocuk parametreleri ve bileşke sabittir.
+- AppSettings.ConfirmedMultipleOptimizationConfig, [ayrı optimizasyon profilini](../../codes/inputs/configs/appConfig/ConfirmedMultipleOptimizationConfig.json) seçer. Başlangıç aralıkları tekli teyit profiliyle aynıdır. Args.Side, BuyOnly, SellOnly veya Both olabilir. Taranmayan yönün ayarları ConfirmedTraderConfig içinden gelir. Varsayılan Both, 5.625 aday üretir. Deneme için bu bağlantının Args.OptimizationTo alanıyla üst sınır verilebilir.
+- Çıktılar outputs/confirmedMultipleOptimization/Current ve Archive altına yazılır. Devam dosyası inputs/confirmedMultipleOptimization/OptimizationState.json olur. Continue ve aday tekrarı sırasında sanal dizi yeniden hazırlanır. Bileşke kodu, etkin çocukların kodları, parametreleri, yeniden giriş kuralları ve işlem ayarları kayıtla karşılaştırılır.
+- Otomatik çalışmada yalnız bir görevin RunOnAutomatic alanı etkin olabilir. Çoklu teyit optimizasyonu varsayılan olarak kapalıdır.
+
+### Menü ve betik doğrulaması · 30.12.2026
+
+[07 ve 08](RunScripts.md#teyitli-optimizasyon-betikleri) için menüde New ile açılan taramaların [8] üzerinden Continue ile sürdürüldüğü ayrı test dizinlerinde doğrulandı. 07 yeni veri okudu, 08 [1] ile yüklenen veriyi paylaştı. İki testte de ilk sonuç değişmeden ikinci aday eklendi.
+
+VIP-X030-T için 2.040.966 adet bir dakikalık barla kayıtlı Both taramasının 1 ve 82 numaralı adayları ayrı kopyada [13] ile aynı 06 betiği üzerinden çalıştırıldı. Adayların AL ve SAT kuralları kayıtlı satırdan alındı. Süre hariç 12 sonuç metriği de eşleşti.
+
+| Aday | Net kâr | Kapalı işlem | Komisyon |
+|---|---:|---:|---:|
+| 1 | -136162.50 | 7554 | 302160.00 |
+| 82 | -22452.50 | 1027 | 41080.00 |
+
+1 numaralı adayın Viewer tekrarındaki tüm bar verileri ve işlem kayıtları da gerçek hesapla eşleşti. STB üst bilgisinde sanal grubun adı kullanıldığı görüldü. Yeni çoklu teyit tekrarlarında gerçek hesabın StrategyId alanı ConfirmationStrategy olarak kaydedilir. 08 betiğinin 81 ve 82 numaralı sonuçları da süre hariç kayıtlı CSV ile aynıydı.
+
 ## Başlatma
 
 | Başlangıç | Veri yoksa oku | Her zaman yeniden oku |

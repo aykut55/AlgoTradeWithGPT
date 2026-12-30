@@ -18,6 +18,17 @@ Sanal strateji AppSettings.StrategyConfig.Id ve Version ile seçilir. Örneğin 
 
 [Ayarlar ve grafik](PositionAnalysis.md#teyitli-singletrader) bağımsız STB analizinden ayrıdır.
 
+## Teyitli optimizasyon betikleri
+
+[8] menüsünde varsayılan dizini Enter ile açıp 7 veya 8 seçilir. Dosyalar doğrudan ScriptConfig.File ile de çalıştırılabilir.
+
+| Dosya | Profil | Menü | V ile açılan ekran |
+|---|---|---|---|
+| [07_RunConfirmedSingleTraderOptWithProgressAsync.csx](../../codes/inputs/scripts/runs/07_RunConfirmedSingleTraderOptWithProgressAsync.csx) | ConfirmedOptimizationConfig | [10d]–[10f] | [10g] |
+| [08_RunConfirmedMultipleTraderOptWithProgressAsync.csx](../../codes/inputs/scripts/runs/08_RunConfirmedMultipleTraderOptWithProgressAsync.csx) | ConfirmedMultipleOptimizationConfig | [13d]–[13f] | [13g] |
+
+İki betik de [Helpers/ConfirmedOptimization.csx](../../codes/inputs/scripts/runs/Helpers/ConfirmedOptimization.csx) üzerinden IWorkflowSession.OptimizeConfirmed çağırır. Adayların bar döngüsünü mevcut optimizasyon motoru yönetir. Menüde başlatılan tarama aynı veri ve ayarlarla betikten sürdürülebilir. ScriptConfig.Args.StartMode verilmezse ilgili profilin StartMode alanı kullanılır. Auto, New veya Continue seçilebilir. ReadData varsayılan olarak true olur. False seçilirse önce [1] ile okunan veri paylaşılır. Otomatik çalıştırmada yalnız ScriptConfig.RunOnAutomatic açılır. Sonuç özeti outputs/scripts/LastRun.json dosyasına, adaylar kendi [optimizasyon dizinlerine](Optimization.md) yazılır.
+
 ## Bağımsız analiz
 
 [04_ZigZagAnalysis.csx](ZigZag.md) ana menüde [9] ZigZag Analysis ile doğrudan veya [8] Run Script ile listeden çalışır. IWorkflowSession.Home, etkin oturumun girdi ve çıktı kökünü sağlar. Script analiz ayarlarını buradan okur ve etkin veriyi Run.ReadData ile yükler. Run.ZigZagChart grafik açıksa bu koşumu bellekteki veriyle gösterir. [9i] Plot ZigZag Archive scripti çalıştırmadan arşivi açar.

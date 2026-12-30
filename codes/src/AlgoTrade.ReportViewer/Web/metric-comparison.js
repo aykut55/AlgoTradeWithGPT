@@ -1,7 +1,7 @@
 'use strict';
 // Aynı adaylar ve filtreler tüm grafikleri besler. Koşum numarası seçim anahtarıdır.
 const metricComparison=(()=>{
- const confirmed=location.pathname==='/confirmed-optimization';
+ const confirmed=['/confirmed-optimization','/confirmed-multiple-optimization'].includes(location.pathname);
  const runMetrics=confirmed?
   ['NetReturnPercent','DeltaReturn','NetProfit','DeltaPnL','Entries','CoveragePercent','MaxDrawdownPercent','MissedEntries']:
   ['NetReturnPercent','GrossReturnPercent','ProfitFactor','GrossProfitFactor',

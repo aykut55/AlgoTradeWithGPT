@@ -71,7 +71,7 @@ public partial class AlgoTrader
 {
     public OptimizationSummary RunOptimization(string root, Action<string> progress, Action<SingleTrader> showChart,
         CancellationToken cancellationToken = default, string startMode = "",
-        Action<OptimizationLoop>? loop = null, string sourceIdentity = "", bool confirmed = false)
+        Action<OptimizationLoop>? loop = null, string sourceIdentity = "", bool confirmed = false, bool confirmedMultiple = false)
     {
         lock (_lifecycleLock)
         {
@@ -85,10 +85,10 @@ public partial class AlgoTrader
             var profile = Settings.ForSymbol(SymbolName);
             var inheritedArgs = profile.StrategyArgs;
             Func<IStrategy> factory;
-            if (confirmed)
+            if (confirmed || confirmedMultiple)
             {
-                (profile, factory) = ConfirmedOptimization.Prepare(this, profile, cancellationToken, progress);
-                sourceIdentity = ConfirmedOptimization.Identity;
+                (profile, factory) = ConfirmedOptimization.Prepare(this, profile, cancellationToken, progress, confirmedMultiple);
+                sourceIdentity = confirmedMultiple ? ConfirmedOptimization.MultipleIdentity : ConfirmedOptimization.Identity;
             }
             else
             {
@@ -99,7 +99,7 @@ public partial class AlgoTrader
             if (startMode.Length > 0)
                 profile = profile with { Optimization = profile.Optimization with { StartMode = startMode } };
             var options = profile.Optimization;
-            if ((!confirmed && options.Id != profile.StrategyId) || options.StartMode is not ("New" or "Continue" or "Auto"))
+            if ((options.Reference == null && options.Id != profile.StrategyId) || options.StartMode is not ("New" or "Continue" or "Auto"))
                 throw new InvalidDataException("Check OptimizationConfig.Id and StartMode.");
             var optimizer = new SingleTraderOptimizer(this, profile, factory, inheritedArgs);
             return optimizer.Run(root, progress, showChart, cancellationToken, loop, sourceIdentity);
