@@ -41,29 +41,29 @@ internal sealed partial class Program
                         .OrderBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase).ToArray();
                     if (files.Length == 0)
                     {
-                        Console.WriteLine($"No CSX files in {path}");
+                        ConsoleOutput.WriteLine($"No CSX files in {path}");
                         break;
                     }
-                    Console.WriteLine("Available scripts:");
+                    ConsoleOutput.WriteLine("Available scripts:");
                     for (int i = 0; i < files.Length; i++)
-                        Console.WriteLine($"  [{i + 1}] {Path.GetFileName(files[i])}");
+                        ConsoleOutput.WriteLine($"  [{i + 1}] {Path.GetFileName(files[i])}");
                     Console.Write("Your selection [0/Esc = Back]: ");
                     string choice = read().Trim();
                     if (choice is "0" or "")
                     {
-                        Console.WriteLine();
+                        ConsoleOutput.WriteLine();
                         break;
                     }
                     if (int.TryParse(choice, out int number) && number >= 1 && number <= files.Length)
                         mainMenu = RunSelectedScript(files[number - 1]);
                     else
-                        Console.WriteLine("Invalid selection.");
+                        ConsoleOutput.WriteLine("Invalid selection.");
                 }
             }
             else if (File.Exists(path) && path.EndsWith(".csx", StringComparison.OrdinalIgnoreCase))
                 mainMenu = RunSelectedScript(path);
             else
-                Console.WriteLine($"CSX file not found: {path}");
+                ConsoleOutput.WriteLine($"CSX file not found: {path}");
         }
 
         bool RunSelectedScript(string file)
@@ -84,7 +84,7 @@ internal sealed partial class Program
                 key = read();
             } while (key.Equals("r", StringComparison.OrdinalIgnoreCase));
             if (key == "0")
-                Console.WriteLine();
+                ConsoleOutput.WriteLine();
             return key != "0";
         }
     }
@@ -120,7 +120,7 @@ internal sealed partial class Program
         void Failed(string status, string error, int exitCode)
         {
             Save(status, error, null);
-            Console.Error.WriteLine($"[Script] {status} | {error}");
+            ConsoleOutput.Error($"[Script] {status} | {error}");
             if (algoTrader.Settings.RunMode == RunMode.Automatic) Environment.ExitCode = exitCode;
         }
 
@@ -128,17 +128,17 @@ internal sealed partial class Program
         Console.CancelKeyPress += Cancel;
         try
         {
-            Console.WriteLine($"[Script] {settings.File} | Esc / Ctrl+C");
+            ConsoleOutput.WriteLine($"[Script] {settings.File} | Esc / Ctrl+C");
             var session = new Program(algoTrader, rootDirectory, token);
             var run = session.CreateWorkflow(charts);
             var value = WorkflowScript.ExecuteAsync(directory,
-                settings, run, Console.WriteLine, token, stop.Token).GetAwaiter().GetResult();
+                settings, run, ConsoleOutput.WriteLine, token, stop.Token).GetAwaiter().GetResult();
             if (RunStop.Check())
                 Save("Cancelled", "", null);
             else
             {
                 Save("Completed", "", value);
-                Console.WriteLine($"[Script] Completed | {timer.ElapsedMilliseconds} ms | {destination}");
+                ConsoleOutput.WriteLine($"[Script] Completed | {timer.ElapsedMilliseconds} ms | {destination}");
             }
         }
         catch (OperationCanceledException) when (RunStop.Check() && !stop.IsCancellationRequested)

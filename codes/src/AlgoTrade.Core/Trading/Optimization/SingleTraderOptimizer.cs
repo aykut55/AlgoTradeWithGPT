@@ -350,7 +350,7 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
                 finalSortStarted = n == end || (status == "Error" && !_options.ContinueOnError);
                 double sortMs = results.Update(store.Folder, finalSortStarted);
                 performance.Write(n, status, candidate.TraderMs, candidate.StatsMs, writeMs, sortMs, candidate.TotalMs, trader.Timings);
-                table.Write(row);
+                table.Write(row, trader.Metrics.NetProfit);
                 if (status == "Error" && !_options.ContinueOnError)
                     throw new InvalidOperationException($"Optimization stopped at {n}: {row.Message}");
                 if (!RunStop.Check() && status == "Completed" && _options.ShowChart && profile.ChartSettings.Enabled == 1)

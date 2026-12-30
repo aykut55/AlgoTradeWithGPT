@@ -25,8 +25,8 @@ internal sealed class MenuManager
 
     private static void PrintMenu()
     {
-        Console.WriteLine();
-        Console.WriteLine("╔════════════════════════════════════════════════════════════════════╗");
+        ConsoleOutput.WriteLine();
+        ConsoleOutput.WriteLine("╔════════════════════════════════════════════════════════════════════╗");
         Row("    AlgoTrade — Main Menu");
         Divider();
         Row("[1]  Read Data");
@@ -96,8 +96,8 @@ internal sealed class MenuManager
         Divider();
         Row("[0]  Exit (Q / Esc)");
         Row();
-        Console.WriteLine("╚════════════════════════════════════════════════════════════════════╝");
-        Console.WriteLine();
+        ConsoleOutput.WriteLine("╚════════════════════════════════════════════════════════════════════╝");
+        ConsoleOutput.WriteLine();
     }
 
     private static void PrintArchiveAnalyses()
@@ -112,7 +112,7 @@ internal sealed class MenuManager
         Row("[12b] Plot Entry Confirmation Archive");
     }
 
-    private static void Row(string text = "") => Console.WriteLine($"║    {text,-64}║");
+    private static void Row(string text = "") => ConsoleOutput.WriteLine($"║    {text,-64}║");
 
     private static void Divider(string title = "")
     {
@@ -120,7 +120,7 @@ internal sealed class MenuManager
             Row();
 
         string label = title.Length == 0 ? "" : $"═══ {title} ";
-        Console.WriteLine("╠" + label.PadRight(68, '═') + "╣");
+        ConsoleOutput.WriteLine("╠" + label.PadRight(68, '═') + "╣");
         Row();
     }
 
@@ -141,7 +141,7 @@ internal sealed class MenuManager
             int remaining = seconds - (int)timer.Elapsed.TotalSeconds;
             if (remaining <= 0)
             {
-                Console.WriteLine($"\rSelection (00 s): {DefaultSelection}");
+                ConsoleOutput.WriteLine($"\rSelection (00 s): {DefaultSelection}");
                 return DefaultSelection;
             }
 
@@ -188,7 +188,7 @@ internal sealed class MenuManager
         {
             if (key.Key == ConsoleKey.Escape || key.Key == ConsoleKey.Enter)
             {
-                Console.WriteLine();
+                ConsoleOutput.WriteLine();
                 return key.Key == ConsoleKey.Escape ? "0" : input.ToString().Trim();
             }
 

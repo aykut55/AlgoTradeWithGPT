@@ -29,6 +29,8 @@ public sealed partial class WorkflowTests
                 new { Key = "fast", Id = "SimpleStrategy", Version = "v1", Enabled = true, Args = new { FastEmaPeriod = 10, SlowEmaPeriod = 30 } }
             }
         })!;
+        // Tek piyasa senaryosu kullanıcının etkin çoklu piyasa listesini devralmasın.
+        App["StrategyScannerConfig"]!["Id"] = 0;
         App["StrategyScannerConfig"]!["Args"] = args;
         File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");
         return args;

@@ -56,23 +56,7 @@ internal sealed class ScannerConsole
             string[] cells = [count, r.Market, r.Symbol, r.Period, strategy, Format(m?.Net), Format(m?.ReturnPercent),
                 Format(m?.Drawdown), Format(m?.ProfitFactor), m == null ? "-" : m.Trades.ToString(CultureInfo.InvariantCulture),
                 Format(m?.WinRate), result.Milliseconds.ToString(CultureInfo.InvariantCulture)];
-            bool colors = !Console.IsOutputRedirected;
-            var original = colors ? Console.ForegroundColor : ConsoleColor.Gray;
-            try
-            {
-                if (colors)
-                    Console.ForegroundColor = r.Status switch
-                    {
-                        "Error" => ConsoleColor.Magenta,
-                        "Skipped" => ConsoleColor.Yellow,
-                        _ => m?.Net switch { > 0 => ConsoleColor.Green, < 0 => ConsoleColor.Red, _ => original }
-                    };
-                table.WriteRow(write, cells, r.Status == "OK" ? "Completed" : r.Status, r.Message);
-            }
-            finally
-            {
-                if (colors) Console.ForegroundColor = original;
-            }
+            table.WriteRow(write, cells, r.Status == "OK" ? "Completed" : r.Status, r.Message, m?.Net);
 
             if (r.Number == 1 || r.Number == total || r.Number % 25 == 0 || elapsed - lastProgress >= 10000)
             {

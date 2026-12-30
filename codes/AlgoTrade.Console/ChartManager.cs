@@ -34,7 +34,7 @@ internal sealed class ChartManager
     {
         if (Enabled)
         {
-            Console.WriteLine("[ZigZag] Grafik sunucusu başlatılıyor...");
+            ConsoleOutput.WriteLine("[ZigZag] Grafik sunucusu başlatılıyor...");
             var options = trader.Settings.ChartSettings.Charts.LightweightCharts;
             var chart = new LightweightChartsPlotter(options) { ZigZag = data, ZigZagArchive = archived, OutputDirectory = ZigZagExports };
             if (Interactive) chart.ExitApplication = RequestExit;
@@ -42,7 +42,7 @@ internal sealed class ChartManager
             chart.ShowAsync(options.OpenBrowser == 1).GetAwaiter().GetResult();
         }
         else
-            Console.WriteLine("[ZigZag] Grafik kapalı (ChartConfig.Enabled = 0).");
+            ConsoleOutput.WriteLine("[ZigZag] Grafik kapalı (ChartConfig.Enabled = 0).");
     }
 
     public void SetAnalysis(LoadedStockData data, TraderLists lists, Lazy<SavedRun>? saved, string inputPath)
@@ -139,7 +139,7 @@ internal sealed class ChartManager
             group.Save(output.Pending, reports);
         if (RunStop.Check()) throw new OperationCanceledException();
         output.Publish();
-        Console.WriteLine($"Sanal ve gerçek hesap raporları · {output.Current}");
+        ConsoleOutput.WriteLine($"Sanal ve gerçek hesap raporları · {output.Current}");
     }
 
     public void SetMultipleAnalysis(LoadedStockData data, MultipleTrader group,
@@ -166,13 +166,13 @@ internal sealed class ChartManager
     {
         if (!Enabled)
         {
-            Console.WriteLine("Charts are disabled.");
+            ConsoleOutput.WriteLine("Charts are disabled.");
             return;
         }
 
         if (!trader.IsDataReady)
         {
-            Console.WriteLine("Read data first with [1].");
+            ConsoleOutput.WriteLine("Read data first with [1].");
             return;
         }
 

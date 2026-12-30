@@ -23,6 +23,7 @@ public sealed record AppSettings(
     int SingleTraderCount = 1,
     string StrategyFile = "")
 {
+    public ConsoleColorSettings ConsoleColors { get; init; } = new();
     internal string ConfigPath { get; init; } = "";
     internal Dictionary<string, byte[]> ConfigFiles { get; init; } = new(StringComparer.OrdinalIgnoreCase);
     public IReadOnlyDictionary<string, JsonElement> ConfigLinks { get; init; } = new Dictionary<string, JsonElement>();

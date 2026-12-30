@@ -55,17 +55,7 @@ namespace AlgoTrade.Core.Logging
             lock (OutputLock)
             {
                 if (!IsEnabled) return;
-                var original = Console.ForegroundColor;
-                try
-                {
-                    if (color.HasValue) Console.ForegroundColor = color.Value;
-                    if (newline) Console.WriteLine(BuildMessage(message));
-                    else Console.Write(BuildMessage(message));
-                }
-                finally
-                {
-                    if (color.HasValue) Console.ForegroundColor = original;
-                }
+                ConsoleOutput.Print(BuildMessage(message), newline, color: color);
             }
         }
 

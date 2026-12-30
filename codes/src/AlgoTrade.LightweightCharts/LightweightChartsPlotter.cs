@@ -218,7 +218,7 @@ public sealed class LightweightChartsPlotter
                         try
                         {
                             string path = await Task.Run(() => ZigZagAnalysis.ExportSelection(zigzag, OutputDirectory, request, token), token);
-                            Console.WriteLine($"[ZigZag] Export | {path}");
+                            ConsoleOutput.WriteLine($"[ZigZag] Export | {path}");
                             response = Results.Ok(new { path });
                         }
                         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
@@ -312,8 +312,8 @@ public sealed class LightweightChartsPlotter
         try
         {
             string url = server.Urls.Single();
-            Console.WriteLine();
-            Console.WriteLine($"Grafik {url}");
+            ConsoleOutput.WriteLine();
+            ConsoleOutput.WriteLine($"Grafik {url}");
             if (ZigZag != null)
                 LogManager.LogRaw($"[ZigZag] Grafik hazır | {url} | OpenBrowser={openBrowser}", LogSinks.Log | LogSinks.Debug);
             if (openBrowser)
@@ -326,12 +326,12 @@ public sealed class LightweightChartsPlotter
                 catch (System.ComponentModel.Win32Exception ex) when (ZigZag != null)
                 {
                     string message = $"[ZigZag] Tarayıcı açılamadı. Adresi elle açın | {url} | {ex.Message}";
-                    Console.WriteLine(message);
+                    ConsoleOutput.WriteLine(message);
                     LogManager.LogRaw(message, LogSinks.Log | LogSinks.Debug);
                 }
             }
 
-            Console.WriteLine(ExitApplication == null ? "Grafiği kapatmak için Enter tuşuna basın." : MenuHint);
+            ConsoleOutput.WriteLine(ExitApplication == null ? "Grafiği kapatmak için Enter tuşuna basın." : MenuHint);
             //Aykut Boorkmark 127 - Grafik açıkken konsol tuşlarını bekle.
             if (Console.IsInputRedirected || ExitApplication == null)
             {
@@ -355,7 +355,7 @@ public sealed class LightweightChartsPlotter
                     }
                     if (key == ConsoleKey.Escape && stop != null) stop.Request();
                     if (key == ConsoleKey.Q) ExitApplication();
-                    Console.WriteLine(stop?.IsRequested == true ? "Grafik kapatılıyor. İşlem durduruluyor." :
+                    ConsoleOutput.WriteLine(stop?.IsRequested == true ? "Grafik kapatılıyor. İşlem durduruluyor." :
                         "Grafik kapatılıyor. Bekleyen raporlar tamamlanacak.");
                 }
                 finally
@@ -579,7 +579,7 @@ public sealed class LightweightChartsPlotter
             }
             catch (Exception ex) when (!response.HasStarted && !context.RequestAborted.IsCancellationRequested)
             {
-                Console.Error.WriteLine($"SingleTrader: {ex.Message}");
+                ConsoleOutput.Error($"SingleTrader: {ex.Message}");
                 response.StatusCode = ex is JsonException or ArgumentException ? 400 : 500;
                 await response.WriteAsync("Koşum tamamlanamadı. Parametreleri ve konsol kaydını kontrol edin.");
             }
@@ -625,7 +625,7 @@ public sealed class LightweightChartsPlotter
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine($"Grafik raporu yazılamadı: {ex.Message}");
+                ConsoleOutput.Error($"Grafik raporu yazılamadı: {ex.Message}");
                 return false;
             }
         });
@@ -672,7 +672,7 @@ public sealed class LightweightChartsPlotter
                 }
                 catch (Exception ex) when (!context.RequestAborted.IsCancellationRequested)
                 {
-                    Console.Error.WriteLine(ex.Message);
+                    ConsoleOutput.Error(ex.Message);
                     response.StatusCode = 500;
                     await response.WriteAsync("Report Viewer açılamadı. Konsol kaydını kontrol edin.");
                 }
@@ -713,7 +713,7 @@ public sealed class LightweightChartsPlotter
                 }
                 catch (Exception ex) when (!context.RequestAborted.IsCancellationRequested)
                 {
-                    Console.Error.WriteLine(ex.Message);
+                    ConsoleOutput.Error(ex.Message);
                     response.StatusCode = 500;
                     await response.WriteAsync(script ? "Script çalıştırılamadı. Konsol kaydını kontrol edin." : "Report Viewer açılamadı. Konsol kaydını kontrol edin.");
                 }

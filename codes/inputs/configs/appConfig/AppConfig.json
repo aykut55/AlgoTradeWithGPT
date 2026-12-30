@@ -67,6 +67,21 @@
 
     "RunMode": "Interactive",
     "MenuTimeoutSeconds": 5,
+    "ConsoleColors": {
+      "Enabled": true,
+      "TableColorMode": "Cell",
+      "Positive": "Green",
+      "Negative": "Red",
+      "Buy": "Green",
+      "Sell": "Red",
+      "Flat": "DarkYellow",
+      "Success": "Green",
+      "Error": "Red",
+      "Warning": "Yellow",
+      "Progress": "Blue",
+      "Header": "Cyan",
+      "Path": "Magenta"
+    },
     "SingleTraderCount": 1,
     "SingleTraderProgressEveryPercent": 5,
     "ValidateTrader": false,

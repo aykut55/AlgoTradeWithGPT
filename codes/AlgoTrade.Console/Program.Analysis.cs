@@ -16,7 +16,7 @@ internal sealed partial class Program
             if (ConfirmedArchive.IsComplete(current))
                 folder = current;
             else
-                Console.WriteLine($"Son koşumda teyit arşivi yok. SaveBinary açıkken [{key}] çalıştırın.");
+                ConsoleOutput.WriteLine($"Son koşumda teyit arşivi yok. SaveBinary açıkken [{key}] çalıştırın.");
         }
         else
         {
@@ -26,17 +26,17 @@ internal sealed partial class Program
             if (Directory.Exists(archive))
                 folders.AddRange(Directory.EnumerateDirectories(archive).Where(ConfirmedArchive.IsComplete).OrderDescending());
             if (folders.Count == 0)
-                Console.WriteLine($"Teyit arşivi bulunamadı. SaveBinary açıkken [{key}] çalıştırın.");
+                ConsoleOutput.WriteLine($"Teyit arşivi bulunamadı. SaveBinary açıkken [{key}] çalıştırın.");
             else
             {
                 for (int i = 0; i < folders.Count; i++)
-                    Console.WriteLine($"[{i + 1}] {(folders[i] == current ? "Son koşum · " : "")}{RunOutput.ReadId(folders[i])}");
+                    ConsoleOutput.WriteLine($"[{i + 1}] {(folders[i] == current ? "Son koşum · " : "")}{RunOutput.ReadId(folders[i])}");
                 Console.Write("Teyitli koşum numarası (Enter/Esc iptal) > ");
                 string choice = input();
                 if (int.TryParse(choice, out int number) && number > 0 && number <= folders.Count)
                     folder = folders[number - 1];
                 else if (!string.IsNullOrWhiteSpace(choice))
-                    Console.WriteLine("Geçersiz koşum numarası.");
+                    ConsoleOutput.WriteLine("Geçersiz koşum numarası.");
             }
         }
 
@@ -47,7 +47,7 @@ internal sealed partial class Program
             var run = ConfirmedArchive.Load(folder);
             var data = run.Actual.Data;
             string symbol = data.Metadata["GrafikSembol"];
-            Console.WriteLine($"[Teyit] {symbol} · {data.Metadata["GrafikPeriyot"]} · {data.Bars.Count} bar · {id}");
+            ConsoleOutput.WriteLine($"[Teyit] {symbol} · {data.Metadata["GrafikPeriyot"]} · {data.Bars.Count} bar · {id}");
             if (selection.EndsWith('c'))
             {
                 var reports = algoTrader.Settings.ForSymbol(symbol).Reports;
@@ -56,12 +56,12 @@ internal sealed partial class Program
                     string path = Path.Combine(rootDirectory, "outputs", "logs", "replay", outputName, id);
                     ChartManager.WriteConfirmedReports(path, reports, run.Virtual.WriteReports, run.Actual.WriteReports, run.GroupReport);
                 }
-                else Console.WriteLine("ReportConfig.json içinde raporlar kapalı.");
+                else ConsoleOutput.WriteLine("ReportConfig.json içinde raporlar kapalı.");
             }
             else if (charts.Enabled)
                 charts.ShowConfirmed(run, folder);
             else
-                Console.WriteLine("Grafik gösterimi kapalı.");
+                ConsoleOutput.WriteLine("Grafik gösterimi kapalı.");
         }
     }
 
@@ -79,7 +79,7 @@ internal sealed partial class Program
             string source = Path.Combine(BinaryDirectory(reports, true), file);
             if (!File.Exists(source))
                 throw new FileNotFoundException($"Önce SingleTrader arşivi oluşturun. {source}");
-            Console.WriteLine($"Analiz başlıyor · {source}");
+            ConsoleOutput.WriteLine($"Analiz başlıyor · {source}");
             folder = PositionAnalysis.Run(source, root, options, confirmation, token);
         }
         else if (selection.EndsWith('b'))
@@ -91,12 +91,12 @@ internal sealed partial class Program
             if (folders.Length > 0)
             {
                 for (int i = 0; i < folders.Length; i++)
-                    Console.WriteLine($"[{i + 1}] {Path.GetFileName(folders[i])}");
+                    ConsoleOutput.WriteLine($"[{i + 1}] {Path.GetFileName(folders[i])}");
                 Console.Write("Koşum numarası (Enter iptal) > ");
                 if (int.TryParse(input(), out int number) && number > 0 && number <= folders.Length)
                     folder = folders[number - 1];
             }
-            else Console.WriteLine("Arşiv boş.");
+            else ConsoleOutput.WriteLine("Arşiv boş.");
         }
 
         if (folder.Length > 0)
@@ -104,12 +104,12 @@ internal sealed partial class Program
             string path = Path.Combine(folder, "Chart.html");
             if (File.Exists(path))
             {
-                Console.WriteLine($"Analiz · {path}");
+                ConsoleOutput.WriteLine($"Analiz · {path}");
                 var chart = algoTrader.Settings.ChartSettings;
                 if (chart.Enabled == 1 && chart.Charts.LightweightCharts.OpenBrowser == 1)
                     System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
             }
-            else Console.WriteLine("Önce analiz çalıştırın.");
+            else ConsoleOutput.WriteLine("Önce analiz çalıştırın.");
         }
     }
 }

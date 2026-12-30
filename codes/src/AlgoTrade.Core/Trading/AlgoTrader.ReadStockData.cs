@@ -58,7 +58,7 @@ public partial class AlgoTrader
     private void PrintElapsed(long milliseconds)
     {
         _logger.Write("is completed in ");
-        _logger.Write($"{milliseconds}", ConsoleColor.Green);
+        _logger.Write($"{milliseconds}", AlgoTrade.Core.Logging.ConsoleOutput.Colors.Success);
         _logger.WriteLine(" ms.");
     }
 }

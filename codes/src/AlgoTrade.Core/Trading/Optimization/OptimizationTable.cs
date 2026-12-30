@@ -1,8 +1,13 @@
+using AlgoTrade.Core.Configuration;
+using AlgoTrade.Core.Logging;
+using System.Globalization;
+
 namespace AlgoTrade.Core.Trading.Optimization;
 
 // Yalnızca konsol yerleşimi değişir. Sütun sırası ve sayısal hassasiyet korunur.
 internal sealed class OptimizationTable
 {
+    private readonly string[] _fields;
     private readonly string[] _titles;
     private readonly int[] _widths;
     private readonly string _separator;
@@ -12,6 +17,7 @@ internal sealed class OptimizationTable
     public OptimizationTable(string[] titles, int[] widths, int windowWidth)
     {
         _limit = windowWidth > 1 ? windowWidth - 1 : int.MaxValue;
+        _fields = titles;
         _titles = titles;
         _widths = widths;
         _separator = " | ";
@@ -61,12 +67,30 @@ internal sealed class OptimizationTable
 
     public void WriteHeader(Action<string> write)
     {
-        foreach (string line in Lines(_titles))
-            write(line);
-        write(new string('-', Math.Min(_limit, Length())));
+        foreach (string line in Lines(_titles).Append(new string('-', Math.Min(_limit, Length()))))
+            ConsoleOutput.TableLine(write, line, ConsoleOutput.Whole(line, HeaderColor));
     }
 
-    public void WriteRow(Action<string> write, string[] cells, string status, string message)
+    private static ConsoleColor? HeaderColor => ConsoleOutput.Colors.TableColorMode == TableColorMode.None
+        ? null : ConsoleOutput.Colors.Header;
+
+    internal static ConsoleColor? CellColor(string field, string value)
+    {
+        ConsoleColor? color = null;
+        if (field is "[cur/tot]" or "Progress" or "Progress %")
+            color = ConsoleOutput.Colors.Progress;
+        else if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) && double.IsFinite(number))
+            color = field switch
+            {
+                "Net Profit" or "Gross Profit" or "Net PnL" or "Net Return %" or "Gross Return %" or
+                "Score Return %" or "Return%" or "Delta PnL" or "Delta Return" or "Net Score" => ConsoleOutput.Compare(number),
+                "PF" or "PFNet" or "PF Brüt" => ConsoleOutput.Compare(number, 1),
+                _ => null
+            };
+        return color;
+    }
+
+    public void WriteRow(Action<string> write, string[] cells, string status, string message, double? netProfit = null)
     {
         string note = status == "Completed" ? "" : $" | {status} {message.ReplaceLineEndings(" ")}";
         if (note.Length > 0 && Length() + note.Length > _limit)
@@ -79,11 +103,23 @@ internal sealed class OptimizationTable
                 note = "";
             }
         }
-        foreach (string line in Lines(cells, note))
-            write(line);
+        var theme = ConsoleOutput.Colors;
+        bool cellMode = theme.TableColorMode == TableColorMode.Cell && status == "Completed";
+        ConsoleColor? rowColor = theme.TableColorMode == TableColorMode.None ? null : status switch
+        {
+            "Error" => theme.Error,
+            "Skipped" => theme.Warning,
+            _ => theme.TableColorMode == TableColorMode.Row ? ConsoleOutput.Compare(netProfit) : null
+        };
+        var parts = new List<ColorSpan>();
+        foreach (string line in Lines(cells, note, cellMode ? parts : null))
+        {
+            ConsoleOutput.TableLine(write, line, cellMode ? parts : ConsoleOutput.Whole(line, rowColor));
+            parts.Clear();
+        }
     }
 
-    private IEnumerable<string> Lines(string[] cells, string note = "")
+    private IEnumerable<string> Lines(string[] cells, string note = "", List<ColorSpan>? parts = null)
     {
         var line = new System.Text.StringBuilder();
         for (int i = 0; i < cells.Length; i++)
@@ -96,10 +132,17 @@ internal sealed class OptimizationTable
             }
             if (line.Length > 0)
                 line.Append(_separator);
+            ConsoleColor? tint = parts == null ? null : CellColor(_fields[i], cells[i]);
             while (cell.Length > _limit)
             {
+                if (tint.HasValue) parts!.Add(new(0, _limit, tint.Value));
                 yield return cell[.._limit];
                 cell = cell[_limit..];
+            }
+            if (tint.HasValue)
+            {
+                int padding = cell.Length - cell.TrimStart().Length;
+                parts!.Add(new(line.Length + padding, cell.Length - padding, tint.Value));
             }
             line.Append(cell);
         }

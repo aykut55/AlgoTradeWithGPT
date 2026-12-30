@@ -59,7 +59,7 @@ public static class Viewer
                 }
                 catch (Exception ex) when (!context.RequestAborted.IsCancellationRequested)
                 {
-                    Console.Error.WriteLine(ex);
+                    AlgoTrade.Core.Logging.ConsoleOutput.Error(ex.ToString());
                     return Results.Text("Script çalıştırılamadı. Konsol kaydını kontrol edin.", statusCode: 409);
                 }
             });

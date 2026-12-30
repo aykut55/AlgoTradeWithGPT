@@ -76,7 +76,7 @@ public static class RunCache
                 catch (Exception ex) when (ex is IOException or JsonException or InvalidDataException or UnauthorizedAccessException
                     or ArgumentException or InvalidOperationException or OverflowException)
                 {
-                    Console.Error.WriteLine($"STB atlandı ({file.Name}): {ex.Message}");
+                    AlgoTrade.Core.Logging.ConsoleOutput.Error($"STB atlandı ({file.Name}): {ex.Message}");
                 }
             }
         }

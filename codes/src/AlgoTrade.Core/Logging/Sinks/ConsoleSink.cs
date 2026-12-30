@@ -41,39 +41,13 @@ namespace AlgoTrade.Core.Logging.Sinks
                 try
                 {
                     var message = entry.IsRaw ? entry.Message : entry.ToString(ShowTimestamp, ShowLevel, ShowSource);
-                    var original = Console.ForegroundColor;
-                    try
-                    {
-                        Console.ForegroundColor = entry.Color ?? GetColor(entry.Level);
-                        if (entry.AppendNewLine)
-                            Console.WriteLine(message);
-                        else
-                            Console.Write(message);
-                    }
-                    finally
-                    {
-                        Console.ForegroundColor = original;
-                    }
+                    ConsoleOutput.Print(message, entry.AppendNewLine, entry.Level, entry.Color);
                 }
                 catch (Exception ex)
                 {
                     System.Diagnostics.Debug.WriteLine($"ConsoleSink error: {ex.Message}");
                 }
             }
-        }
-
-        private static ConsoleColor GetColor(LogLevel level)
-        {
-            return level switch
-            {
-                LogLevel.Trace => ConsoleColor.Gray,
-                LogLevel.Debug => ConsoleColor.DarkGray,
-                LogLevel.Info => ConsoleColor.Gray,
-                LogLevel.Warning => ConsoleColor.Yellow,
-                LogLevel.Error => ConsoleColor.Red,
-                LogLevel.Fatal => ConsoleColor.DarkRed,
-                _ => ConsoleColor.White
-            };
         }
 
         public void Clear()

@@ -33,7 +33,7 @@ internal sealed partial class Program
             }
 
             if (!loaded && !RunStop.Check())
-                Console.WriteLine("Data could not be loaded.");
+                ConsoleOutput.WriteLine("Data could not be loaded.");
 
             //Aykut Boorkmark 065 - Okuma sonucunu menüye döndür.
             return loaded;

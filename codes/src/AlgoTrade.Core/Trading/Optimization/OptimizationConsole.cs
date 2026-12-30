@@ -204,7 +204,7 @@ internal sealed class OptimizationConsole
         return row with { ConsoleCells = cells, ConsoleTitles = n == start ? _titles : null };
     }
 
-    public void Write(OptimizationRow row)
+    public void Write(OptimizationRow row, double netProfit)
     {
         if (!string.IsNullOrEmpty(row.ConsoleCells) && _settings.ShowProgress)
         {
@@ -215,7 +215,7 @@ internal sealed class OptimizationConsole
                 _table = new OptimizationTable(_titles, _widths, width);
                 _table.WriteHeader(_write);
             }
-            _table.WriteRow(_write, row.ConsoleCells.Split('\t'), row.Status, row.Message);
+            _table.WriteRow(_write, row.ConsoleCells.Split('\t'), row.Status, row.Message, netProfit);
         }
         else if (row.Status == "Error")
             _write($"{row.ConsoleCells} Error | {row.Message.ReplaceLineEndings(" ")}");

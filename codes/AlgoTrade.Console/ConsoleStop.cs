@@ -36,7 +36,7 @@ internal sealed class ConsoleStop : IDisposable
                     if (key.Key == ConsoleKey.V && key.Modifiers == 0 && openViewer != null)
                     {
                         try { openViewer(); }
-                        catch (Exception ex) { Console.Error.WriteLine($"Viewer açılamadı. {ex.Message}"); }
+                        catch (Exception ex) { ConsoleOutput.Error($"Viewer açılamadı. {ex.Message}"); }
                     }
                     if (key.Key == ConsoleKey.Escape ||
                         (key.Key == ConsoleKey.C && key.Modifiers.HasFlag(ConsoleModifiers.Control)))
@@ -52,6 +52,6 @@ internal sealed class ConsoleStop : IDisposable
         Console.CancelKeyPress -= Cancel;
         stop.Dispose();
         if (stop.IsRequested)
-            Console.WriteLine("İşlem durduruldu.");
+            ConsoleOutput.WriteLine("İşlem durduruldu.");
     }
 }

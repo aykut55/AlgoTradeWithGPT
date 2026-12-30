@@ -316,6 +316,19 @@ Bu örnekte iki liste de doludur. Bu örnek yalnızca veri erişimini gösterir.
 
 [IndicatorManager](../../codes/src/AlgoTrade.Core/Trading/Indicators/IndicatorManager.cs) ve C# gösterge sınıfları refProje’den alındı. MA, Trend, Momentum, Volatility, VolumeInd, PriceAction, SupportResistance ve Utils üzerinden hesaplama yapılabilir. [Kaynak üye dizini](refProje/Gostergeler.md) yöntemleri listeler. [AlgoTrader](../../codes/src/AlgoTrade.Core/Trading/AlgoTrader.cs) her yüklü veri serisi için ilk erişimde bir gösterge yöneticisi oluşturur. [StrategyBase](../../codes/src/AlgoTrade.Core/Trading/Strategies/IStrategy.cs) aktif seriye `Indicators`, diğer yüklü serilere `GetIndicators(symbol, period)` ile erişir. [Sahiplik ve önbellek](Trader.md#merkezi-gösterge-yönetimi) kuralları trader ve strateji yaşam döngüsüne dahildir.
 
+## Konsol renkleri
+
+[AppConfig.json](../../codes/inputs/configs/appConfig/AppConfig.json) içindeki AppSettings.ConsoleColors bölümü konsol ve Report Viewer uygulamaları açılırken okunur. Bölüm yoksa [varsayılan palet](../../codes/src/AlgoTrade.Core/AppConfig/ConsoleColorSettings.cs) kullanılır. Renk alanları .NET ConsoleColor adlarını alır.
+
+| Ayar | Davranış |
+|---|---|
+| Enabled = false | Başlıklar ve uyarılar dahil renkleri kapatır. |
+| TableColorMode = Cell | Optimizasyon ve Scanner tablolarında kâr, getiri ve fark sütunlarını sıfıra, PF sütunlarını bire göre renklendirir. Eşiğe eşit değerler ve boş hücreler normal yazılır. |
+| TableColorMode = Row | Net kâra göre satırın tüm fiziksel satırları aynı renkte yazılır. |
+| TableColorMode = None | Tablo başlıklarını ve satırlarını düz metin gösterir. Diğer mesaj renklerini korur. |
+
+[ConsoleOutput](../../codes/src/AlgoTrade.Core/Logging/ConsoleOutput.cs) konsola yazarken seçilen renkleri uygular ve önceki rengi geri yükler. Positive ve Negative, Buy ve Sell, Flat, Success, Error, Warning, Progress, Header ve Path ayrı ayarlanabilir. Normal bilgiler terminal rengini kullanır. Hatalar ve atlanan kayıtlar satır boyunca işaretlenir. Özetlerde yalnız tanınan değerler vurgulanır. Sütun konumları satır bölünürken hesaplandığı için dar ekranlarda da renkler ilgili değerle kalır. Dosya hedeflerine, optimizasyon kayıtlarına ve yönlendirilmiş çıktıya terminal kontrol kodları eklenmez.
+
 ## Ortak loglama kararı
 
 Aynı uygulama sürecindeki tüm sınıflar tek bir `LogManager` kullanır. `GetInstance()` ve `Instance` aynı nesneyi döndürür. Statik `LogError()` da bu nesneye yazar. `GetNewInstance()` ayrı bir nesne ürettiği için ortak loglama akışında kullanılmaz.

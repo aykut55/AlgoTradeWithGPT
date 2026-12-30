@@ -1,4 +1,5 @@
-﻿using AlgoTrade.Core.Configuration;
+﻿global using ConsoleOutput = AlgoTrade.Core.Logging.ConsoleOutput;
+using AlgoTrade.Core.Configuration;
 using AlgoTrade.Core.Logging;
 using AlgoTrade.Core.Logging.Sinks;
 using AlgoTrade.Core.Trading;
@@ -33,7 +34,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
             Environment.ExitCode = 1;
             LogManager.LogError("Program error.", ex);
             if (!logger.HasSink(LogSinks.Console))
-                System.Console.Error.WriteLine(ex);
+                ConsoleOutput.Error(ex.ToString());
         }
         finally
         {
@@ -179,19 +180,19 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                         break;
                     case "9c":
                     case "9b":
-                        Console.WriteLine("This option is not implemented yet.");
+                        ConsoleOutput.WriteLine("This option is not implemented yet.");
                         break;
                     //Aykut Boorkmark 133 - 0, Esc veya Q ile menüden çık.
                     case "q" or "Q" or "0":
                         return;
                     default:
-                        Console.WriteLine("Invalid selection.");
+                        ConsoleOutput.WriteLine("Invalid selection.");
                         break;
                 }
             }
             catch (OperationCanceledException) when (RunStop.Check())
             {
-                Console.WriteLine("Run cancelled.");
+                ConsoleOutput.WriteLine("Run cancelled.");
             }
             catch (Exception ex)
             {
@@ -317,7 +318,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
             //Aykut Boorkmark 076 - Göstergeleri, stratejileri ve SingleTrader grubunu sırayla hazırla.
             algoTrader.ConfigureSingleTraders(targetCount);
 
-            var progress = new BarProgress(algoTrader.Settings.SingleTraderProgressEveryPercent, Console.WriteLine)
+            var progress = new BarProgress(algoTrader.Settings.SingleTraderProgressEveryPercent, ConsoleOutput.WriteLine)
             {
                 SeparateBlocks = true
             };
@@ -515,7 +516,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
             logger.WriteLine($"MultipleTrader {group.ProfileId} | {group.Name} | Children={group.Children.Count} | Workers={group.WorkerCount}");
             algoTrader.Reset();
             algoTrader.Init();
-            var progress = new BarProgress(algoTrader.Settings.SingleTraderProgressEveryPercent, Console.WriteLine);
+            var progress = new BarProgress(algoTrader.Settings.SingleTraderProgressEveryPercent, ConsoleOutput.WriteLine);
             var timer = System.Diagnostics.Stopwatch.StartNew();
             algoTrader.Run(cancellation, progress);
             timer.Stop();
@@ -747,7 +748,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
     private void SelectMultipleTraderArchive(ChartManager charts, Func<string> read, bool latest, bool reportsOnly)
     {
         if (!reportsOnly && !charts.Enabled)
-            Console.WriteLine("Charts are disabled.");
+            ConsoleOutput.WriteLine("Charts are disabled.");
         else
         {
             var root = new DirectoryInfo(Path.Combine(rootDirectory, "inputs", "binaries"));
@@ -758,7 +759,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                     .OrderByDescending(f => f.Directory!.Name, StringComparer.Ordinal).ToArray()
                 : [];
             if (files.Length == 0)
-                Console.WriteLine("Grup arşivi yok. Main SaveBinary açıkken [6] ile koşum yapın.");
+                ConsoleOutput.WriteLine("Grup arşivi yok. Main SaveBinary açıkken [6] ile koşum yapın.");
             else
             {
                 string choice = "1";
@@ -775,7 +776,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                         {
                             summary = $"Okunamadı | {ex.Message}";
                         }
-                        Console.WriteLine($"[{i + 1}] {files[i].Directory!.Name} | {summary}");
+                        ConsoleOutput.WriteLine($"[{i + 1}] {files[i].Directory!.Name} | {summary}");
                     }
                     Console.Write("MultipleTrader [Enter = son koşum, 0 = geri]: ");
                     choice = read().Trim();
@@ -784,7 +785,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                 if (int.TryParse(choice, out int index) && index >= 1 && index <= files.Length)
                 {
                     var folder = files[index - 1].Directory!;
-                    Console.WriteLine($"MultipleTrader | {folder.Name}");
+                    ConsoleOutput.WriteLine($"MultipleTrader | {folder.Name}");
                     var saved = MultipleTraderReport.LoadArchive(folder.FullName);
                     if (reportsOnly)
                         WriteMultipleTraderArchiveReports(saved, folder.Name);
@@ -792,7 +793,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                         charts.ShowSavedGroup(saved);
                 }
                 else if (choice != "0")
-                    Console.WriteLine("Geçersiz koşum numarası.");
+                    ConsoleOutput.WriteLine("Geçersiz koşum numarası.");
             }
         }
     }
@@ -802,7 +803,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
         var settings = algoTrader.Settings.Reports;
         bool common = settings.MultipleTraderListsCsv.Length > 0 || settings.MultipleTraderListsTxt.Length > 0;
         if (!common && !settings.HasReports)
-            Console.WriteLine("ReportConfig.json içinde raporlar kapalı.");
+            ConsoleOutput.WriteLine("ReportConfig.json içinde raporlar kapalı.");
         else
         {
             // Tekli arşivdeki gibi güncel rapor seçimlerini kullan. Canlı koşumun Current dizinine dokunma.
@@ -822,11 +823,11 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                         child.WriteReports(Path.Combine(directory, "Children", id), settings);
                     }
                     else
-                        Console.WriteLine($"MultipleTrader | {id} | STB yok, hesap raporları atlandı.");
+                        ConsoleOutput.WriteLine($"MultipleTrader | {id} | STB yok, hesap raporları atlandı.");
                 }
             }
             if (!RunStop.Check())
-                Console.WriteLine($"MultipleTrader | Raporlar yazıldı | {directory}");
+                ConsoleOutput.WriteLine($"MultipleTrader | Raporlar yazıldı | {directory}");
         }
     }
 
@@ -834,9 +835,9 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
     {
         var settings = algoTrader.Settings.Reports;
         if (!settings.LoadBinary)
-            Console.WriteLine("ReportConfig.json içinde LoadBinary.Enabled kapalı.");
+            ConsoleOutput.WriteLine("ReportConfig.json içinde LoadBinary.Enabled kapalı.");
         else if (!reportsOnly && !chartManager.Enabled)
-            Console.WriteLine("Charts are disabled.");
+            ConsoleOutput.WriteLine("Charts are disabled.");
         else
         {
             string root = BinaryDirectory(settings, true);
@@ -854,7 +855,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                 else
                 {
                     for (int i = 0; i < files.Length; i++)
-                        Console.WriteLine($"[{i + 1}] {Path.GetRelativePath(root, files[i].FullName)}  {files[i].LastWriteTime:yyyy-MM-dd HH:mm:ss}");
+                        ConsoleOutput.WriteLine($"[{i + 1}] {Path.GetRelativePath(root, files[i].FullName)}  {files[i].LastWriteTime:yyyy-MM-dd HH:mm:ss}");
                     Console.Write("Dosya numarası veya .stb yolu (Enter/Esc iptal): ");
                     path = MenuManager.ReadSubmenuInput().Trim('"');
                     if (int.TryParse(path, out int index))
@@ -865,16 +866,16 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
             if (string.IsNullOrWhiteSpace(path))
             {
                 if (scriptPath != null) throw new FileNotFoundException("No matching SingleTrader archive.");
-                if (latest) Console.WriteLine("Kayıtlı SingleTrader koşumu bulunamadı.");
+                if (latest) ConsoleOutput.WriteLine("Kayıtlı SingleTrader koşumu bulunamadı.");
             }
             else
             {
                 path = Path.GetFullPath(path, root);
                 if (!path.StartsWith(Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException($"STB dosyası {root} altında olmalı.");
-                Console.WriteLine($"Loading binary: {path}");
+                ConsoleOutput.WriteLine($"Loading binary: {path}");
                 var run = SingleTraderBinary.LoadBinary(path);
-                Console.WriteLine($"{run.Lists.StrategyName} | {run.Data.Metadata["GrafikSembol"]} | {run.Lists.BarCount} bars");
+                ConsoleOutput.WriteLine($"{run.Lists.StrategyName} | {run.Data.Metadata["GrafikSembol"]} | {run.Lists.BarCount} bars");
                 if (reportsOnly)
                 {
                     string directory = Path.Combine(rootDirectory, "outputs", "logs", "replay",
@@ -882,7 +883,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                     if (settings.Enabled && settings.HasReports)
                         run.WriteReports(directory, settings);
                     else
-                        Console.WriteLine("ReportConfig.json içinde raporlar kapalı.");
+                        ConsoleOutput.WriteLine("ReportConfig.json içinde raporlar kapalı.");
                 }
                 else
                 {
@@ -906,7 +907,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
         if (algoTrader.IsDataReady)
             return true;
 
-        Console.WriteLine("Read data first with [1].");
+        ConsoleOutput.WriteLine("Read data first with [1].");
         return false;
     }
 
@@ -916,9 +917,9 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
         if (chartManager.Interactive)
         {
             string viewer = confirmedMultiple ? "Confirmed MultipleTrader Optimization" : confirmed ? "Confirmed Optimization" : "Optimization";
-            Console.WriteLine($"[V] {viewer} Viewer    [Esc / Ctrl+C] Stop");
+            ConsoleOutput.WriteLine($"[V] {viewer} Viewer    [Esc / Ctrl+C] Stop");
         }
-        return algoTrader.RunOptimization(rootDirectory, Console.WriteLine, trader =>
+        return algoTrader.RunOptimization(rootDirectory, ConsoleOutput.WriteLine, trader =>
             {
                 var options = algoTrader.Settings.ForSymbol(algoTrader.SymbolName).ChartSettings.Charts.LightweightCharts;
                 var chart = new LightweightChartsPlotter(options);
@@ -933,7 +934,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
     {
         if (!RunStop.Check()) Optimize(chartManager, startMode, token, confirmed: confirmed, confirmedMultiple: confirmedMultiple);
         if (RunStop.Check())
-            Console.WriteLine("Use Continue to resume from the last saved result.");
+            ConsoleOutput.WriteLine("Use Continue to resume from the last saved result.");
     }
 
     private void RunOnce(ChartManager chartManager)
@@ -997,10 +998,6 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
         logger.RegisterSink(new DebugSink(logDirectory));
         logger.RegisterSink(new ErrorSink(logDirectory));
         logger.RegisterSink(new LogSink(logDirectory));
-
-        logger.WriteLine("Application started", ConsoleColor.Green);
-        logger.WriteSection($"{logDirectory} cleared (singleTrader, multipleTrader, confirmedTrader and confirmedMultipleTrader preserved)...");
-        logger.WriteLine();
     }
 
     //Aykut Boorkmark 007 - AppConfig.json yolunu belirle.
@@ -1009,6 +1006,11 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
         var configPath = Path.Combine(rootDirectory, "inputs", "configs", "appConfig", "AppConfig.json");
         //Aykut Boorkmark 008 - Dosyayı merkezi yükleyiciye ver.
         var config = AppConfigLoader.Load(configPath);
+        ConsoleOutput.Configure(config.AppSettings.ConsoleColors);
+        logger.WriteLine("Application started", ConsoleOutput.Colors.Success);
+        string logDirectory = Path.Combine(rootDirectory, "outputs", "logs");
+        logger.WriteSection($"{logDirectory} cleared (singleTrader, multipleTrader, confirmedTrader and confirmedMultipleTrader preserved)...");
+        logger.WriteLine();
         logger.WriteLine($"[AppConfig] Loaded: {configPath}");
         logger.WriteLine();
         var data = config.AppSettings.ReadData;

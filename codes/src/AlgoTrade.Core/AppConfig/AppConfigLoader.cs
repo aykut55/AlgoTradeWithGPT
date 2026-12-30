@@ -9,6 +9,22 @@ namespace AlgoTrade.Core.Configuration;
 
 public static partial class AppConfigLoader
 {
+    private static ConsoleColorSettings ReadConsoleColors(JsonElement settings) =>
+        settings.TryGetProperty("ConsoleColors", out var colors)
+            ? colors.Deserialize<ConsoleColorSettings>(TradeOptions) ?? throw new InvalidDataException("Invalid ConsoleColors.")
+            : new ConsoleColorSettings();
+
+    // Arşiv görüntüleyicisi için veri dizinlerinin veya stratejilerin hazır olması gerekmez.
+    public static ConsoleColorSettings LoadConsoleColors(string path)
+    {
+        using var stream = File.OpenRead(path);
+        using var doc = JsonDocument.Parse(stream, new JsonDocumentOptions
+        {
+            CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true
+        });
+        return ReadConsoleColors(doc.RootElement.GetProperty("AppSettings"));
+    }
+
     //Aykut Boorkmark 009 - JSON dosyasını aç.
     public static AppConfig Load(string configPath) => Load(configPath, default);
 
@@ -96,6 +112,7 @@ public static partial class AppConfigLoader
         //Aykut Boorkmark 012 - AppConfig nesnesini Program.LoadConfig metoduna döndür.
         var app = new AppSettings(directories, selection, new ChartSettings(), timeout, ReadRunMode(settings), singleTraderCount)
         {
+            ConsoleColors = ReadConsoleColors(settings),
             SingleTraderProgressEveryPercent = progressStep,
             ValidateTrader = validateTrader.ValueKind == JsonValueKind.True,
             ScriptConfig = settings.TryGetProperty("ScriptConfig", out var script)

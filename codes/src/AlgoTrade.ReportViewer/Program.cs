@@ -1,3 +1,4 @@
+using AlgoTrade.Core.Logging;
 using System.Diagnostics;
 using System.Net;
 using AlgoTrade.ReportViewer;
@@ -12,13 +13,23 @@ while (root.Parent != null && !File.Exists(Path.Combine(root.FullName, "AlgoTrad
 string home = File.Exists(Path.Combine(root.FullName, "AlgoTrade.sln")) ? root.FullName : AppContext.BaseDirectory;
 if (menuCopy)
     home = Environment.CurrentDirectory;
+string config = Path.Combine(home, "inputs/configs/appConfig/AppConfig.json");
+if (File.Exists(config))
+{
+    try { ConsoleOutput.Configure(AlgoTrade.Core.Configuration.AppConfigLoader.LoadConsoleColors(config)); }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException
+        or InvalidDataException or KeyNotFoundException or InvalidOperationException)
+    {
+        ConsoleOutput.Error($"Konsol renkleri yüklenemedi. {ex.Message}");
+    }
+}
 var builder = WebApplication.CreateSlimBuilder();
 builder.WebHost.ConfigureKestrel(server => server.Listen(IPAddress.Loopback, 0));
 var app = builder.Build();
 Viewer.Map(app, home);
 await app.StartAsync();
 string url = app.Urls.Single();
-Console.WriteLine($"SingleTrader Report Viewer   {url}\n{home}\nKapatmak için Ctrl+C");
+ConsoleOutput.WriteLine($"SingleTrader Report Viewer   {url}\n{home}\nKapatmak için Ctrl+C");
 try
 {
     string selection = Path.Combine(location.FullName, "AlgoTrade.ReportViewer.selection");
@@ -31,6 +42,6 @@ try
 }
 catch (Exception e)
 {
-    Console.WriteLine($"Bağlantıyı tarayıcıda açın. {e.Message}");
+    ConsoleOutput.WriteLine($"Bağlantıyı tarayıcıda açın. {e.Message}");
 }
 await app.WaitForShutdownAsync();
