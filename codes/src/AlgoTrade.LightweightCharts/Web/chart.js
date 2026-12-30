@@ -3669,6 +3669,58 @@ for(const button of document.querySelectorAll('[popovertarget]:not([popovertarge
 window.addEventListener('resize',placeMenus);
 document.querySelector('header').addEventListener('scroll',placeMenus);
 let noticeTimer;
+// Sekme kapanınca ya da seri değişince bekleyen komut başka veriye uygulanmaz.
+const chartSession=document.querySelector('meta[name="chart-session"]')?.content;
+if(chartSession){
+ window.algoTradeBridge=Object.freeze({
+  run(scriptId,args={}){
+   return new Promise((resolve,reject)=>{
+    if(!loaded||busy||!N||data!==sourceData)throw new Error('Önce OHLC grafiğini açın.');
+    const active=data,requestId=crypto.randomUUID();
+    const request=JSON.stringify({version:1,operation:'runChart',requestId,scriptId,args});
+    const socket=new WebSocket('ws://'+location.host+'/bridge/chart',chartSession);
+    socket.onopen=()=>socket.send(request);
+    socket.onclose=()=>reject(new Error('Grafik bağlantısı kapandı.'));
+    socket.onerror=()=>reject(new Error('Grafik bağlantısı kurulamadı.'));
+    socket.onmessage=event=>{
+     try{
+      const msg=JSON.parse(event.data);
+      if(msg.requestId!==requestId||!loaded||busy||active!==data)throw new Error('Grafik oturumu değişti.');
+      if(!msg.command){
+       socket.close();
+       if(msg.success)resolve(msg.result);else reject(new Error(msg.error));
+      }else{
+       if(msg.command==='setVisibleRange'){
+        const {first,last}=msg.args;
+        if(!Number.isInteger(first)||!Number.isInteger(last)||first<0||first>last||last>=N)
+         throw new Error('Geçersiz bar aralığı.');
+        render(first,last+1);
+       }else if(msg.command!=='getSelection')throw new Error('Bilinmeyen grafik komutu.');
+       const result={symbol:sym,period:tf,count:N,first:viewStart,last:viewEnd-1};
+       socket.send(JSON.stringify({requestId,number:msg.number,success:true,result}));
+      }
+     }catch(error){socket.close();reject(error);}
+    };
+   });
+  }
+ });
+ const scripts=document.createElement('select');
+ scripts.title='Kayıtlı grafik betiğini çalıştır';
+ scripts.setAttribute('aria-label',scripts.title);
+ scripts.add(new Option('CSX',''));
+ for(const id of JSON.parse($('chartBridgeIds').textContent))scripts.add(new Option(id,id));
+ scripts.onchange=async()=>{
+  const id=scripts.value;
+  if(!id)return;
+  scripts.disabled=true;
+  try{
+   await window.algoTradeBridge.run(id);
+   downloadNotice(id+' tamamlandı.');
+  }catch(error){downloadNotice(error.message);}
+  finally{scripts.selectedIndex=0;scripts.disabled=false;}
+ };
+ $('quickView').previousElementSibling.before(scripts);
+}
 function downloadNotice(text,delay=4000){
  const note=$('downloadNote');
  clearTimeout(noticeTimer);note.textContent=text;note.hidden=false;

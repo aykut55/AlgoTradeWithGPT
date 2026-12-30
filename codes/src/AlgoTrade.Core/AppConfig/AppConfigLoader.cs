@@ -115,6 +115,9 @@ public static partial class AppConfigLoader
             ConsoleColors = ReadConsoleColors(settings),
             SingleTraderProgressEveryPercent = progressStep,
             ValidateTrader = validateTrader.ValueKind == JsonValueKind.True,
+            CSharpBridge = settings.TryGetProperty("CSharpBridge", out var bridge)
+                ? bridge.Deserialize<Scripting.BridgeSettings>(TradeOptions) ?? throw new InvalidDataException("Invalid CSharpBridge.")
+                : new Scripting.BridgeSettings(),
             ScriptConfig = settings.TryGetProperty("ScriptConfig", out var script)
                 ? script.Deserialize<ScriptSettings>(TradeOptions) ?? throw new InvalidDataException("Invalid ScriptConfig.")
                 : new ScriptSettings(),
@@ -127,6 +130,7 @@ public static partial class AppConfigLoader
             Reports = ReadReports(files, settings, Path.GetFullPath(configPath)),
             TradeParams = ReadTradeParams(files, settings, Path.GetFullPath(configPath), out var tradeOverrides)
         };
+        _ = app.CSharpBridge.Timeout();
         if (app.ScriptConfig.Args.ValueKind != JsonValueKind.Object || string.IsNullOrWhiteSpace(app.ScriptConfig.File))
             throw new InvalidDataException("ScriptConfig requires a file and an Args object.");
         if (app.RunMode == RunMode.Automatic && app.ScriptConfig.RunOnAutomatic && app.Optimization.RunOnAutomatic)

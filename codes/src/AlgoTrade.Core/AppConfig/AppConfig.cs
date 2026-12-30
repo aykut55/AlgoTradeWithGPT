@@ -39,6 +39,7 @@ public sealed record AppSettings(
     public int SingleTraderProgressEveryPercent { get; init; } = 5;
     public bool ValidateTrader { get; init; }
     public ScriptSettings ScriptConfig { get; init; } = new();
+    public Scripting.BridgeSettings CSharpBridge { get; init; } = new();
     public JsonElement StrategyArgs { get; init; }
     internal IReadOnlyDictionary<string, AppSettings> Profiles { get; init; } = new Dictionary<string, AppSettings>();
 

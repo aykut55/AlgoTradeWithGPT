@@ -36,22 +36,13 @@
 - [ ] Replay işaretlerini OHLC grafiğinde görsel olarak kontrol et.
 - [ ] Arşiv ve STB dosyasından doğrudan karar okuma ihtiyacını ayrıca değerlendir.
 
-### CSharpBridge — [iki yönlü tasarım](CSharpBridge.md)
+### CSharpBridge — [ilk sürüm ve kabul planı](CSharpBridge.md)
 
-30.12.2026 · Tasarım notu, henüz uygulanmadı. Aynı C# CSX betiğini Python, C++, C# ve Lua üzerinden çalıştırabilmek hedefleniyor. Mevcut CSX çalıştırıcısını ortak bir .NET sınıfına bağla. Küçük bir .NET uygulaması bu sınıfı diğer süreçlere açsın. Her dil için ayrı derleyici kurma.
-
-| Dil | Önerilen çağrı |
-|---|---|
-| Python | subprocess.run ile .NET çalıştırıcısı |
-| C++ | CreateProcessW ile aynı çalıştırıcı, işlem sonunu ve çıkış kodunu bekle |
-| C# | Ortak .NET sınıfını doğrudan çağır |
-| Lua | os.execute ile aynı çalıştırıcıyı çağır, sonucu JSON dosyasından oku |
-
-**JavaScript ve Lightweight Charts da iki yönlü kapsamda.** WebChart tarafında chart.js üzerinden mevcut yerel HTTP sunucusuna kayıtlı CSX kimliği ve parametrelerle istek gönder, hesaplanan seri ve işaretleri çiz. Ters yönde C# açık grafik oturumuna kayıtlı JavaScript grafik komutları göndersin (seri ekleme, görünür zaman aralığı, işaretler, seçim okuma). WebSocket veya mevcut HTTP akışıyla istek kimliği, sonuç, hata, iptal ve bağlantı kopmasını yönet. Oturum ile kaynak doğrulaması yap. Serbest kod veya istemciden dosya yolu kabul etme. Kapalı grafik için açık hata üret. İki yönü de gerçek grafikle doğrula.
-
-Ters yön de planlanıyor. C# üzerinden Python ve Lua yorumlayıcılarını veya derlenmiş C++ programını çalıştır, aynı JSON sözleşmesiyle sonuç al. C# tarafında ProcessStartInfo.ArgumentList kullan. Her iki yön için ayrı başarı ve hata örnekleri hazırla.
-
-Girdi ve sonuç için ortak sürümlü JSON sözleşmesi tasarla. Her çağrıya ayrı çalışma dizini, istek ve sonuç dosyası ver. Logları sonuçtan ayır. Komut metnine kullanıcı girdisi ekleme. Yalnız güvenilen CSX dosyaları çalıştırılmalı. Zaman aşımı, iptal, hata ve çıkış kodlarını tanımla. Ana uygulamanın AppConfig düzenini ve argümansız çalışma şeklini koru. Dört dilden aynı örneği çağırıp sonuç eşitliğini doğrulamak kabul ölçütü olacak.
+- [x] Ortak C# çağrı sınıfı, kayıtlı CSX listesi ve argümansız AlgoTrade.Bridge uygulaması eklendi. Her dosya çağrısı ayrı dizinde yürütülür.
+- [x] Python, C++ ve Lua istemci ve işçi örnekleri, iki yönlü WebChart görünüm komutları ve otomatik test senaryoları eklendi. Release derlemesi başarılı.
+- [x] Menü [8] ve Bridge 01 sonuçları ayrı kopyada eşleşti. Üç dilde iki yön, hata, süre aşımı ve iptal doğrulandı.
+- [x] WebChart üzerinde görünür aralık, çoklu sekme, iptal ve bağlantı kopması doğrulandı.
+- [ ] Grafik betiklerinden seri ve işaret ekleme ihtiyacını değerlendir.
 
 ### Ertelenen entegrasyonlar
 

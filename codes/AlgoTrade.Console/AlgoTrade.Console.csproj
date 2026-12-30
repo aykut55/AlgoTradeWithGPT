@@ -28,6 +28,7 @@
     <None Include="..\inputs\configs\appConfig\ReportConfig.json" Link="inputs\configs\appConfig\ReportConfig.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\inputs\scripts\strategies\**\*.csx" Link="inputs\scripts\strategies\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\inputs\scripts\consensus\**\*.csx" Link="inputs\scripts\consensus\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\inputs\scripts\bridge\**\*.csx" Link="inputs\scripts\bridge\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\inputs\scripts\runs\**\*.csx" Link="inputs\scripts\runs\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
@@ -40,5 +41,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AlgoTrade.Tests" />
+    <InternalsVisibleTo Include="AlgoTrade.Bridge" />
   </ItemGroup>
 </Project>

@@ -1,14 +1,15 @@
 # AlgoTrade mimarisi
 
-[ReplaySignalStrategy ve sinyal aktarımı](ReplaySignalStrategy.md) · [CSharpBridge tasarım notları](CSharpBridge.md)
+[ReplaySignalStrategy ve sinyal aktarımı](ReplaySignalStrategy.md) · [CSharpBridge kullanımı ve mimarisi](CSharpBridge.md)
 
 [Menü 5 kod akışı](Aykut-05.md) · [Yapılacaklar](TODO.md) · [Query yol haritası](QueryRoadmap.md) · [Strategy Scanner ve Viewer](StrategyScanner.md) · [İşlem motoru kararları](Trader.md) · [MultipleTrader çalışma akışı](MultipleTrader.md) · [refProje kaynak haritası](refProje/README.md) · [Pozisyon analizi ve giriş teyidi](PositionAnalysis.md)
 
-[Çözüm](../../codes/AlgoTrade.sln) üç uygulama, iki .NET 10 kütüphanesi ve AlgoTrade.Tests test projesinden oluşur. Aşağıdaki oklar proje bağımlılıklarını gösterir.
+[Çözüm](../../codes/AlgoTrade.sln) dört uygulama, iki .NET 10 kütüphanesi ve AlgoTrade.Tests test projesinden oluşur. Aşağıdaki oklar proje bağımlılıklarını gösterir.
 
 ```mermaid
 flowchart LR
-    Console[AlgoTrade.Console] --> Core[AlgoTrade.Core]
+    Bridge[AlgoTrade.Bridge] --> Console[AlgoTrade.Console]
+    Console --> Core[AlgoTrade.Core]
     Console --> Charts[AlgoTrade.LightweightCharts]
     Charts --> Core
     WinForms[AlgoTrade.WinForms] --> Core
@@ -20,6 +21,7 @@ flowchart LR
 
 | Bileşen | Bugünkü sorumluluğu |
 | --- | --- |
+| [Bridge / BridgeHost.cs](../../codes/AlgoTrade.Bridge/BridgeHost.cs) | Yeni çalışma dizininde kayıtlı CSX veya harici program çağrısı için oturum kurar. Konsol iş akışını ve Core içindeki [CSharpBridge](CSharpBridge.md) sınıfını kullanır. |
 | [Console / Program.cs](../../codes/AlgoTrade.Console/Program.cs) | Log hedeflerini kaydeder, bir AlgoTrader oluşturur ve kapanışı yönetir. |
 | [LightweightCharts](../../codes/src/AlgoTrade.LightweightCharts/LightweightChartsPlotter.cs) | Bellekteki serileri tarayıcıya sunar. Mum grafiği, gösterge panelleri ve çizimler burada yönetilir. |
 | [WinForms / Program.Main](../../codes/AlgoTrade.WinForms/Program.cs) | Form1 penceresini açar. Henüz AlgoTrader veya loglama kullanmıyor. |

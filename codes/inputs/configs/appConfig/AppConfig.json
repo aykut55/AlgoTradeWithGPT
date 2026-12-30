@@ -86,6 +86,17 @@
     "SingleTraderProgressEveryPercent": 5,
     "ValidateTrader": false,
 
+    "CSharpBridge": {
+      "TimeoutSeconds": 120,
+      "WorkflowTimeoutSeconds": 900,
+      "Workflows": {
+        "sample": "Helpers/BridgeSample.csx",
+        "01": "01_RunSingleTraderWithProgressAsync.csx"
+      },
+      "Programs": {},
+      "ChartScripts": {}
+    },
+
     "ScriptConfig": {
       "File": "01_RunSingleTraderWithProgressAsync.csx",
       "ArchiveFile": "",

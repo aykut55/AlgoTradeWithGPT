@@ -280,6 +280,13 @@ public sealed class LightweightChartsPlotter
                 await next(context);
             });
         }
+        if (source != null && source.Settings.CSharpBridge.ChartScripts.Count > 0)
+        {
+            string session = ChartBridge.Map(server, source.Settings);
+            string ids = JsonSerializer.Serialize(source.Settings.CSharpBridge.ChartScripts.Keys);
+            html = html.Replace("<head>", $"<head><meta name=\"chart-session\" content=\"{session}\">" +
+                $"<script id=\"chartBridgeIds\" type=\"application/json\">{ids}</script>");
+        }
         server.MapGet("/", () => Results.Content(html, "text/html; charset=utf-8"));
         server.MapGet("/symbols", () => Results.Json(markets));
         server.MapGet("/watch", Watch);
