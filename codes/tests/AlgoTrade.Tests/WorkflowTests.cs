@@ -124,8 +124,8 @@ public sealed partial class WorkflowTests
     {
         var read = App["ReadData"]!;
         var single = read["ReadSingleData"]!["SingleData"]!;
-        string original = single["StockDataFile"]!.GetValue<string>();
-        if (!File.Exists(original)) Assert.Inconclusive($"Missing real CSV: {original}");
+        // Bu testler VIP-X030-T 01 bekler. Kullanıcının etkin dosyası veya CSV dizini değişebilir.
+        string original = RegressionFile("VIP-X030-T.csv");
         string local = Path.Combine(_home, Path.GetFileName(original));
         using var reader = File.OpenText(original);
         using var writer = new StreamWriter(local) { NewLine = "\r\n" };

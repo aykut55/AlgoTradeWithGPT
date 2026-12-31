@@ -2,6 +2,8 @@
 
 31.12.2026 · [Uygulama ve deneme adımları](Query.md) eklendi. Aşağıdaki tablo hedef kapsamdır. Kabul ölçütleri doğrulanmadan ilgili satır kapatılmaz.
 
+[31.12.2026 kabul sonuçları](QueryAcceptance.md) canlı Viewer, arşiv bağlantıları, filtre saatleri, eski ayarlar ve bellek ölçümlerini kapsar. Q07 ve Q09 için bu kontroller tamamlandı. Diğer kabul ölçütleri ayrıca izlenir.
+
 ## “Query’ye başlayalım” dendiğinde
 
 1. [Oturum notu](../SESSION.md), Git durumu, [mimari](README.md), [motor kararları](Trader.md), [MultipleTrader](MultipleTrader.md) ve [Strategy Scanner](StrategyScanner.md) ile bu belgeyi oku. Bu konuşmanın devamında “başlayalım” aynı anlama gelir. Kullanıcının son ayarlarını koru.
@@ -184,7 +186,7 @@ Her adım önceki çalışan yolları korur. Numaralar menü sırasını değil 
 | [ ] | Q05 Kayıt ve grafik | Tekli ve çoklu arşiv, rapor, [15b–d], [16b–d], [16g], OHLC. Sıfır eşleşme, son bar, tarih filtresi ve arşivden tekrar kontrolü. |
 | [x] | Q06 Scanner | Ortak tarama parçalarını ayır. [14] davranışını koru. [17–17b] ve CSX 10, üç profil ve sekiz kombinasyon. Sıralı, paralel ve kesintiden devam çıktıları aynı olmalı. |
 | [ ] | Q07 Viewer | [17c], V, canlı çalışanlar, filtreler, dışa aktarma ve grafik. Arşiv ve canlı sonuçları ayır. Tekrar koşumu [15a] veya [16a] ile karşılaştır. |
-| [ ] | Q08 Katalog | 34 sorgu eklendi. 31 yeni v1 eşlemesi 512 barda karşılaştırıldı. Her profilde hazır bar, ilk ve son eşleşme, yön, değerler ve filtre farklarını kaydet. Toplam 34/34 eşlemeyi doğrula. |
+| [x] | Q08 Katalog | [34 sorgunun v1 ve v2 sonuçları](QueryAcceptance.md) iki seride doğrulandı. İlk ve son eşleşme, hazır bar ve filtre sayıları kaydedildi. |
 | [ ] | Q09 Teslim | Eski ayarlarla Query dosyaları olmadan çalışabilmeyi, logları, renkleri, arşiv ayrımını ve bellek kullanımını doğrula. Trader, MultipleTrader, RunScripts, StrategyScanner, TODO ve refProje karşılaştırmalarını gerçek durumla güncelle. |
 
 Katalog sırası P1 ilk üç örnek, P2 diğer basit göstergeler, P3 Combo ve kuralları, P4 özel stratejiler. İlk kullanıcı deneme noktası Q03. En küçük örnekte tek sembol ve periyotta geçmişte eşleşme olup son barda eşleşme olmayan bir veri kullan. Beklenen sonuç son eşleşme zamanının dolu, son bar işaretinin kapalı olmasıdır.

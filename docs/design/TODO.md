@@ -4,11 +4,11 @@
 
 [Script karşılaştırması](refProje/ScriptKarsilastirma.md) · [Menü ve betik eşlemesi](refProje/NumaraliScriptler.md) · [Koşum betikleri](RunScripts.md)
 
-### Sıradaki çalışmalar
+### Replay, teyit ve regresyon
 
 1. [x] [Çevrimdışı Replay oynatma listeleri](ReplayPlaylist.md) için [9m] eklendi. STB seçimi, karşılaştırma ve listeyi yeniden açma destekleniyor. Python çizicileri ertelenmiş durumda.
-2. [ ] [EquityCurveFilter ve Entry Confirmation](refProje/Karsilastirma.md#equitycurvefilter-ve-entry-confirmation) eşiklerini örnek işlemlerle karşılaştır. Mevcut teyit akışında karşılanmayan bir ihtiyaç varsa ayrıca değerlendir.
-3. [ ] Kalıcı regresyon test altyapısı. İçeriği sabit BIST ve VİOP verileriyle beklenen değerleri ve ilk farklı barı raporla.
+2. [x] [EquityCurveFilter ve Entry Confirmation](refProje/Karsilastirma.md#equitycurvefilter-ve-entry-confirmation) için eşik denklemleri karşılaştırıldı. AL ve SAT emir zamanları örnek işlemlerle sınandı. Yeni bir filtre eklenmedi.
+3. [x] [Kalıcı regresyon testleri](MarketRegression.md) için THYAO 05 ve VIP-X030-T 01 kesitleri, beklenen sonuçlar ve ilk fark raporu eklendi.
 
 ### Önceki çalışma kapsamı
 
@@ -32,7 +32,7 @@
 - [x] Independent, Consensus ve Both, keşif, paralel çalışma, arşiv, devam, karşılaştırma ve seçilen hesabın tekrar çalıştırılması eklendi.
 - [x] Piyasa listesi, tüm piyasalar, ortak sembol ve periyot ayarları ile piyasa bazlı Overrides eklendi. Tek piyasa biçimi korundu. ExcludeSymbols ve ExcludeTimeFrames ile ortak veya piyasa bazında eleme yapılabilir.
 - [x] Aynı emir zamanı ile tekli ve bileşke sonuçları karşılaştırıldı. Kesinti, devam, arşiv, paralel çalışma ve hesap tekrarı test edildi.
-- [ ] Canlı Viewer üzerinden arşiv raporu bağlantısını uçtan uca doğrula.
+- [x] [Canlı Viewer kontrolünde](QueryAcceptance.md) arşiv satırından tekrar koşum, STB seçimi ve Report Viewer bağlantısı doğrulandı.
 
 ### Query ve Query Scanner — katalog ve arşiv
 
@@ -41,7 +41,9 @@
 - [x] [17]–[17c], CSX 10, tarama profilleri, arşiv ve ilk Query Scanner Viewer eklendi.
 - [x] [QueryTests](../../codes/tests/AlgoTrade.Tests/QueryTests.cs), devam ve CSX 10–12 kontrolleri çalıştırıldı. [15b–d] ve [16b–d], OHLC, tekrar, karşılaştırma ve ısı haritası eklendi.
 - [x] 31 yeni eşlemeyle 34 sorguya ulaşıldı. v1 ham yönleri örnek veride karşılaştırıldı.
-- [ ] [Yol haritasındaki](QueryRoadmap.md) tüm profil ve filtrelerin uzun dönem karşılaştırması ile canlı Viewer kontrolünü tamamla.
+- [x] [Profil ve filtre karşılaştırmasında](QueryAcceptance.md) 34 sorgunun iki sürümü THYAO ve VIP-X030-T üzerinde sınandı. Sinyal zamanındaki açılış ve kapanış ayrımı kaydedildi.
+- [x] Query Scanner canlı satırları, arşivden tekrar koşum, CSV, eşleşmeler ve OHLC bağlantısı kontrol edildi.
+- [x] Query dosyaları olmadan SingleTrader çalıştırıldı. Tekrarlanan QueryOnly koşumlarında yönetilen bellek ölçüldü.
 
 ### ReplaySignalStrategy — gerçek veri ve betik kontrolleri tamamlandı
 
@@ -217,7 +219,7 @@ FX ve kripto işleri [Piyasa desteği](#piyasa-desteği), log biçimi [Loglama](
 ## Teknik takip
 
 - [x] Önceki değişiklikler `616f65e` commit’iyle kaydedildi.
-- Gerçek veri regresyonu [sıradaki çalışmalar](#sıradaki-çalışmalar) altında izleniyor.
+- Gerçek veri regresyonu [test belgesinde](MarketRegression.md) açıklanıyor.
 
 ## Loglama
 

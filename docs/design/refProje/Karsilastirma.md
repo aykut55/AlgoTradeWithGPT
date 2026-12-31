@@ -42,11 +42,21 @@
 
 refProje’de adında EquityCurve geçen bu metot birikimli hesap eğrisini kullanmaz. LONG ve SHORT için [yönlü fiyat farkı](../../../../AlgoTrade/src/AlgoTrade.Core/Trading/Traders/SingleTrader.cs#L1713) veya yüzdesi değerlendirilir. Tutar hesabında miktar da kullanılır. İki projede tetikleyici seçenekleri ProfitOnly, LossOnly ve Both olarak adlandırılır. Örneğin %0,75 zarar için referanstaki negatif zarar sınırı bizde LossConfirmationThreshold altında pozitif 0.75 olarak girilir.
 
-Referansta giriş izni mevcut hesapta kontrol edilir. Bizde eşik sağlandığında sanal pozisyon izlenmeye devam eder ve gerçek hesap kendi gerçekleşme fiyatını alır. Eşiklerin benzemesi iki motorun aynı barda aynı işlemi yapacağı anlamına gelmez. Özellikle ilk giriş, ters yön, bekleme sınırı ve komutun gerçekleşme zamanı ayrıca sınanmalıdır.
+Referansta giriş izni mevcut hesapta kontrol edilir. Bizde eşik sağlandığında sanal pozisyon izlenmeye devam eder ve gerçek hesap kendi gerçekleşme fiyatını alır. Eşiklerin benzemesi iki motorun aynı barda aynı işlemi yapacağı anlamına gelmez. [Eşik testlerinde](../../../codes/tests/AlgoTrade.Tests/ConfirmationParityTests.cs) refProje kaynak kodundaki karar denklemleri bağımsız hesaplandı. Üç tetikleyici, iki yön, iki birim ve dokuz fiyat ile 108 sonuç eşleşti. Örnek giriş 200, miktar 2, kâr eşiği %0,75 veya 3 birim, zarar eşiği %0,50 veya 2 birimdir. Bu karşılaştırma refProje uygulamasını çalıştırmaz.
+
+| Ayrım | refProje | AlgoTradeWithGPT |
+|---|---|---|
+| Pozisyon kapalı | ApplyEquityCurveFilter teyit durumunu temizleyip döner. ResolveFilterDecisions izin yoksa AL/SAT komutunu temizler. | Sanal hesap stratejiye göre pozisyon açar. Teyit hesabı kaynak pozisyonunu bekler. |
+| Eşik geçildi | İşlem izni işaretlenir. Eşik kontrolü tek başına yeni giriş emri üretmez. | Aynı sanal işlem için en fazla bir yeni giriş komutu üretilir. |
+| Eşik sonrası | Karar, hesabın diğer zaman ve işlem filtreleriyle birleştirilir. | Gerçek hesap kendi emir zamanını ve işlem kurallarını uygular. |
+
+Ek dört senaryoda 100 girişli sanal AL için 99,25 ve SAT için 100,75 kapanışlarında LossOnly sınırı sınandı. Sanal pozisyon 1 numaralı barda açılır. NextBarOpen ile ilk karar 1, gerçekleşme 2 numaralı bardadır. CurrentBarClose giriş barını atlar, karar ve gerçekleşme 2 numaralı bardadır. Sanal pozisyon 4 numaralı barda kapandığında gerçek hesabın çıkışı sırasıyla 5 ve 4 numaralı bardadır. Aynı eşik tekrar sağlandığında ikinci giriş üretilmedi.
+
+**Karar.** Mevcut giriş teyidi açık pozisyonun kâr veya zararına göre giriş ihtiyacını karşılıyor. İkinci bir filtre eklenmedi. Birikimli hesap eğrisine dayalı işlem izni ayrı bir ihtiyaçtır. İki projenin tam işlem geçmişlerinin aynı olduğu doğrulanmadı.
 
 ## Karşılaştırma nasıl doğrulanmalı?
 
-- **Aynı projede regresyon** için tarih aralığı ve içeriği sabit BIST ve VİOP kesitleriyle beklenen sonuçlar sürümlenmeli. [CopyRealData](../../../codes/tests/AlgoTrade.Tests/WorkflowTests.cs#L128) bugün ayarlardaki dosyanın ilk 512 barını alır. Dosya bulunmazsa test sonuçsuz kalır. Mevcut testler yeniden kullanılabilir.
+- **Aynı projede regresyon** için [sabit BIST ve VİOP kesitleri](../MarketRegression.md) ve beklenen sonuçlar eklendi. CopyRealData artık sabit VİOP örneğinin ilk 512 barını kullanır.
 - **İki proje arasında** önce sembol, periyot, bar zamanı, ısınma, komisyon, sözleşme çarpanı, başlangıç sermayesi ve emir zamanı eşitlenmeli. İlk farkı bulmak için ham yön, karar, gerçekleşme ve kapanmış işlemler sırasıyla karşılaştırılmalı. SimpleQuery için son durum ile kesişme farklı ölçümlerdir.
 - **Öncelik** olarak özsermaye filtresinin kapalı olduğu temel koşum seçilebilir. Filtrenin etkisi ayrı senaryoda ölçülebilir. Bunlar test önerileridir.
 

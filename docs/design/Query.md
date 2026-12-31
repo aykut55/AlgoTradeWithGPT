@@ -2,6 +2,8 @@
 
 31.12.2026 · [Otomatik testler](../../codes/tests/AlgoTrade.Tests/QueryTests.cs). [Yol haritası](QueryRoadmap.md)
 
+[Profil sonuçları ve Viewer kontrolleri](QueryAcceptance.md) 34 sorgunun iki sürümünü kapsar. Query gün ve saat filtresini bar açılışına uygular. Stratejinin kendi sinyal filtresi kapanışı kullanır. Bu nedenle saat sınırında ham sinyal aynı olsa bile filtrelenmiş sonuçlar farklı olabilir.
+
 ## İlk deneme
 
 F5 ile [15a] seçildiğinde mevcut ReadData profili okunur ve etkin seri üzerinde SimpleQuery çalışır. İlk ve son eşleşme ile son bar konsolda ayrı gösterilir. Son bar eşleşmese de geçmişteki son eşleşme korunur. Tek seri için [16] seçildiğinde üç sorgu aynı veri üzerinde çalışır. [17] etkin profili başlatır. Id 2 BIST ve VİOP taramasıdır. Küçük tarama için Id 0 seçilir. Tarama sırasında V veya sonrasında [17c] Viewer'ı açar.
