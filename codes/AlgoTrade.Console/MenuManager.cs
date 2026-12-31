@@ -58,6 +58,8 @@ internal sealed class MenuManager
         Row("[9k]  MultipleTrader - Plot Last MultipleTrader Run");
         Row("[9j]  MultipleTrader - Plot MultipleTrader Archive");
         Row("[9l]  MultipleTrader - Write MultipleTrader Archive Reports");
+        Row();
+        Row("[9m]  Offline Replay Playlist");
         Divider("Shared");
         Row("[9g]  Report Viewer");
         Divider("Optimization");

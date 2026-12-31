@@ -69,10 +69,10 @@ public sealed class PositionAnalysisTests
     public void ConfirmationUsesNextOpenAndHonorsExpiry()
     {
         var settings = new AnalysisSettings { Logs = [], MaxWaitBars = 1,
-            Adverse = new("All", [new("Percent", 2), new("Amount", 20)]) };
+            LossConfirmationThreshold = new("All", [new("Percent", 2), new("Amount", 20)]) };
         Assert.AreEqual("", settings.Evaluate(-2, 100, 5));
-        Assert.AreEqual("Adverse", settings.Evaluate(-2, 100, 10));
-        Assert.AreEqual("Favorable", settings.Evaluate(1, 100, 10));
+        Assert.AreEqual("LossConfirmationThreshold", settings.Evaluate(-2, 100, 10));
+        Assert.AreEqual("ProfitConfirmationThreshold", settings.Evaluate(1, 100, 10));
         var trade = JsonSerializer.Deserialize<TradeRecord>("""{"EntryPrice":100,"UnitCount":1,"ContractMultiplier":10}""")!;
         var bars = new AlgoTrade.Core.StockData[] { new() { Open = 100 }, new() { Open = 95 } };
         var entry = new VirtualEntry(settings, new TradeParams(), 5);

@@ -31,6 +31,7 @@ public sealed class LightweightChartsPlotter
     private string defaultPeriod = "";
     public Func<string, Task<PeriodAnalysis?>>? WaitForPeriod { get; set; }
     public ConfirmedSeries? Confirmation { get; init; }
+    public ReplayPlaylist? Replay { get; init; }
     public MultipleTraderReport? GroupReport { get; init; }
     public IReadOnlyList<ChildSignal> ChildSignals { get; init; } = [];
     public string ArchiveDirectory { get; set; } = "";
@@ -162,6 +163,13 @@ public sealed class LightweightChartsPlotter
                     }).ToArray(),
                     viewerAccounts = ViewerArchives.Keys.ToArray(),
                     confirmed = Confirmation != null,
+                    replay = Replay == null ? null : new
+                    {
+                        labels = Replay.Tracks.Select(track => track.Label).ToArray(),
+                        width = Replay.ChartPanels().Length,
+                        visible = Replay.Panels.Length,
+                        position = Array.IndexOf(Replay.ChartPanels(), "Position")
+                    },
                     childSignals = ChildSignals.Select(child => new { id = child.Id, name = child.Name }).ToArray(),
                     names = analyses[item.Value].PlotIndicators.Keys.ToArray(),
                     plots = analyses[item.Value].PlotSeries.Select(plot => new

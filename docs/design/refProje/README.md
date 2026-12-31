@@ -2,6 +2,8 @@
 
 **Kaynak** — `D:\Aykut\Projects\AlgoTrade` · 22 Aralık 2026 · Git `d5ef151` ve çalışma dizinindeki dosyalar. Bu belge [AlgoTradeWithGPT mimarisinden](../README.md) ayrı tutulur.
 
+[31.12.2026 özellik karşılaştırması](Karsilastirma.md) · [Numaralı ve numarasız betikler](ScriptKarsilastirma.md). Bu karşılaştırmada refProje çalışma dizinindeki yerel değişiklikler de incelendi. Kaynak haritasının diğer bölümleri kendi tarihlerindeki envanteri gösterir.
+
 ## Nereden başlamalı?
 
 [Tüm scriptlerin karşılaştırma tablosu](ScriptKarsilastirma.md) · [01–19 için ayrıntılı menü ve kaynak eşlemesi](NumaraliScriptler.md)

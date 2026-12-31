@@ -43,9 +43,9 @@ public sealed record AnalysisSettings
     public int Id { get; init; }
     public string ArchiveFile { get; init; } = "";
     public string DefaultBasis { get; init; } = "Gross";
-    public string Trigger { get; init; } = "FirstReached";
-    public MovementThreshold Adverse { get; init; } = new("Any", [new("Percent", 2)]);
-    public MovementThreshold Favorable { get; init; } = new("Any", [new("Percent", 1)]);
+    public string Trigger { get; init; } = "Both";
+    public MovementThreshold LossConfirmationThreshold { get; init; } = new("Any", [new("Percent", 2)]);
+    public MovementThreshold ProfitConfirmationThreshold { get; init; } = new("Any", [new("Percent", 1)]);
     public int MaxWaitBars { get; init; } = 12;
     public int MaxWaitMinutes { get; init; }
     public bool CancelOnSessionEnd { get; init; } = true;
@@ -61,27 +61,27 @@ public sealed record AnalysisSettings
             throw new InvalidDataException("Logs ayarlarını kontrol edin.");
         if (confirmation)
         {
-            if (MaxWaitBars < 0 || MaxWaitMinutes < 0 || Trigger is not ("FirstReached" or "AdverseOnly" or "FavorableOnly"))
+            if (MaxWaitBars < 0 || MaxWaitMinutes < 0 || Trigger is not ("Both" or "LossOnly" or "ProfitOnly"))
                 throw new InvalidDataException("MaxWaitBars, MaxWaitMinutes veya Trigger geçersiz.");
-            Adverse.Validate();
-            Favorable.Validate();
+            LossConfirmationThreshold.Validate();
+            ProfitConfirmationThreshold.Validate();
         }
     }
 
     // Girdi yön işaretini içerir. Pozitif hareket her iki yönde de kârdır.
     public string Evaluate(double points, double entry, double quantity)
     {
-        return EvaluateMovement(Trigger, Adverse, Favorable, points, entry, quantity);
+        return EvaluateMovement(Trigger, LossConfirmationThreshold, ProfitConfirmationThreshold, points, entry, quantity);
     }
 
     internal static string EvaluateMovement(string trigger, MovementThreshold adverse, MovementThreshold favorable,
         double points, double entry, double quantity)
     {
         string hit = "";
-        if (trigger != "FavorableOnly" && adverse.Reached(-points, entry, quantity))
-            hit = "Adverse";
-        else if (trigger != "AdverseOnly" && favorable.Reached(points, entry, quantity))
-            hit = "Favorable";
+        if (trigger != "ProfitOnly" && adverse.Reached(-points, entry, quantity))
+            hit = nameof(LossConfirmationThreshold);
+        else if (trigger != "LossOnly" && favorable.Reached(points, entry, quantity))
+            hit = nameof(ProfitConfirmationThreshold);
         return hit;
     }
 }

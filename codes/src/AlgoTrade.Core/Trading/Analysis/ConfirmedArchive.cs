@@ -66,7 +66,8 @@ public sealed record ConfirmedArchive(SavedRun Virtual, SavedRun Actual, sbyte[]
 
     public static ConfirmedArchive Load(string folder)
     {
-        var settings = JsonSerializer.Deserialize<ConfirmedSettings>(File.ReadAllBytes(Path.Combine(folder, "Config.json")))
+        var saved = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(Path.Combine(folder, "Config.json")));
+        var settings = ConfirmationNames.Normalize(saved).Deserialize<ConfirmedSettings>()
             ?? throw new InvalidDataException("Teyit ayarları eksik.");
         settings.Buy.Validate();
         settings.Sell.Validate();

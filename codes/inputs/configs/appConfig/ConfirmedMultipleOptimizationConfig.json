@@ -51,12 +51,12 @@
       "MissedEntries",
       "Commission",
       "Buy.Trigger",
-      "Buy.Adverse",
-      "Buy.Favorable",
+      "Buy.LossConfirmationThreshold",
+      "Buy.ProfitConfirmationThreshold",
       "Buy.MaxWaitBars",
       "Sell.Trigger",
-      "Sell.Adverse",
-      "Sell.Favorable",
+      "Sell.LossConfirmationThreshold",
+      "Sell.ProfitConfirmationThreshold",
       "Sell.MaxWaitBars",
       "Milliseconds"
     ],
@@ -107,17 +107,17 @@
         "StrategyParameters": {
           "Buy.Trigger": {
             "Values": [
-              "FirstReached",
-              "AdverseOnly",
-              "FavorableOnly"
+              "Both",
+              "LossOnly",
+              "ProfitOnly"
             ]
           },
-          "Buy.Adverse": {
+          "Buy.LossConfirmationThreshold": {
             "Min": 0.5,
             "Max": 1,
             "Step": 0.25
           },
-          "Buy.Favorable": {
+          "Buy.ProfitConfirmationThreshold": {
             "Min": 0.5,
             "Max": 1,
             "Step": 0.25
@@ -133,17 +133,17 @@
           },
           "Sell.Trigger": {
             "Values": [
-              "FirstReached",
-              "AdverseOnly",
-              "FavorableOnly"
+              "Both",
+              "LossOnly",
+              "ProfitOnly"
             ]
           },
-          "Sell.Adverse": {
+          "Sell.LossConfirmationThreshold": {
             "Min": 0.5,
             "Max": 1,
             "Step": 0.25
           },
-          "Sell.Favorable": {
+          "Sell.ProfitConfirmationThreshold": {
             "Min": 0.5,
             "Max": 1,
             "Step": 0.25

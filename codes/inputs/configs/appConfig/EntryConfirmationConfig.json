@@ -4,8 +4,8 @@
       "Id": 0,
       "ArchiveFile": "",
       "DefaultBasis": "Gross",
-      "Trigger": "FirstReached",
-      "Adverse": {
+      "Trigger": "Both",
+      "LossConfirmationThreshold": {
         "Match": "Any",
         "Rules": [
           {
@@ -14,7 +14,7 @@
           }
         ]
       },
-      "Favorable": {
+      "ProfitConfirmationThreshold": {
         "Match": "Any",
         "Rules": [
           {

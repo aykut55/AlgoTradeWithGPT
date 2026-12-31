@@ -15,12 +15,12 @@
 | 11 | [RunSymbolTimeframeScan](../../../../AlgoTrade/inputs/scripts/11_RunSymbolTimeframeScan.csx) | Tek strateji, çok sembol ve periyot | ✅ [14] · 09 |
 | 12 | [RunMultiStrategySymbolScan](../../../../AlgoTrade/inputs/scripts/12_RunMultiStrategySymbolScan.csx) | Çok strateji, çok sembol | ✅ [14] · 09 |
 | 13 | [RunMultiStrategySymbolTimeframeScan](../../../../AlgoTrade/inputs/scripts/13_RunMultiStrategySymbolTimeframeScan.csx) | Çok strateji, çok sembol ve periyot | ✅ [14] · 09 |
-| 14 | [RunQuerySymbolScan](../../../../AlgoTrade/inputs/scripts/14_RunQuerySymbolScan.csx) | Tek sorgu, çok sembol | [17] · 10, otomatik test kapsamı [Query](../Query.md) |
-| 15 | [RunQueryTimeframeScan](../../../../AlgoTrade/inputs/scripts/15_RunQueryTimeframeScan.csx) | Tek sorgu, çok periyot | [17] · 10, otomatik test kapsamı [Query](../Query.md) |
-| 16 | [RunMultiQueryTimeframeScan](../../../../AlgoTrade/inputs/scripts/16_RunMultiQueryTimeframeScan.csx) | Çok sorgu, çok periyot | [17] · 10, otomatik test kapsamı [Query](../Query.md) |
-| 17 | [RunQuerySymbolTimeframeScan](../../../../AlgoTrade/inputs/scripts/17_RunQuerySymbolTimeframeScan.csx) | Tek sorgu, çok sembol ve periyot | [17] · 10, otomatik test kapsamı [Query](../Query.md) |
-| 18 | [RunMultiQuerySymbolScan](../../../../AlgoTrade/inputs/scripts/18_RunMultiQuerySymbolScan.csx) | Çok sorgu, çok sembol | [17] · 10, otomatik test kapsamı [Query](../Query.md) |
-| 19 | [RunMultiQuerySymbolTimeframeScan](../../../../AlgoTrade/inputs/scripts/19_RunMultiQuerySymbolTimeframeScan.csx) | Çok sorgu, çok sembol ve periyot | [17] · 10, otomatik test kapsamı [Query](../Query.md) |
+| 14 | [RunQuerySymbolScan](../../../../AlgoTrade/inputs/scripts/14_RunQuerySymbolScan.csx) | Tek sorgu, çok sembol | ✅ [17] · 10 |
+| 15 | [RunQueryTimeframeScan](../../../../AlgoTrade/inputs/scripts/15_RunQueryTimeframeScan.csx) | Tek sorgu, çok periyot | ✅ [17] · 10 |
+| 16 | [RunMultiQueryTimeframeScan](../../../../AlgoTrade/inputs/scripts/16_RunMultiQueryTimeframeScan.csx) | Çok sorgu, çok periyot | ✅ [17] · 10 |
+| 17 | [RunQuerySymbolTimeframeScan](../../../../AlgoTrade/inputs/scripts/17_RunQuerySymbolTimeframeScan.csx) | Tek sorgu, çok sembol ve periyot | ✅ [17] · 10 |
+| 18 | [RunMultiQuerySymbolScan](../../../../AlgoTrade/inputs/scripts/18_RunMultiQuerySymbolScan.csx) | Çok sorgu, çok sembol | ✅ [17] · 10 |
+| 19 | [RunMultiQuerySymbolTimeframeScan](../../../../AlgoTrade/inputs/scripts/19_RunMultiQuerySymbolTimeframeScan.csx) | Çok sorgu, çok sembol ve periyot | ✅ [17] · 10 |
 
 ### İşlev grupları
 
@@ -30,9 +30,9 @@
 | DearPyGui | 04–05 | 🟡 Kısmen |
 | Entry Confirmation | 06–07 | ✅ Var |
 | Strategy Scanner | 08–13 | ✅ [14] · 09 |
-| Query Scanner | 14–19 | [17] · 10, otomatik test kapsamı [Query](../Query.md) |
+| Query Scanner | 14–19 | ✅ [17] · 10 |
 
-**19 betiğin 11’inin ana işlevi mevcut, 7’si kısmen karşılanıyor, 1’inin karşılığı yok.** Altı sorgu taramasının ortak uygulaması eklendi. Koşum doğrulaması bekleniyor. [Menü karşılıkları](NumaraliScriptler.md) ayrı belgededir.
+**19 numaralı betiğin 17’sinin ana işlevi mevcut. 04 kısmen karşılanıyor, 05 için çalışan bir karşılık yok.** 04 için Bundle.npz ve Bundle.view.json üretilebiliyor. DearPyGui ile uyumluluk sınanmadı. 05 için [9c] bir menü yer tutucusudur. Ana işlev, aynı taramayı seçebilme veya aynı tür koşumu başlatabilme ölçütüyle değerlendirildi. [Menü karşılıkları](NumaraliScriptler.md) ayrı belgededir.
 
 ### AlgoTradeWithGPT — [8] menüsündeki betikler
 
@@ -48,8 +48,8 @@
 | [08](../../../codes/inputs/scripts/runs/08_RunConfirmedMultipleTraderOptWithProgressAsync.csx) | — | Confirmed MultipleTrader Optimization | [13d]–[13f] · Viewer [13g] |
 | [09](../../../codes/inputs/scripts/runs/09_RunStrategyScannerWithProgressAsync.csx) | 08–13 | Strategy Scanner | [14]–[14b] · Viewer [14c] |
 | [10](../../../codes/inputs/scripts/runs/10_RunQueryScannerWithProgressAsync.csx) | 14–19 | Query Scanner | [17]–[17b] · Viewer [17c] |
-| [11](../../../codes/inputs/scripts/runs/11_RunSingleQueryWithProgressAsync.csx) | 01 sorgu modu | Single Query | [15] / [15a] |
-| [12](../../../codes/inputs/scripts/runs/12_RunMultipleQueryWithProgressAsync.csx) | 02 sorgu modu | Multiple Query | [16] / [16a] |
+| [11](../../../codes/inputs/scripts/runs/11_RunSingleQueryWithProgressAsync.csx) | 01 sorgu modu | Single Query | [15]–[15d] · Viewer [16g] |
+| [12](../../../codes/inputs/scripts/runs/12_RunMultipleQueryWithProgressAsync.csx) | 02 sorgu modu | Multiple Query | [16]–[16d] · Viewer [16g] |
 
 **08 numarası iki projede farklı işler yapar.** Bizde 08 çoklu teyit parametrelerini tarar. refProje 08 aynı stratejiyi birden fazla sembolde çalıştırır. Bizdeki 04, 07 ve 08 için refProje’nin 19 numaralı betiği arasında doğrudan karşılık bulunmuyor.
 
@@ -57,11 +57,11 @@
 
 ### Önerilen sonraki işler
 
-[Strategy Scanner](../StrategyScanner.md) için ana işlevler kodda mevcut. Koşum ve Viewer doğrulaması bekliyor. [Query Scanner](../Query.md) için altı kombinasyon aynı profilden seçilebilir. DearPyGui, DearPyGuiDataPlotter, DearImGuiBundleDataPlotter ve PythonPlotter entegrasyonları ertelendi.
+[Strategy Scanner](../StrategyScanner.md) için ana işlevler kodda mevcut. Motor ve devam testleri geçti. Canlı arşiv bağlantısı ayrıca kontrol edilmeli. [Query Scanner](../Query.md) için altı referans taraması dahil sekiz eksen birleşimi örnek serilerle sınandı. DearPyGui, DearPyGuiDataPlotter, DearImGuiBundleDataPlotter ve PythonPlotter entegrasyonları ertelendi.
 
 ## refProje — Numarasız scriptlerin karşılaştırılması
 
-28 dosyanın 8’inde ana işlev mevcut, 12’sinde kısmi destek var, 7’sinin karşılığı yok. Kalan 1 dosya örnek metindir.
+28 dosyanın 10’unda ana işlev mevcut, 14’ünde kısmi destek var, 3’ünün karşılığı yok. Kalan 1 dosya örnek metindir.
 
 Kök dizinde numarayla başlamayan 20 CSX dosyası var. Alt dizin `csharpBridge` içinde 7 CSX ve 1 Python scripti daha bulunuyor. **28 numarasız dosyanın** bir bölümü yardımcı ayar, örnek veya iş akışı adımıdır. Tek başına menüden çalıştırılabilen 28 ayrı uygulama olarak değerlendirilmemelidir.
 
@@ -71,8 +71,8 @@ Kök dizinde numarayla başlamayan 20 CSX dosyası var. Alt dizin `csharpBridge`
 
 | No | Script | İşlevi | Bizde |
 |---|---|---|---|
-| — | [Config_01_SingleTrader.csx](../../../../AlgoTrade/inputs/scripts/Config_01_SingleTrader.csx) | 01 ve 04 için strateji, sorgu, özsermaye filtresi ve işlem ayarları. | 🟡 Kısmen · Strateji ve işlem profilleri JSON’da. Sorgu modu yok. |
-| — | [Config_02_MultipleTrader.csx](../../../../AlgoTrade/inputs/scripts/Config_02_MultipleTrader.csx) | 02 için çocuk stratejileri, sorguları ve filtreleri tanımlar. | 🟡 Kısmen · MultipleTraderConfig ile çocuk hesaplar ve bileşke tanımlanır. |
+| — | [Config_01_SingleTrader.csx](../../../../AlgoTrade/inputs/scripts/Config_01_SingleTrader.csx) | 01 ve 04 için strateji, sorgu, özsermaye filtresi ve işlem ayarları. | 🟡 Kısmen · Strateji ve sorgu profilleri JSON’da. CSX 11 karma koşumu destekler. Aynı özsermaye filtresi yok. |
+| — | [Config_02_MultipleTrader.csx](../../../../AlgoTrade/inputs/scripts/Config_02_MultipleTrader.csx) | 02 için çocuk stratejileri, sorguları ve filtreleri tanımlar. | 🟡 Kısmen · MultipleTraderConfig ve CSX 12 ile çocuk hesap ve sorgu eşlenir. Ortak özsermaye filtresi farklıdır. |
 | — | [Config_03_SingleTraderOpt.csx](../../../../AlgoTrade/inputs/scripts/Config_03_SingleTraderOpt.csx) | 03 için sabit değerleri, tarama aralıklarını ve strateji üretimini ayarlar. | ✅ Var · OptimizationConfig ve strateji profilleri. |
 | — | [Config_06_ConfirmingSingleTrader.csx](../../../../AlgoTrade/inputs/scripts/Config_06_ConfirmingSingleTrader.csx) | 06 için strateji, işlem ve sanal giriş teyidi ayarlarını tanımlar. | ✅ Var · ConfirmedTraderConfig ile strateji ve işlem profilleri. |
 | — | [Config_07_ConfirmingMultipleTrader.csx](../../../../AlgoTrade/inputs/scripts/Config_07_ConfirmingMultipleTrader.csx) | 07 için çocuk hesapları, bileşkeyi ve bileşke sonrası teyidi ayarlar. | ✅ Var · MultipleTraderConfig ve ConfirmedTraderConfig birlikte kullanılır. |
@@ -83,10 +83,10 @@ Kök dizinde numarayla başlamayan 20 CSX dosyası var. Alt dizin `csharpBridge`
 |---|---|---|---|
 | — | [mainScript.csx](../../../../AlgoTrade/inputs/scripts/mainScript.csx) | Tekli koşum, alt menü, tam veya etkileşimli script çalıştırma ve iptal örneği. | 🟡 Kısmen · Tekli koşum ve [8] mevcut. Aynı iç içe menü yok. |
 | — | [mainScriptSimplified.csx](../../../../AlgoTrade/inputs/scripts/mainScriptSimplified.csx) | Veriyi okur, tekli koşumu başlatır ve kaynakları serbest bırakır. | ✅ Var · 01. |
-| — | [mainScriptMultipleTrader.csx](../../../../AlgoTrade/inputs/scripts/mainScriptMultipleTrader.csx) | Veri, strateji grubu, sorgular ve filtrelerle çoklu koşum örneği. | 🟡 Kısmen · 02 mevcut. Çocuk sorguları yok. |
+| — | [mainScriptMultipleTrader.csx](../../../../AlgoTrade/inputs/scripts/mainScriptMultipleTrader.csx) | Veri, strateji grubu, sorgular ve filtrelerle çoklu koşum örneği. | 🟡 Kısmen · 02 ve 12 ile işlem ve gözlemci sorgular mevcut. Referans filtre zinciri birebir uygulanmıyor. |
 | — | [mainScriptMultipleTraderSimplified.csx](../../../../AlgoTrade/inputs/scripts/mainScriptMultipleTraderSimplified.csx) | Çoklu strateji grubunun kısa veri okuma ve koşum örneği. | ✅ Var · 02 ana koşum akışı. |
 | — | [runSingleTraderWithStrategy.csx](../../../../AlgoTrade/inputs/scripts/runSingleTraderWithStrategy.csx) | Script içinde seçilen stratejiyi bir kez çalıştırıp özet döndürür. | ✅ Var · 01 ve StrategyConfig. |
-| — | [runMultiTraderWithStrategies.csx](../../../../AlgoTrade/inputs/scripts/runMultiTraderWithStrategies.csx) | Sabit çocuk ayarlarıyla çoklu koşum yapıp hesap özetlerini döndürür. | 🟡 Kısmen · 02 ile grup raporu var, sorgu tarafı eksik. |
+| — | [runMultiTraderWithStrategies.csx](../../../../AlgoTrade/inputs/scripts/runMultiTraderWithStrategies.csx) | Sabit çocuk ayarlarıyla çoklu koşum yapıp hesap özetlerini döndürür. | ✅ Var · 02 ile [Main ve Children özetleri](../../../codes/src/AlgoTrade.Core/Scripting/WorkflowScript.cs#L16) döner. Örnekteki AddEquityCurveFilterConfig akışı yok. |
 | — | [CustomConsensusExample.csx](../../../../AlgoTrade/inputs/scripts/CustomConsensusExample.csx) | İlk çocuğun yönünü kullanan bileşke örneği. Ağırlıklı ve uzlaşmalı kurallar da tanımlı. | 🟡 Kısmen · Özel CSX bileşke desteği var. Hazır Net ve Majority kuralları farklı. |
 | — | [paramSweep.csx](../../../../AlgoTrade/inputs/scripts/paramSweep.csx) | Veriyi bir kez okur. Seçilen stratejinin iki parametresini tarar ve sonuçları listeler. | ✅ Var · 03 ile iki parametre taranabilir. |
 | — | [test_hello.csx](../../../../AlgoTrade/inputs/scripts/test_hello.csx) | Script ortamını, yüklü bar sayısını, ilk ve son barı loglar. | ❌ Yok · Aynı hazır tanılama scripti yok. |
@@ -97,26 +97,26 @@ Kök dizinde numarayla başlamayan 20 CSX dosyası var. Alt dizin `csharpBridge`
 | No | Script | İşlevi | Bizde |
 |---|---|---|---|
 | — | [GenerateReplaySampleBundles.csx](../../../../AlgoTrade/inputs/scripts/GenerateReplaySampleBundles.csx) | Birden fazla stratejiyi çalıştırır, strateji başına örnek grafik paketi üretir. | 🟡 Kısmen · Tekli raporda paket üretilebiliyor. Toplu örnek hazırlama yok. |
-| — | [MergeOfflineReplayPlaylist.csx](../../../../AlgoTrade/inputs/scripts/MergeOfflineReplayPlaylist.csx) | Oynatma listesindeki kaynakları tek pakette birleştirip input.json yazar. | ❌ Yok |
-| — | [EditOfflineReplay.csx](../../../../AlgoTrade/inputs/scripts/EditOfflineReplay.csx) | Birleşik paketin panel, sinyal ve K/Z yerleşimini yeniden düzenleyip ayrı paket yazar. | ❌ Yok |
-| — | [RunOfflineReplay.csx](../../../../AlgoTrade/inputs/scripts/RunOfflineReplay.csx) | Oynatma listesini veya hazırlanmış paketi Python grafik uygulamasında açar. | ❌ Yok · Yerel arşiv görüntüleyicisi bu oynatma listesini kullanmıyor. |
+| — | [MergeOfflineReplayPlaylist.csx](../../../../AlgoTrade/inputs/scripts/MergeOfflineReplayPlaylist.csx) | Oynatma listesindeki kaynakları tek pakette birleştirip input.json yazar. | 🟡 Kısmen · [9m] ile [STB listesi](../ReplayPlaylist.md) bellekte birleştirilir. NPZ üretilmez. |
+| — | [EditOfflineReplay.csx](../../../../AlgoTrade/inputs/scripts/EditOfflineReplay.csx) | Birleşik paketin panel, sinyal ve K/Z yerleşimini yeniden düzenleyip ayrı paket yazar. | 🟡 Kısmen · Liste sırası, etiketler ve altı panel JSON üzerinden düzenlenebilir. |
+| — | [RunOfflineReplay.csx](../../../../AlgoTrade/inputs/scripts/RunOfflineReplay.csx) | Oynatma listesini veya hazırlanmış paketi Python grafik uygulamasında açar. | 🟡 Kısmen · [9m] kendi STB listesini WebChart içinde açar. Python paketini okuyamaz. |
 | — | [TestOldPlotterFromBundle.csx](../../../../AlgoTrade/inputs/scripts/TestOldPlotterFromBundle.csx) | Eski Python çizicisini NPZ ve görünüm dosyasından başlatır. | ❌ Yok |
 
 ### csharpBridge alt klasörü
 
 | No | Script | İşlevi | Bizde |
 |---|---|---|---|
-| — | [run.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/run.csx) | Yedi adımı sıralar ve her birini açıp kapatır. | ❌ Yok · Aynı köprü ve adım yöneticisi bulunmuyor. |
+| — | [run.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/run.csx) | Yedi adımı sıralar ve her birini açıp kapatır. | ❌ Yok · [CSharpBridge](../CSharpBridge.md) mevcut. Yedi adımlı hazır yönetici yok. |
 | — | [readData.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/readData.csx) | AppConfig, SingleTraderConfig veya elle seçilen kaynaktan barları ve üst veriyi okur. | 🟡 Kısmen · Veri okuma var, köprüye özgü üçlü seçim yok. |
 | — | [signal.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/signal.csx) | Bollinger kırılımı ve HY/LY ile sinyal üretir. MACD histogramını da çıktı serisine ekler. | 🟡 Kısmen · Gösterge ve strateji altyapısı var, bu köprü adımı yok. |
 | — | [filter.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/filter.csx) | Ham sinyallere seçilebilir çıkış, ısınma, zaman, tarih ve özsermaye filtreleri uygular. | 🟡 Kısmen · Bazı filtreler işlem motorunda var. Aynı toplu sinyal dönüşümü yok. |
-| — | [calculate.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/calculate.csx) | Hazır sinyal kodlarını ReplaySignalStrategy ile SingleTrader üzerinde çalıştırır. | ✅ Var · [ReplaySignalStrategy](../ReplaySignalStrategy.md) CSV ve bellek dizisi alır. Gerçek veriyle doğrulandı. Python köprüsü henüz yok. |
-| — | [plot.py](../../../../AlgoTrade/inputs/scripts/csharpBridge/plot.py) | Python panel yöneticisiyle OHLC, sinyal, K/Z, getiri ve gösterge panellerini çizer. | 🟡 Kısmen · Benzer paneller LightweightCharts ile çiziliyor. Python köprüsü yok. |
+| — | [calculate.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/calculate.csx) | Hazır sinyal kodlarını ReplaySignalStrategy ile SingleTrader üzerinde çalıştırır. | ✅ Var · [ReplaySignalStrategy](../ReplaySignalStrategy.md) CSV, bellek ve STB kararlarını alır. Python çağrıları için ayrı köprü var. |
+| — | [plot.py](../../../../AlgoTrade/inputs/scripts/csharpBridge/plot.py) | Python panel yöneticisiyle OHLC, sinyal, K/Z, getiri ve gösterge panellerini çizer. | 🟡 Kısmen · Benzer paneller LightweightCharts ile çiziliyor. Python üzerinden CSX çalışır. Aynı Python panel yöneticisi yok. |
 | — | [writeToDisk.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/writeToDisk.csx) | Hesaplanan SingleTrader çıktılarını diske yazar. | ✅ Var · SingleTrader rapor ve log çıktıları. |
 | — | [createBundle.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/createBundle.csx) | NPZ veri paketi, görünüm dosyası ve rapor indeksi üretir. | 🟡 Kısmen · Üç çıktı türü destekleniyor. Python tarafıyla uyumluluk doğrulanmadı. |
 
 ### Kapsam ve kaynaklar
 
-- 30.12.2026 tarihinde refProje `d5ef151` ve AlgoTradeWithGPT `dc59837` karşılaştırması güncellendi. Kaynak kod tarandı, referans scriptleri çalıştırılmadı.
+- 31.12.2026 tarihinde refProje `d5ef151` ve AlgoTradeWithGPT `60dd465` karşılaştırması güncellendi. Kaynak kod tarandı, referans scriptleri çalıştırılmadı.
 - Kök dizin ve alt klasörler toplam **48 dosya** içeriyor. 46 CSX ve 1 Python dosyası tablolarda yer alıyor. Kalan [readme.txt](../../../../AlgoTrade/inputs/scripts/readme.txt) kullanım belgesidir.
 - [Koşum scriptleri](../RunScripts.md) · [Bileşke kuralları](../MultipleTrader.md) · [Referans dosya ve çağrı listesi](Girdiler.md#inputsscripts) · [Python akışı](Python.md)

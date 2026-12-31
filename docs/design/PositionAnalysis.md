@@ -25,7 +25,17 @@
 
 [13] ile [Teyitli MultipleTrader](MultipleTrader.md#teyitli-multipletrader) aynı giriş kurallarını sanal bileşke hesabına uygular. [13a]–[13c] kendi koşum dizinini kullanır. [10d]–[10g] yalnızca teyitli SingleTrader optimizasyonu içindir.
 
-[ConfirmedTraderConfig.json](../../codes/inputs/configs/appConfig/ConfirmedTraderConfig.json) içindeki Buy ve Sell bölümlerinde Trigger, Adverse, Favorable, MaxWaitBars ve MaxWaitMinutes bağımsız seçilir. Eşik birimleri aşağıdaki arşiv analiziyle ortaktır. Her iki yönde FirstReached ile %0,75 ters veya %0,75 lehte hareket aranır. MaxWaitBars ve MaxWaitMinutes sıfır olduğu için sanal pozisyon açık kaldığı sürece teyit beklenir. Args ile seçilen alanlar değiştirilebilir. Menü 12 kendi EntryConfirmationConfig dosyasını okumaya devam eder.
+[ConfirmedTraderConfig.json](../../codes/inputs/configs/appConfig/ConfirmedTraderConfig.json) içindeki Buy ve Sell bölümlerinde Trigger, LossConfirmationThreshold, ProfitConfirmationThreshold, MaxWaitBars ve MaxWaitMinutes bağımsız seçilir. Eşik birimleri aşağıdaki arşiv analiziyle ortaktır. Her iki yönde Both ile %0,75 ters veya %0,75 lehte hareket aranır. MaxWaitBars ve MaxWaitMinutes sıfır olduğu için sanal pozisyon açık kaldığı sürece teyit beklenir. Args ile seçilen alanlar değiştirilebilir. Menü 12 kendi EntryConfirmationConfig dosyasını okumaya devam eder.
+
+| Eski ad | Geçerli ad | Anlamı |
+|---|---|---|
+| FavorableOnly | ProfitOnly | Yalnız kâr eşiği |
+| AdverseOnly | LossOnly | Yalnız zarar eşiği |
+| FirstReached | Both | İlk ulaşılan eşik |
+| Favorable | ProfitConfirmationThreshold | Kâr teyidi için pozitif büyüklük |
+| Adverse | LossConfirmationThreshold | Zarar teyidi için pozitif büyüklük |
+
+Örneğin yalnız AL tarafında %0,75 zarar beklemek için ConfirmedTraderConfig.Args içinde `{"Buy":{"Trigger":"LossOnly","LossConfirmationThreshold":{"Match":"Any","Rules":[{"Unit":"Percent","Value":0.75}]}}}` kullanılır. Sell kendi profilini korur. Eski JSON adları, Args ve teyitli koşum arşivleri okuma sırasında dönüştürülür. Aynı ayar katmanında eski ve yeni eşik adları birlikte verilirse hata bildirilir.
 
 [ConfirmedTrader](../../codes/src/AlgoTrade.Core/Trading/Analysis/ConfirmedTrader.cs) iki SingleTrader çalıştırır. Sanal hesap seçili stratejiyi çalıştırır. Gerçek hesapta [ConfirmationStrategy](../../codes/src/AlgoTrade.Core/Trading/Strategies/ConfirmationStrategy.cs) SetStrategy ile bağlanır. Her bar önce sanal hesapta işlenir. ConfirmationStrategy.OnStep aynı bardaki sanal pozisyonu okur. Reset ve Init bekleyen hedefi ve sayaçları temizler. Bars.csv içindeki Target stratejinin ürettiği ham hedeftir. Gerçek hesap arşivinde strateji adı ConfirmationStrategy olur. Gerçek hesap bu backtestin teyitli hesabıdır. Borsaya emir iletilmez.
 
@@ -85,8 +95,8 @@ Başarılı koşumda RunOutput önceki Current klasörünü Archive altına taş
 
 - [PositionAnalysisConfig.json](../../codes/inputs/configs/appConfig/PositionAnalysisConfig.json) ve [EntryConfirmationConfig.json](../../codes/inputs/configs/appConfig/EntryConfirmationConfig.json) için boş ArchiveFile, 9d ile aynı giriş dizinindeki BinaryFileName dosyasını kullanır. Başka bir STB için aynı dizindeki dosyanın adını verin.
 - DefaultBasis grafiğin ilk görünümünü Gross veya Net yapar. Logs her tablo için Csv, Txt veya ikisini açar. Boş dizi o tabloyu kapatır.
-- Trigger için AdverseOnly yalnız ters hareketi, FavorableOnly yalnız işlem yönündeki hareketi, FirstReached ikisinden ilkini kabul eder. Adverse ve Favorable bağımsız kurallardır. Match değeri Any veya All olabilir. Rules dizisindeki her Value pozitiftir. Unit olarak Percent giriş fiyatına göre yüzdeyi, Points puanı, Amount hesap para birimini belirtir. Eşitlik yeterlidir.
-- Yalnız %2 ters hareketi beklemek için EntryConfirmationConfig.Args alanına {"Trigger":"AdverseOnly","MaxWaitBars":12} yazılabilir. Profildeki Adverse değeri %2 kalır. LONG 100 için 98 ve altı, SHORT 100 için 102 ve üstü ilk uygun kapanıştır. Yön teyidinde varsayılan %1 eşiği LONG 101 ve SHORT 99 olur.
+- Trigger için LossOnly yalnız ters hareketi, ProfitOnly yalnız işlem yönündeki hareketi, Both ikisinden ilkini kabul eder. LossConfirmationThreshold ve ProfitConfirmationThreshold bağımsız kurallardır. Match değeri Any veya All olabilir. Rules dizisindeki her Value pozitiftir. Unit olarak Percent giriş fiyatına göre yüzdeyi, Points puanı, Amount hesap para birimini belirtir. Eşitlik yeterlidir.
+- Yalnız %2 ters hareketi beklemek için EntryConfirmationConfig.Args alanına {"Trigger":"LossOnly","MaxWaitBars":12} yazılabilir. Profildeki LossConfirmationThreshold değeri %2 kalır. LONG 100 için 98 ve altı, SHORT 100 için 102 ve üstü ilk uygun kapanıştır. Yön teyidinde varsayılan %1 eşiği LONG 101 ve SHORT 99 olur.
 - MaxWaitBars ilk uygun kapanıştan itibaren sayılır. Son izinli kapanışta eşik tutarsa sonraki açılış kullanılabilir. CancelOnSessionEnd açıksa gün içi veride seans günü değişimi veya yapılandırılmış seans sonu beklemeyi keser. Geceyi aşan saat filtresi seans gününe katılır. Gün ve saat filtreleri girişte denetlenir.
 
 ## Hesap ve loglar

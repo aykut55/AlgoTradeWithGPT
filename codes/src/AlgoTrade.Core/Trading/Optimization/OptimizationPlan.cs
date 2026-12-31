@@ -131,8 +131,8 @@ internal sealed class OptimizationPlan
                 bool isBuy = parts[0] == "Buy";
                 string mode = isBuy ? buys[buy] : sells[sell];
                 bool trigger = parts[1] == "Trigger";
-                bool inactive = (mode == "AdverseOnly" && parts[1] == "Favorable") ||
-                    (mode == "FavorableOnly" && parts[1] == "Adverse");
+                bool inactive = (mode == "LossOnly" && parts[1] == "ProfitConfirmationThreshold") ||
+                    (mode == "ProfitOnly" && parts[1] == "LossConfirmationThreshold");
                 counts[i] = trigger || inactive ? 1 : axis.Count;
                 if (trigger) first[i] = isBuy ? buy : sell;
                 size = checked(size * counts[i]);

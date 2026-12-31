@@ -6,7 +6,7 @@ button{background:#193552;color:#eff8ff;border:1px solid #396083;padding:9px;bor
 <main><header><div><small id="source"></small><h1 id="heading"></h1><div id="summary" class="dim"></div></div></header>
 <section>
 <label>Yön<select id="side"><option>Hepsi</option><option>Long</option><option>Short</option></select></label>
-<label id="statusLabel">Durum<select id="status"><option value="">Tümü</option><option value="Filled">Giriş yapıldı</option><option value="Adverse">Ters hareketle giriş</option><option value="Favorable">Yön teyidiyle giriş</option><option value="Timeout">Zaman aşımı</option><option value="SessionEnd">Seans sonu</option><option value="SourceExit">Kaynak çıkışı</option></select></label>
+<label id="statusLabel">Durum<select id="status"><option value="">Tümü</option><option value="Filled">Giriş yapıldı</option><option value="LossConfirmationThreshold">Zarar eşiğiyle giriş</option><option value="ProfitConfirmationThreshold">Kâr eşiğiyle giriş</option><option value="Timeout">Zaman aşımı</option><option value="SessionEnd">Seans sonu</option><option value="SourceExit">Kaynak çıkışı</option></select></label>
 <label>İşlem<select id="trade"></select></label><label>No<input id="number" type="number" min="1"></label>
 <button id="prev">← Önceki</button><button id="next">Sonraki →</button>
 <label>Kâr / zarar<select id="basis"><option>Brüt</option><option>Net</option></select></label>
@@ -22,7 +22,7 @@ const data=__DATA__, $=id=>document.getElementById(id),f=(x,n=2)=>x.toLocaleStri
 const unit=meta.Currency, mode=meta.Confirmation;
 $('source').textContent=meta.Archive+' · '+meta.Strategy+' · '+unit+' · '+meta.RunId;
 function threshold(group){return group.Rules.map(r=>r.Value+' '+({Percent:'%',Points:'puan',Amount:unit})[r.Unit]).join(group.Match==='Any'?' veya ':' ve ')}
-if(mode)$('source').textContent+=' · '+meta.Trigger+' · Ters '+threshold(meta.Adverse)+' · Yön '+threshold(meta.Favorable)+' · '+(meta.MaxWaitMinutes>0?meta.MaxWaitMinutes+' dk':meta.MaxWaitBars>0?meta.MaxWaitBars+' bar':'Sınırsız bekleme');
+if(mode)$('source').textContent+=' · '+meta.Trigger+' · Zarar eşiği '+threshold(meta.LossConfirmationThreshold??meta.Adverse)+' · Kâr eşiği '+threshold(meta.ProfitConfirmationThreshold??meta.Favorable)+' · '+(meta.MaxWaitMinutes>0?meta.MaxWaitMinutes+' dk':meta.MaxWaitBars>0?meta.MaxWaitBars+' bar':'Sınırsız bekleme');
 $('heading').textContent=mode?'Sanal pozisyon ve giriş teyidi':'Pozisyon sonrası kâr / zarar';
 $('basis').selectedIndex=meta.DefaultBasis==='Net'?1:0;
 function list(){

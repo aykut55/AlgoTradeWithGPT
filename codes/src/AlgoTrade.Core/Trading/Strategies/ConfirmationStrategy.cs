@@ -48,11 +48,11 @@ internal sealed class ConfirmationStrategy : StrategyBase
         void Add(string side, EntryRules rules)
         {
             parameters.Add(new(side + ".Trigger", side + " Trigger", rules.Trigger,
-                Choices: ["FirstReached", "AdverseOnly", "FavorableOnly"]));
-            if (rules.Adverse.Rules.Length == 1)
-                parameters.Add(new(side + ".Adverse", side + " Adverse", rules.Adverse.Rules[0].Value, double.Epsilon));
-            if (rules.Favorable.Rules.Length == 1)
-                parameters.Add(new(side + ".Favorable", side + " Favorable", rules.Favorable.Rules[0].Value, double.Epsilon));
+                Choices: ["Both", "LossOnly", "ProfitOnly"]));
+            if (rules.LossConfirmationThreshold.Rules.Length == 1)
+                parameters.Add(new(side + ".LossConfirmationThreshold", side + " LossConfirmationThreshold", rules.LossConfirmationThreshold.Rules[0].Value, double.Epsilon));
+            if (rules.ProfitConfirmationThreshold.Rules.Length == 1)
+                parameters.Add(new(side + ".ProfitConfirmationThreshold", side + " ProfitConfirmationThreshold", rules.ProfitConfirmationThreshold.Rules[0].Value, double.Epsilon));
             parameters.Add(new(side + ".MaxWaitBars", side + " MaxWaitBars", rules.MaxWaitBars, 0));
         }
         Add("Buy", settings.Buy);
@@ -70,8 +70,8 @@ internal sealed class ConfirmationStrategy : StrategyBase
         return rules with
         {
             Trigger = GetArgument(side + ".Trigger", rules.Trigger),
-            Adverse = Threshold(".Adverse", rules.Adverse),
-            Favorable = Threshold(".Favorable", rules.Favorable),
+            LossConfirmationThreshold = Threshold(".LossConfirmationThreshold", rules.LossConfirmationThreshold),
+            ProfitConfirmationThreshold = Threshold(".ProfitConfirmationThreshold", rules.ProfitConfirmationThreshold),
             MaxWaitBars = GetArgument(side + ".MaxWaitBars", rules.MaxWaitBars)
         };
     }
@@ -144,7 +144,7 @@ internal sealed class ConfirmationStrategy : StrategyBase
                         Trader.Data.Bars[start].DateTime, barOpen, period, Trader.TradeParams.ExecutionMode);
                     if (window == WindowPoint.Expired) Waiting = 0;
                     string hit = window == WindowPoint.Expired ? "" : AnalysisSettings.EvaluateMovement(
-                        rules.Trigger, rules.Adverse, rules.Favorable, points, position.EntryPrice, position.Quantity);
+                        rules.Trigger, rules.LossConfirmationThreshold, rules.ProfitConfirmationThreshold, points, position.EntryPrice, position.Quantity);
                     if (hit.Length > 0)
                     {
                         State = hit;

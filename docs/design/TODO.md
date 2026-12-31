@@ -4,7 +4,13 @@
 
 [Script karşılaştırması](refProje/ScriptKarsilastirma.md) · [Menü ve betik eşlemesi](refProje/NumaraliScriptler.md) · [Koşum betikleri](RunScripts.md)
 
-### [Son çalışma ve test kapsamı](../../commit.md)
+### Sıradaki çalışmalar
+
+1. [x] [Çevrimdışı Replay oynatma listeleri](ReplayPlaylist.md) için [9m] eklendi. STB seçimi, karşılaştırma ve listeyi yeniden açma destekleniyor. Python çizicileri ertelenmiş durumda.
+2. [ ] [EquityCurveFilter ve Entry Confirmation](refProje/Karsilastirma.md#equitycurvefilter-ve-entry-confirmation) eşiklerini örnek işlemlerle karşılaştır. Mevcut teyit akışında karşılanmayan bir ihtiyaç varsa ayrıca değerlendir.
+3. [ ] Kalıcı regresyon test altyapısı. İçeriği sabit BIST ve VİOP verileriyle beklenen değerleri ve ilk farklı barı raporla.
+
+### Önceki çalışma kapsamı
 
 1. Query ve Query Scanner
 2. ReplaySignalStrategy için STB üzerinden sinyal okuma
@@ -211,7 +217,7 @@ FX ve kripto işleri [Piyasa desteği](#piyasa-desteği), log biçimi [Loglama](
 ## Teknik takip
 
 - [x] Önceki değişiklikler `616f65e` commit’iyle kaydedildi.
-- [ ] Gerçek verilerle yapılan regresyon testlerini kalıcı ve tekrarlanabilir hale getir.
+- Gerçek veri regresyonu [sıradaki çalışmalar](#sıradaki-çalışmalar) altında izleniyor.
 
 ## Loglama
 

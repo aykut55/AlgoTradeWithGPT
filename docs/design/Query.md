@@ -1,6 +1,6 @@
 # Query ve Query Scanner
 
-31.12.2026 · [Test kapsamı ve sınırlamalar](../../commit.md). [Yol haritası](QueryRoadmap.md)
+31.12.2026 · [Otomatik testler](../../codes/tests/AlgoTrade.Tests/QueryTests.cs). [Yol haritası](QueryRoadmap.md)
 
 ## İlk deneme
 

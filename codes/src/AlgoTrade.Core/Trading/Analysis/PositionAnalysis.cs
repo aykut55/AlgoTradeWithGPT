@@ -43,8 +43,8 @@ public static class PositionAnalysis
                 if (alternative.HasValue)
                 {
                     Filled++;
-                    if (trigger == "Adverse") AdverseFills++;
-                    if (trigger == "Favorable") FavorableFills++;
+                    if (trigger == nameof(AnalysisSettings.LossConfirmationThreshold)) AdverseFills++;
+                    if (trigger == nameof(AnalysisSettings.ProfitConfirmationThreshold)) FavorableFills++;
                     OriginalLossBarsOnFills += gross.Count;
                     ScenarioLossBars += delayedLosses;
                     OriginalNetOnFills += trade.NetProfit;
@@ -190,7 +190,7 @@ public static class PositionAnalysis
             {
                 output.RunId, Archive = Path.GetFileName(archive), Strategy = source.Results.GetProperty("StrategyId"),
                 parameters.Currency, settings.Trigger, settings.MaxWaitBars, settings.MaxWaitMinutes,
-                settings.Adverse, settings.Favorable, settings.CancelOnSessionEnd, Minutes = minutes, Confirmation = confirmation, settings.DefaultBasis, Totals = totals
+                settings.LossConfirmationThreshold, settings.ProfitConfirmationThreshold, settings.CancelOnSessionEnd, Minutes = minutes, Confirmation = confirmation, settings.DefaultBasis, Totals = totals
             };
             string json = JsonSerializer.Serialize(summary);
             chart.Write(json);

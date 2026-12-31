@@ -32,6 +32,11 @@ public static partial class AppConfigLoader
         int id = link.GetProperty("Id").GetInt32();
         var profile = profiles.RootElement.GetProperty(key).EnumerateArray().Single(p => p.GetProperty("Id").GetInt32() == id);
         link.TryGetProperty("Args", out var args);
+        if (key is "ConfirmedTraderConfig" or "EntryConfirmationConfig")
+        {
+            profile = ConfirmationNames.Normalize(profile);
+            args = ConfirmationNames.Normalize(args);
+        }
         return Overlay(profile, args, recursive: true).Deserialize<T>()!;
     }
 }

@@ -100,7 +100,7 @@ public static partial class AppConfigLoader
         if (!profile.ConfigLinks.TryGetValue(key, out var link))
             throw new InvalidDataException($"{key} bulunamadı.");
         var settings = JsonSerializer.SerializeToElement(new { OptimizationConfig = link });
-        var options = ReadOptimization(files, settings, profile.ConfigPath);
+        var options = ReadOptimization(files, settings, profile.ConfigPath, confirmed: true);
         if (options.Id != "ConfirmationStrategy" || options.Side is not ("Both" or "BuyOnly" or "SellOnly") ||
             options.TradeParams.Count + options.FixedTradeParams.Count + options.FixedStrategyParameters.Count > 0)
             throw new InvalidDataException("Teyit OPT için ConfirmationStrategy, Side ve yalnız StrategyParameters kullanın.");
@@ -109,8 +109,8 @@ public static partial class AppConfigLoader
         foreach (string field in options.CustomFields)
         {
             if (!options.ResultFields.Contains(field) && field is not ("Milliseconds" or "Message" or "GrossProfit" or "GrossProfitFactor" or "NetProfit"
-                or "Buy.Trigger" or "Buy.Adverse" or "Buy.Favorable" or "Buy.MaxWaitBars"
-                or "Sell.Trigger" or "Sell.Adverse" or "Sell.Favorable" or "Sell.MaxWaitBars"))
+                or "Buy.Trigger" or "Buy.LossConfirmationThreshold" or "Buy.ProfitConfirmationThreshold" or "Buy.MaxWaitBars"
+                or "Sell.Trigger" or "Sell.LossConfirmationThreshold" or "Sell.ProfitConfirmationThreshold" or "Sell.MaxWaitBars"))
                 throw new InvalidDataException($"CustomFields için ResultFields içinde bulunmayan sütun: {field}");
         }
         var axes = new Dictionary<string, ParameterRange>();
@@ -118,7 +118,7 @@ public static partial class AppConfigLoader
         {
             string[] parts = name.Split('.');
             if (parts.Length != 2 || parts[0] is not ("Buy" or "Sell") ||
-                parts[1] is not ("Trigger" or "Adverse" or "Favorable" or "MaxWaitBars"))
+                parts[1] is not ("Trigger" or "LossConfirmationThreshold" or "ProfitConfirmationThreshold" or "MaxWaitBars"))
                 throw new InvalidDataException($"Geçersiz teyit parametresi: {name}");
             if (options.Side == "Both" || options.Side == parts[0] + "Only")
                 axes.Add(name, range);
@@ -126,19 +126,20 @@ public static partial class AppConfigLoader
         return options with { StrategyParameters = axes, ConfirmedMultiple = multiple };
     }
 
-    private static OptimizationSettings ReadOptimization(Dictionary<string, byte[]> files, JsonElement settings, string path)
+    private static OptimizationSettings ReadOptimization(Dictionary<string, byte[]> files, JsonElement settings, string path, bool confirmed = false)
     {
         var options = new OptimizationSettings();
         if (settings.TryGetProperty("OptimizationConfig", out var link))
         {
             var file = new ProfileFile(files, link, path, "Optimizations");
-            var merged = file.OptimizationDefaults;
+            JsonElement Normalize(JsonElement value) => confirmed ? ConfirmationNames.Normalize(value) : value;
+            var merged = Normalize(file.OptimizationDefaults);
             foreach (var layer in new[] { file.Selected.GetProperty("Overrides"), file.VersionOverrides, file.Args })
             {
                 if (layer.ValueKind == JsonValueKind.Undefined)
                     continue;
                 // Aynı aralık yeniden tanımlandığında Values ile Min/Max/Step birbirine karışmasın.
-                var fields = layer.EnumerateObject().ToDictionary(p => p.Name, p => p.Value);
+                var fields = Normalize(layer).EnumerateObject().ToDictionary(p => p.Name, p => p.Value);
                 foreach (var group in new[] { "FixedStrategyParameters", "FixedTradeParams", "StrategyParameters", "TradeParams" })
                 {
                     if (!fields.TryGetValue(group, out var changes)) continue;

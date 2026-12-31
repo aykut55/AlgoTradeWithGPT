@@ -77,6 +77,12 @@ button:hover{background:#253957}button.on{background:#1c4156;color:#78e3ff;borde
 #period [data-state=failed]{--dot:#fa6578}
 #panControls{margin-left:auto;display:flex;align-items:center;gap:6px;color:#c5d3e7}
 #panelButton:has(+ :popover-open){background:#1c4156;color:#78e3ff}
+#fitPanelsShortcut{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;cursor:pointer;padding:4px 6px}
+#fitPanelsShortcut input{margin:0;accent-color:#78e3ff;cursor:pointer}
+#fitPanelsShortcut:has(:checked){color:#90dcff}
+#signalView.replayAccount{max-width:240px;overflow:hidden;text-overflow:ellipsis}
+#signalViewMenu.replayAccounts{width:max-content;max-width:min(350px,90vw);max-height:65vh;overflow:auto}
+#signalViewMenu.replayAccounts button{white-space:normal;overflow-wrap:anywhere}
 #panelMenu{width:245px}
 #panelMenu:popover-open{display:flex;flex-direction:column;gap:6px}
 #panelMenu strong{margin:0;padding:5px 8px 9px}

@@ -10,15 +10,15 @@ namespace AlgoTrade.Core.Trading.Analysis;
 public sealed record ConfirmedSettings(int Id, EntryRules Buy, EntryRules Sell);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record EntryRules(string Trigger, MovementThreshold Adverse, MovementThreshold Favorable,
+public sealed record EntryRules(string Trigger, MovementThreshold LossConfirmationThreshold, MovementThreshold ProfitConfirmationThreshold,
     int MaxWaitBars = 12, int MaxWaitMinutes = 0)
 {
     internal void Validate()
     {
-        if (MaxWaitBars < 0 || MaxWaitMinutes < 0 || Trigger is not ("FirstReached" or "AdverseOnly" or "FavorableOnly"))
+        if (MaxWaitBars < 0 || MaxWaitMinutes < 0 || Trigger is not ("Both" or "LossOnly" or "ProfitOnly"))
             throw new InvalidDataException("ConfirmedTraderConfig Trigger / MaxWaitBars / MaxWaitMinutes");
-        Adverse.Validate();
-        Favorable.Validate();
+        LossConfirmationThreshold.Validate();
+        ProfitConfirmationThreshold.Validate();
     }
 }
 

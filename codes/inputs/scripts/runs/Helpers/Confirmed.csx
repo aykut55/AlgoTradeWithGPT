@@ -84,6 +84,6 @@ ChildSummary[] RunConfirmed(bool multiple)
             threshold.Match + " (" + string.Join(", ", threshold.Rules.Select(r => FormattableString.Invariant($"{r.Value} {r.Unit}"))) + ")";
         string wait = rules.MaxWaitMinutes > 0 ? $"{rules.MaxWaitMinutes} dakika"
             : rules.MaxWaitBars > 0 ? $"{rules.MaxWaitBars} bar" : "sınırsız";
-        Log($"[{side}] {rules.Trigger} · Ters {Threshold(rules.Adverse)} · Lehte {Threshold(rules.Favorable)} · Bekleme {wait}");
+        Log($"[{side}] {rules.Trigger} · Zarar eşiği {Threshold(rules.LossConfirmationThreshold)} · Kâr eşiği {Threshold(rules.ProfitConfirmationThreshold)} · Bekleme {wait}");
     }
 }

@@ -227,7 +227,7 @@ public sealed partial class WorkflowTests
         var decisions = baseline.Decisions.ToArray();
         var positions = baseline.Lists.PositionsList.ToArray();
         var rule = new MovementThreshold("Any", [new MovementRule("Points", 999999)]);
-        var entry = new EntryRules("FirstReached", rule, rule, 0, 0);
+        var entry = new EntryRules("Both", rule, rule, 0, 0);
         var pair = new ConfirmedMultipleTrader(engine, new ConfirmedSettings(0, entry, entry));
         Assert.AreSame(pair.Group.MainTrader, pair.Virtual);
         Assert.AreNotSame(pair.Virtual.TradeParams, pair.Actual.TradeParams);
@@ -312,6 +312,16 @@ public sealed partial class WorkflowTests
         string current = Path.Combine(root, "Current");
         Assert.IsTrue(ConfirmedArchive.IsComplete(current));
         Assert.IsNotNull(ConfirmedArchive.Load(current).GroupReport);
+        string config = Path.Combine(current, "Config.json");
+        string saved = File.ReadAllText(config);
+        StringAssert.Contains(saved, "LossConfirmationThreshold");
+        StringAssert.Contains(saved, "ProfitConfirmationThreshold");
+        File.WriteAllText(config, saved.Replace("LossConfirmationThreshold", "Adverse")
+            .Replace("ProfitConfirmationThreshold", "Favorable").Replace("\"Both\"", "\"FirstReached\""));
+        var restored = ConfirmedArchive.Load(current).Settings;
+        Assert.AreEqual("Both", restored.Buy.Trigger);
+        Assert.AreEqual(0.75, restored.Sell.ProfitConfirmationThreshold.Rules.Single().Value);
+        Assert.AreEqual(0.75, restored.Buy.LossConfirmationThreshold.Rules.Single().Value);
         string id = RunOutput.ReadId(current);
         string name = ConfirmedArchive.ViewerName(Path.Combine(current, "Virtual.stb"));
         Assert.AreEqual($"confirmedMultipleTrader/{id}/Virtual.stb", name);
@@ -340,7 +350,7 @@ public sealed partial class WorkflowTests
         using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
         new global::Program(engine, _home).CreateWorkflow().ReadData();
         var rule = new MovementThreshold("Any", [new MovementRule("Points", 999999)]);
-        var entry = new EntryRules("FirstReached", rule, rule, 0, 0);
+        var entry = new EntryRules("Both", rule, rule, 0, 0);
         var pair = new ConfirmedTrader(engine, new ConfirmedSettings(0, entry, entry));
         var strategy = (ConfirmationStrategy)pair.Actual.Strategy;
         foreach (bool reset in new[] { false, true })
@@ -362,6 +372,23 @@ public sealed partial class WorkflowTests
             Assert.AreEqual(TradeSignals.None, strategy.Target);
             pair.Actual.Terminate();
             pair.Virtual.Terminate();
+        }
+    }
+
+    [TestMethod]
+    [DataRow("AdverseOnly", "LossOnly", "LossConfirmationThreshold", "")]
+    [DataRow("FavorableOnly", "ProfitOnly", "", "ProfitConfirmationThreshold")]
+    [DataRow("FirstReached", "Both", "LossConfirmationThreshold", "ProfitConfirmationThreshold")]
+    public void ConfirmationTriggerNamesPreserveDirection(string legacy, string current, string loss, string profit)
+    {
+        foreach (string trigger in new[] { legacy, current })
+        {
+            App["EntryConfirmationConfig"]!["Args"]!["Trigger"] = trigger;
+            File.WriteAllText(ConfigPath, _config.ToJsonString());
+            var settings = AppConfigLoader.LoadAnalysis(ConfigPath, true);
+            Assert.AreEqual(current, settings.Trigger);
+            Assert.AreEqual(loss, settings.Evaluate(-10, 100, 1));
+            Assert.AreEqual(profit, settings.Evaluate(10, 100, 1));
         }
     }
 
@@ -388,8 +415,8 @@ public sealed partial class WorkflowTests
             {
                 if (values.TryGetValue(prefix + "Trigger", out string? mode))
                 {
-                    if (mode == "AdverseOnly") values.Remove(prefix + "Favorable");
-                    if (mode == "FavorableOnly") values.Remove(prefix + "Adverse");
+                    if (mode == "LossOnly") values.Remove(prefix + "ProfitConfirmationThreshold");
+                    if (mode == "ProfitOnly") values.Remove(prefix + "LossConfirmationThreshold");
                 }
             }
             Assert.IsTrue(unique.Add(JsonSerializer.Serialize(values)));

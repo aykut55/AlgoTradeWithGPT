@@ -488,3 +488,9 @@ VIP-X030-T 01 verisiyle ayrı Release test kopyasında ölçülen yazım sürele
 | 30.000 bar, MultipleTraderLists CSV ve TXT | 124 ms | 93 ms | %25,0 |
 
 Tam veri için sürüm başına bir ölçüm yapıldı. TXT boyutu iki sürümde de 6.629.067.472 bayttı. 30.000 bar için bir ısınma sonrası üç ölçümün ortancası alındı. İki sürümde ana, minimal ve ortak liste dosyalarının CSV içerikleri ve TXT dosyalarının ilk iki satırından sonraki içerikleri SHA-256 ile eşleşti. Sonuçlar disk ve işlemci yüküne bağlıdır.
+
+## WebChart panel kısayolu ve Replay görünümü
+
+Panels düğmesinin sağındaki Ekrana Sığdır kutusu menüdeki aynı kutunun tıklama işlemini çağırır. İki kutu aynı durumu gösterir. Başlangıç değeri PanelLayout.VerticalScrollEnabled üzerinden belirlenir.
+
+[Replay oynatma listeleri](ReplayPlaylist.md) için pozisyon verisi seçilen hesaptan, standart paneller ve rapor ilk hesaptan gelir. Replay panelleri hesapları birlikte gösterir. Normal grafik düzenleri ile Replay düzeni ayrı saklanır.

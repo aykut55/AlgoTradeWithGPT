@@ -114,6 +114,9 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                     case "9f":
                         ShowSavedRun(selection == "9d", chartManager, selection == "9f");
                         break;
+                    case "9m":
+                        ShowReplayPlaylist(chartManager, readScriptInput ?? MenuManager.ReadSubmenuInput);
+                        break;
                     case "9j":
                     case "9k":
                     case "9l":

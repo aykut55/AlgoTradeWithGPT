@@ -56,6 +56,8 @@ document.addEventListener('pointerdown',e=>{
 const panelNames=[null,null,null,null,'Signals','PnL','PnLPercent','NetReturn','NetReturnPercent',
  'GrossReturn','GrossReturnPercent','TotalCommission','RealizedPnL','RealizedPnLPercent','StrategyIndicators'];
 function panelRule(id){
+ if(playlist&&id!=='price'&&panelById[id]?.analysis)
+  return {weight:1,min:115,visible:!!panelById[id].replayPanel};
  if(confirmed&&id!=='price'&&panelById[id]?.analysis){
   if(panelById[id].positionSignal)return {weight:.65,min:62,visible:true};
   return {weight:1,min:85,visible:panelById[id].splitPnl===true||['pane19','pane8','pane7','pane10','pane9'].includes(id)};
@@ -66,9 +68,11 @@ function panelRule(id){
  return {weight:rule?.HeightWeight??panelLayout.Default.HeightWeight,min:rule?.MinHeight??panelLayout.Default.MinHeight,
   visible:zz&&id!=='price'?false:rule?.Visible??(panelLayout.Default.Visible&&(!analysisMode||!!panelById[id]?.analysis))};
 }
-const fitPanels=$('fitPanels');
-fitPanels.checked=!panelLayout.VerticalScrollEnabled;
+const fitPanels=$('fitPanels'),fitPanelsQuick=$('fitPanelsQuick');
+fitPanelsQuick.checked=fitPanels.checked=!panelLayout.VerticalScrollEnabled;
+fitPanelsQuick.onchange=()=>fitPanels.click();
 fitPanels.onchange=()=>{
+ fitPanelsQuick.checked=fitPanels.checked;
  restorePanes();
  div.scrollTop=0;
  resize(true);
@@ -155,15 +159,21 @@ const panels=[];
 const analysisMode=!!catalog[0].hasAnalysis;
 const chartGroups=catalog.flatMap(row=>Object.values(row.indicators));
 const confirmed=chartGroups.some(group=>group.confirmed);
+const playlist=chartGroups.find(group=>group.replay)?.replay;
+const replayName=i=>playlist.labels.filter(label=>label===playlist.labels[i]).length>1
+ ?(i+1)+' · '+playlist.labels[i]:playlist.labels[i];
 const confirmationColumns=confirmed?10:0;
 // ChartFrame sanal hesap sütunlarını gerçek hesap serileriyle eşleştir.
 const confirmedColors={virtual:'#80bfff',actual:'#ffc857',virtualSell:'#f0b8ff',actualBuy:'#32d583',actualSell:'#ff647c'};
 const virtualPnlPanels={5:17,6:18,12:20,13:21};
 const virtualOffsets={2:2,3:3,9:4,10:5,4:6,5:7,6:8,7:9};
 const confirmationNames={'2':'Sanal AL','1':'Gerçek AL','-2':'Sanal SAT','-1':'Gerçek SAT','0':'FLAT'};
-let signalView='both',signalBar=0;
-if(confirmed){
- const modes=[
+let signalView=playlist?'0':'both',signalBar=0;
+if(confirmed||playlist){
+ const modes=playlist?[
+  ...playlist.labels.map((_,i)=>[String(i),replayName(i),'OHLC · '+replayName(i)]),
+  ['off','Sinyalleri gizle','Pozisyon renklerini ve giriş seviyelerini gizle']
+ ]:[
   ['both','Birlikte','Teyit beklerken sanal, pozisyon açılınca gerçek hesabı göster'],
   ['virtual','Sanal','Sanal pozisyonları girişten çıkışa kadar göster'],
   ['actual','Gerçek','Yalnızca teyitli hesabın pozisyonlarını göster'],
@@ -173,6 +183,7 @@ if(confirmed){
  trigger.id='signalView';trigger.type='button';trigger.hidden=true;
  trigger.title='OHLC sinyal görünümü';
  group.id='signalViewMenu';group.className='menu';
+ if(playlist){trigger.className='replayAccount';group.classList.add('replayAccounts')}
  group.setAttribute('popover','auto');
  group.setAttribute('role','group');
  group.setAttribute('aria-label',trigger.title);
@@ -181,8 +192,9 @@ if(confirmed){
  divider.className='divider';divider.setAttribute('aria-hidden','true');
  $('quickView').before(trigger,group,divider);
  function syncSignalMenu(){
-  trigger.textContent='Entry Confirmation ▾';
-  trigger.title='OHLC sinyal görünümü · '+modes.find(([mode])=>mode===signalView)[1];
+  const selected=modes.find(([mode])=>mode===signalView)[1];
+  trigger.textContent=playlist?'Replay · '+(signalView==='off'?'Kapalı':selected)+' ▾':'Entry Confirmation ▾';
+  trigger.title='OHLC sinyal görünümü · '+selected;
   for(const item of group.children)item.setAttribute('aria-pressed',String(item.value===signalView));
  }
  for(const [mode,text,title] of modes){
@@ -194,14 +206,16 @@ if(confirmed){
    const range=ts.getVisibleLogicalRange();
    signalView=mode;
    syncSignalMenu();
-   analysis.selectAccount(0);
+   analysis.selectAccount(playlist&&mode!=='off'?Number(mode):0);
    updatePriceData();
    if(range)ts.setVisibleLogicalRange(range);
-   updateSignalLabel(signalBar);
+   if(confirmed)updateSignalLabel(signalBar);
   };
   group.append(button);
  }
  syncSignalMenu();
+}
+if(confirmed){
  const key=document.createElement('strong');
  key.id='confirmedPosition';
  key.hidden=signalView==='off';
@@ -283,6 +297,7 @@ if(analysisMode){
  for(const group of chartGroups){
   const groups=new Map();
   (group.plots??[]).forEach((plot,index)=>{
+   if(playlist&&index<playlist.width*playlist.labels.length&&index%playlist.width>=playlist.visible)return;
    if(!groups.has(plot.panel))groups.set(plot.panel,[]);
    groups.get(plot.panel).push({...plot,index});
   });
@@ -295,7 +310,8 @@ if(analysisMode){
    const colors=plotColors;
    const lines=plots.map((plot,j)=>[plot.name,colors[j%colors.length],
     i=>analysis&&data===sourceData?analysis.plots.get(id)?.[j][i]??NaN:NaN,false,plot.signal]);
-   panels.push({id,name,analysis:true,customPlot:true,levels:[],lines});
+   const replayPanel=playlist&&plots[0].index<playlist.width*playlist.labels.length;
+   panels.push({id,name,analysis:true,customPlot:true,replayPanel,levels:[],lines});
   }
  }
 }
@@ -309,6 +325,10 @@ if(confirmed){
 if(zz){
  panelNames[15]='ZigZag';
  panels.push({id:'pane15',name:'ZigZag · Dip (−) / Tepe (+)',levels:[0],lines:zz.counts});
+}
+if(playlist){
+ for(const panel of panels)
+  if(panel.analysis&&!panel.replayPanel)panel.name+=' · '+replayName(0);
 }
 const panelById=Object.fromEntries(panels.map((p,i)=>{
  p.id??='pane'+i;
@@ -350,6 +370,7 @@ function plotPanel(p){
 const placements=new Map();
 let maximized=null,priceIndex=0;
 let paneOrder=['price',...panels.map(p=>p.id)];
+if(playlist)paneOrder=['price',...panels.filter(p=>p.replayPanel).map(p=>p.id),...panels.filter(p=>!p.replayPanel).map(p=>p.id)];
 function activeOrder(){return paneOrder.filter(id=>id==='price'||panelById[id].enabled)}
 function syncPaneIndices(){
  const order=activeOrder();
@@ -2047,9 +2068,9 @@ function renko(src,requested,precision){
  return out;
 }
 function syncAnalysisPanels(){
- if(confirmed){
+ if(confirmed||playlist){
   $('signalView').hidden=!analysis||data!==sourceData;
-  if(analysis&&analysis.price.view!==signalView)analysis.selectAccount(0);
+  if(analysis&&analysis.price.view!==signalView)analysis.selectAccount(playlist&&signalView!=='off'?Number(signalView):0);
  }
  let changed=false;
  for(const p of panels){
@@ -2095,7 +2116,7 @@ function refreshBars(anchor){
   appliedView={mode:initialMode,offset:viewConfig.RangeStart,count:viewCounts[initialMode]};
   applyViewRange(appliedView);
  }
- document.title=sym+' · '+int(N)+(prefs.kind==='renko'?' tuğla':' mum');
+ document.title=(playlist?'Replay · ':'')+sym+' · '+int(N)+(prefs.kind==='renko'?' tuğla':' mum');
 }
 function heikinAshi(){
  // Seed once from the full loaded history, before grouping bars for display.
@@ -2618,6 +2639,10 @@ for(const p of panels){
  toggle('studies',p.id,p.name,p.lines[0][1]);
 }
 const panelMenu=$('panelMenu'),panelPreset=$('panelPreset'),allPanels=$('allPanels');
+if(playlist){
+ panelPreset.options[0].text='Replay';
+ panelPreset.add(new Option('Ana hesabın panelleri · '+replayName(0),'primary'),1);
+}
 const panelChecks=new Map();
 const analysisPanels=panels.filter(p=>p.analysis);
 const panelKey=p=>p.customPlot||p.local?p.id:panelNames[Number(p.id.slice(4))];
@@ -2643,6 +2668,7 @@ function unregisterPanelChoice(p){
 }
 function presetIncludes(mode,p){
  if(mode==='default')return panelRule(p.id).visible;
+ if(mode==='primary')return !!p.analysis&&!p.replayPanel;
  if(mode==='full')return true;
  if(mode==='price')return false;
  const last=analysisPanels.findIndex(item=>panelKey(item)===mode);
@@ -3526,7 +3552,7 @@ function setLayoutName(name){
  $('openLayouts').setAttribute('aria-label',name+' · Yerleşimleri yönet');
 }
 setLayoutName($('activeLayoutName').textContent);
-const layoutKey=confirmed?'algotrade-confirmed-v1':zz?'algotrade-zigzag-v1':signalChildren.length?'algotrade-multiple-v1':analysisMode?'algotrade-analysis-v1':'pylight-layout-v1',layoutName=$('activeLayoutName');
+const layoutKey=playlist?'algotrade-replay-v1':confirmed?'algotrade-confirmed-v1':zz?'algotrade-zigzag-v1':signalChildren.length?'algotrade-multiple-v1':analysisMode?'algotrade-analysis-v1':'pylight-layout-v1',layoutName=$('activeLayoutName');
 const splits=[...$('layoutRows').querySelectorAll('button')];
 const syncOptions=[...$('layoutMenu').querySelectorAll('input')];
 let savedState='',layoutReady=false;
@@ -4418,7 +4444,7 @@ function visibleExportColumns(first){
    if(line.options().visible)shown.add(item.panel.lines[item.kind==='strategy'?item.index:j]);
   });
  }
- if(raw&&analysis)columns.push(['Pozisyon',i=>analysis.side[i]]);
+ if(raw&&analysis)columns.push(['Pozisyon',i=>playlist?analysis.price.side[i]:analysis.side[i]]);
  for(const p of panels){
   if(p.temporary)continue;
   p.lines.forEach((line,j)=>{
@@ -4859,7 +4885,9 @@ function readAnalysis(response,raw,n,{names,plots:definitions=[],childSignals:ch
  const columns=Array.from({length:count},(_,i)=>raw.subarray(i*n,(i+1)*n));
  const positionStart=childStart+children.length;
  const virtual=columns.slice(extra);
- const positions=[columns[0],...columns.slice(positionStart,extra)];
+ const positions=playlist
+  ?playlist.labels.map((_,i)=>columns[11+names.length+i*playlist.width+playlist.position])
+  :[columns[0],...columns.slice(positionStart,extra)];
  const painted=confirmed?new Int8Array(n):null;
  const price={account:0,side:columns[0],starts:new Int32Array(n)};
  function selectAccount(index){
@@ -4882,7 +4910,7 @@ function readAnalysis(response,raw,n,{names,plots:definitions=[],childSignals:ch
   price.side=side;
   for(let i=1;i<n;i++)price.starts[i]=side[i]===side[i-1]?price.starts[i-1]:i;
  }
- selectAccount(0);
+ selectAccount(playlist&&signalView!=='off'?Number(signalView):0);
  const capital=Number(response.headers.get('X-Initial-Capital'));
  if(!Number.isFinite(capital)||capital<=0)throw Error('Invalid initial capital');
  const indicators=new Map(names.map((name,j)=>[name,columns[11+j]]));
@@ -5209,6 +5237,7 @@ function updateViewerButton(){
  const group=currentRow().indicators[tf];
  viewerButton.hidden=viewerButton.dataset.enabled!=='true'||(!analysis&&!periodJobs.has(periodKey(sym,tf)))||
   (signalChildren.length>0&&!group?.viewerAccounts?.includes(analysis?.price.account));
+ if(playlist)viewerButton.title='Report Viewer · '+replayName(0);
  if(signalChildren.length&&analysis)viewerButton.title='Report Viewer · '+panelById.pane4.lines[analysis.price.account][0];
 }
 function updateExecution(){

@@ -4,12 +4,16 @@
 
 ## Teyitli optimizasyon
 
+Side alanında Both hem AL hem SAT yönünü tarar. Buy.Trigger veya Sell.Trigger için Both ise ilgili yönde kâr ve zarar eşiklerinden ilk ulaşılanı kabul eder. İki seçim birbirinden bağımsızdır.
+
+Eski parametre adları profil, Args ve CustomFields okunurken yeni adlara dönüştürülür. Kayıtlı optimizasyon dosyaları dönüştürülmez. Parametre adları devam kimliğine katıldığı için eski sürümde yarım bırakılan bir tarama yeni adlarla uyumsuz olabilir. Eski sonuçları korumak için uyumluluk kontrolü atlanmaz.
+
 [10d] Auto, [10e] New, [10f] Continue seçer. [V] veya [10g] teyit sonuçlarını açar. Otomatik çalışmada ConfirmedOptimizationConfig profilinde RunOnAutomatic açılıp ScriptConfig ve normal OPT için kapatılır. Menüden seçilen başlangıç modu yalnız ilgili koşumu etkiler.
 
 AppConfig.json içindeki AppSettings.ConfirmedOptimizationConfig, ConfirmedOptimizationConfig.json dosyasını seçer. Args.Side için BuyOnly yalnız AL, SellOnly yalnız SAT, Both her iki yönü birbirinden bağımsız tarar. Taranmayan yön ConfirmedTraderConfig ayarlarını kullanır. TradeParams yön izinleri ve sanal strateji parametreleri sabittir.
 
-- StrategyParameters altında Buy ve Sell önekleri kullanılır. Örneğin Buy.Adverse için {"Min":0.5,"Max":1,"Step":0.25} veya {"Values":[0.5,0.75,1]} geçerlidir. Args.StrategyParameters ile aralık değiştirilebilir. Tek anahtara null verildiğinde o parametre taramadan çıkar.
-- Trigger metin değerlerini Values üzerinden alır. FirstReached iki eşiği, AdverseOnly yalnız aleyhte, FavorableOnly yalnız lehte eşiği kullanır. Etkisiz eksen tabloda ilk değeriyle yer alır ve taramayı çoğaltmaz. Eşik taraması tek kurallı hareketler içindir. Birim ve Match korunur.
+- StrategyParameters altında Buy ve Sell önekleri kullanılır. Örneğin Buy.LossConfirmationThreshold için {"Min":0.5,"Max":1,"Step":0.25} veya {"Values":[0.5,0.75,1]} geçerlidir. Args.StrategyParameters ile aralık değiştirilebilir. Tek anahtara null verildiğinde o parametre taramadan çıkar.
+- Trigger metin değerlerini Values üzerinden alır. Both iki eşiği, LossOnly yalnız aleyhte, ProfitOnly yalnız lehte eşiği kullanır. Etkisiz eksen tabloda ilk değeriyle yer alır ve taramayı çoğaltmaz. Eşik taraması tek kurallı hareketler içindir. Birim ve Match korunur.
 - MaxWaitBars sıfır veya pozitif tam sayıdır. MaxWaitMinutes pozitifse öncelik dakikadadır. Bar taraması için dakika değerini sıfır tutun.
 - Hazır profil yön başına (3 × 3 + 3 + 3) × 5 = 75, Both için 5.625 aday üretir. İlk denemeyi sınırlamak için Args.OptimizationTo kullanılabilir. Paralel işçi sayısı başlangıçta 2 olarak ayarlıdır.
 - Aynı SingleTraderOptimizer, OptimizationPlan, sonuç yazıcıları ve devam mekanizması kullanılır. Tetikleyici çiftlerine göre etkin eksenler belirlenir. Aday numarasının anlamı tekrar çalıştırmada ve devamda aynıdır. Eşleşme denetimine sanal strateji kodu, argümanları, işlem ayarları, teyit kuralları ve yön seçimi dahildir.
