@@ -21,6 +21,9 @@ public static partial class AppConfigLoader
         return settings;
     }
 
+    internal static Trading.Traders.PortfolioSettings ReadPortfolio(string path) =>
+        ReadAnalysisProfile<Trading.Traders.PortfolioSettings>(path, "PortfolioTraderConfig");
+
     private static T ReadAnalysisProfile<T>(string configPath, string key)
     {
         using var app = JsonDocument.Parse(File.ReadAllBytes(configPath));

@@ -28,10 +28,12 @@ public static partial class AppConfigLoader
     //Aykut Boorkmark 009 - JSON dosyasını aç.
     public static AppConfig Load(string configPath) => Load(configPath, default);
 
-    public static AppConfig Load(string configPath, JsonElement overrides)
+    public static AppConfig Load(string configPath, JsonElement overrides) =>
+        LoadBytes(configPath, overrides, File.ReadAllBytes(configPath));
+
+    internal static AppConfig LoadBytes(string configPath, JsonElement overrides, byte[] bytes)
     {
         var files = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
-        var bytes = File.ReadAllBytes(configPath);
         files.Add(Path.GetFileName(configPath), bytes);
         using var stream = new MemoryStream(bytes, false);
         using var config = JsonDocument.Parse(stream, new JsonDocumentOptions
@@ -121,6 +123,9 @@ public static partial class AppConfigLoader
             ScriptConfig = settings.TryGetProperty("ScriptConfig", out var script)
                 ? script.Deserialize<ScriptSettings>(TradeOptions) ?? throw new InvalidDataException("Invalid ScriptConfig.")
                 : new ScriptSettings(),
+            WalkForward = settings.TryGetProperty("WalkForward", out var walk)
+                ? walk.Deserialize<WalkForwardSettings>(TradeOptions) ?? throw new InvalidDataException("Invalid WalkForward.")
+                : new WalkForwardSettings(),
             Optimization = ReadOptimization(files, settings, Path.GetFullPath(configPath)),
             ConfigLinks = settings.EnumerateObject()
                 .Where(p => p.Name is "MultipleQueryConfig" or "QueryConfig" or "TradeParamsConfig" or "MarketConfig" or "StrategyConfig" or "MultipleTraderConfig" or "OptimizationConfig" or "ConfirmedOptimizationConfig" or "ConfirmedMultipleOptimizationConfig" or "ConfirmedTraderConfig" or "ChartConfig" or "ReportConfig")

@@ -28,7 +28,7 @@ public class OptimizationViewer(string home)
 
     private void MapRoutes(WebApplication app)
     {
-        foreach (var file in new[] { "optimization.html", "optimization.css", "metric-comparison.js", "optimization.js" })
+        foreach (var file in new[] { "optimization.html", "optimization.css", "metric-comparison.js", "stability.js", "optimization.js" })
         {
             if (Page != "/optimization" && !file.EndsWith("html")) continue;
             string type = file.EndsWith("js") ? "text/javascript" : file.EndsWith("css") ? "text/css" : "text/html";

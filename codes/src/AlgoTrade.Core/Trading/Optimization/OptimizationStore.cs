@@ -285,7 +285,7 @@ internal sealed class OptimizationStore : IDisposable
         return (compactFingerprint, fingerprint);
     }
 
-    private static string Fingerprint(AppSettings profile, LoadedStockData data, string script)
+    internal static string Fingerprint(AppSettings profile, LoadedStockData data, string script)
     {
         var o = profile.Optimization;
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);

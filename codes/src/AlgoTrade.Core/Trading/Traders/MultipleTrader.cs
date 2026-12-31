@@ -182,7 +182,7 @@ public sealed partial class MultipleTrader : Trader
         var decision = _consensus.EvaluateConsensusSignal(context);
         if (decision.Target is not (TradeSignals.None or TradeSignals.Buy or TradeSignals.Sell or TradeSignals.Flat))
             throw new InvalidDataException($"Invalid consensus target {decision.Target} at bar {barIndex}.");
-        int closed = TradeHistory.Count;
+        int closed = MainTrader.ClosedBeforeStep;
         var target = _reEntry.Apply(decision.Target);
         MainTrader.RunOneStep(barIndex, first, last, target);
         if (TradeHistory.Count > closed && !Position.IsOpen)

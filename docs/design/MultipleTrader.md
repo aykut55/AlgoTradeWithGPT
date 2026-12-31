@@ -1,5 +1,7 @@
 # MultipleTrader tasarımı
 
+[PortfolioTrader](PortfolioTrader.md) içinde yalnız MainTrader sermaye kullanır. Çocuklar karar üretmeye devam eder. Açılış öncesindeki kapanmış işlem sayısı, bileşke hesaplanırken aynı bardaki çıkışın ve tekrar giriş kuralının korunmasını sağlar.
+
 [CSX 12 karma koşumunda](Query.md) işlem çocukları ve Main kararı tamamlandıktan sonra gözlemci sorgular çalışır. Gözlemciler oy veren Children ve Results listelerine katılmaz. Yalnız bu modda ek hesaplar ayrılır.
 
 [Çoklu sorgu](Query.md) modunda çocuklar emir üretmez. İstenirse grup sonucu Any, All veya Majority ile aynı bar sonunda hesaplanır. İşlem bileşkesi bu akışta başlatılmaz.

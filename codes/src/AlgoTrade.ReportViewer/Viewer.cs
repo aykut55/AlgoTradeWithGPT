@@ -31,7 +31,7 @@ public static class Viewer
             }
         });
 
-        foreach (string file in new[] { "index.html", "viewer.css", "viewer.js", "history.js", "lightweight-charts.js" })
+        foreach (string file in new[] { "index.html", "viewer.css", "viewer.js", "history.js", "trade-tools.js", "lightweight-charts.js" })
         {
             string type = file.EndsWith(".js") ? "text/javascript" : file.EndsWith(".css") ? "text/css" : "text/html";
             app.MapGet(file == "index.html" ? "/" : "/" + file, () =>
@@ -40,6 +40,9 @@ public static class Viewer
 
         OptimizationViewer.Map(app, home);
         StrategyScannerViewer.Map(app, home);
+        PortfolioViewer.Map(app, home);
+        StrategyComparisonViewer.Map(app, catalog, cache, home);
+        WalkForwardViewer.Map(app, home);
         QueryScannerViewer.Map(app, home);
         QueryReportViewer.Map(app, home);
         var script = AlgoTrade.Core.Scripting.ArchiveScript.ForViewer(home);
@@ -269,9 +272,11 @@ internal sealed class Catalog(string home)
     private readonly Lock gate = new();
     private Dictionary<string, FileInfo> files = new();
 
-    public object Scan()
+    internal sealed record Item(string id, string name, bool archive, string runId, long size, bool writing, DateTime modified);
+
+    public List<Item> Scan()
     {
-        var items = new List<object>();
+        var items = new List<Item>();
         var found = new Dictionary<string, FileInfo>();
         foreach (bool inputs in new[] { true, false })
         {
@@ -313,7 +318,7 @@ internal sealed class Catalog(string home)
                         string signature = archive || runId.Length > 0 ? $"{file.FullName}:{file.LastWriteTimeUtc.Ticks}:{file.Length}" : file.FullName;
                         string id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(signature)));
                         found[id] = file;
-                        items.Add(new { id, name, archive, runId, size, writing, modified = file.LastWriteTime });
+                        items.Add(new(id, name, archive, runId, size, writing, file.LastWriteTime));
                     }
                 }
             }
@@ -438,6 +443,22 @@ internal sealed class Analysis(string key, JsonElement metadata, JsonElement dat
     public string Key => key;
     private JsonElement Performance => data.GetProperty("Performances");
     private JsonElement Rows => Performance.GetProperty("Rows");
+
+    // Seçili hesapların işlem geçmişini veya bar dizilerini tarayıcıya taşımadan karşılaştır.
+    public double[] ClosedProfits() => Rows.EnumerateArray()
+        .Where(row => !row.GetProperty("IsOpen").GetBoolean())
+        .Select(row => row.GetProperty("NetProfit").GetDouble()).ToArray();
+
+    public object Comparison() => new
+    {
+        strategy = data.GetProperty("StrategyId"),
+        version = data.TryGetProperty("StrategyVersion", out var version) ? version.GetString() : "",
+        args = data.GetProperty("StrategyArgs"), settings = data.GetProperty("TradeParams"),
+        metrics = data.GetProperty("Metrics"), net = data.GetProperty("Statistics").GetProperty("All").GetProperty("Net"),
+        start = data.GetProperty("RunStart"), daily = Performance.GetProperty("Daily").EnumerateArray()
+            .Select(day => new { date = day.GetProperty("End").GetDateTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                equity = day.GetProperty("EndCapital").GetDouble() }).ToArray()
+    };
 
     public object Summary() => new
     {

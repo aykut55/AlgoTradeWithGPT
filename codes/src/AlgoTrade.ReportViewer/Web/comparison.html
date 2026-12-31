@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AlgoTrade · Strategy Comparison Viewer</title>
+<style>
+:root{color-scheme:dark;--bg:#0b111b;--panel:#121c2a;--line:#26374a;--fg:#e8eff8;--soft:#a5b7cd;--green:#5ce0bd;--red:#ff8898}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--fg);font:14px/1.5 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;margin:auto;padding:20px;max-width:1650px}
+header,.bar,nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header,.bar{justify-content:space-between}h1,h2{font-size:23px;margin:4px 0}h2{font-size:16px}
+small,.note{color:var(--soft)}b,a,.up{color:var(--green)}a{text-decoration:none}.down,[role=alert]{color:var(--red)}
+input,select,button{min-width:0;padding:7px 10px;border:1px solid #354b64;border-radius:7px;background:#19283b;color:inherit;font:inherit}
+button,select,input[type=checkbox],summary{cursor:pointer}button:hover,select:hover,a:hover{color:var(--green)}button:disabled{opacity:.45;cursor:default}
+section,details{margin-top:14px;border:1px solid var(--line);background:var(--panel);padding:14px;border-radius:12px}
+summary{font-size:16px;font-weight:600}summary span{font-size:14px;font-weight:400;color:var(--soft);margin-left:12px}
+details nav{margin:12px 0}#search{flex:1;min-width:180px}
+.scroll{overflow:auto}#catalog{max-height:270px}table{width:100%;border-spacing:0;white-space:nowrap;text-align:right}
+td,th{padding:8px 10px;border-bottom:1px solid var(--line)}th{text-align:inherit;color:var(--soft);font-weight:500}td:first-child,th:first-child{text-align:left}
+thead th{position:sticky;top:0;background:#182537;z-index:1}tr:hover{background:#1a2b40}#catalog tr{cursor:pointer}tr.on{background:#163235}
+#catalog td:nth-child(2),#catalog th:nth-child(2){text-align:left}td small{display:block}#catalog td small{overflow:hidden;text-overflow:ellipsis;max-width:440px}
+#selected{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}
+#selected article{flex:1 1 245px;border-top:3px solid;padding:10px 13px;border-radius:7px;background:#172334;min-width:0}
+article strong{font-size:15px}article button{padding:3px 7px;font-size:12px}article small{overflow-wrap:anywhere;display:block}
+[hidden]{display:none!important}#mc input{width:105px}#plot{height:335px;margin:12px 0}#range{margin-top:10px}#legend{display:flex;gap:16px;flex-wrap:wrap;min-height:22px}
+#metrics td:first-child,#parameters td:first-child{position:sticky;left:0;background:var(--panel);color:#bdd0e2}
+#parameters td{max-width:420px;white-space:normal;overflow-wrap:anywhere}#parameters td:first-child{min-width:160px}
+#message{margin-top:12px;color:#fece88}#error:empty,#message:empty{display:none}#clear{margin-left:auto}
+@media(max-width:680px){body,section,details{padding:9px}#plot{height:245px}td,th{padding:6px}nav{gap:6px}h1{font-size:19px}}
+</style>
+<script defer src="/lightweight-charts.js"></script><script defer src="/comparison.js"></script>
+<script defer src="/benchmark.js"></script>
+<script defer src="/risk-tools.js"></script>
+</head>
+<body>
+<header><div><b>AlgoTrade</b> · STRATEGY COMPARISON VIEWER<h1>Strateji karşılaştırması</h1></div>
+<nav><a href="/">Report Viewer</a><button id="refresh">Yenile</button><button id="export" disabled>CSV indir</button></nav></header>
+<div id="error" role="alert"></div>
+<details open id="picker"><summary>Arşivden seç <span id="found"></span></summary>
+<nav><input id="search" type="search" placeholder="Strateji, sembol veya dosya ara" aria-label="Arşivde ara">
+<select id="symbol" aria-label="Sembol"></select><select id="period" aria-label="Periyot"></select><button id="clear">Seçimi temizle</button></nav>
+<div id="catalog" class="scroll"><table><thead><tr><th>Seç</th><th>Strateji ve kayıt</th><th>Sembol</th><th>Periyot</th><th>Bar</th><th>İlk bar</th><th>Son bar</th><th>Kayıt</th></tr></thead><tbody id="list"></tbody></table></div>
+<div class="bar"><span id="page" class="note"></span><nav><button id="prev">Önceki</button><button id="next">Sonraki</button></nav></div>
+</details>
+<div id="selected"></div><div id="message" role="status"></div>
+<details id="benchmark" hidden>
+<summary>Benchmark Comparison <span>Al-tut · BIST 100 · BIST 30</span></summary>
+<nav><select id="benchRun" aria-label="Karşılaştırılacak strateji"></select>
+<label><input type="checkbox" id="hold" checked> Al-tut</label>
+<label><input type="checkbox" id="XU100" checked> BIST 100</label>
+<label><input type="checkbox" id="XU030" checked> BIST 30</label>
+<button id="benchFit">Ekrana sığdır</button><button id="benchCsv">Benchmark CSV indir</button></nav>
+<div class="note" id="benchRange" role="status"></div>
+<div id="benchPlot" style="height:310px"></div>
+<div class="scroll"><table id="benchTable"></table></div>
+<p class="note">İlk ortak kapanış %0 kabul edilir. Fark, strateji getirisi eksi referans getirisidir. Al-tut STB’deki son günlük bar fiyatını, endeksler günlük kapanışı kullanır. Saatler farklı olabilir. Referanslara komisyon, temettü veya kaldıraç eklenmez.</p>
+</details>
+<details id="mc" hidden>
+<summary>Monte Carlo Simulation <span>İşlem sırası ve düşüş riski</span></summary>
+<nav><select id="mcRun" aria-label="Simülasyon hesabı"></select>
+<label>Tekrar <input id="mcCount" type="number" min="1" max="100000" value="1000"></label>
+<label>Seed <input id="mcSeed" type="number" min="0" max="4294967295" value="42"></label>
+<label>Düşüş eşiği % <input id="mcThreshold" type="number" min="0" step="any" value="20"></label>
+<button id="simulate">Çalıştır</button><button id="stopMc" disabled>Durdur</button><button id="mcCsv" disabled>CSV indir</button></nav>
+<div id="mcStatus" role="status"></div><div class="scroll"><table id="mcTable"></table></div>
+<div id="mcHist" style="display:flex;align-items:end;height:130px;gap:3px" hidden></div>
+<div id="mcScale" class="bar"></div>
+<p class="note">Kapalı işlemlerin net tutarları her tekrarda bir kez kullanılır. Sıra değişir, toplam kâr sabit kalır. Düşüş işlem kapanışlarında ölçülür. P95, simülasyonların %95’inin aşmadığı düşüştür.</p>
+</details>
+<main hidden>
+<details id="corr">
+<summary>Correlation Matrix <span>Günlük getiri korelasyonları</span></summary>
+<nav><label><input type="checkbox" id="priceCorr"> Sembol kapanışlarını kullan</label><button id="corrCsv">CSV indir</button></nav>
+<div id="corrStatus" role="status"></div><div class="scroll"><table id="corrTable"></table></div>
+<p class="note">Pearson katsayısı tüm hesapların ortak kapanışları arasındaki basit getirilerden hesaplanır. Hücreler −1 için kırmızı, +1 için yeşildir. Sabit getirilerde katsayı tanımsızdır.</p>
+</details>
+<section>
+<div class="bar"><h2>Gün sonu performansı</h2><nav>
+<select id="metric" aria-label="Grafik"><option value="return">Net getiri %</option><option value="dd">Düşüş %</option><option value="equity">Özkaynak</option></select>
+<select id="scope" aria-label="Dönem"><option value="common">Ortak günler</option><option value="full">Tüm dönemler</option></select>
+<button id="fit">Ekrana sığdır</button></nav></div>
+<div id="range" class="note"></div><div id="plot"></div><div id="legend"></div>
+</section>
+<section><div class="bar"><h2>Koşum sonuçları</h2><label><input type="checkbox" id="delta"> Referansa göre farkları göster</label></div>
+<p class="note">Tablo her arşivin tüm dönemini kapsar. Grafik için seçilen dönem tabloyu değiştirmez. Maksimum düşüş bar bazında hesaplanır. Yüzde farkları puan olarak gösterilir.</p>
+<div class="scroll"><table id="metrics"></table></div></section>
+<details open><summary>Parametreler ve işlem ayarları</summary>
+<nav><label><input id="diff" type="checkbox" checked> Yalnızca farklı değerler</label></nav>
+<div class="scroll"><table id="parameters"></table></div></details>
+</main>
+</body></html>

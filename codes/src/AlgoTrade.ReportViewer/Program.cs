@@ -36,7 +36,7 @@ try
     if (menuCopy && File.Exists(selection))
     {
         string target = File.ReadAllText(selection);
-        url += target is "/optimization" or "/confirmed-optimization" or "/confirmed-multiple-optimization" or "/strategy-scanner" or "/query-scanner" or "/query-report"
+        url += target is "/optimization" or "/confirmed-optimization" or "/confirmed-multiple-optimization" or "/portfolio" or "/portfolio?archive=1" or "/walk-forward" or "/strategy-comparison" or "/strategy-scanner" or "/query-scanner" or "/query-report"
             or "/query-report?kind=single&source=current" or "/query-report?kind=single&source=archive"
             or "/query-report?kind=multiple&source=current" or "/query-report?kind=multiple&source=archive" ? target : "#" + Uri.EscapeDataString(target);
     }

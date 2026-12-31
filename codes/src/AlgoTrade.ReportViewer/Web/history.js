@@ -84,7 +84,7 @@ async function historyView(token){
   mountHistory(rows,false,run.daily.at(-1)?.End??rows.at(-1)?.exit);
  }catch(e){delete active.history;if(token===epoch)view.innerHTML='<div class="empty">'+esc(e.message)+'</div>'}
 }
-const tradeRanges={id:'İşlem ID',net:'Net K/Z',change:'Değişim %',bars:'Bar',minutes:'Süre (dk)',mae:'MAE %',mfe:'MFE %'};
+const tradeRanges={id:'İşlem ID',net:'Net K/Z',gross:'Brüt K/Z',commission:'Komisyon',quantity:'Miktar',price:'Giriş fiyatı',change:'Değişim %',bars:'Bar',minutes:'Süre (dk)',mae:'MAE %',mfe:'MFE %'};
 function advancedFilters(rows,report){
  const ranges=Object.entries(tradeRanges).filter(([k])=>!report||['id','change','minutes'].includes(k));
  const limits=ranges.map(([k,title])=>`<label>${title}<span><input name="${k}Min" placeholder="Min" type="number" step="any" aria-label="${title} alt sınır"><input name="${k}Max" placeholder="Maks" type="number" step="any" aria-label="${title} üst sınır"></span></label>`).join('');
@@ -209,13 +209,14 @@ function mountHistory(rows,report,last){
  <select name="side" aria-label="Yön"><option value="all">Tüm yönler</option><option>Long</option><option>Short</option></select>
  <select name="result" aria-label="Sonuç"><option value="all">Tüm sonuçlar</option><option value="win">Kâr</option><option value="loss">Zarar</option><option value="flat">Nötr</option><option value="open">Açık</option></select>
  <button type="submit">Ara</button><button type="reset">Temizle</button></div>${advancedFilters(rows,report)}</form>
- <div id="historyStats"></div>
+ <div id="historyStats"></div><div id="tradeTools"></div>
  <div class="hint">${report?'TXT’deki kapanış alanları açık işlem için son değerlemeyi gösterir.':'İşlem numarası ayrıntıları, satıra çift tıklama OHLC grafiğini açar.'} Oranlar kapalı işlemlerden, tutarlar tüm seçimden hesaplanır.</div>
  <div class="row pager"><div class="actions"><select id="pageSize" aria-label="Sayfa boyutu">${[25,50,100,250,500].map(x=>option(x,x+' / sayfa')).join('')}</select><small id="rowCount"></small></div>
  <div class="actions"><button id="firstPage" title="İlk sayfa">«</button><button id="prev">← Önceki</button><span id="pageLabel"></span><button id="next">Sonraki →</button><button id="lastPage" title="Son sayfa">»</button>
  <form id="jump"><input type="number" min="1" aria-label="Sayfa numarası" required><button>Git</button></form></div></div>
  <div id="rows" class="scroll"></div></article>`;
  const form=$('filters'),fields=form.elements,host=$('rows'),size=$('pageSize'),jump=$('jump').elements[0];
+ if(!report)mountTradeTools(archive.value,run.metrics.InitialCapital);
  size.value='50';
  let page=0,pages=0,matched=[],sortKey='',order=1,keys=[];
  function sync(){
@@ -231,6 +232,7 @@ function mountHistory(rows,report,last){
    const filters=Object.fromEntries(new FormData(form));
    const {result,start,end}=selectTrades(rows,filters,report,last);
    matched=result;
+   if(!report)$('tradeTools').update(result);
    $('error').hidden=true;
    $('rangeHint').textContent=start||end?'Giriş · '+date(start,true)+' — '+date(end,true):'';
    sort();
@@ -297,7 +299,7 @@ function mountHistory(rows,report,last){
  }
  form.onsubmit=e=>{e.preventDefault();apply()};
  form.onchange=e=>{if(e.target.name!=='search')apply()};
- form.onreset=()=>queueMicrotask(()=>{sortKey='';apply()});
+ form.onreset=()=>setTimeout(()=>{if(form.isConnected){sortKey='';apply()}},0);
  size.onchange=()=>paint(0);
  $('firstPage').onclick=()=>paint(0);
  $('prev').onclick=()=>paint(page-1);

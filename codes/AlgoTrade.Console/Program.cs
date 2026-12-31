@@ -136,6 +136,31 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                     case "14" or "14a" or "14b":
                         RunStrategyScanner(selection);
                         break;
+                    case "19" or "19b" or "19c":
+                        if (ReadData() && !RunStop.Check())
+                        {
+                            algoTrader.RunWalkForward(rootDirectory, ConsoleOutput.WriteLine, token, selection switch
+                            {
+                                "19b" => WalkForwardMode.ConfirmedSingle,
+                                "19c" => WalkForwardMode.ConfirmedMultiple,
+                                _ => WalkForwardMode.Single
+                            });
+                            if (readScriptInput == null) WaitForQueryResult(() => LaunchViewer("", true, "/walk-forward"));
+                        }
+                        break;
+                    case "19a":
+                        LaunchViewer("", true, "/walk-forward");
+                        break;
+                    case "18":
+                        PortfolioArchive.Run(rootDirectory, ConsoleOutput.WriteLine, token);
+                        if (readScriptInput == null) WaitForQueryResult(OpenPortfolioViewer);
+                        break;
+                    case "18a":
+                        OpenPortfolioViewer();
+                        break;
+                    case "18b":
+                        LaunchViewer("", true, "/portfolio?archive=1");
+                        break;
                     case "17c":
                         OpenQueryScannerViewer();
                         break;
@@ -176,6 +201,9 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                         break;
                     case "9i":
                         SelectZigZagArchive(chartManager, readScriptInput ?? MenuManager.ReadSubmenuInput);
+                        break;
+                    case "9n":
+                        LaunchViewer("", true, "/strategy-comparison");
                         break;
                     case "9h":
                         OpenOptimizationViewer();
@@ -279,7 +307,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                 throw new InvalidOperationException("Report Viewer başlatılamadı.");
             int pid = viewer.Id;
             _ = CleanupAfterViewerExit(viewer, info.FileName);
-            logger.WriteLine($"{(page.StartsWith("/query-report", StringComparison.Ordinal) ? "Query Report" : page == "/query-scanner" ? "Query Scanner" : page == "/strategy-scanner" ? "Strategy Scanner" : optimization ? "Optimization" : "SingleTrader Report")} Viewer started (PID {pid}).");
+            logger.WriteLine($"{(page.StartsWith("/query-report", StringComparison.Ordinal) ? "Query Report" : page == "/query-scanner" ? "Query Scanner" : page == "/walk-forward" ? "Walk-Forward" : page == "/strategy-comparison" ? "Strategy Comparison" : page == "/strategy-scanner" ? "Strategy Scanner" : page.StartsWith("/portfolio", StringComparison.Ordinal) ? "Portfolio" : optimization ? "Optimization" : "SingleTrader Report")} Viewer started (PID {pid}).");
         }
         catch
         {

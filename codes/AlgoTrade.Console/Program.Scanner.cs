@@ -2,6 +2,8 @@ using AlgoTrade.Core.Trading.Scanning;
 
 internal sealed partial class Program
 {
+    private void OpenPortfolioViewer() => LaunchViewer("", true, "/portfolio");
+
     private void OpenQueryScannerViewer() => LaunchViewer("", true, "/query-scanner");
 
     private void OpenScannerViewer() => LaunchViewer("", true, "/strategy-scanner");

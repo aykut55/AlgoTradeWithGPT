@@ -9,8 +9,8 @@ if(confirmedView){
  document.querySelector('.brand small').textContent=title.toUpperCase();
  document.querySelector('aside .eyebrow').textContent=multipleView?'ÇOKLU TEYİT OPTİMİZASYONU':'TEYİT OPTİMİZASYONU';
 }
-const pages = ['Genel Bakış','Sonuçlar','Karşılaştırma','Getiri Eğrileri','HeatMap','Metrik Karşılaştırma','Koşum Bilgisi','Konsol'];
-const icons = ['◫','≡','⇄','∿','▦','⠿','⚙','›_'];
+const pages = ['Genel Bakış','Sonuçlar','Karşılaştırma','Getiri Eğrileri','HeatMap','Metrik Karşılaştırma','Koşum Bilgisi','Konsol','Parametre Kararlılığı'];
+const icons = ['◫','≡','⇄','∿','▦','⠿','⚙','›_','±'];
 const palette = ['#5ce0bd','#87b5ff','#ffbb70','#ff8293','#bb9dfa','#80d8ff','#f2df79','#ff97d1','#aada78','#dfac90'];
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num = v => v==null || String(v).trim()==='' ? NaN : Number(v);
@@ -224,6 +224,7 @@ function reset(keep=false){
  if(!keep){
   $('follow').value='all';$('curveType').value='netPct';hasCurves=false;hasBinary=false;direction=-1;$('direction').textContent='En Yüksek ↓';
   metricComparison.reset();
+  stability.reset();
   heat={size:0,labels:true,fixed:{}}; fields=[]; projected=null; parameters=[]; id=''; meta={}; chosen.clear();
   $('metric').replaceChildren(); $('min').value=$('max').value=$('status').value='';
  }
@@ -316,6 +317,7 @@ function render(){
  else if(tab===4) heatMap();
  else if(tab===5)metricComparison.show();
  else if(tab===7)consoleView();
+ else if(tab===8)stability.show();
  else settings();
  const next=box.querySelector('.scroll');
  if(next){next.scrollLeft=left; next.scrollTop=top;}
@@ -440,7 +442,7 @@ function table(items,cols,sortable){
   if(k==='CoveragePercent'&&ref.Count>0)return fmt(100);
   return fmt(ref.Metrics[k]);
  }
- const baseline=ref?'<tr class="reference"><th>Sanal</th>'+cols.map(k=>
+ const baseline=ref?'<tr class="reference"><th colspan="2">Sanal</th>'+cols.map(k=>
   '<th>'+referenceValue(k)+'</th>').join('')+endHead+'</tr>':'';
  function cellClass(r,k){
   if(k==='Message')return 'wrap';
@@ -448,9 +450,9 @@ function table(items,cols,sortable){
   if(ref&&(k==='DeltaPnL'||k==='DeltaReturn'))return val(r,k)>0?'up':val(r,k)<0?'down':'';
   return '';
  }
- return '<div class="scroll"><table><thead><tr><th>Seç</th>'+head+endHead+'</tr>'+baseline+'</thead><tbody>'+items.map(r=>{
+ return '<div class="scroll"><table><thead><tr><th>Seç</th><th>Analiz</th>'+head+endHead+'</tr>'+baseline+'</thead><tbody>'+items.map(r=>{
   const n=number(r), on=chosen.has(n);
-  return '<tr class="'+(on?'chosen':'')+'"><td><input type="checkbox" aria-label="Aday '+n+'" data-pick="'+n+'" '+(on?'checked':'')+'></td>'+
+  return '<tr class="'+(on?'chosen':'')+'"><td><input type="checkbox" aria-label="Aday '+n+'" data-pick="'+n+'" '+(on?'checked':'')+'></td><td>'+(completed(r)?stability.button(n):'—')+'</td>'+
    cols.map(k=>'<td class="'+cellClass(r,k)+'">'+(k==='Number'?link(r):fmt(val(r,k)))+'</td>').join('')+endCell+'</tr>';
  }).join('')+'</tbody></table></div>';
 }
@@ -510,6 +512,7 @@ function comparison(){
  const names=[...new Set(entries.flatMap(d=>Object.keys(d.info)))];
  $('view').innerHTML='<article><div class="row"><h2>'+picks.length+' Aday · '+names.length+' Alan</h2><div class="actions">'+btn('Seçimi temizle','data-clear="1"')+btn('Getiri eğrileri →','data-tab="3"')+'</div></div>'+
  '<div class="scroll"><table><thead><tr><th>Alan</th>'+picks.map(n=>'<th>#'+n+' '+btn('×','data-remove="'+n+'"')+'</th>').join('')+'</tr></thead><tbody>'+
+ '<tr><td>Parametre kararlılığı</td>'+picks.map(n=>'<td>'+stability.button(n)+'</td>').join('')+'</tr>'+
  '<tr><td>Yeniden Çalıştır</td>'+picks.map(n=>'<td>'+replayAction(n)+'</td>').join('')+'</tr>'+
  names.map(k=>'<tr><td>'+esc(k)+'</td>'+entries.map(d=>'<td class="wrap">'+fmt(d.info[k])+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></article>';
 }
@@ -1497,6 +1500,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button,th[data-key],input[data-pick]');
  if(!b)return;
  const d=b.dataset;
+ if(d.stable){stability.select(+d.stable);tab=8;render();return;}
  if(b.id==='toggleNearby'){
   if(nearby)closeNearby();else if(chart?.openPanel)chart.openPanel();
   return;

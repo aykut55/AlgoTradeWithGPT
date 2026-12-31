@@ -6,6 +6,10 @@
 
 22 Aralık 2026 · [Mevcut mimari](README.md)
 
+## Portföyde emir sırası
+
+[PortfolioTrader](PortfolioTrader.md) yalnız bu koşumda SingleTrader açılışını ve karar adımını ayrı zamanlarda çağırır. Bekleyen emir açılışta işlenir. Kapanışta aynı emrin tekrar uygulanması engellenir. Ters işlemde önce eski pozisyon kapanır, ardından ortak sermaye kontrolü yapılır. Bağımsız koşumlarda miktar ve emir yönetimi mevcut akıştan devam eder.
+
 ## Grafikten yeniden koşum
 
 Strateji parametreleri GetParameters tanımındaki ad, tür, seçenek ve sınırlarla üretilir. Başarılı yeniden koşumda önceki hesap özetinin son değerleri ve kullanılan parametreler grafik oturumunda tutulur. Parametre penceresi yeniden açıldığında net ve brüt getiri, net getiri yüzdesi, komisyon, gerçekleşen brüt sonuç ve değişen parametreler karşılaştırılır. Önceki bar dizileri saklanmaz. Başarısız istekte önceki görünüm korunur.
@@ -494,3 +498,7 @@ Tam veri için sürüm başına bir ölçüm yapıldı. TXT boyutu iki sürümde
 Panels düğmesinin sağındaki Ekrana Sığdır kutusu menüdeki aynı kutunun tıklama işlemini çağırır. İki kutu aynı durumu gösterir. Başlangıç değeri PanelLayout.VerticalScrollEnabled üzerinden belirlenir.
 
 [Replay oynatma listeleri](ReplayPlaylist.md) için pozisyon verisi seçilen hesaptan, standart paneller ve rapor ilk hesaptan gelir. Replay panelleri hesapları birlikte gösterir. Normal grafik düzenleri ile Replay düzeni ayrı saklanır.
+
+## Walk-Forward Optimization
+
+[Walk-Forward](WalkForward.md) için [19] etkin SingleTrader optimizasyon planını zaman sıralı eğitim ve sınama dilimlerine uygular. [19b] teyitli tekli, [19c] teyitli çoklu hesapları tarar. Üç akış da paralel çalışmayı ve kesintiden devamı destekler. [19a] tamamlanan kayıtları açar. Strateji karşılaştırması, işlem sırası, korelasyon ve maliyet analizleri [Strategy Comparison Viewer](StrategyComparison.md) belgesindedir.

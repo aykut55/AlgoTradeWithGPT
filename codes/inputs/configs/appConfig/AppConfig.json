@@ -129,6 +129,12 @@
       "Args": {}
     },
 
+    "PortfolioTraderConfig": {
+      "File": "PortfolioTraderConfig.json",
+      "Id": 0,
+      "Args": {}
+    },
+
     "QueryScannerConfig": {
       "File": "QueryScannerConfig.json",
       "Id": 2,
@@ -175,6 +181,15 @@
       "Args": {
         "Side": "Both"
       }
+    },
+
+    "WalkForward": {
+      "TrainingBars": 20000,
+      "TestBars": 5000,
+      "Windows": 3,
+      "Metric": "NetReturnPercent",
+      "MinimumTrades": 1,
+      "StartMode": "Auto"
     },
 
     "OptimizationConfig": {

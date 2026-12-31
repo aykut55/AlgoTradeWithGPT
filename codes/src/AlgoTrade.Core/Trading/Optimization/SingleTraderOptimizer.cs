@@ -360,7 +360,7 @@ internal sealed class SingleTraderOptimizer(AlgoTrader engine, AppSettings profi
         }
     }
 
-    private static void RunCandidate(SingleTrader trader, CancellationToken token)
+    internal static void RunCandidate(SingleTrader trader, CancellationToken token)
     {
         try
         {

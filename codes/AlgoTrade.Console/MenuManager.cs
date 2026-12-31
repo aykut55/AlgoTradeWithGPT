@@ -62,6 +62,7 @@ internal sealed class MenuManager
         Row("[9m]  Offline Replay Playlist");
         Divider("Shared");
         Row("[9g]  Report Viewer");
+        Row("[9n]  Strategy Comparison Viewer");
         Divider("Optimization");
         Row("[9h]  Optimization Viewer");
         Divider("ZigZag");
@@ -113,6 +114,17 @@ internal sealed class MenuManager
         Row("[17a] Query Scanner - New");
         Row("[17b] Query Scanner - Continue");
         Row("[17c] Query Scanner Viewer");
+        Row();
+        Divider("PortfolioTrader");
+        Row("[18]  Read Data + PortfolioTrader");
+        Row("[18a] Portfolio Viewer - Last Run");
+        Row("[18b] Portfolio Viewer - Archive");
+        Row();
+        Divider("Walk-Forward Optimization");
+        Row("[19]  Read Data + Walk-Forward Optimization");
+        Row("[19a] Walk-Forward Viewer - Last Run / Archive");
+        Row("[19b] Walk-Forward - Confirmed SingleTrader");
+        Row("[19c] Walk-Forward - Confirmed MultipleTrader");
         Row();
         // 11 ve 12 numarayla erişilebilir. Ana menüde yalnızca teyitli koşum grubunu göster.
         // PrintArchiveAnalyses();

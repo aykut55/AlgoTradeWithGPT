@@ -1,0 +1,16 @@
+{
+  "PortfolioTraderConfig": [
+    {
+      "Id": 0,
+      "Name": "BIST ve VİOP",
+      "InitialCapital": 1000000,
+      "MaxOpenPositions": 3,
+      "MaxDrawdownPercent": 0,
+      "Accounts": [
+        { "Key": "thy", "File": "IMKBH/05/THYAO.csv", "Strategy": "SimpleStrategy", "Version": "v1", "Args": { "FastEmaPeriod": 20, "SlowEmaPeriod": 50 }, "AllocationPercent": 35 },
+        { "Key": "garan", "File": "IMKBH/15/GARAN.csv", "Strategy": "SuperTrendStrategy", "Version": "v1", "Args": {}, "AllocationPercent": 30 },
+        { "Key": "viop", "File": "VIP/60/VIP-X030-T.csv", "MultipleTraderId": 0, "AllocationPercent": 35 }
+      ]
+    }
+  ]
+}

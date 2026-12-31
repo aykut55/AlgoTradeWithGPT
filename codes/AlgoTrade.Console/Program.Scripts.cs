@@ -74,6 +74,7 @@ internal sealed partial class Program
                 "08_RunConfirmedMultipleTraderOptWithProgressAsync.csx" => OpenConfirmedMultipleOptimizationViewer,
                 "09_RunStrategyScannerWithProgressAsync.csx" => OpenScannerViewer,
                 "10_RunQueryScannerWithProgressAsync.csx" => OpenQueryScannerViewer,
+                "13_RunPortfolioTrader.csx" => OpenPortfolioViewer,
                 _ => OpenOptimizationViewer
             };
             string key = "";

@@ -4,6 +4,19 @@
 
 [Script karşılaştırması](refProje/ScriptKarsilastirma.md) · [Menü ve betik eşlemesi](refProje/NumaraliScriptler.md) · [Koşum betikleri](RunScripts.md)
 
+### Portföy ve analiz öncelikleri
+
+1. [x] [PortfolioTrader](PortfolioTrader.md) ilk sürümü. Ortak TRY bakiyesi, kronolojik açılış ve kapanış, SingleTrader ve MultipleTrader, limitler, arşiv, [18]–[18b], CSX 13, Viewer ve testler.
+2. [x] [Strategy Comparison Viewer](StrategyComparison.md) için [9n], STB seçimi, ortak günler, performans grafikleri, referans farkları, parametreler ve CSV eklendi.
+3. [x] [Parameter Stability Analysis](Optimization.md#parametre-kararlılığı) ile üç optimizasyon ekranına tek parametreli komşuluk, bozulma ölçümü, sıralama ve CSV eklendi.
+4. [x] [Benchmark Comparison](StrategyComparison.md#benchmark-comparison) ile BIST 100, BIST 30 ve al-tut getirileri, strateji farkı, düşüş ve CSV eklendi.
+5. [x] [Monte Carlo Simulation](StrategyComparison.md#monte-carlo-simulation) ile kapalı işlem sırasının düşüşe etkisi, yüzdelikler ve eşik oranları eklendi.
+6. [x] [Correlation Matrix](StrategyComparison.md#correlation-matrix) ile sembol ve strateji getirilerinin ortak günlerdeki korelasyonları gösterildi.
+7. [x] [Walk-Forward Optimization](WalkForward.md) ve örneklem dışı değerlendirme standart ve teyitli tekli ve çoklu hesaplar için [19]–[19c] üzerinden eklendi. Paralel çalışma ve yarım koşuma devam doğrulandı.
+8. [x] [Market Regime Analysis](StrategyComparison.md#trade-explorer) ile işlem girişinden önceki trend, yatay ve oynak dönemler ayrıldı.
+9. [x] [Trade Explorer](StrategyComparison.md#trade-explorer) için işlem geçmişine doğrudan bağlantı ve ek filtreler eklendi.
+10. [x] [Scenario Testing](StrategyComparison.md#trade-explorer) ile filtrelenen işlemlerde komisyon ve ek kayma etkisi karşılaştırıldı.
+
 ### Replay, teyit ve regresyon
 
 1. [x] [Çevrimdışı Replay oynatma listeleri](ReplayPlaylist.md) için [9m] eklendi. STB seçimi, karşılaştırma ve listeyi yeniden açma destekleniyor. Python çizicileri ertelenmiş durumda.
@@ -126,7 +139,7 @@ Kontrat geçişleri ve eski uyumsuzlukların oy süresi aktif plandan çıkarıl
 - [x] Geçersiz Init sonrasında eski koşumun sonuç listelerinin kalması giderildi.
 - [x] Emir, stop, komisyon ve pozisyon geçişleri için [19 test senaryosu](../../codes/tests/AlgoTrade.Tests/SingleTraderTests.cs) eklendi.
 
-MultipleTrader ilk sürümü çalışıyor. [SingleTrader geçiş incelemesi ve önerilen kabul örnekleri](SingleTraderAnaliz.md) hazırlandı. Genel MultipleTraderOptimizer şimdilik kapsam dışında tutuldu. Walk-Forward / Out-of-Sample testleri uzun vadeye ertelendi.
+MultipleTrader ilk sürümü çalışıyor. [SingleTrader geçiş incelemesi ve önerilen kabul örnekleri](SingleTraderAnaliz.md) hazırlandı. Genel MultipleTraderOptimizer şimdilik kapsam dışında tutuldu. SingleTrader ve iki teyitli akış için [Walk-Forward](WalkForward.md) eklendi.
 
 ## Sonraya bırakılan kontroller — 28.12.2026
 
@@ -174,7 +187,7 @@ FX ve kripto işleri [Piyasa desteği](#piyasa-desteği), log biçimi [Loglama](
 
 ### İleride değerlendirilecek ortak portföy işleri
 
-Çoklu sembol ve periyot, ortak sermaye ve portföy düzeyinde performans ve risk ölçümü ayrı değerlendirilecek. Kontrollerde gerçek veri kullanılacak.
+Çoklu sembol ve periyot, ortak sermaye ve portföy düzeyinde performans ve risk ölçümü [PortfolioTrader](PortfolioTrader.md) ile uygulandı.
 
 ## Optimizasyon
 
@@ -187,7 +200,7 @@ FX ve kripto işleri [Piyasa desteği](#piyasa-desteği), log biçimi [Loglama](
 
 - MultipleTraderOptimizer şimdilik kapsam dışında. Gereksinim oluşursa yeniden değerlendir.
 - [x] SingleTraderOptimizer için paralel çalışma ayarları eklendi.
-- [ ] Walk-Forward ve örneklem dışı (Out-of-Sample) testleri değerlendir.
+- [x] [Walk-Forward ve örneklem dışı testler](WalkForward.md) üç koşum türünde uygulanıp doğrulandı.
 
 ## Gösterge yol haritası — harici sağlayıcılar
 

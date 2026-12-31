@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AlgoTrade · Portfolio Viewer</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#0b121c;color:#edf3fd;font:14px system-ui;font-variant-numeric:tabular-nums;max-width:1680px;padding:22px}
+header,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.row{justify-content:space-between}
+h1{font-size:24px;margin:5px 0}h2{font-size:16px;margin:12px 0}small,label,#status{color:#a6b9d0}
+b,a,.up{color:#55e3ba}.down,#error{color:#ff8591}a{text-decoration:none}
+button,select,input{background:#172637;color:inherit;border:1px solid #344961;border-radius:7px;padding:8px;cursor:pointer;font:inherit}
+button:hover,a:hover,select:hover{color:#77dfed;border-color:#52c5cd}
+section,#metrics{margin:16px 0}section,article{background:#111e2d;border:1px solid #23364b;border-radius:12px;padding:14px}
+#metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:9px}strong{display:block;font-size:20px;margin-top:5px}
+#plot{height:340px;margin-top:12px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}td,th{text-align:right;padding:10px;border-bottom:1px solid #27394d}th{color:#aac2db;font-weight:500;font-size:13px}td:first-child,th:first-child{text-align:left}tr:hover{background:#192b3f}#status{margin:10px 0}#legend{min-height:24px;color:#aac2db}
+@media(max-width:650px){body{padding:10px}#plot{height:260px}section{padding:8px}#metrics{grid-template-columns:repeat(2,1fr)}strong{font-size:16px}}
+</style>
+<script defer src="/lightweight-charts.js"></script><script defer src="/portfolio.js"></script></head>
+<body><header><div><b>AlgoTrade</b> · PORTFOLIO VIEWER<h1 id="name">Portföy</h1></div>
+<nav><label for="runs">Koşum arşivi</label><select id="runs"></select><button id="refresh">Yenile</button></nav></header>
+<div id="error" role="alert"></div><main hidden>
+<div class="row"><div id="status"></div><nav id="files"></nav></div>
+<div id="metrics"></div>
+<section><div class="row"><select aria-label="Grafik" id="series">
+<option value="equity">Özkaynak · TRY</option><option value="drawdownPercent">Zirveden düşüş · %</option>
+<option value="profit">Gerçekleşen ve açık K/Z</option><option value="capital">Kullanılan ve serbest sermaye</option>
+<option value="openPositions">Açık pozisyon sayısı</option></select>
+<span id="legend"></span><button id="fit">Ekrana sığdır</button></div><div id="plot"></div>
+<small>Grafik örneklenmiştir. Tüm zaman adımları Equity.csv dosyasındadır.</small></section>
+<section><h2>Hesaplar ve açık pozisyonlar</h2><div class="scroll"><table id="accounts"></table></div></section>
+<section><div class="row"><h2>Kapanan işlemler</h2><nav><select aria-label="Hesap" id="account"></select><select aria-label="Yön" id="side"><option value="">Tüm yönler</option><option>Long</option><option>Short</option></select>
+<button id="prev">Önceki</button><span id="count"></span><button id="next">Sonraki</button></nav></div><div class="scroll"><table id="trades"></table></div></section>
+</main></body></html>

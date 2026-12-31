@@ -229,3 +229,21 @@ Tanı dosyaları devam kararında kullanılmaz. Auto ve Continue mevcut dosyaya 
 ## Sonraki çalışmalar
 
 Paralel çalışanlar ve optimizasyon arşivi için görüntüleyici bu sürümde uygulanmadı. Paralel çalışma öncesinde çalışan başına bellek ve gösterge önbelleği ölçülmeli.
+
+## Parametre kararlılığı
+
+[9h], [10g] ve [13g] ekranlarında **Sonuçlar** veya **Karşılaştırma** içindeki **±** düğmesi seçilen adayı açar. **Parametre Kararlılığı** sekmesinde aday numarası da girilebilir. Metrik, iyileşme yönü ve 1–3 adımlık mesafe değiştirilebilir. **En iyi aday** filtreye uyan sonuçlar içinde seçilen yöndeki en iyi merkezi bulur. **CSV indir** merkezi, parametreleri, komşuları, durumları ve farkları kaydeder.
+
+Viewer kaydedilmiş sonuçlarla çalışır. Yeni optimizasyon başlatmaz. Her komşuda tek bir sayısal parametre değişir. Adımlar `Values` listesinin sayısal sırasından veya `Min`, `Max` ve `Step` değerlerinden hesaplanır. Diğer parametreler sabittir. Kategoriler, teyitte seçili modun kullanmadığı eşik ve sınırsız beklemeyi belirten `MaxWaitBars = 0` sayısal adım sayılmaz. Filtre merkez adaylara uygulanır. Komşular için filtre dışında kalan sonuçlara da bakılır.
+
+Ortalama, medyan ve anakütle standart sapması yalnız geçerli komşulardan hesaplanır. Bozulma, merkeze göre kötü yöndeki en büyük farktır. Örneğin yüksek getirinin tercih edildiği bir koşumda merkez %10 ve komşular %9, %8, %11, %4 ise ortalama %8, medyan %8.5 ve en büyük bozulma 6 yüzde puanıdır.
+
+**Sırala** merkez dahil en kötü değeri en iyi olan 10 adayı gösterir. Eşitlikte önce düşük bozulma, ardından küçük aday numarası tercih edilir. En az iki komşu ve tüm beklenen adımların geçerli olması gerekir. Aralığın kenarında daha az komşu bulunabilir. Eksik, yinelenen, atlanan veya hatalı sonuçlar geçerli sayılmaz. Aralık doğrulanamadığında yalnız gözlenen değerler kullanılır ve sıralama kapatılır. Devam eden koşumlarda yeni sonuçlar geldikçe sıralama yenilenmelidir.
+
+Bu analiz aynı veri dönemindeki yerel duyarlılığı ölçer. Örneklem dışı performans ayrıca sınanmalıdır.
+
+`codes` dizininden `node tests/ParameterStability.test.cjs` ile hesaplama testleri çalıştırılabilir. `StabilityUsesSavedGridOnAllOptimizationPages` testi üç Viewer için kayıt ve HTTP okuma akışını denetler.
+
+## Walk-Forward Optimization
+
+[Walk-Forward](WalkForward.md) için [19] etkin SingleTrader optimizasyon planını zaman sıralı eğitim ve sınama dilimlerine uygular. [19b] teyitli tekli, [19c] teyitli çoklu hesapları tarar. Üç akış da paralel çalışmayı ve kesintiden devamı destekler. [19a] tamamlanan kayıtları açar. Strateji karşılaştırması, işlem sırası, korelasyon ve maliyet analizleri [Strategy Comparison Viewer](StrategyComparison.md) belgesindedir.

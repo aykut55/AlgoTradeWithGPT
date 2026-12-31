@@ -25,6 +25,7 @@
     <None Include="..\inputs\configs\appConfig\ConfirmedOptimizationConfig.json" Link="inputs\configs\appConfig\ConfirmedOptimizationConfig.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\inputs\configs\appConfig\ConfirmedMultipleOptimizationConfig.json" Link="inputs\configs\appConfig\ConfirmedMultipleOptimizationConfig.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\inputs\configs\appConfig\StrategyScannerConfig.json" Link="inputs\configs\appConfig\StrategyScannerConfig.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\inputs\configs\appConfig\PortfolioTraderConfig.json" Link="inputs\configs\appConfig\PortfolioTraderConfig.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\inputs\configs\appConfig\QueryScannerConfig.json" Link="inputs\configs\appConfig\QueryScannerConfig.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\inputs\configs\appConfig\OptimizationStatisticsConfig.json" Link="inputs\configs\appConfig\OptimizationStatisticsConfig.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\inputs\configs\appConfig\ChartConfig.json" Link="inputs\configs\appConfig\ChartConfig.json" CopyToOutputDirectory="PreserveNewest" />

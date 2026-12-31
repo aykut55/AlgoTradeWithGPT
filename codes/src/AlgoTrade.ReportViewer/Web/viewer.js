@@ -12,7 +12,7 @@ const pages=[
  ['Performans New','M3 3h18v18H3z M3 9h18 M9 9v12 M15 9v12'],
  ['Bar Kararları','M3 4h18v16H3z M3 9h18M3 14h18M9 4v16']
 ];
-let run,logs=[],tab=0,epoch=0,plotObserver,filesIndex=0,runRequest=0;
+let run,logs=[],tab=new URLSearchParams(location.search).get("view")==="trades"?2:0,epoch=0,plotObserver,filesIndex=0,runRequest=0;
 const esc=s=>String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let groupThousands=true,showTips=true,updateOverview=null;
 const counterLabels=['İşlem sayısı','Alış','Satış','Flat','Pas','Kâr al','Zarar kes','Komisyon işlem sayısı'];
@@ -121,6 +121,7 @@ async function refresh(){
 }
 async function openRun(){
  const request=++runRequest,id=archive.value;
+ $('compareStrategy').href='/strategy-comparison'+(id?'#'+id:'');
  selectAccount(id);
  clearCharts();run=null;epoch++;$('error').hidden=true;$('heading').replaceChildren();
  view.innerHTML='<div class="empty">Koşum sonuçları okunuyor…</div>';

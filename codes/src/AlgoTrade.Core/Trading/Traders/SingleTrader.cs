@@ -163,8 +163,17 @@ public partial class SingleTrader : Trader
 
     public void SaveLogs(string outputDirectory) => PrepareLogExport(outputDirectory)();
 
+    internal Func<double, double, double> PortfolioSize { get; set; } = null!;
+    private bool openingProcessed;
+    private PositionType positionBeforeOpen;
+    internal int ClosedBeforeStep => openingProcessed ? closedBeforeOpen : TradeHistory.Count;
+    private int closedBeforeOpen;
+
     private void ResetRunState()
     {
+        openingProcessed = false;
+        closedBeforeOpen = 0;
+        positionBeforeOpen = PositionType.Flat;
         ReportIndicators.Clear();
         _signalWriter = null!;
         _finalReplay = false;
@@ -288,10 +297,22 @@ public partial class SingleTrader : Trader
         }
     }
 
-    private void RunStrategyStep(int barIndex, bool isFirstBar, bool isLastBar, TradeSignals? target)
+    // Portföyde uzun barın açılış emri, kapanış bilgisi kullanılmadan gerçekleşir.
+    internal void OpenPortfolioBar(int barIndex)
+    {
+        if (openingProcessed || barIndex != ProcessedBarCount || PortfolioSize == null)
+            throw new InvalidOperationException("Portföy bar sırası geçersiz.");
+        CurrentBarIndex = barIndex;
+        CurrentBar = Data.Bars[barIndex];
+        closedBeforeOpen = TradeHistory.Count;
+        positionBeforeOpen = Position.Type;
+        BeginStrategyBar(barIndex == 0);
+        openingProcessed = true;
+    }
+
+    private void BeginStrategyBar(bool isFirstBar)
     {
         _rawStrategySignal = null;
-        var previousPosition = Position.Type;
 
         if (isFirstBar)
             Lists.OnFirstBar(this);
@@ -305,6 +326,14 @@ public partial class SingleTrader : Trader
             _pendingExit = null;
             _pendingSignal = TradeSignals.None;
         }
+    }
+
+    private void RunStrategyStep(int barIndex, bool isFirstBar, bool isLastBar, TradeSignals? target)
+    {
+        var previousPosition = openingProcessed ? positionBeforeOpen : Position.Type;
+        if (!openingProcessed)
+            BeginStrategyBar(isFirstBar);
+        openingProcessed = false;
 
         ExitDecision? exit = null;
         if (Position.IsOpen)
@@ -639,6 +668,7 @@ public partial class SingleTrader : Trader
         if (!Position.IsOpen)
         {
             double count = TradeParams.PositionSizing.Resolve(TradeParams, price, TradeHistory.ClosedNetProfit);
+            if (PortfolioSize != null) count = PortfolioSize(price, count);
             if (count > 0)
                 Position.Open(direction, TradeParams, price, CurrentBarIndex, count);
             else

@@ -1,5 +1,7 @@
 # C# koşum scriptleri
 
+[13_RunPortfolioTrader.csx](../../codes/inputs/scripts/runs/13_RunPortfolioTrader.csx) menü [18] ile aynı [portföy profilini](PortfolioTrader.md) kullanır. Sonuç olarak tamamlanan arşiv dizininin yolu döner.
+
 [Query betikleri](Query.md) için [8] altında 10 tarama, 11 tekli sorgu, 12 çoklu sorgu çalıştırır. [15]–[17c] aynı hizmetleri kullanır. 11 ve 12 için varsayılan QueryOnly korunur. ScriptConfig.Args.Mode alanında StrategyAndQuery ile işlem hesabı da çalışır. 12 için Accounts ile gözlenecek hesaplar seçilebilir.
 
 25 Aralık 2026 · Uygulama öncesi tasarım ve kabul ölçütleri. Alttaki doğrulama kaydı uygulanmış kısmı belirtir.

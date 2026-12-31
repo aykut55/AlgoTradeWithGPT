@@ -6,6 +6,9 @@ namespace AlgoTrade.Core.Configuration;
 
 public sealed record AppConfig(AppSettings AppSettings);
 
+public sealed record WalkForwardSettings(int TrainingBars = 20000, int TestBars = 5000, int Windows = 3,
+    string Metric = "NetReturnPercent", int MinimumTrades = 1, string StartMode = "Auto");
+
 public sealed record ScriptSettings
 {
     public string File { get; init; } = "01_RunSingleTraderWithProgressAsync.csx";
@@ -23,6 +26,7 @@ public sealed record AppSettings(
     int SingleTraderCount = 1,
     string StrategyFile = "")
 {
+    public WalkForwardSettings WalkForward { get; init; } = new();
     public ConsoleColorSettings ConsoleColors { get; init; } = new();
     internal string ConfigPath { get; init; } = "";
     internal Dictionary<string, byte[]> ConfigFiles { get; init; } = new(StringComparer.OrdinalIgnoreCase);

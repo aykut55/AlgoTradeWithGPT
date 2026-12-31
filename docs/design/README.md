@@ -1,5 +1,9 @@
 # AlgoTrade mimarisi
 
+[Strategy Comparison Viewer](StrategyComparison.md) [9n] ve Report Viewer üzerinden kayıtlı STB hesaplarını karşılaştırır. Benchmark Comparison bölümünde tek hesap, BIST 100, BIST 30 ve al-tut da karşılaştırılabilir.
+
+[PortfolioTrader](PortfolioTrader.md) farklı sembol ve periyotlarda çalışan SingleTrader ve MultipleTrader hesaplarını ortak sermayeyle yürütür.
+
 [Query ve Query Scanner](Query.md) için çalışma modları, CSX profilleri, tarama ve Viewer ayrı belgelenmiştir.
 
 [Çevrimdışı Replay listeleri](ReplayPlaylist.md) · [ReplaySignalStrategy ve sinyal aktarımı](ReplaySignalStrategy.md) · [CSharpBridge kullanımı ve mimarisi](CSharpBridge.md)
@@ -15,7 +19,7 @@ flowchart LR
     Console --> Charts[AlgoTrade.LightweightCharts]
     Charts --> Core
     WinForms[AlgoTrade.WinForms] --> Core
-    Console -.->|9g / 9h / V| Viewer
+    Console -.->|9g / 9h / 9n / V| Viewer
     Viewer --> Opt[(Optimizasyon kayıtları)]
     Viewer --> Core
     Viewer[AlgoTrade.ReportViewer] --> STB[(STB v2 / TXT / CSV)]
@@ -434,3 +438,7 @@ Reports menüsü, canlı strateji grafiğindeki yeni hesaplamaların rapor seçi
 ### Optimizasyon sonuçları
 
 [OptimizationViewer](OptimizationViewer.md), ReportViewer işleminin ayrı bir sayfasıdır. 9h veya etkileşimli tarama sırasında V ile açılır. Sonuç takibi motoru yeniden çalıştırmaz. HeatMap sayfası iki tarama parametresine göre kayıtlı metrikleri gösterir. Metrik Karşılaştırma varsayılan olarak ortak koşum numarasına göre sekiz çıktıyı dört sırada izler. Ortak Y metriği veya tamamen bağımsız eksenler de seçilebilir. Tarayıcıdaki metric-comparison.js kayıtlı satırları ve ortak filtreleri kullanır. İsteğe bağlı paralel optimizasyonda her çalışan ayrı SingleTrader kullanır ve sonuçları motor aday sırasıyla kaydeder. Kullanıcının seçtiği tek aday için Core içindeki OptimizationReplay güncel ayarlarla yeniden koşum yapabilir.
+
+## Walk-Forward Optimization
+
+[Walk-Forward](WalkForward.md) için [19] etkin SingleTrader optimizasyon planını zaman sıralı eğitim ve sınama dilimlerine uygular. [19b] teyitli tekli, [19c] teyitli çoklu hesapları tarar. Üç akış da paralel çalışmayı ve kesintiden devamı destekler. [19a] tamamlanan kayıtları açar. Strateji karşılaştırması, işlem sırası, korelasyon ve maliyet analizleri [Strategy Comparison Viewer](StrategyComparison.md) belgesindedir.

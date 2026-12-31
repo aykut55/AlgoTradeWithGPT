@@ -237,6 +237,45 @@ public sealed class SingleTraderBinary
         if (input.Length > 0) Publish(input);
     }
 
+    private static StockData ReadBar(BinaryReader reader) => new StockData
+    {
+        Id = reader.ReadInt32(), DateTime = DateTime.FromBinary(reader.ReadInt64()),
+        Date = DateTime.FromBinary(reader.ReadInt64()), Time = TimeSpan.FromTicks(reader.ReadInt64()),
+        Open = reader.ReadDouble(), High = reader.ReadDouble(), Low = reader.ReadDouble(),
+        Close = reader.ReadDouble(), Volume = reader.ReadInt64(), Size = reader.ReadInt64()
+    };
+
+    // Yalnız fiyat bölümünü sırayla oku. Gösterge ve işlem dizilerini belleğe alma.
+    public static SortedDictionary<DateOnly, double> ReadDailyCloses(string filePath, CancellationToken token)
+    {
+        using var archive = ZipFile.OpenRead(BinaryPath(filePath));
+        var manifest = archive.GetEntry("manifest.json");
+        if (manifest == null || manifest.Length is <= 0 or > 4194304)
+            throw new InvalidDataException("STB başlığı okunamadı.");
+        using var input = manifest.Open();
+        using var doc = JsonDocument.Parse(input);
+        var header = doc.RootElement;
+        int count = header.GetProperty("Count").GetInt32();
+        var payload = archive.GetEntry("data.bin");
+        if (header.GetProperty("Version").GetInt32() != Version || count <= 0 ||
+            payload == null || payload.Length < count * 76L)
+            throw new InvalidDataException("STB fiyat bölümü geçersiz.");
+
+        using var reader = new BinaryReader(new BufferedStream(payload.Open(), 65536));
+        var closes = new SortedDictionary<DateOnly, double>();
+        var last = DateTime.MinValue;
+        for (int i = 0; i < count; i++)
+        {
+            if (i % 4096 == 0) token.ThrowIfCancellationRequested();
+            var bar = ReadBar(reader);
+            if (bar.DateTime < last || !double.IsFinite(bar.Close))
+                throw new InvalidDataException("STB fiyatları veya zaman sırası geçersiz.");
+            closes[DateOnly.FromDateTime(bar.DateTime)] = bar.Close;
+            last = bar.DateTime;
+        }
+        return closes;
+    }
+
     public static SavedRun LoadBinary(string filePath)
     {
         using var archive = ZipFile.OpenRead(BinaryPath(filePath));
@@ -272,13 +311,7 @@ public sealed class SingleTraderBinary
         using (var reader = new BinaryReader(new BufferedStream(payload.Open(), 65536)))
         {
             for (int i = 0; i < count; i++)
-                bars.Add(new StockData
-                {
-                    Id = reader.ReadInt32(), DateTime = DateTime.FromBinary(reader.ReadInt64()),
-                    Date = DateTime.FromBinary(reader.ReadInt64()), Time = TimeSpan.FromTicks(reader.ReadInt64()),
-                    Open = reader.ReadDouble(), High = reader.ReadDouble(), Low = reader.ReadDouble(),
-                    Close = reader.ReadDouble(), Volume = reader.ReadInt64(), Size = reader.ReadInt64()
-                });
+                bars.Add(ReadBar(reader));
 
             double[] ReadSeries()
             {

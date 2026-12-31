@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="tr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AlgoTrade · Walk-Forward Viewer</title>
+<style>
+:root{color-scheme:dark;--mint:#66dfbe;--blue:#8ebaff;--line:#293b52}
+body{margin:auto;padding:22px;max-width:1580px;background:#0b111b;color:#e8eff8;font:14px/1.5 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header,nav,#stats,.legend{display:flex;gap:14px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}
+h1,h2{font-size:24px;margin:3px 0}h2{font-size:17px}small,p,#status{color:#afc1da}b,a,.up{color:var(--mint)}.down{color:#ff8898}
+select,button,a{padding:8px;border:1px solid #354b64;border-radius:7px;background:#19283b;color:inherit;font:inherit;text-decoration:none;cursor:pointer}
+article,section{background:#121c2a;border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:14px}
+article{flex:1;min-width:135px}strong{display:block;font-size:22px}.training{color:var(--blue)}.test{color:var(--mint)}
+.scroll{overflow:auto}table{width:100%;white-space:nowrap;border-spacing:0;text-align:right}td,th{padding:8px;border-bottom:1px solid var(--line)}
+th{color:#afc1da;font-weight:500}td:first-child,th:first-child{text-align:left}tr:hover{background:#1a2b40}
+#plot{height:295px}#status{margin-top:12px}
+</style><script defer src="/lightweight-charts.js"></script><script defer src="/walk-forward.js"></script></head>
+<body><header><div><b>AlgoTrade</b> · WALK-FORWARD VIEWER<h1>Örneklem dışı performans</h1></div>
+<nav><select id="runs" aria-label="Arşiv"></select><button id="reload">Yenile</button><a id="csv" hidden>CSV indir</a></nav></header>
+<div id="status" role="status"></div>
+<main hidden><div id="stats"></div>
+<section><header><h2>Pencere başına getiri %</h2><div class="legend"><span class="training">Eğitim</span><span class="test">Sınama</span><button id="fit">Ekrana sığdır</button></div></header>
+<div id="plot"></div><p>Yatay eksen sınama başlangıcını gösterir. Eğitim ve sınama süreleri farklı olabilir. Getiriler bağımsızdır. Her pencere kendi başlangıç sermayesiyle başlar.</p></section>
+<section><h2>Seçilen adaylar</h2><p>Fark, sınama getirisi eksi eğitim getirisidir. Düşüş ve işlem sayısı sınama dönemine aittir.</p>
+<div class="scroll"><table><thead><tr><th>Pencere</th><th>Eğitim aralığı</th><th>Sınama aralığı</th><th>Aday</th><th>Uygun</th><th>Eğitim %</th><th>Sınama %</th><th>Fark (puan)</th><th>Düşüş %</th><th>İşlem</th><th>Net K/Z</th><th>Parametreler</th></tr></thead><tbody id="list"></tbody></table></div></section></main>
+</body></html>
