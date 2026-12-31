@@ -130,6 +130,8 @@ public abstract class QueryBase<T> : IQuery where T : QueryParameters, new()
 // Sorgu yalnızca okuma görünümü alır. Ortak gösterge dizileri ve hesap durumu dışarı verilmez.
 public sealed class QueryIndicators(IndicatorManager indicators, string period = "")
 {
+    internal Data.LoadedStockData Data { get; init; } = AlgoTrade.Core.Data.LoadedStockData.Empty;
+    internal IndicatorManager Manager => indicators;
     public int Minutes { get; } = int.TryParse(period, out int n) && n is > 0 and < 1440 ? n : 0;
     public ReadOnlyMemory<double> Prices(Indicators.Base.PriceSource source) =>
         indicators.Trend.ResolvePriceSource(source);

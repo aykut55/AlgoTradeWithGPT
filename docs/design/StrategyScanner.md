@@ -2,7 +2,7 @@
 
 [Query Scanner](Query.md) ile piyasa keşfi, filtreler, çalışan takibi ve ScanBatchRunner paylaşılır. Sorguların çıktı ve devam dizini outputs/queryScanner olarak ayrılmıştır.
 
-30.12.2026 · Menü, profil, betik ve Viewer eklendi. Çalışma zamanı doğrulaması bekliyor.
+31.12.2026 · Menü, profil, betik ve Viewer eklendi. Otomatik kontroller ayrı kopyada çalıştırıldı.
 
 ## Temel karar
 
@@ -179,7 +179,9 @@ Tekrar çalıştırma güncel plan ve veri bilgileri eşleşirse yapılır. Seç
 
 ## Kabul kontrolleri
 
-[ScannerTests](../../codes/tests/AlgoTrade.Tests/ScannerTests.cs) tekli koşum, betik, tekrar, devam, grup, eksik dosya ve keşif senaryolarını içerir. Aşağıdaki kontrollerin tamamı çalışma zamanı doğrulaması bekliyor.
+[ScannerTests](../../codes/tests/AlgoTrade.Tests/ScannerTests.cs) tekli koşum, betik, tekrar, devam, grup, eksik dosya ve keşif senaryolarını içerir. Sekiz test geçti. Normal grup ve Scanner karşılaştırılırken her çocuğun ExecutionMode değeri eşit olmalıdır. CurrentBarClose ve NextBarOpen ayrı ayrı sınandı. İşlem sayısı, net sonuç, komisyon ve düşüş eşleşti. Seri ve paralel sonuçlar ile kesintiden devam kontrol edildi. Canlı tarayıcıdan rapora geçiş ayrıca denenmelidir.
+
+Aşağıdaki liste geniş kapsamlı kabul ölçütlerini tanımlar.
 
 1. Tek strateji, tek sembol ve tek periyot ile [5] sonuçları aynı olmalı. İşlem girişleri, çıkışlar, komisyon, net getiri ve maksimum düşüş karşılaştırılmalı.
 2. Sekiz kombinasyonda beklenen sonuç sayısı doğrulanmalı. Aynı stratejinin iki parametre grubu birbirini etkilememeli.

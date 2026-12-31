@@ -7,6 +7,25 @@ public static class QueryScannerResults
 {
     private static string Root(string home) => Path.Combine(home, "outputs/queryScanner");
 
+    public static string Replay(string home, string id, int number, CancellationToken token)
+    {
+        if (!Guid.TryParseExact(id, "N", out _) || number < 1)
+            throw new InvalidDataException("Koşum ve satır seçilmeli.");
+        string root = Directory.CreateDirectory(Path.Combine(home, "outputs", "queries", "replay")).FullName;
+        using var claim = File.Open(Path.Combine(root, "Replay.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+        var run = Runs(home).Single(r => r.Id == id);
+        var plan = new QueryScanPlan(home);
+        if (plan.Fingerprint != run.Fingerprint)
+            throw new InvalidDataException("Veri, derleme veya sorgu profili değişti. Aynı ayarlarla yeni bir tarama başlatın.");
+        var row = Snapshot(home, id, number - 1).Rows.FirstOrDefault();
+        if (row == null || row.Number != number || row.Status != "OK" || row.Summary == null || number > run.Total)
+            throw new InvalidDataException("Yalnız tamamlanan ve başarılı sonuçlar çalıştırılabilir.");
+        using var activity = new ScanActivityWriter(root, id);
+        var batch = plan.Execute((number - 1) / plan.Width, 1, activity, token, home, row);
+        if (!batch.Contains(row)) throw new InvalidDataException("Tekrar koşum sonucu farklı.");
+        return row.Alias;
+    }
+
     public static IEnumerable<QueryScanRun> Runs(string home)
     {
         string root = Root(home);

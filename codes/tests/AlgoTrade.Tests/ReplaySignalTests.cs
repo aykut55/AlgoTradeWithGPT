@@ -74,6 +74,51 @@ public sealed partial class WorkflowTests
     }
 
     [TestMethod]
+    public void ReplaySignalArchiveUsesDecisionBarAndRejectsMismatches()
+    {
+        File.WriteAllText(ConfigPath, _config.ToJsonString());
+        var source = ReplayAccount(new ReplaySignalStrategy([Buy, None, None, Flat, None], ReplayMode.FinalSignals));
+        var path = Path.Combine(_home, "source.stb");
+        ExecuteReplay(source);
+        var archive = new SingleTraderBinary(source, AppConfigLoader.Load(ConfigPath).AppSettings);
+        archive.SaveGroupAccount(path);
+        var args = JsonSerializer.SerializeToElement(new
+        {
+            SignalFile = path, SignalMode = "FinalSignals", SignalColumn = "LastSignal"
+        });
+        var script = Path.Combine(_home, "inputs/scripts/strategies/ReplaySignalStrategy.csx");
+        var trader = ReplayAccount((ReplaySignalStrategy)new StrategyManager().Load(script, args)());
+        ExecuteReplay(trader);
+        CollectionAssert.AreEqual(source.Lists.EffectiveCommandList.ToArray(), trader.Lists.EffectiveCommandList.ToArray());
+        CollectionAssert.AreEqual(source.Lists.AppliedCommandList.ToArray(), trader.Lists.AppliedCommandList.ToArray());
+        var bars = trader.Data.Bars.ToArray();
+        TradeSignals[] Read(string column) => SignalReader.ReadArchive(path, bars, "TEST", "01", column, ReplayMode.FinalSignals);
+        CollectionAssert.AreEqual(source.Lists.OrderCommandList.ToArray(), Read("StrategySignal"));
+        Assert.ThrowsExactly<InvalidDataException>(() => Read("AppliedCommand"));
+        Assert.ThrowsExactly<InvalidDataException>(() => Read("RawStrategySignal"));
+        bars[0].Close++;
+        Assert.ThrowsExactly<InvalidDataException>(() => Read("LastSignal"));
+    }
+
+    [TestMethod]
+    public async Task ReplaySignalChartSeparatesDecisionsFromFills()
+    {
+        var trader = ReplayAccount(new ReplaySignalStrategy([Buy, None, None, Flat, None], ReplayMode.FinalSignals));
+        ExecuteReplay(trader);
+        var request = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        using var stream = new MemoryStream();
+        request.Response.Body = stream;
+        await AlgoTrade.LightweightCharts.ChartFrame.WriteAsync(request, trader.Data.Bars, 2, trader.Lists, true);
+        using var reader = new BinaryReader(stream);
+        stream.Position = 0;
+        var positions = Enumerable.Range(0, 5).Select(_ => reader.ReadDouble()).ToArray();
+        var decisions = Enumerable.Range(0, 5).Select(_ => reader.ReadDouble()).ToArray();
+        CollectionAssert.AreEqual(new double[] { 0, 1, 1, 1, 0 }, positions);
+        Assert.AreEqual(1.0, decisions[0]);
+        Assert.AreEqual(0.0, decisions[3]);
+    }
+
+    [TestMethod]
     public void ReplayValidatesInputAndHonorsRawSignalPermissions()
     {
         var account = ReplayAccount(new ReplaySignalStrategy([Buy, None, None, None, Sell]));

@@ -46,6 +46,39 @@ public sealed partial class WorkflowTests
     }
 
     [TestMethod]
+    public async Task ChartScriptDrawsAndClearsMovingAverage()
+    {
+        File.WriteAllText(ConfigPath, _config.ToJsonString());
+        var settings = AppConfigLoader.Load(ConfigPath).AppSettings;
+        settings.CSharpBridge.ChartScripts.Add("average", "MovingAverage.csx");
+        settings.CSharpBridge.ChartScripts.Add("clear", "ClearOverlay.csx");
+        List<string> calls = [];
+        Task<JsonElement> Dispatch(string command, object args, CancellationToken ct)
+        {
+            calls.Add(command);
+            var value = JsonSerializer.SerializeToElement(args);
+            if (command == "setOverlay")
+            {
+                Assert.AreEqual(19, value.GetProperty("first").GetInt32());
+                Assert.AreEqual(29, value.GetProperty("marker").GetInt32());
+                Assert.AreEqual(20.5, value.GetProperty("values")[10].GetDouble());
+            }
+            return Task.FromResult(command switch
+            {
+                "getSelection" => JsonSerializer.SerializeToElement(new { first = 0, last = 29 }),
+                "getCloses" => JsonSerializer.SerializeToElement(Enumerable.Range(1, 30).ToArray()),
+                _ => value
+            });
+        }
+        foreach (string script in new[] { "average", "clear" })
+        {
+            var request = new BridgeRequest(1, "view", "runChart", script, JsonSerializer.SerializeToElement(new { }));
+            await new ChartScript(request, Dispatch, default).RunAsync(settings);
+        }
+        CollectionAssert.AreEqual(new[] { "getSelection", "getCloses", "setOverlay", "clearOverlay" }, calls);
+    }
+
+    [TestMethod]
     public async Task ChartScriptReceivesRangeAndCallsOnlyItsOwnTab()
     {
         File.WriteAllText(ConfigPath, _config.ToJsonString() + "\r\n");

@@ -20,6 +20,7 @@ internal sealed class QueryScanPlan
     private readonly QueryOutput output;
     private readonly QueryRule rule;
     private readonly int window;
+    internal readonly bool MatchesOnly;
 
     internal QueryScanPlan(string home)
     {
@@ -27,7 +28,8 @@ internal sealed class QueryScanPlan
         app = AppConfigLoader.Load(path).AppSettings;
         Profile = AppConfigLoader.ReadQueryScanner(path);
         var axes = JsonNode.Parse(Profile.GetRawText())!.AsObject();
-        foreach (string field in new[] { "Queries", "Rule", "ResultScope", "LastNBars" }) axes.Remove(field);
+        MatchesOnly = axes["MatchesOnly"]?.GetValue<bool>() ?? false;
+        foreach (string field in new[] { "MatchesOnly", "Queries", "Rule", "ResultScope", "LastNBars" }) axes.Remove(field);
         axes["Strategies"] = new JsonArray();
         Settings = axes.Deserialize<ScannerSettings>()!;
         if (Settings.ThreadCount < 1 || Settings.ConsoleMode is not ("Compact" or "Detailed"))
@@ -63,12 +65,13 @@ internal sealed class QueryScanPlan
         Names = names.ToArray();
         Series = ScanMarkets.Discover(app, Settings);
         if (Series.Length == 0) throw new InvalidDataException("Taranacak seri yok.");
-        var identity = new { Series, versions, output, rule, window, Filter = ScanPlan.Filter(app, ""),
+        var identity = new { Series, versions, output, rule, window, MatchesOnly, Filter = ScanPlan.Filter(app, ""),
             Build = typeof(QueryScanPlan).Module.ModuleVersionId };
         Fingerprint = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(identity)));
     }
 
-    internal QueryScanRow[] Execute(int index, int slot, ScanActivityWriter activity, CancellationToken token)
+    internal QueryScanRow[] Execute(int index, int slot, ScanActivityWriter activity, CancellationToken token,
+        string replayHome = "", QueryScanRow? expected = null, string details = "")
     {
         var series = Series[index];
         int first = checked(index * Width + 1);
@@ -99,17 +102,31 @@ internal sealed class QueryScanPlan
                     throw new InvalidDataException("CSV sembolü veya periyodu uyuşmuyor.");
                 Stage("Sorgular hazırlanıyor");
                 var group = worker.ConfigureMultipleQueries(new(output, rule, factories.Select(f => f()).ToArray()));
+                int from = Math.Max(0, worker.Bars.Count - window);
+                using var report = expected == null ? null : new QueryReport(replayHome, worker, group, from, true);
                 try
                 {
-                    group.SetQueryOutput(Math.Max(0, worker.Bars.Count - window), null);
+                    using var matches = details.Length == 0 ? null : new StreamWriter(details) { NewLine = "\r\n" };
+                    if (report == null)
+                    {
+                        group.SetQueryOutput(from, matches == null ? null : (alias, row) =>
+                            matches.WriteLine(JsonSerializer.Serialize(new { Alias = alias, Row = row }, QueryManager.Options)));
+                    }
                     worker.Init();
                     worker.Run(token, new BarProgress(5, Stage));
                 }
                 finally { worker.Terminate(); }
                 rows = group.QuerySummaries.Select((result, i) => Row(i, "OK", "", result)).ToArray();
+                if (report != null)
+                {
+                    token.ThrowIfCancellationRequested();
+                    series.Verify();
+                    if (!rows.Contains(expected)) throw new InvalidDataException("Tekrar koşum özeti kayıtla uyuşmuyor.");
+                    report.Publish(group.QuerySummaries);
+                }
             }
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (Exception e) when (expected == null && e is not OperationCanceledException)
         {
             rows = Names.Select((_, i) => Row(i, "Error", e.Message, null)).ToArray();
         }

@@ -1,10 +1,10 @@
 # Query ve Query Scanner
 
-30.12.2026 · İlk uygulama. Koşum sonuçları henüz doğrulanmadı. [Yol haritası](QueryRoadmap.md)
+31.12.2026 · [Test kapsamı ve sınırlamalar](../../commit.md). [Yol haritası](QueryRoadmap.md)
 
 ## İlk deneme
 
-F5 ile [15a] seçildiğinde mevcut ReadData profili okunur ve etkin seri üzerinde SimpleQuery çalışır. İlk ve son eşleşme ile son bar konsolda ayrı gösterilir. Son bar eşleşmese de geçmişteki son eşleşme korunur. Tek seri için [16] seçildiğinde üç sorgu aynı veri üzerinde çalışır. [17] küçük tarama profilini başlatır. Tarama sırasında V veya sonrasında [17c] Viewer'ı açar.
+F5 ile [15a] seçildiğinde mevcut ReadData profili okunur ve etkin seri üzerinde SimpleQuery çalışır. İlk ve son eşleşme ile son bar konsolda ayrı gösterilir. Son bar eşleşmese de geçmişteki son eşleşme korunur. Tek seri için [16] seçildiğinde üç sorgu aynı veri üzerinde çalışır. [17] etkin profili başlatır. Id 2 BIST ve VİOP taramasıdır. Küçük tarama için Id 0 seçilir. Tarama sırasında V veya sonrasında [17c] Viewer'ı açar.
 
 | Menü | [8] betiği | Kaynak ve çıktı |
 |---|---|---|
@@ -14,7 +14,7 @@ F5 ile [15a] seçildiğinde mevcut ReadData profili okunur ve etkin seri üzerin
 | [17] Auto, [17a] New, [17b] Continue | [10](../../codes/inputs/scripts/runs/10_RunQueryScannerWithProgressAsync.csx) | [QueryScannerConfig](../../codes/inputs/configs/appConfig/QueryScannerConfig.json), outputs/queryScanner |
 | [17c] veya V | — | /query-scanner |
 
-[15] ve [16] bellekte veri yoksa [2] gibi önce okur. Menü sorgu modunu kullanır. Betiklerde varsayılan ReadData true, yeniden okumamak için ScriptConfig.Args.ReadData false seçilir. 11 içinde ScriptConfig.Args.Mode değerini StrategyAndQuery yaparak mevcut strateji ile sorgu birlikte çalıştırılabilir. Betik işlem sayısını, komisyonu ve net sonucu da döndürür. [5] ve [6] normal işlem akışını korur. Sorgu dosyaları bu akışta yüklenmez.
+[15] ve [16] bellekte veri yoksa [2] gibi önce okur. Menü sorgu modunu kullanır. Betiklerde varsayılan ReadData true, yeniden okumamak için ScriptConfig.Args.ReadData false seçilir. 11 ve 12 içinde ScriptConfig.Args.Mode değerini StrategyAndQuery yaparak mevcut strateji ile sorgu birlikte çalıştırılabilir. Betik işlem sayısını, komisyonu ve net sonucu da döndürür. [5] ve [6] normal işlem akışını korur. Sorgu dosyaları bu akışta yüklenmez.
 
 ## Çekirdek
 
@@ -44,6 +44,22 @@ Tarama profili 0 tek VİOP sembolü ve 01 periyodu, profil 1 THYAO, GARAN ve VIP
 
 Current altında Run.json, State.json, Activity.json, Rows.jsonl ve Results.csv/txt saklanır. Tamamlanan seri grubu devam noktasıdır. Auto uyumlu yarım taramayı sürdürür. Continue veri, filtre, sorgu kaynağı, derleme veya parametreler değiştiyse reddedilir. New yeni bir koşum açar. Tarama sırasında yalnızca özet, ilk ve son eşleşme ile son bar tutulur. Viewer geçmiş koşum seçimi, canlı ilerleme, son beş satır, piyasa başına ilk on, filtreler, sıralama, sayfalama ve CSV dışa aktarma sağlar.
 
+## Genişletilmiş katalog ve karma hesaplar
+
+İlk üç bağımsız sorgunun dışında 31 CSX dosyası StrategyEntryQuery kullanır. QueryManager her yeni sorguya ilgili stratejinin ayrı bir örneğini bağlar. Dosya içeriği tarama kimliğine katılır. Parametreler QueryConfig.json üzerinden gelir. Strateji kendi özel SingleTrader bağlamında hazırlanır. Bu bağlamda emir, pozisyon, komisyon, TP/SL veya performans hesabı yürütülmez. Stratejinin ham koşul bildirdiği bar hazır sayılır. İlk iki gösterge sütunu kullanılır, eksik seri yerine kapanış gösterilir. Pozisyona bağlı özel stratejilerde bağlam pozisyonsuz kalır. İlk giriş dışındaki pozisyon yönetimiyle eşitlik varsayılmaz.
+
+CSX 12 içinde ScriptConfig.Args.Mode varsayılan olarak QueryOnly değerindedir. StrategyAndQuery ile normal MultipleTrader grubu çalıştırılır. Hesaplar işlem kararlarını tamamladıktan sonra gözlemci sorgular aynı barda sırayla değerlendirilir. Oy sayısına katılmazlar. Accounts nesnesi sorgu takma adını etkin bir işlem çocuğunun Id değerine, Main veya QueryOnly değerine bağlar. Örneğin {"Mode":"StrategyAndQuery","Accounts":{"trend":"QueryOnly","most":"Main"}}. Eşleme verilmezse Main seçilir. QueryOnly gözlemcisi strateji komutu almaz. Sorgu özeti ve gerçekleşen işlemler farklı kavramlardır.
+
+## Grafik ve tarama tekrarı
+
+[15b] ve [16b] son, [15c] ve [16c] arşiv koşumunu açar. [15d] ve [16d] her arşiv kaydı için ayrı, zaman damgalı Reports dizininde TXT ve CSV üretir. Eski kayıtlar korunur. Yeni koşumlarda Chart.bin satırı zaman (Int64 ticks), açılış, yüksek, düşük, kapanış ve özet sırasındaki her hesap için iki Double değerden oluşur. Hazır olmayan gösterge NaN olarak saklanır. Bar başına 40 + 16 × sorgu sayısı bayt gerekir. Grafik verisi olmayan kayıtlar yalnız tablo olarak açılır. Eşleşmeden seçilen bara geçilebilir.
+
+[17c] içinde sembol düğmesi o serideki sorguları yeniden çalıştırır. Güncel planın parmak izi ve seçilen özet doğrulanır. Sonuç outputs/queries/replay altında ayrı saklanır. Tekrar bağlantısı en son doğrulanan kaydı açar. Isı haritası yönü ve geçen bar sayısını, karşılaştırma aynı piyasa, sembol, periyot ve sorgu adındaki sayı ve son sinyal farklarını gösterir. Farklı parametreli profiller de karşılaştırılabilir. Bu karşılaştırma profillerin özdeş olduğunu kanıtlamaz.
+
 ## Sınırlar
 
-Tekli ve çoklu OHLC işaretleri, grafik ve arşiv raporu yazma menüleri, karma işlem ve sorgu çocukları, taramada tüm eşleşmelerin kaydı, Viewer üzerinden tekrar koşma, ısı haritası ve koşum karşılaştırması henüz yok. Katalog 3/34 düzeyinde. Teyit ve optimizasyon sonraki aşamalardadır.
+Varsayılan taramada yalnızca özet saklanır. AppConfig.json içindeki AppSettings.QueryScannerConfig.Args altına `"MatchesOnly": true` eklenirse seçilen sonuç penceresindeki eşleşmeler de saklanır. Her başarılı sembol ve periyot için Matches altında ilk satır numarasını taşıyan tek JSONL dosyası yazılır. Örneğin ilk seri için Matches/00000001.jsonl oluşur. Alias alanı hesapları ayırır. Hiç eşleşme yoksa dosya boştur. Yarım kalan koşumun geçerli satır sınırı State.json içindeki Done değeridir. Ayrıntı ayarının değiştirilmesi yeni koşum gerektirir.
+
+Sekiz tekli ve çoklu sorgu, sembol ve periyot birleşimi aynı 512 barlık örneğin farklı seri etiketleriyle çoğaltılmasıyla sınandı. Test, satır sayısını ve JSONL eşleşmelerini denetler. Piyasa fiyatlarını veya periyot dönüşümünü doğrulamaz.
+
+Katalog 34/34 düzeyinde. Bağımsız teyitli sorgular ve sorgu optimizasyonu kapsam dışındadır.

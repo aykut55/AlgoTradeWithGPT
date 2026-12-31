@@ -1,10 +1,10 @@
 # Yapılacaklar
 
-## Güncel durum — 30.12.2026
+## Güncel durum — 31.12.2026
 
 [Script karşılaştırması](refProje/ScriptKarsilastirma.md) · [Menü ve betik eşlemesi](refProje/NumaraliScriptler.md) · [Koşum betikleri](RunScripts.md)
 
-### Geliştirme sırası
+### [Son çalışma ve test kapsamı](../../commit.md)
 
 1. Query ve Query Scanner
 2. ReplaySignalStrategy için STB üzerinden sinyal okuma
@@ -20,27 +20,29 @@
 
 **Kapsam kararları.** Çoklu teyit optimizasyonunda çocuk stratejiler ve bileşke sabit tutuluyor. Genel MultipleTraderOptimizer şimdilik kapsam dışında. MaxWaitMinutes ayarlanabiliyor. Bekleme süresi optimizasyonunda yalnız MaxWaitBars taranıyor.
 
-### Strategy Scanner — kod eklendi, koşum doğrulaması bekliyor
+### Strategy Scanner — motor karşılaştırması yapıldı
 
 - [x] [14]–[14c] ve [8] → 09 ile [Strategy Scanner ve Viewer](StrategyScanner.md) eklendi. refProje 08–13 için tekli ve çoklu strateji, sembol ve periyot kombinasyonları aynı döngüde çalışır.
 - [x] Independent, Consensus ve Both, keşif, paralel çalışma, arşiv, devam, karşılaştırma ve seçilen hesabın tekrar çalıştırılması eklendi.
 - [x] Piyasa listesi, tüm piyasalar, ortak sembol ve periyot ayarları ile piyasa bazlı Overrides eklendi. Tek piyasa biçimi korundu. ExcludeSymbols ve ExcludeTimeFrames ile ortak veya piyasa bazında eleme yapılabilir.
-- [ ] Tekli sonuçları [5], bileşkeyi aynı hesap ayarlarıyla [6] ve Both çocuklarını Independent ile karşılaştır. Kesinti, devam, paralel çalışma ve Viewer rapor bağlantısını doğrula.
+- [x] Aynı emir zamanı ile tekli ve bileşke sonuçları karşılaştırıldı. Kesinti, devam, arşiv, paralel çalışma ve hesap tekrarı test edildi.
+- [ ] Canlı Viewer üzerinden arşiv raporu bağlantısını uçtan uca doğrula.
 
-### Query ve Query Scanner — ilk sürüm, koşum kontrolü bekliyor
+### Query ve Query Scanner — katalog ve arşiv
 
 - [x] [Tekli ve çoklu sorgu](Query.md), SimpleQuery, SuperTrendQuery, SimpleMostQuery, menü [15]–[16a], CSX 11 ve 12 eklendi.
 - [x] [16g] Query Report Viewer, tekli ve çoklu koşum özeti, arşiv seçimi, yön ve tarih filtreleri eklendi.
 - [x] [17]–[17c], CSX 10, tarama profilleri, arşiv ve ilk Query Scanner Viewer eklendi.
-- [ ] [QueryTests](../../codes/tests/AlgoTrade.Tests/QueryTests.cs) ve mevcut strateji regresyonlarını çalıştır. Menü ile betik eşitliğini, devam davranışını ve canlı Viewer'ı doğrula.
-- [ ] [Yol haritasındaki](QueryRoadmap.md) grafik, arşiv menüleri, Viewer geliştirmeleri, diğer 31 sorgu, teyit ve OPT işleri tamamlanacak.
+- [x] [QueryTests](../../codes/tests/AlgoTrade.Tests/QueryTests.cs), devam ve CSX 10–12 kontrolleri çalıştırıldı. [15b–d] ve [16b–d], OHLC, tekrar, karşılaştırma ve ısı haritası eklendi.
+- [x] 31 yeni eşlemeyle 34 sorguya ulaşıldı. v1 ham yönleri örnek veride karşılaştırıldı.
+- [ ] [Yol haritasındaki](QueryRoadmap.md) tüm profil ve filtrelerin uzun dönem karşılaştırması ile canlı Viewer kontrolünü tamamla.
 
 ### ReplaySignalStrategy — gerçek veri ve betik kontrolleri tamamlandı
 
 - [x] [Replay ve sinyal aktarımı](ReplaySignalStrategy.md) için CSV, bellek, ham ve son karar modları, dışa aktarım ve devam kontrolleri kodlandı. Test senaryoları yazıldı.
 - [x] Release paketinde 138 test geçti. [5] FinalSignals, [8] → 01 ile altı RawSignals senaryosu ve 02, 05–09 betikleri ayrı kopyalarda kontrol edildi. [Sonuçlar ve kapsam](ReplaySignalStrategy.md).
-- [ ] Replay işaretlerini OHLC grafiğinde görsel olarak kontrol et.
-- [ ] Arşiv ve STB dosyasından doğrudan karar okuma ihtiyacını ayrıca değerlendir.
+- [x] Replay karar ve gerçekleşme barları test edildi. Örnek OHLC görünümü tarayıcıda kontrol edildi.
+- [x] STB kaynağından StrategySignal ve LastSignal kararları okundu.
 
 ### CSharpBridge — [ilk sürüm ve kabul planı](CSharpBridge.md)
 
@@ -48,7 +50,7 @@
 - [x] Python, C++ ve Lua istemci ve işçi örnekleri, iki yönlü WebChart görünüm komutları ve otomatik test senaryoları eklendi. Release derlemesi başarılı.
 - [x] Menü [8] ve Bridge 01 sonuçları ayrı kopyada eşleşti. Üç dilde iki yön, hata, süre aşımı ve iptal doğrulandı.
 - [x] WebChart üzerinde görünür aralık, çoklu sekme, iptal ve bağlantı kopması doğrulandı.
-- [ ] Grafik betiklerinden seri ve işaret ekleme ihtiyacını değerlendir.
+- [x] Kapanış okuma, seri ve işaret ekleme, temizleme ve iki örnek CSX eklendi.
 
 ### Proje geçmişinin belgelenmesi
 
@@ -135,13 +137,13 @@ MultipleTrader ilk sürümü çalışıyor. [SingleTrader geçiş incelemesi ve 
 - [x] IsValidParameterCombination ile doğrula. Geçersiz seçimde nedeni göster ve önceki sonuçları koru.
 - [x] Bellekteki verilerle SingleTrader'ı yeniden başlat. Sinyalleri, istatistikleri, performansı, metrikleri ve grafik panellerini güncelle. Yakınlaştırmayı, görünür aralığı ve panel düzenini koru. Açıkça kaydetme istenmedikçe JSON dosyalarını değiştirme.
 - [x] SimpleStrategy parametre menüsünü aynı çalıştırma akışına bağla. İki ortalama ve ilk sinyal barı destekleniyor.
-- [ ] Farklı stratejiler eklendiğinde parametre alanlarını stratejinin kendi tanımından üret.
-- [ ] İleride önceki koşumla yeni sonuçları yan yana karşılaştırmayı değerlendir.
+- [x] Parametre alanları GetParameters üzerinden üretiliyor. 34 stratejide mevcut tanımlar korundu.
+- [x] Son iki koşumun ölçümleri ve değişen parametreler grafikte yan yana gösterildi.
 
 ## SingleTrader
 
 Ertelendi. Mevcut SteppedExit koruma seviyesini ilerletir. Parçalı kapatma ve pozisyon artırma aktif kapsamda değil.
-- [ ] SingleTrader kodunu ve işlem yaşam döngüsünü birlikte ayrıntılı incele.
+- [x] SingleTrader Reset ve Init akışı incelendi. Sorgu durumunun temizlenmesi ve girdilerin korunması için test eklendi.
 
 FX ve kripto işleri [Piyasa desteği](#piyasa-desteği), log biçimi [Loglama](#loglama) bölümünde izlenir.
 
@@ -171,7 +173,7 @@ FX ve kripto işleri [Piyasa desteği](#piyasa-desteği), log biçimi [Loglama](
 - [x] SingleTraderOptimizer ilk sürümünü geliştir.
 - [x] Sabit parametreleri ve taranacak kombinasyonları yönet.
 - [x] Sonuçları sırala ve raporla.
-- [ ] [Optimizasyon belgesini](Optimization.md) örnek koşumlar ve devam karar tablosuyla genişlet.
+- [x] [Optimizasyon belgesine](Optimization.md) örnek koşumlar ve devam karar tablosu eklendi.
 
 ### Uzun vadeye ertelenen optimizasyon işleri
 

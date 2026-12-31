@@ -219,7 +219,7 @@ public partial class SingleTrader : Trader
         else RunStart = DateTime.Now;
         if (RunMode != TraderRunMode.StrategyOnly)
         {
-            var indicators = new QueryIndicators(Indicators, Data.Metadata.GetValueOrDefault("GrafikPeriyot", ""));
+            var indicators = new QueryIndicators(Indicators, Data.Metadata.GetValueOrDefault("GrafikPeriyot", "")) { Data = Data };
             foreach (var runner in _queries) runner.Query.Init(indicators);
         }
         Timings.Init = Stopwatch.GetElapsedTime(started).TotalMilliseconds;

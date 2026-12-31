@@ -1,5 +1,7 @@
 # MultipleTrader tasarımı
 
+[CSX 12 karma koşumunda](Query.md) işlem çocukları ve Main kararı tamamlandıktan sonra gözlemci sorgular çalışır. Gözlemciler oy veren Children ve Results listelerine katılmaz. Yalnız bu modda ek hesaplar ayrılır.
+
 [Çoklu sorgu](Query.md) modunda çocuklar emir üretmez. İstenirse grup sonucu Any, All veya Majority ile aynı bar sonunda hesaplanır. İşlem bileşkesi bu akışta başlatılmaz.
 
 [ReplaySignalStrategy](ReplaySignalStrategy.md) çocuk profili olarak seçilebilir. Her çocuk kendi dosyasını okur. Ana hesap bileşke kararını kullanır. SignalExport açık hesaplar ayrı Signals.csv üretir.

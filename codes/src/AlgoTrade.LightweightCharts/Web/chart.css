@@ -448,6 +448,12 @@ body.studiesFolded #verticalInfo,body.studiesFolded #priceOverlay > #ohlc{displa
 .strategyLegend>button.strategySettings{background:#172439;border-color:#40516a;color:#dce6f4}
 .strategyLegend>button.strategySettings:hover{background:#253957}
 #strategyDialog{width:min(390px,calc(100vw - 64px));background:#111c2d;color:#e5eef8;border:1px solid #34455c;border-radius:12px;padding:22px;box-shadow:0 18px 55px #0008}
+#strategyDialog:has(#runComparison:not([hidden])){width:min(540px,calc(100vw - 64px))}
+#runComparison{overflow:auto;margin-bottom:12px}
+#runComparison summary{cursor:pointer;color:#8dcaff}
+#runComparison table{width:100%;margin-top:8px;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+#runComparison :is(td,th){text-align:right;padding:6px;border-bottom:1px solid #34455c}
+#runComparison :is(td,th):first-child{text-align:left}
 #strategyDialog::backdrop{background:#040a14a6}
 #strategyDialog h2{margin:0;font-size:19px}
 #strategyDialog p{color:#aabbd0;font-size:13px;margin:6px 0 18px}

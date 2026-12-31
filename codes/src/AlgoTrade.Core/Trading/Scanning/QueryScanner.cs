@@ -59,6 +59,10 @@ public static class QueryScanner
             const string columns = "Number;Market;Symbol;Period;Alias;Status;Message;Bars;Ready;Matches;MatchPercent;LastMatch;BarsSince;LastBarMatched;Direction";
             state = new(run.Id, 0, "Running", 0, 0, Append("Results.csv", columns), Append("Results.txt", columns.Replace(';', '\t')));
         }
+        string matches = Path.Combine(folder, "Matches");
+        if (plan.MatchesOnly) Directory.CreateDirectory(matches);
+        var pending = new System.Collections.Concurrent.ConcurrentDictionary<string, byte>();
+        string DetailFile(int number) => Path.Combine(matches, $"{number:D8}.jsonl");
         long clock = Environment.TickCount64 - state.Milliseconds;
         void Update(string status)
         {
@@ -78,6 +82,12 @@ public static class QueryScanner
                 var fields = values.Select(ScannerStore.Field).ToArray();
                 next = next with { Done = row.Number, Json = Append("Rows.jsonl", JsonSerializer.Serialize(row, QueryManager.Options)),
                     Csv = Append("Results.csv", string.Join(';', fields)), Txt = Append("Results.txt", string.Join('\t', fields)) };
+            }
+            if (plan.MatchesOnly && rows[0].Status == "OK")
+            {
+                string file = DetailFile(rows[0].Number);
+                File.Move(file + ".tmp", file, true);
+                pending.TryRemove(file + ".tmp", out _);
             }
             state = next;
             Update("Running");
@@ -99,7 +109,9 @@ public static class QueryScanner
             ScanBatchRunner.Run<QueryScanRow>(plan.Series.Length, plan.Width, threads, activity,
                 () => state.Done, row => row.Number, Publish, slot => (index, publish, _) =>
                 {
-                    var rows = plan.Execute(index, slot, activity, token);
+                    string path = plan.MatchesOnly ? DetailFile(index * plan.Width + 1) + ".tmp" : "";
+                    if (plan.MatchesOnly) pending.TryAdd(path, 0);
+                    var rows = plan.Execute(index, slot, activity, token, details: path);
                     token.ThrowIfCancellationRequested();
                     if (!RunStop.Check()) publish(rows);
                 }, token);
@@ -107,6 +119,17 @@ public static class QueryScanner
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested || RunStop.Check()) { Update("Paused"); }
         catch { Update("Failed"); throw; }
+        finally
+        {
+            foreach (string path in pending.Keys)
+            {
+                try { File.Delete(path); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    log($"[Query Scanner] Geçici dosya kaldı · {path} · {e.Message}");
+                }
+            }
+        }
         log($"[Query Scanner] {state.Status} · {state.Done}/{total} · {state.Milliseconds} ms");
         return state;
     }

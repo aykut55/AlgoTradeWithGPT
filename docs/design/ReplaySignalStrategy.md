@@ -140,7 +140,11 @@ Tarama ve optimizasyon devam kontrollerinde harici CSV içeriği de dikkate alı
 
 ### Sınırlar ve kabul planı
 
-Bu sürümde doğrudan STB veya arşivden sinyal içe aktarma, AppliedCommand oynatma, özel Replay optimizasyon profili ve CSharpBridge yok. Sinyal ayarları mevcut StrategyConfig ve ReportConfig profillerindedir. Ayrı bir SignalConfig dosyası gerekmiyor.
+### STB kararlarını okuma
+
+Mevcut CSV seçimi korunur. StrategyConfig.Args içinde SignalFile olarak tam .stb yolunu, SignalMode için FinalSignals ve SignalColumn için LastSignal seçerek kayıtlı son kararlar kullanılabilir. StrategySignal sütunu da desteklenir. RawSignals seçilirse StrategySignal üzerindeki izinler yeniden değerlendirilir. STB içindeki StrategySignal strateji çıktısıdır, ham koşul değildir. RawStrategySignal ve AppliedCommand reddedilir. Bar aralığı tam olmalıdır. Sembol, periyot, zaman sırası ve OHLC doğrulanır. Mevcut STB okuyucu tüm arşivi belleğe yükler. Çok büyük serilerde CSV daha az bellek kullanabilir.
+
+Uygulanan emirler tekrar karar olarak kullanılamaz. Özel Replay optimizasyon profili yok. Sinyal ayarları mevcut StrategyConfig ve ReportConfig profillerindedir. Ayrı bir SignalConfig dosyası gerekmiyor.
 
 ## 30.12.2026 doğrulaması
 

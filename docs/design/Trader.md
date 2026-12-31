@@ -6,6 +6,10 @@
 
 22 Aralık 2026 · [Mevcut mimari](README.md)
 
+## Grafikten yeniden koşum
+
+Strateji parametreleri GetParameters tanımındaki ad, tür, seçenek ve sınırlarla üretilir. Başarılı yeniden koşumda önceki hesap özetinin son değerleri ve kullanılan parametreler grafik oturumunda tutulur. Parametre penceresi yeniden açıldığında net ve brüt getiri, net getiri yüzdesi, komisyon, gerçekleşen brüt sonuç ve değişen parametreler karşılaştırılır. Önceki bar dizileri saklanmaz. Başarısız istekte önceki görünüm korunur.
+
 ## Bugünkü sınır
 
 Mevcut veri okuma, ayar, loglama, zamanlama ve web grafiği korunacak. Trader, Reset(), Init(), Run(int barIndex, bool isFirstBar, bool isLastBar) ve Terminate() metotlarını tanımlar. SingleTrader aktif barı ve indeksini takip eder, işlenen barları sayar ve ilk ve son barı loglar. [MultipleTrader](MultipleTrader.md) çocuklarını aynı barda çalıştırır, CSX bileşkesini merkezi yönetimli ana hesaba iletir. AlgoTrader her örneğinde bir TraderManager oluşturuyor. İlk hedef, tek sembol ve tek periyotta geçmiş CSV barlarıyla çalışan bir SingleTrader. Aşağıdaki hedefler henüz çalışan özellikler olarak kabul edilmemeli.

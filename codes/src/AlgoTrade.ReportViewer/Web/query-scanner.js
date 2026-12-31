@@ -11,7 +11,9 @@ const columns=[
  ['Son eşleşme',r=>date(r.summary?.lastMatch?.time)],['Yön',direction],['Bar önce',r=>r.summary?.barsSinceMatch],
  ['Adet',r=>r.summary?.matches],['Hazır',r=>r.summary?.readyBars],['Oran %',r=>r.summary?.matchPercent],
  ['Kapanış',r=>r.summary?.lastMatch?.close],['Değer 1',r=>r.summary?.lastMatch?.result.first],
- ['Değer 2',r=>r.summary?.lastMatch?.result.second],['Açıklama',r=>r.message]
+ ['Değer 2',r=>r.summary?.lastMatch?.result.second],['Güncel kapanış',r=>r.summary?.lastBar?.close],
+ ['Değişim %',r=>r.summary?.lastMatch?.close?+(100*(r.summary.lastBar.close/r.summary.lastMatch.close-1)).toFixed(2):null],
+ ['Açıklama',r=>r.message]
 ];
 let runs=[],rows=[],filtered=[],id='',tab=0,page=0,sort=-1,sign=1,loading=false,follow=true;
 const tabs=[...document.querySelectorAll('nav button')];
@@ -26,6 +28,99 @@ function optionList(name,label){
  select.replaceChildren(new Option(label,''),...values.map(x=>new Option(x,x)));
  if(values.includes(old))select.value=old;
 }
+let reference=null, replaying=false;
+async function replay(row){
+ if(replaying)return;
+ replaying=true;
+ const status=$('replayStatus');
+ status.textContent=key(row)+' · Tekrar çalıştırılıyor…';
+ try{
+  const res=await fetch('/queries/replay?id='+id+'&number='+row.number,{method:'POST',headers:{'X-Query-Replay':'1'}});
+  const result=await res.json();
+  if(!res.ok)throw Error(result.error??'Koşum açılamadı.');
+  const link=el('a','Eşleşmeler ve OHLC grafiğini aç ↗');
+  link.href='/query-report?kind=replay&source=current&alias='+encodeURIComponent(result.alias);
+  link.target='_blank';link.rel='noopener';
+  status.replaceChildren(key(row)+' · Özet doğrulandı. ',link);
+ }catch(error){status.textContent=error.message}
+ finally{replaying=false}
+}
+function plotButton(row,label){
+ const button=el('button',label);
+ button.title=key(row)+' · Doğrula ve grafiği hazırla';
+ button.onclick=()=>replay(row);
+ return button;
+}
+function heatmap(list){
+ const periods=[...new Set(list.map(r=>r.period))].sort((a,b)=>a.localeCompare(b,'tr',{numeric:true}));
+ const matrix=Map.groupBy(list,r=>[r.market,r.symbol,r.alias].join(' · '));
+ const entries=[...matrix];
+ paginate(entries.length);
+ const box=el('div',''),t=el('table',''),head=t.createTHead().insertRow();
+ box.className='grid';
+ for(const h of ['Piyasa · Sembol · Sorgu',...periods])head.append(el('th',h));
+ const body=t.createTBody();
+ for(const [name,group] of entries.slice(page*100,page*100+100)){
+  const tr=body.insertRow();
+  tr.insertCell().textContent=name;
+  const map=new Map(group.map(r=>[r.period,r]));
+  for(const p of periods){
+   const td=tr.insertCell(),row=map.get(p),age=row?.summary?.barsSinceMatch;
+   if(age==null){td.textContent=row&&row.status!=='OK'?row.status:'—';continue}
+   const dir=direction(row),color=dir==='AL'?'42,190,142':dir==='SAT'?'221,75,101':'210,154,48';
+   td.style.backgroundColor='rgba('+color+','+(0.12+0.6/(1+age/5))+')';
+   const b=plotButton(row,dir+' · '+age);
+   b.style.background='transparent';td.append(b);
+  }
+ }
+ box.append(t);$('data').append(el('p','Son eşleşme yönü ve üzerinden geçen bar sayısı. Koyu renk daha güncel eşleşmeyi gösterir.'),box);
+}
+function paginate(total){
+ const pages=Math.max(1,Math.ceil(total/100));
+ page=Math.max(0,Math.min(page,pages-1));
+ $('page').textContent=(page+1)+' / '+pages;
+ $('prev').disabled=page===0;$('next').disabled=page===pages-1;
+}
+function compareTable(list){
+ const target=$('compareStatus');
+ if(!reference){target.textContent='Önce başka bir koşum seçin.';return}
+ const changed=[];
+ const seen=new Set(rows.map(key));
+ function add(a,b){
+  const label=r=>r?(r.status!=='OK'?r.status:r.summary?.lastMatch?direction(r)+' · '+date(r.summary.lastMatch.time):'Eşleşme yok'):'Seri yok';
+  const before=b?.summary?.matches,now=a?.summary?.matches;
+  if(label(a)!==label(b)||before!==now||a?.summary?.lastBarMatched!==b?.summary?.lastBarMatched)
+   changed.push([key(a??b),label(b),label(a),before??'—',now??'—',a?.summary?.lastBarMatched?'Evet':'—']);
+ }
+ for(const row of list)add(row,reference.get(key(row)));
+ if(rows.length===runs.find(r=>r.id===id)?.total)
+  for(const [k,old] of reference)if(!seen.has(k)&&accept(old))add(null,old);
+ target.textContent=changed.length+' farklı kayıt · Yalnız yüklenmiş sonuçlar karşılaştırılır.';
+ paginate(changed.length);
+ const t=el('table',''),head=t.createTHead().insertRow(),body=t.createTBody();
+ for(const name of ['Seri','Önceki son sinyal','Seçili son sinyal','Önceki adet','Seçili adet','Son barda'])head.append(el('th',name));
+ for(const fields of changed.slice(page*100,page*100+100)){
+  const tr=body.insertRow();for(const x of fields)tr.insertCell().textContent=x;
+ }
+ const box=el('div','');box.className='grid';box.append(t);$('data').append(box);
+}
+$('compareRun').onchange=()=>{reference=null;page=0;render()};
+$('compare').onclick=async()=>{
+ const other=$('compareRun').value,current=id;
+ if(!other)return;
+ $('compare').disabled=true;
+ try{
+  const all=[];
+  while(true){
+   const result=await get('snapshot?id='+other+'&after='+all.length);
+   if(id!==current||other!==$('compareRun').value)return;
+   all.push(...result.rows);
+   if(!result.rows.length||all.length>=result.state.done)break;
+  }
+  reference=new Map(all.map(r=>[key(r),r]));page=0;render();
+ }catch(e){$('compareStatus').textContent=e.message}
+ finally{$('compare').disabled=false}
+};
 function table(list){
  const box=el('div',''),t=el('table',''),head=t.createTHead().insertRow();
  box.className='scroll';
@@ -40,6 +135,7 @@ function table(list){
   columns.forEach(([,read],i)=>{
    const td=tr.insertCell(),x=read(row);
    td.textContent=x==null?'—':i===11?fmt(x):x;
+   if(i===2&&row.status==='OK')td.replaceChildren(plotButton(row,row.symbol+' ↗'));
    if(i===5)td.className=row.summary?.lastBarMatched?'hit':row.status==='Error'?'fail':'';
    if((i===13||i===14)&&row.summary){
     const label=row.summary.schema[i===13?'first':'second'].label;
@@ -49,19 +145,24 @@ function table(list){
  }
  box.append(t);$('data').append(box);
 }
+function accept(r){
+ const n=$('recentBars').value,rate=$('rate').value,since=$('since').value;
+ return (!n||(r.summary?.barsSinceMatch??Infinity)<+n)&&(!rate||(r.summary?.matchPercent??-1)>=+rate)&&
+  (!since||(r.summary?.lastMatch?.time??'')>=since)&&['market','period','alias'].every(k=>!$(k).value||$(k).value===r[k])&&
+  r.symbol.toUpperCase().includes($('symbol').value.trim().toUpperCase())&&(!$('last').checked||r.summary?.lastBarMatched)&&
+  (!$('direction').value||direction(r)===$('direction').value)&&(r.summary?.matches??0)>=Number($('min').value);
+}
 function render(){
  $('data').replaceChildren();
  $('filters').hidden=tab===4;
  $('filters').style.display=tab===4?'none':'flex';
  $('tools').style.display=tab===4?'none':'flex';
- $('pager').style.display=tab===1||tab===2?'flex':'none';
+ $('pager').style.display=[1,2,5,6].includes(tab)?'flex':'none';
+ $('compareBox').hidden=tab!==6;
+ $('csv').hidden=tab===6;
  const run=runs.find(r=>r.id===id);
  if(tab===4){$('data').append(el('pre',JSON.stringify(run?.profile??{},null,2)));return}
- const symbol=$('symbol').value.trim().toUpperCase();
- filtered=rows.filter(r=>['market','period','alias'].every(k=>!$(k).value||$(k).value===r[k])
-  &&r.symbol.toUpperCase().includes(symbol)&&(!$('last').checked||r.summary?.lastBarMatched)
-  &&(!$('direction').value||direction(r)===$('direction').value)
-  &&(r.summary?.matches??0)>=Number($('min').value)&&(tab!==2||r.summary?.lastMatch));
+ filtered=rows.filter(r=>accept(r)&&(tab!==2||r.summary?.lastMatch));
  $('count').textContent=filtered.length+' / '+rows.length+' satır';
  if(sort>=0){
   const read=columns[sort][1];
@@ -69,6 +170,8 @@ function render(){
  }else if(tab===0||tab===2){
   filtered.sort((a,b)=>(a.summary?.barsSinceMatch??Infinity)-(b.summary?.barsSinceMatch??Infinity)||a.number-b.number);
  }
+ if(tab===6){compareTable(filtered);return}
+ if(tab===5){heatmap(filtered);return}
  if(!filtered.length){$('data').append(el('p','Gösterilecek kayıt yok.'));$('pager').style.display='none';return}
  if(tab===0){
   for(const [name,list] of groups(filtered,'market')){
@@ -88,7 +191,8 @@ function render(){
  }
 }
 function selectRun(next){
- id=next;rows=[];page=0;sort=-1;
+ id=next;rows=[];page=0;sort=-1;reference=null;
+ $('compareRun').replaceChildren(...runs.filter(r=>r.id!==id).map(r=>new Option(new Date(r.started).toLocaleString('tr-TR')+' · '+r.id.slice(0,6),r.id)));
  for(const name of ['workers','recent','summary','data'])$(name).replaceChildren();
 }
 async function update(){
@@ -96,7 +200,7 @@ async function update(){
  loading=true;
  try{
   runs=await get('runs');
-  if(!runs.length){$('notice').textContent='Henüz tarama yok. Konsoldan [15] ile başlatın.';return}
+  if(!runs.length){$('notice').textContent='Henüz tarama yok. Konsoldan [17] ile başlatın.';return}
   if(follow||!runs.some(r=>r.id===id)){if(id!==runs[0].id)selectRun(runs[0].id)}
   if([...$('runs').options].map(o=>o.value).join()!==runs.map(r=>r.id).join()){
    $('runs').replaceChildren(...runs.map((r,i)=>new Option((i?'Arşiv':'Güncel')+' · '+new Date(r.started).toLocaleString('tr-TR'),r.id)));

@@ -49,8 +49,11 @@ public sealed class ReplaySignalStrategy : StrategyBase
             string symbol = AppSettings.SymbolKey(data.Metadata.GetValueOrDefault("GrafikSembol", ""));
             string period = StockPeriod.Normalize(data.Metadata.GetValueOrDefault("GrafikPeriyot", ""));
             string path = ResolveFile(GetArgument("SignalFile", ""), symbol, period);
-            _signals = SignalReader.Read(path, bars, symbol, period, GetArgument("SignalColumn", "Signal"),
-                GetArgument("RecordMode", "Sparse"));
+            string column = GetArgument("SignalColumn", "Signal");
+            if (Path.GetExtension(path).Equals(".stb", StringComparison.OrdinalIgnoreCase))
+                _signals = SignalReader.ReadArchive(path, bars, symbol, period, column, mode);
+            else
+                _signals = SignalReader.Read(path, bars, symbol, period, column, GetArgument("RecordMode", "Sparse"));
         }
     }
 

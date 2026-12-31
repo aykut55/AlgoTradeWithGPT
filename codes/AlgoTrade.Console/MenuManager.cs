@@ -94,8 +94,16 @@ internal sealed class MenuManager
         Divider("Query");
         Row("[15]  Single Query");
         Row("[15a] Read Data + Single Query");
+        Row("[15b] Plot Last Single Query");
+        Row("[15c] Plot Single Query Archive");
+        Row("[15d] Write Single Query Archive Reports");
+        Row();
         Row("[16]  Multiple Query");
         Row("[16a] Read Data + Multiple Query");
+        Row("[16b] Plot Last Multiple Query");
+        Row("[16c] Plot Multiple Query Archive");
+        Row("[16d] Write Multiple Query Archive Reports");
+        Row();
         Row("[16g] Query Report Viewer");
         Row();
         Divider("Query Scanner");

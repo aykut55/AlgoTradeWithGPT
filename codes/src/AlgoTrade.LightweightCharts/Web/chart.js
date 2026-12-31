@@ -2392,10 +2392,33 @@ div.addEventListener('drop',e=>{
  finishStudyDrag();
  if(hit)transferStudy(item,from,hit.id,e.ctrlKey||e.metaKey);
 });
+let csxOverlay;
+function clearCsxOverlay(){
+ if(csxOverlay){
+  csxOverlay.markers.detach();
+  c.removeSeries(csxOverlay.line);
+  csxOverlay=null;
+ }
+}
+function updateCsxOverlay(){
+ const overlay=csxOverlay;
+ if(!overlay)return;
+ if(overlay.source!==data){clearCsxOverlay();return}
+ const points=[],marks=[];
+ for(const bucket of buckets){
+  const i=Math.min(bucket.end-1,overlay.first+overlay.values.length-1);
+  if(i>=bucket.start&&i>=overlay.first)points.push({time:bucket.time,value:overlay.values[i-overlay.first]});
+  if(bucket.start<=overlay.marker&&bucket.end>overlay.marker)
+   marks.push({time:bucket.time,position:'aboveBar',shape:'circle',color:'#f9b348',text:overlay.text});
+ }
+ overlay.line.setData(points);
+ overlay.markers.setMarkers(marks);
+}
 function updatePriceData(){
  if(placements.size)refreshPlacements();
  haBars=prefs.kind==='ha'?heikinAshi():[];
  h.series.setData((prefs.kind==='ha'?haBars:buckets).map(priceBar));
+ updateCsxOverlay();
  if(!alternate)return;
  alternate.setData(prefs.kind==='bar'?buckets.map(priceBar):
   buckets.map(({time,close})=>({time,value:close})));
@@ -3690,13 +3713,31 @@ if(chartSession){
        socket.close();
        if(msg.success)resolve(msg.result);else reject(new Error(msg.error));
       }else{
-       if(msg.command==='setVisibleRange'){
+       let result;
+       if(msg.command==='getCloses'){
+        const {first,count}=msg.args;
+        if(!Number.isInteger(first)||!Number.isInteger(count)||count<1||count>1024||first<0||first+count>N)
+         throw new Error('Geçersiz kapanış aralığı.');
+        result=Array.from({length:count},(_,i)=>val(4,first+i));
+       }else if(msg.command==='clearOverlay'){
+        clearCsxOverlay();
+       }else if(msg.command==='setOverlay'){
+        const {first,label,values,marker,text}=msg.args;
+        if(!Number.isInteger(first)||first<0||!Array.isArray(values)||!values.length||values.length>1024||
+           !values.every(Number.isFinite)||first+values.length>N||!Number.isInteger(marker)||marker<first||
+           marker>=first+values.length||typeof label!=='string'||typeof text!=='string'||label.length>48||text.length>48)
+         throw new Error('Geçersiz grafik serisi.');
+        clearCsxOverlay();
+        const line=c.addSeries(L.LineSeries,{title:label,color:'#f9b348',lineWidth:2,priceLineVisible:false});
+        csxOverlay={source:data,first,values,marker,text,line,markers:L.createSeriesMarkers(line,[])};
+        updateCsxOverlay();
+       }else if(msg.command==='setVisibleRange'){
         const {first,last}=msg.args;
         if(!Number.isInteger(first)||!Number.isInteger(last)||first<0||first>last||last>=N)
          throw new Error('Geçersiz bar aralığı.');
         render(first,last+1);
        }else if(msg.command!=='getSelection')throw new Error('Bilinmeyen grafik komutu.');
-       const result={symbol:sym,period:tf,count:N,first:viewStart,last:viewEnd-1};
+       result??={symbol:sym,period:tf,count:N,first:viewStart,last:viewEnd-1};
        socket.send(JSON.stringify({requestId,number:msg.number,success:true,result}));
       }
      }catch(error){socket.close();reject(error);}
@@ -4865,6 +4906,30 @@ function strategyArguments(){
  }
  return args;
 }
+function runSnapshot(run){
+ const last=i=>run.columns[i].at(-1);
+ return {args:{...run.args},metrics:[last(4),last(5),last(6),last(8),last(9)]};
+}
+function showRunComparison(run){
+ const section=$('runComparison'),body=$('comparisonRows');
+ body.replaceChildren();
+ section.hidden=!run.previous;
+ if(section.hidden)return;
+ const current=runSnapshot(run),before=run.previous;
+ function add(label,left,right,delta){
+  const row=body.insertRow();
+  for(const value of [label,left,right,delta])row.insertCell().textContent=value;
+ }
+ ['Net getiri','Net getiri %','Brüt getiri','Komisyon','Gerçekleşen brüt'].forEach((name,i)=>{
+  const left=before.metrics[i],right=current.metrics[i];
+  add(name,num(left),num(right),num(right-left));
+ });
+ for(const p of run.parameters){
+  const left=before.args[p.Key],right=current.args[p.Key];
+  if(left!==right)add(p.Label,left,right,'—');
+ }
+ section.open=true;
+}
 function openStrategyDialog(panel){
  if(!analysis?.canRun||data!==sourceData||busy||panel.run.disabled)return;
  const dialog=$('strategyDialog'),form=dialog.querySelector('form'),hint=$('strategyHint');
@@ -4872,6 +4937,7 @@ function openStrategyDialog(panel){
  $('strategyContext').textContent=sym+' · '+tf+' · '+int(N)+' bar';
  hint.classList.remove('error');
  hint.textContent='Seçimler yalnızca bu grafik oturumunda kullanılır.';
+ showRunComparison(analysis);
  const host=$('strategyFields'),current=strategyArguments();
  host.replaceChildren();
  const fields=analysis.parameters.map(p=>{
@@ -4938,6 +5004,7 @@ async function rerunStrategy(panel,args=strategyArguments()){
   if(before!==JSON.stringify(strategyMAParameters()))throw Error('Ayarlar değişti. Tekrar çalıştırın.');
   const group=periodGroup(currentRow(),tf);
   const next=readAnalysis(response,raw,N,group);
+  next.previous=runSnapshot(analysis);
   next.args=args;
   const params=strategyMAParameters();
   for(const p of next.parameters){
@@ -4945,7 +5012,8 @@ async function rerunStrategy(panel,args=strategyArguments()){
    if(ma)ma[p.Choices?'method':'period']=args[p.Key];
   }
   next.applied=new Map(params.map(({source,method,period})=>[source,{method,period}]));
-  next.summary=int(Number(response.headers.get('X-Closed')))+' işlem · Net '+num(Number(response.headers.get('X-Net-Profit')));
+  next.summary=int(Number(response.headers.get('X-Closed')))+' işlem · Net '+num(Number(response.headers.get('X-Net-Profit')))+
+   ' · Δ Getiri '+num(next.columns[4].at(-1)-next.previous.metrics[0]);
   const range=ts.getVisibleLogicalRange();
   analysis=next;
   if(currentRow().periodStrategy&&cacheResults.checked){

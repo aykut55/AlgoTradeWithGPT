@@ -18,6 +18,13 @@ internal static class QueryReportViewer
         }
         app.MapGet("/query-report/runs", () => Runs(home).OrderByDescending(x => x.Started)
             .Select(x => new { x.Id, x.Kind, x.Folder, x.Started, x.Summary }).ToArray());
+        app.MapGet("/query-report/chart", (string id, int start, int count, int column) =>
+        {
+            var run = Runs(home).FirstOrDefault(r => r.Id == id) ?? throw new InvalidDataException("Koşum değişti.");
+            var rows = AlgoTrade.Core.Trading.Queries.QueryArchive.Window(run.DirectoryPath, start, count, column);
+            if (ReadRun(run.DirectoryPath, run.Kind)?.Id != id) throw new InvalidDataException("Koşum değişti.");
+            return rows;
+        });
         app.MapGet("/query-report/matches", (string id) => Matches(home, id));
     }
 
@@ -29,7 +36,7 @@ internal static class QueryReportViewer
         string root = Path.Combine(home, "outputs", "queries");
         if (Directory.Exists(root) && Regular(root))
         {
-            foreach (string kind in new[] { "single", "multiple" })
+            foreach (string kind in new[] { "single", "multiple", "replay" })
             {
                 string path = Path.Combine(root, kind);
                 if (!Directory.Exists(path) || !Regular(path)) continue;

@@ -6,6 +6,79 @@ const number = value => value.toLocaleString("tr-TR");
 const pageSize = 100;
 let runs = [], rows = [], filtered = [], schemas = new Map(), page = 0;
 let controller = new AbortController();
+const params = new URLSearchParams(location.search);
+el("kind").value = params.get("kind") || "";
+el("source").value = params.get("source") || "";
+let chart, chartRequest, chartRun, startBar = 0;
+
+function resetPlot() {
+    chartRequest?.abort();
+    chart?.remove();
+    chart = chartRun = null;
+    el("plot").hidden = true;
+}
+
+async function plot(start, column = +el("series").value) {
+    if (!chartRun) return;
+    chartRequest?.abort();
+    chartRequest = new AbortController();
+    const { signal } = chartRequest;
+    const { id, summary } = chartRun;
+    const item = summary.Results[column];
+    el("series").value = column;
+    startBar = Math.max(0, Math.min(start, summary.BarCount - 300));
+    el("earlier").disabled = !startBar;
+    el("latest").disabled = el("later").disabled = startBar + 300 >= summary.BarCount;
+    el("window").textContent = "Grafik hazırlanıyor…";
+    el("legend").textContent = "";
+    chart?.remove();
+    chart = null;
+    try {
+        const response = await fetch("/query-report/chart?" + new URLSearchParams({id, start:startBar, count:300, column}), {signal});
+        if (!response.ok) throw new Error("Koşum değişmiş veya grafik dosyası eksik.");
+        const bars = await response.json();
+        if (signal.aborted) return;
+        const L = LightweightCharts;
+        chart = L.createChart(el("candles"), {
+            autoSize:true, layout:{background:{color:"#101620"}, textColor:"#adbed2"},
+            grid:{vertLines:{color:"#1a2533"},horzLines:{color:"#1a2533"}},
+            timeScale:{timeVisible:true,secondsVisible:false, minBarSpacing:0.1}
+        });
+        const prices = chart.addSeries(L.CandlestickSeries, { upColor:"#5ce0bd",downColor:"#ff8293",borderVisible:false });
+        prices.setData(bars);
+        const marks = rows.filter(m => m.Alias === item.Alias && m.Row.Index >= startBar && m.Row.Index < startBar + bars.length)
+            .map(({Row:r}) => {
+                const buy = r.Result.Direction === "Buy", sell = r.Result.Direction === "Sell";
+                return {time:bars[r.Index-startBar].time, position:buy?"belowBar":"aboveBar",
+                    color:buy?"#5ce0bd":sell?"#ff8293":"#ffd294",
+                    shape:buy?"arrowUp":sell?"arrowDown":"circle",text:labels[r.Result.Direction]};
+            });
+        L.createSeriesMarkers(prices, marks);
+        const schema = item.Schema;
+        for (const [field, info, color] of [["first",schema.First,"#ffbc59"],["second",schema.Second,"#87b5ff"]]) {
+            if (["Direction","Matches","Members"].includes(info.Name)) continue;
+            const line = chart.addSeries(L.LineSeries, {color, title:info.Label, lineWidth:1, priceLineVisible:false});
+            line.setData(bars.map(b => b[field] == null ? {time:b.time} : {time:b.time,value:b[field]}));
+        }
+        chart.timeScale().fitContent();
+        el("window").textContent = "#" + startBar + " – #" + bars.at(-1).index + " · " + marks.length + " eşleşme";
+        const describeBar = b => {
+            if (b) el("legend").textContent = "#" + b.index + " · " + new Date(b.time*1000).toISOString().slice(0,19).replace("T"," ") +
+                " · O " + b.open + "  H " + b.high + "  L " + b.low + "  C " + b.close +
+                " · " + schema.First.Label + " " + (b.first?.toFixed(4) ?? "—") +
+                " · " + schema.Second.Label + " " + (b.second?.toFixed(4) ?? "—");
+        };
+        describeBar(bars.at(-1));
+        chart.subscribeCrosshairMove(p => describeBar(bars[p.logical] ?? bars.at(-1)));
+    } catch (error) {
+        if (!signal.aborted) el("window").textContent = error.message;
+    }
+}
+el("earlier").onclick = () => plot(startBar-300);
+el("later").onclick = () => plot(startBar+300);
+el("latest").onclick = () => plot(chartRun.summary.BarCount);
+el("series").onchange = () => plot(startBar);
+el("source").onchange = choose;
 
 function table(id, headings, data) {
     const target = el(id);
@@ -39,6 +112,18 @@ function showPage() {
         return [Alias, Row.Index, date(Row.Time), Row.Close, labels[r.Direction] ?? r.Direction,
             r.Reason, indicator("First"), indicator("Second"), Row.StrategySignal, Row.AppliedCommand];
     }));
+    if (chartRun) {
+        Array.from(el("details").tBodies[0].rows).forEach((tr,i) => {
+            const button = document.createElement("button");
+            button.textContent = slice[i].Alias + " ↗";
+            button.title = "Bu barı grafikte göster";
+            button.onclick = () => {
+                plot(slice[i].Row.Index - 150, chartRun.summary.Results.findIndex(r => r.Alias === slice[i].Alias));
+                el("plot").scrollIntoView({block:"center"});
+            };
+            tr.cells[0].replaceChildren(button);
+        });
+    }
     el("prev").disabled = !page;
     el("next").disabled = start + pageSize >= filtered.length;
     el("count").textContent = slice.length
@@ -61,6 +146,7 @@ function describe(row) {
 }
 
 async function loadRun() {
+    resetPlot();
     controller.abort();
     controller = new AbortController();
     const { signal } = controller;
@@ -105,7 +191,14 @@ async function loadRun() {
         }
         if (loaded.length !== total) throw new Error("Eşleşme sayısı özetle uyuşmuyor.");
         rows = loaded;
-        el("notice").textContent = number(total) + " eşleşme okundu.";
+        if (summary.ChartVersion === 1 && summary.BarCount) {
+            chartRun = run;
+            el("series").replaceChildren(...results.map((r,i) => new Option(r.Alias,i)));
+            el("plot").hidden = false;
+            const column = Math.max(0, results.findIndex(r => r.Alias === params.get("alias")));
+            plot((results[column].LastMatch?.Index ?? summary.BarCount) - 150, column);
+        }
+        el("notice").textContent = number(total) + " eşleşme okundu." + (chartRun ? "" : " Bu kayıtta OHLC verisi yok.");
         el("filters").hidden = false;
         filter();
     } catch (error) {
@@ -115,8 +208,9 @@ async function loadRun() {
 
 function choose() {
     const kind = el("kind").value;
-    el("runs").replaceChildren(...runs.filter(r => !kind || r.kind === kind).map(r =>
-        new Option([r.kind === "single" ? "Tekli" : "Çoklu", r.folder === "Current" ? "Güncel" : "Arşiv",
+    el("runs").replaceChildren(...runs.filter(r => (!kind || r.kind === kind) &&
+        (!el("source").value || (el("source").value === "current") === (r.folder === "Current"))).map(r =>
+        new Option([r.kind === "single" ? "Tekli" : r.kind === "replay" ? "Tarama tekrarı" : "Çoklu", r.folder === "Current" ? "Güncel" : "Arşiv",
             date(r.started), r.summary.SymbolName, r.summary.SymbolPeriod].join(" · "), r.id)));
     loadRun();
 }

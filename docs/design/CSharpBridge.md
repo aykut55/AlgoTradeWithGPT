@@ -167,7 +167,20 @@ console.log(ranges.before, ranges.after);
 3. [ChartScript](../../codes/src/AlgoTrade.Core/Scripting/ChartScript.cs) içinden GetSelectionAsync görünür OHLC aralığını ve toplam bar sayısını alır. İlk ve son indeksler sıfır tabanlı ve dahildir. Bu komut elle seçilmiş çizim aralığını döndürmez.
 4. C# SetVisibleRangeAsync ile aynı sekmedeki grafiğe yeni aralığı uygulatır. Sekme komut sıra numarasıyla sonucu döndürür. Sembol veya grafik verisi değişirse bağlantı bırakılır.
 
-Bu sürümde açık ve canlı OHLC grafiği gerekir. Bağlantı bir betik çağrısı boyunca açıktır. Arşiv grafikleri, kapalı sekmeyi dışarıdan açma, sürekli bildirim, addSeries ve setMarkers henüz kapsamda değildir. Grafik komutları ham JavaScript kodu çalıştırmaz.
+Bu sürümde açık ve canlı OHLC grafiği gerekir. Bağlantı bir betik çağrısı boyunca açıktır. Arşiv grafikleri, kapalı sekmeyi dışarıdan açma ve sürekli bildirim kapsam dışıdır. Grafik komutları ham JavaScript kodu çalıştırmaz.
+
+### Grafik serisi ve işaret örneği
+
+İsteğe bağlı kayıt için AppConfig.json içinde CSharpBridge.ChartScripts alanına şu iki girdi eklenebilir. Varsayılan seçim değiştirilmedi.
+
+~~~json
+{
+  "SMA 20": "MovingAverage.csx",
+  "CSX çizimini kaldır": "ClearOverlay.csx"
+}
+~~~
+
+GetClosesAsync bir istekte en fazla 1024 kapanış alır. MovingAverage.csx görünür son 500 barın 20 dönemlik basit ortalamasını, başlangıçtan önceki 19 barı da kullanarak hesaplar. SetOverlayAsync aynı sekmedeki tek CSX çizgisini ve işaretini değiştirir. Başka bir veri serisine geçildiğinde ya da ClearOverlayAsync ile kaldırılır. Emir veya raporlar değişmez. Seri ve işaret indeksleri sıfır tabanlıdır.
 
 ## Kabul planı
 

@@ -167,7 +167,11 @@ public sealed partial class MultipleTrader : Trader
             for (int i = 0; i < Children.Count; i++)
                 Step(i);
 
-        if (_queryGroup == null) ApplyConsensus(barIndex, first, last);
+        if (_queryGroup == null)
+        {
+            ApplyConsensus(barIndex, first, last);
+            if (_observations.Length > 0) RunObservers(barIndex, first, last);
+        }
         else if (_queryGroup.Output != QueryOutput.Independent) MainTrader.RunOneStep(barIndex, first, last);
         _ready = !last;
     }

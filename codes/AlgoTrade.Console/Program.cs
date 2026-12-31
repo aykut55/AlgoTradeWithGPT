@@ -140,6 +140,16 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                         RunQueryScanner(selection);
                         if (readScriptInput == null) WaitForQueryResult(OpenQueryScannerViewer);
                         break;
+                    case "15b" or "15c" or "16b" or "16c":
+                        string kind = selection[1] == '5' ? "single" : "multiple";
+                        string source = selection.EndsWith('b') ? "current" : "archive";
+                        LaunchViewer("", true, $"/query-report?kind={kind}&source={source}");
+                        break;
+                    case "15d" or "16d":
+                        int written = AlgoTrade.Core.Trading.Queries.QueryArchive.WriteReports(rootDirectory,
+                            selection[1] == '6', ConsoleOutput.WriteLine);
+                        ConsoleOutput.WriteLine($"[Query] Rapor yazılan arşiv · {written}");
+                        break;
                     case "16g":
                         LaunchViewer("", true, "/query-report");
                         break;
@@ -266,7 +276,7 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                 throw new InvalidOperationException("Report Viewer başlatılamadı.");
             int pid = viewer.Id;
             _ = CleanupAfterViewerExit(viewer, info.FileName);
-            logger.WriteLine($"{(page == "/query-report" ? "Query Report" : page == "/query-scanner" ? "Query Scanner" : page == "/strategy-scanner" ? "Strategy Scanner" : optimization ? "Optimization" : "SingleTrader Report")} Viewer started (PID {pid}).");
+            logger.WriteLine($"{(page.StartsWith("/query-report", StringComparison.Ordinal) ? "Query Report" : page == "/query-scanner" ? "Query Scanner" : page == "/strategy-scanner" ? "Strategy Scanner" : optimization ? "Optimization" : "SingleTrader Report")} Viewer started (PID {pid}).");
         }
         catch
         {

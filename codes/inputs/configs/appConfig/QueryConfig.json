@@ -93,6 +93,1031 @@
           }
         }
       ]
+    },
+    {
+      "Id": "SimpleADXQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleADXQuery.csx",
+      "Args": {
+        "Period": 14,
+        "AdxThreshold": 25,
+        "BandThreshold": 5,
+        "RetestLookback": 10,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Period 21",
+          "Overrides": {
+            "Period": 21
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleAlphaTrendQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleAlphaTrendQuery.csx",
+      "Args": {
+        "AtrPeriod": 14,
+        "Coefficient": 1,
+        "MomentumPeriod": 14,
+        "UseMFI": true,
+        "BandThreshold": 0.01,
+        "RetestLookback": 10,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "AtrPeriod 20",
+          "Overrides": {
+            "AtrPeriod": 20
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleATRQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleATRQuery.csx",
+      "Args": {
+        "AtrPeriod": 14,
+        "MaPeriod": 20,
+        "Multiplier": 2,
+        "PriceSource": "Close",
+        "BandWidthThreshold": 0.04,
+        "RetestLookback": 10,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "AtrPeriod 20",
+          "Overrides": {
+            "AtrPeriod": 20
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleBollingerQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleBollingerQuery.csx",
+      "Args": {
+        "Period": 20,
+        "Multiplier": 2,
+        "PriceSource": "Close",
+        "BandWidthThreshold": 0.04,
+        "RetestLookback": 10,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Period 21",
+          "Overrides": {
+            "Period": 21
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleCMFQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleCMFQuery.csx",
+      "Args": {
+        "Period": 20,
+        "PositiveThreshold": 0.1,
+        "NegativeThreshold": -0.1,
+        "BandThreshold": 0.2,
+        "RetestLookback": 10,
+        "RetestBand": 0.02,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Period 21",
+          "Overrides": {
+            "Period": 21
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleComboQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleComboQuery.csx",
+      "Args": {
+        "RuleModeIndex": 0,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "RuleModeIndex 1",
+          "Overrides": {
+            "RuleModeIndex": 1
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleComboQueryRule001",
+      "File": "../../scripts/queries/simpleQueries/SimpleComboQueryRule001.csx",
+      "Args": {
+        "Ma1Period": 5,
+        "Ma2Period": 8,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Ma1Period 4",
+          "Overrides": {
+            "Ma1Period": 4
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleComboQueryRule002",
+      "File": "../../scripts/queries/simpleQueries/SimpleComboQueryRule002.csx",
+      "Args": {
+        "Ma1Period": 5,
+        "Ma2Period": 8,
+        "Ma3Period": 13,
+        "RsiPeriod": 14,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Ma1Period 4",
+          "Overrides": {
+            "Ma1Period": 4
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleComboQueryRule003",
+      "File": "../../scripts/queries/simpleQueries/SimpleComboQueryRule003.csx",
+      "Args": {
+        "MacdFastPeriod": 12,
+        "MacdSlowPeriod": 26,
+        "MacdSignalPeriod": 9,
+        "SuperTrendPeriod": 10,
+        "SuperTrendMultiplier": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "MacdFastPeriod 9",
+          "Overrides": {
+            "MacdFastPeriod": 9
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleDIQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleDIQuery.csx",
+      "Args": {
+        "Period": 14,
+        "BandThreshold": 5,
+        "RetestLookback": 10,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Period 21",
+          "Overrides": {
+            "Period": 21
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleHHVLLVQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleHHVLLVQuery.csx",
+      "Args": {
+        "Period": 20,
+        "PriceSource": "Close",
+        "BandWidthThreshold": 0.04,
+        "RetestLookback": 10,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Period 21",
+          "Overrides": {
+            "Period": 21
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleHYLYQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleHYLYQuery.csx",
+      "Args": {
+        "Period": 20,
+        "Threshold": 80,
+        "PriceSource": "Close",
+        "Midline": 50,
+        "BandThreshold": 40,
+        "RetestLookback": 10,
+        "RetestBand": 3,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Period 21",
+          "Overrides": {
+            "Period": 21
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleIchimokuQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleIchimokuQuery.csx",
+      "Args": {
+        "TenkanPeriod": 9,
+        "KijunPeriod": 26,
+        "SenkouPeriod": 52,
+        "BandThreshold": 0.01,
+        "RetestLookback": 10,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "TenkanPeriod 7",
+          "Overrides": {
+            "TenkanPeriod": 7
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleKairiQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleKairiQuery.csx",
+      "Args": {
+        "Period": 20,
+        "PositiveThreshold": 5,
+        "NegativeThreshold": -5,
+        "PriceSource": "Close",
+        "BandThreshold": 10,
+        "RetestLookback": 10,
+        "RetestBand": 1,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Period 21",
+          "Overrides": {
+            "Period": 21
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleMACDQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleMACDQuery.csx",
+      "Args": {
+        "FastPeriod": 12,
+        "SlowPeriod": 26,
+        "SignalPeriod": 9,
+        "PriceSource": "Close",
+        "BandThreshold": 0.5,
+        "RetestLookback": 10,
+        "RetestBand": 0.1,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "FastPeriod 8",
+          "Overrides": {
+            "FastPeriod": 8
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleMAQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleMAQuery.csx",
+      "Args": {
+        "FastPeriod": 10,
+        "SlowPeriod": 20,
+        "FastMaMethod": "SIMPLE",
+        "SlowMaMethod": "SIMPLE",
+        "PriceSource": "Close",
+        "BandThreshold": 0.01,
+        "RetestLookback": 10,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "FastPeriod 8",
+          "Overrides": {
+            "FastPeriod": 8
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleMavilimWQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleMavilimWQuery.csx",
+      "Args": {
+        "Param1": 3,
+        "Param2": 5,
+        "BandThreshold": 0.01,
+        "RetestLookback": 10,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Param1 4",
+          "Overrides": {
+            "Param1": 4
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleMFIQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleMFIQuery.csx",
+      "Args": {
+        "Period": 14,
+        "Oversold": 20,
+        "Overbought": 80,
+        "Midline": 50,
+        "BandThreshold": 30,
+        "RetestLookback": 10,
+        "RetestBand": 2,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Period 21",
+          "Overrides": {
+            "Period": 21
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleMomentumQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleMomentumQuery.csx",
+      "Args": {
+        "Period": 12,
+        "PositiveThreshold": 0,
+        "NegativeThreshold": 0,
+        "PriceSource": "Close",
+        "BandThreshold": 5,
+        "RetestLookback": 10,
+        "RetestBand": 0.5,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Period 21",
+          "Overrides": {
+            "Period": 21
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleOTTQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleOTTQuery.csx",
+      "Args": {
+        "Period": 2,
+        "Percent": 1.4,
+        "OttMaMethod": "VIDYA",
+        "PriceSource": "Close",
+        "BandThreshold": 0.01,
+        "RetestLookback": 10,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Period 21",
+          "Overrides": {
+            "Period": 21
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleParabolicSARQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleParabolicSARQuery.csx",
+      "Args": {
+        "Step": 0.02,
+        "Max": 0.2,
+        "PriceSource": "Close",
+        "BandThreshold": 0.01,
+        "RetestLookback": 10,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Step 0.03",
+          "Overrides": {
+            "Step": 0.03
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimplePMaxQuery",
+      "File": "../../scripts/queries/simpleQueries/SimplePMaxQuery.csx",
+      "Args": {
+        "AtrPeriod": 10,
+        "Multiplier": 3,
+        "MaPeriod": 10,
+        "PmaxMaMethod": "EMA",
+        "BandThreshold": 0.01,
+        "RetestLookback": 10,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "AtrPeriod 20",
+          "Overrides": {
+            "AtrPeriod": 20
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleRSIQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleRSIQuery.csx",
+      "Args": {
+        "Period": 14,
+        "Oversold": 30,
+        "Overbought": 70,
+        "PriceSource": "Close",
+        "Midline": 50,
+        "BandThreshold": 20,
+        "RetestLookback": 10,
+        "RetestBand": 2,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Period 21",
+          "Overrides": {
+            "Period": 21
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleStochasticQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleStochasticQuery.csx",
+      "Args": {
+        "KPeriod": 14,
+        "DPeriod": 3,
+        "CenterLine": 50,
+        "BandThreshold": 10,
+        "RetestLookback": 10,
+        "RetestBand": 3,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "KPeriod 9",
+          "Overrides": {
+            "KPeriod": 9
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleSuperTrendQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleSuperTrendQuery.csx",
+      "Args": {
+        "Period": 10,
+        "Multiplier": 3,
+        "PriceSource": "Close",
+        "BandThreshold": 0.01,
+        "RetestLookback": 10,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Giriş koşulları v1 ile aynı",
+          "Overrides": {}
+        }
+      ]
+    },
+    {
+      "Id": "SimpleTillsonT3Query",
+      "File": "../../scripts/queries/simpleQueries/SimpleTillsonT3Query.csx",
+      "Args": {
+        "Period": 5,
+        "PriceSource": "Close",
+        "BandThreshold": 0.01,
+        "RetestLookback": 10,
+        "ConfirmBars": 3,
+        "SlopeLookback": 3,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Period 21",
+          "Overrides": {
+            "Period": 21
+          }
+        }
+      ]
+    },
+    {
+      "Id": "SimpleWaveTrendQuery",
+      "File": "../../scripts/queries/simpleQueries/SimpleWaveTrendQuery.csx",
+      "Args": {
+        "ChannelLength": 10,
+        "AverageLength": 21,
+        "SignalLength": 4,
+        "OverboughtLevel1": 60,
+        "OverboughtLevel2": 53,
+        "OversoldLevel1": -60,
+        "OversoldLevel2": -53,
+        "HistogramThreshold": 5,
+        "FirstSignalBarIndex": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "ChannelLength 12",
+          "Overrides": {
+            "ChannelLength": 12
+          }
+        }
+      ]
+    },
+    {
+      "Id": "Query001_BarAcilisi",
+      "File": "../../scripts/queries/customQueries/Query001_BarAcilisi.csx",
+      "Args": {
+        "AdxPeriod": 14,
+        "AdxThreshold": 25,
+        "NthBar": 3,
+        "TriggerTime": "10:00:00",
+        "IsTriggerTimeEnabled": false,
+        "StartTime": "10:05:00",
+        "StopTime": "16:45:00",
+        "IsTimeEnabled": false,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "AdxPeriod 20",
+          "Overrides": {
+            "AdxPeriod": 20
+          }
+        }
+      ]
+    },
+    {
+      "Id": "Query002_MaDamar",
+      "File": "../../scripts/queries/customQueries/Query002_MaDamar.csx",
+      "Args": {
+        "FastPeriod": 10,
+        "MidPeriod": 20,
+        "SlowPeriod": 40,
+        "MaMethod": "EMA",
+        "PriceSource": "Close",
+        "SlopeLookback": 1,
+        "SignalModeIndex": 2,
+        "FirstEntryModeIndex": 0,
+        "TakeProfitTL": 0,
+        "TriggerPeriod": 5,
+        "GunSonuKapat": false,
+        "IslemPenceresi": false,
+        "PencereBaslangic": "10:00:00",
+        "PencereBitis": "18:00:00",
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "FastPeriod 8",
+          "Overrides": {
+            "FastPeriod": 8
+          }
+        }
+      ]
+    },
+    {
+      "Id": "Query003_SaatReferansi",
+      "File": "../../scripts/queries/customQueries/Query003_SaatReferansi.csx",
+      "Args": {
+        "PriceSource": "Close",
+        "TakeProfitTL": 2000,
+        "ReferansSaat": "10:00:00",
+        "PencereBaslangic": "10:00:00",
+        "PencereBitis": "18:00:00",
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "ReferansSaat 10:30:00",
+          "Overrides": {
+            "ReferansSaat": "10:30:00"
+          }
+        }
+      ]
+    },
+    {
+      "Id": "Query004_MAQuery",
+      "File": "../../scripts/queries/customQueries/Query004_MAQuery.csx",
+      "Args": {
+        "Ma1Period": 21,
+        "Ma2Period": 50,
+        "Ma3Period": 100,
+        "Ma4Period": 200,
+        "MaMethod": "EMA",
+        "PriceSource": "Close",
+        "ConfirmBars": 0,
+        "MinCloseMa1Pct": 0,
+        "MinSpreadPct": 0,
+        "BuyModeIndex": 0,
+        "SellModeIndex": 0,
+        "BuyEnabled": true,
+        "SellEnabled": true,
+        "Filter": {}
+      },
+      "Versions": [
+        {
+          "Id": "v1",
+          "Name": "Default",
+          "Overrides": {}
+        },
+        {
+          "Id": "v2",
+          "Name": "Ma1Period 4",
+          "Overrides": {
+            "Ma1Period": 4
+          }
+        }
+      ]
     }
   ]
 }

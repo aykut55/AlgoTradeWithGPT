@@ -13,11 +13,18 @@ object ExecuteGroup(IWorkflowSession session)
     var worker = session.Engine;
     if (readData) session.ReadData();
     if (RunStop.Check()) throw new OperationCanceledException();
-    var group = worker.ConfigureMultipleQueries();
+    var mode = Args.TryGetProperty("Mode", out var selected) ? selected.GetString() : "QueryOnly";
+    Args.TryGetProperty("Accounts", out var accounts);
+    var group = mode switch
+    {
+        "QueryOnly" => worker.ConfigureMultipleQueries(),
+        "StrategyAndQuery" => worker.ConfigureMultipleTraderWithQueries(accounts),
+        _ => throw new ArgumentException("Mode: QueryOnly / StrategyAndQuery")
+    };
     using var report = new QueryReport(session.Home, worker, group);
     try
     {
-        Log($"[Query] {worker.SymbolName} · {worker.SymbolPeriod} · {worker.Bars.Count} bar · {group.Children.Count} sorgu");
+        Log($"[Query] {worker.SymbolName} · {worker.SymbolPeriod} · {worker.Bars.Count} bar · {group.QuerySummaries.Count} sorgu · {mode}");
         worker.Init();
         worker.Run(Token, new BarProgress(worker.Settings.SingleTraderProgressEveryPercent, Log));
     }
@@ -33,5 +40,8 @@ object ExecuteGroup(IWorkflowSession session)
         var current = item.LastBar is QueryRow end ? end.Result.Reason : "Yok";
         Log($"[Query] {item.Alias} · Hazır {item.ReadyBars} · Eşleşme {item.Matches} · Son eşleşme {last} · Son bar {current}");
     }
+    if (mode == "StrategyAndQuery")
+        return new { worker.SymbolName, worker.SymbolPeriod, Queries = results,
+            ClosedTrades = group.TradeHistory.Count, group.Metrics.NetProfit, group.Metrics.TotalCommission };
     return new { worker.SymbolName, worker.SymbolPeriod, Queries = results };
 }

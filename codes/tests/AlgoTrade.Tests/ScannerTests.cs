@@ -169,6 +169,53 @@ public sealed partial class WorkflowTests
     }
 
     [TestMethod]
+    [DataRow("NextBarOpen")]
+    [DataRow("CurrentBarClose")]
+    public void ScannerConsensusMatchesNormalGroupAndParallelRows(string execution)
+    {
+        var args = PrepareScan();
+        App["TradeParamsConfig"]!["Args"]!["ExecutionMode"] = execution;
+        args["Mode"] = "Both";
+        args["Symbols"]!["List"]!.AsArray().Add("MISSING");
+        args["ParallelEnabled"] = false;
+        App["MultipleTraderConfig"]!["Id"] = 0;
+        App["MultipleTraderConfig"]!["Args"] = new JsonObject();
+        string path = Path.Combine(_home, "inputs/configs/appConfig/MultipleTraderConfig.json");
+        var catalog = JsonNode.Parse(File.ReadAllText(path))!;
+        var profile = catalog["MultipleTrader"]![0]!;
+        var children = profile["Children"]!.AsArray();
+        while (children.Count > 2) children.RemoveAt(children.Count - 1);
+        for (int i = 0; i < 2; i++)
+        {
+            var spec = args["Strategies"]![i]!;
+            children[i]!["Id"] = spec["Key"]!.DeepClone();
+            children[i]!["StrategyConfig"]!["Args"] = spec["Args"]!.DeepClone();
+            children[i]!["TradeParamsConfig"] = App["TradeParamsConfig"]!.DeepClone();
+            children[i]!["TradeParamsConfig"]!.AsObject().Remove("File");
+        }
+        File.WriteAllText(path, catalog.ToJsonString());
+        File.WriteAllText(ConfigPath, _config.ToJsonString());
+        using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
+        engine.LoadData();
+        var normal = engine.ConfigureMultipleTrader();
+        engine.Init();
+        try { engine.Run(); }
+        finally { engine.Terminate(); }
+        var serial = StrategyScanner.Run(_home, "New", _ => { }, default);
+        var rows = ScannerResults.Rows(_home, serial.Id);
+        var selected = rows.Single(row => row.Key == "Main" && row.Status == "OK");
+        Assert.AreEqual(normal.MainTrader.TradeHistory.Count, selected.Metrics!.Trades);
+        Assert.AreEqual(normal.Metrics.NetProfit, selected.Metrics.Net);
+        Assert.AreEqual(normal.Metrics.MaximumDrawdownPercent, selected.Metrics.Drawdown);
+        Assert.AreEqual(normal.Metrics.TotalCommission, selected.Metrics.Commission);
+        args["ParallelEnabled"] = true;
+        args["ThreadCount"] = 2;
+        File.WriteAllText(ConfigPath, _config.ToJsonString());
+        var parallel = StrategyScanner.Run(_home, "New", _ => { }, default);
+        CollectionAssert.AreEqual(rows, ScannerResults.Rows(_home, parallel.Id));
+    }
+
+    [TestMethod]
     public void ScannerShowsLiveWorkersOnlyForTheRunningScan()
     {
         var folder = Directory.CreateDirectory(Path.Combine(_home, "outputs/strategyScanner/Current")).FullName;

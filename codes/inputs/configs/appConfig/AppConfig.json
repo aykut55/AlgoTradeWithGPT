@@ -78,7 +78,7 @@
       "Success": "Green",
       "Error": "Red",
       "Warning": "Yellow",
-      "Progress": "Blue",
+      "Progress": "White",
       "Header": "Cyan",
       "Path": "Magenta"
     },

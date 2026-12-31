@@ -34,8 +34,9 @@ internal static class QueryMatchTable
         ];
     }
 
-    internal static void Write(string folder, IReadOnlyList<QuerySummary> results, AlgoTrader engine)
+    internal static void Write(string source, string folder, QueryArchive.Summary summary)
     {
+        var results = summary.Results;
         var schemas = results.ToDictionary(s => s.Alias, s => s.Schema);
         int[] widths = [7, 10, 8, 12, 10, 9, 12, 12, 14, 12, 14, 14, 14];
         // Sütun genişliklerini tüm dosyadan ölçerken yalnızca bir satırı bellekte tut.
@@ -45,7 +46,7 @@ internal static class QueryMatchTable
         using (var csv = new StreamWriter(Path.Combine(folder, "Matches.csv")) { NewLine = "\r\n" })
         {
             csv.WriteLine(string.Join(';', Columns));
-            foreach (string line in File.ReadLines(Path.Combine(folder, "Matches.jsonl")))
+            foreach (string line in File.ReadLines(Path.Combine(source, "Matches.jsonl")))
             {
                 var match = JsonSerializer.Deserialize<Match>(line, QueryManager.Options)
                     ?? throw new InvalidDataException("Geçersiz sorgu eşleşmesi.");
@@ -64,11 +65,10 @@ internal static class QueryMatchTable
         spool.Position = 0;
         using var reader = new StreamReader(spool);
         using var txt = new StreamWriter(Path.Combine(folder, "Matches.txt")) { NewLine = "\r\n" };
-        var bars = engine.Bars;
-        txt.WriteLine($"QUERY MATCHES - {string.Join(", ", results.Select(s => Text(s.Alias)))} ({engine.SymbolName}, {engine.SymbolPeriod})");
+        txt.WriteLine($"QUERY MATCHES - {string.Join(", ", results.Select(s => Text(s.Alias)))} ({summary.SymbolName}, {summary.SymbolPeriod})");
         txt.WriteLine($"Generated: {DateTime.Now:yyyy.MM.dd HH:mm:ss}");
-        string range = bars.Count > 0 ? $"  |  {bars[0].DateTime:yyyy.MM.dd HH:mm:ss} — {bars[^1].DateTime:yyyy.MM.dd HH:mm:ss}" : "";
-        txt.WriteLine($"BarSayisi: {bars.Count}{range}");
+        string range = summary.Start.HasValue ? $"  |  {summary.Start:yyyy.MM.dd HH:mm:ss} — {summary.End:yyyy.MM.dd HH:mm:ss}" : "";
+        txt.WriteLine($"BarSayisi: {summary.BarCount ?? results.Max(r => r.Bars)}{range}");
         int width = widths.Sum() + (widths.Length - 1) * 3;
         var reportLine = new ReportLine();
         txt.WriteLine(new string('=', width));

@@ -9,13 +9,32 @@ public partial class SingleTrader
     public TraderRunMode RunMode { get; private set; }
     public IReadOnlyList<QuerySummary> QuerySummaries => _queries.Select(q => q.Summary).ToArray();
 
-    internal void SetQueryOutput(int first, Action<string, QueryRow>? onMatch)
+    internal void SetQueryOutput(int first, Action<string, QueryRow>? onMatch, Action<QueryRow>? plot = null)
     {
         foreach (var runner in _queries)
         {
             runner.ReportFrom = first;
             runner.WriteMatch = onMatch;
+            runner.Plot = plot;
         }
+    }
+
+    internal void Observe(in QueryContext bar)
+    {
+        CurrentBar = bar.Bar;
+        CurrentBarIndex = bar.Index;
+        ProcessedBarCount++;
+        foreach (var query in _queries) query.Run(bar);
+    }
+
+    // Yalnız StrategyEntryQuery'nin özel hesabı kullanır. Emir, liste ve pozisyon döngüsü başlatılmaz.
+    internal Strategies.TradeSignals? ReadEntry(in QueryContext context)
+    {
+        CurrentBar = context.Bar;
+        CurrentBarIndex = context.Index;
+        _rawStrategySignal = null;
+        Strategy.Run(context.Index, context.IsFirst, context.IsLast);
+        return _rawStrategySignal;
     }
 
     public void SetQuery(IQuery query, TraderRunMode mode = TraderRunMode.QueryOnly) =>

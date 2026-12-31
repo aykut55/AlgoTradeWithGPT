@@ -19,7 +19,7 @@ td.hit{color:var(--up);font-weight:600}td.fail{color:var(--down)}#data th{white-
 <select id="runs" aria-label="Koşum ve arşiv"></select><button id="refresh">Yenile</button></header>
 <div id="progress"><i></i></div>
 <section id="summary" aria-live="polite"></section>
-<nav><button aria-current="true">Genel bakış</button><button>Sonuçlar</button><button>Son eşleşmeler</button><button>Sorgular</button><button>Ayarlar</button></nav>
+<nav><button aria-current="true">Genel bakış</button><button>Sonuçlar</button><button>Son eşleşmeler</button><button>Sorgular</button><button>Ayarlar</button><button>Isı haritası</button><button>Karşılaştır</button></nav>
 <main>
 <div id="notice" role="status"></div>
 <div id="filters" class="filterRow">
@@ -28,9 +28,15 @@ td.hit{color:var(--up);font-weight:600}td.fail{color:var(--down)}#data th{white-
 <select id="direction" aria-label="Son eşleşme yönü"><option value="">Tüm yönler</option><option>AL</option><option>SAT</option><option>Karma</option></select>
 <label><input id="last" type="checkbox"> Son barda eşleşenler</label>
 <label>En az <input id="min" type="number" min="0" placeholder="Adet" style="width:90px"></label>
+<label>Son <input type="number" id="recentBars" min="1" placeholder="N bar" style="width:92px"></label>
+<label>En az % <input type="number" id="rate" min="0" max="100" step="any" style="width:85px"></label>
+<label>Başlangıç <input type="date" id="since"></label>
 <button id="reset">Temizle</button></div>
 <div id="tools"><span id="count"></span><button id="csv">CSV indir</button></div>
 <div id="workers"></div><div id="recent"></div>
+<p id="replayStatus" role="status"></p>
+<div id="compareBox" hidden><label>Referans koşum <select id="compareRun"></select></label>
+<button id="compare">Karşılaştır</button><p id="compareStatus"></p></div>
 <div id="data"></div>
 <div id="pager"><button id="prev">Önceki</button><span id="page"></span><button id="next">Sonraki</button></div>
 </main></body></html>

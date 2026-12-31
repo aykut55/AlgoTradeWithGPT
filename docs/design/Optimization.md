@@ -40,6 +40,19 @@ VIP-X030-T için 2.040.966 adet bir dakikalık barla kayıtlı Both taramasını
 
 ## Başlatma
 
+### Başlangıç ve devam kararı
+
+| Durum | Auto | Continue |
+|---|---|---|
+| Devam kaydı yok | Yeni tarama | Devam edilemez |
+| Uyumlu, yarım ve çıktıları sağlam | Son kayıt sonrasından sürdürülür | Aynı noktadan sürdürülür |
+| Veri, kaynak veya başlangıç değişti | Yeni tarama | Uyumsuz kayıt reddedilir |
+| Sonuç klasörü boş veya ana çıktılar tamamen silinmiş | Yeni tarama | Eksik dosyalarla devam edilmez |
+| Yarım taramada bazı kayıt dosyaları eksik ya da durum JSON'u bozuk | Hata verilir | Hata verilir |
+| Tüm kombinasyonlar ya da seçilen aralık bitti | Yeni tarama | Aralık genişletilmediyse yeni aday kalmaz |
+
+Örneğin 1–100 aralığında 42 kaydedildiyse [4b] aynı girdilerle 43'ten sürer. 100'e gelindiğinde toplam aday sayısı daha yüksekse OptimizationTo değerini 150 yapıp [7b] ile aynı veriyi yeniden okuyarak 101–150 çalıştırılabilir. Baştan başlamak için [7a] seçilir. Menü ve 03 betiği farklı kaynak kimlikleri kullanır.
+
 | Başlangıç | Veri yoksa oku | Her zaman yeniden oku |
 |---|---|---|
 | Auto | [4] | [7] |

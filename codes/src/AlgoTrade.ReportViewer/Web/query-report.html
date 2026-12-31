@@ -5,12 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AlgoTrade · Query Report Viewer</title>
 <link rel="stylesheet" href="/scanner.css">
+<script defer src="/lightweight-charts.js"></script>
 <script defer src="/query-report.js"></script>
 </head>
 <body>
 <header>
   <div><small>ALGOTRADE</small><h1>Query Report Viewer</h1></div>
-  <select id="kind" aria-label="Koşum türü"><option value="">Tüm koşumlar</option><option value="single">Tekli</option><option value="multiple">Çoklu</option></select>
+  <select id="kind" aria-label="Koşum türü"><option value="">Tüm koşumlar</option><option value="single">Tekli</option><option value="multiple">Çoklu</option><option value="replay">Tarama tekrarı</option></select>
+  <select id="source" aria-label="Arşiv"><option value="">Güncel ve arşiv</option><option value="current">Güncel</option><option value="archive">Arşiv</option></select>
   <select id="runs" aria-label="Koşum"></select>
   <button id="refresh">Yenile</button>
 </header>
@@ -20,6 +22,16 @@
   <section id="report" hidden>
     <h2 id="title"></h2>
     <div class="grid"><table id="overview"></table></div>
+    <section id="plot" hidden>
+      <div class="ranking">
+        <h2>OHLC</h2><span id="window"></span>
+        <select id="series" aria-label="Grafik sorgusu"></select>
+        <button id="earlier">← 300 bar</button><button id="later">300 bar →</button>
+        <button id="latest">Son bar</button>
+      </div>
+      <div id="candles" style="height:370px"></div>
+      <p id="legend"></p>
+    </section>
     <h2>Eşleşmeler</h2>
     <form id="filters" class="filterRow">
       <select id="alias" aria-label="Sorgu"></select>

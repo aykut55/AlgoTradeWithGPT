@@ -9,6 +9,14 @@ public partial class AlgoTrader
 {
     public MultipleTrader ConfigureMultipleQueries() => ConfigureMultipleQueries(AppConfigLoader.LoadQueryGroup(Settings));
 
+    public MultipleTrader ConfigureMultipleTraderWithQueries(System.Text.Json.JsonElement accounts = default)
+    {
+        var queries = AppConfigLoader.LoadQueryGroup(Settings);
+        var trader = ConfigureMultipleTrader();
+        trader.ObserveQueries(this, queries, accounts);
+        return trader;
+    }
+
     internal MultipleTrader ConfigureMultipleQueries(QueryGroup queries)
     {
         var group = new MultipleTrader();

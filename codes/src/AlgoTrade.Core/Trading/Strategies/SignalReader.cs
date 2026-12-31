@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using AlgoTrade.Core.Configuration;
 using AlgoTrade.Core.Data;
+using AlgoTrade.Core.Trading.Traders;
 
 namespace AlgoTrade.Core.Trading.Strategies;
 
@@ -31,6 +32,35 @@ internal static class SignalReader
     {
         using var stream = File.OpenRead(path);
         return Convert.ToHexString(SHA256.HashData(stream));
+    }
+
+    // STB'de ham strateji koşulu saklanmaz. Gerçekleşen emri karar yerine kullanma.
+    internal static TradeSignals[] ReadArchive(string path, IReadOnlyList<StockData> bars,
+        string symbol, string period, string column, ReplayMode mode)
+    {
+        if (column is not ("LastSignal" or "StrategySignal") ||
+            (column == "LastSignal" && mode != ReplayMode.FinalSignals))
+            throw new InvalidDataException("STB için StrategySignal veya FinalSignals modunda LastSignal seçilmeli.");
+        var saved = SingleTraderBinary.LoadBinary(path);
+        var data = saved.Data;
+        if (!AppSettings.SymbolKey(data.Metadata["GrafikSembol"]).Equals(symbol, StringComparison.OrdinalIgnoreCase) ||
+            StockPeriod.Normalize(data.Metadata["GrafikPeriyot"]) != period ||
+            bars.Count != data.Bars.Count || saved.Lists.FirstBarIndex != 0 || saved.Lists.BarCount != bars.Count)
+            throw new InvalidDataException("STB sembolü, periyodu veya tam bar aralığı uyuşmuyor.");
+        var source = column == "LastSignal" ? saved.Lists.EffectiveCommandList : saved.Lists.OrderCommandList;
+        var values = new TradeSignals[bars.Count];
+        for (int i = 0; i < bars.Count; i++)
+        {
+            if (RunStop.AtBoundary(i)) throw new OperationCanceledException();
+            var bar = bars[i];
+            var original = data.Bars[i];
+            if (bar.DateTime != original.DateTime || (i > 0 && bar.DateTime <= bars[i - 1].DateTime) ||
+                bar.Open != original.Open || bar.High != original.High || bar.Low != original.Low ||
+                bar.Close != original.Close || !Enum.IsDefined(source[i]))
+                throw new InvalidDataException($"STB zaman, OHLC veya karar uyuşmazlığı. Bar {i}.");
+            values[i] = source[i];
+        }
+        return values;
     }
 
     internal static TradeSignals[] Read(string path, IReadOnlyList<StockData> bars, string symbol,
