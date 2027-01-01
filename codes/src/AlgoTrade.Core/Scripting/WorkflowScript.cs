@@ -54,11 +54,12 @@ public sealed class WorkflowGlobals(IWorkflowSession session, JsonElement args, 
 public static class WorkflowScript
 {
     public static async Task<object?> ExecuteAsync(string directory, ScriptSettings settings,
-        IWorkflowSession session, Action<string> log, CancellationToken token = default, CancellationToken? scriptToken = null)
+        IWorkflowSession session, Action<string> log, CancellationToken token = default, CancellationToken? scriptToken = null,
+        System.Reflection.Assembly[]? references = null)
     {
         token.ThrowIfCancellationRequested();
         using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
-        var execute = await CompileAsync<object?>(directory, settings.File, typeof(WorkflowGlobals), token, hash).ConfigureAwait(false);
+        var execute = await CompileAsync<object?>(directory, settings.File, typeof(WorkflowGlobals), token, hash, references).ConfigureAwait(false);
         // Başlatma ve veri okuma şekli değişebilir. Özel script girdileri ise adayı değiştirebilir.
         var inputs = settings.Args.EnumerateObject().Where(p => p.Name is not ("StartMode" or "ReadData"))
             .OrderBy(p => p.Name, StringComparer.Ordinal).ToDictionary(p => p.Name, p => p.Value);
@@ -70,7 +71,7 @@ public static class WorkflowScript
     }
 
     internal static async Task<ScriptRunner<T>> CompileAsync<T>(string directory, string file, Type globals, CancellationToken token,
-        System.Security.Cryptography.IncrementalHash? hash = null)
+        System.Security.Cryptography.IncrementalHash? hash = null, System.Reflection.Assembly[]? references = null)
     {
         var sources = new WorkflowSources(Path.GetFullPath(directory));
         string path = sources.Entry(file);
@@ -78,6 +79,8 @@ public static class WorkflowScript
             .AddReferences(typeof(IWorkflowSession).Assembly, typeof(JsonElement).Assembly, typeof(Enumerable).Assembly)
             .AddImports("System", "System.Collections.Generic", "System.Linq", "System.Text.Json",
                 "System.Threading", "System.Threading.Tasks", "AlgoTrade.Core.Scripting", "AlgoTrade.Core.Trading");
+        if (references != null && references.Length > 0)
+            options = options.AddReferences(references);
         string code = await File.ReadAllTextAsync(path, token).ConfigureAwait(false);
         var script = CSharpScript.Create<T>(code, options, globals);
         var compiled = script.CreateDelegate(token);

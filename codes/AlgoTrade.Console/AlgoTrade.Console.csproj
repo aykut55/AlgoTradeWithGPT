@@ -1,5 +1,13 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <ItemGroup>
+    <PackageReference Include="QuanTAlib" Version="1.0.0" />
+    <PackageReference Include="OoplesFinance.StockIndicators" Version="1.1.0" />
+    <PackageReference Include="FacioQuo.Stock.Indicators" Version="3.2.0" />
+    <PackageReference Include="Atypical.TechnicalAnalysis.Functions" Version="3.6.2" />
+    <None Include="..\inputs\scripts\indicators\external\**\*.csx" Link="inputs\scripts\indicators\external\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <PropertyGroup>
     <ViewerOutput>..\src\AlgoTrade.ReportViewer\bin\$(Configuration)\net10.0\AlgoTrade.ReportViewer</ViewerOutput>
   </PropertyGroup>

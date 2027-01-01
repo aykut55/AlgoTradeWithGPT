@@ -1447,7 +1447,7 @@ public sealed partial class WorkflowTests
         File.WriteAllText(Path.Combine(folder, "01_Test.csx"), "return 1;\r\n");
         File.WriteAllText(Path.Combine(folder, "00_Notes.txt"), "notes\r\n");
         using var engine = new AlgoTrader(AppConfigLoader.Load(ConfigPath));
-        var choices = new Queue<string>(["8", "Examples", "2", "", "0"]);
+        var choices = new Queue<string>(["8", "3", "Examples", "2", "", "0"]);
         new global::Program(engine, _home).Start(choices.Dequeue);
         var json = JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(Path.Combine(_home, "outputs/scripts/LastRun.json")));
         Assert.AreEqual("Alpha.csx", json.GetProperty("File").GetString());

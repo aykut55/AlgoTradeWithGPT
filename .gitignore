@@ -95,3 +95,6 @@ artifacts/
 /codes/inputs/strategyScanner/
 /codes/outputs/*
 !/codes/outputs/.gitkeep
+
+# External indicator repositories
+/codes/external/Indicators/

@@ -21,18 +21,36 @@ internal sealed partial class Program
 
     private string RunDirectory => Path.Combine(rootDirectory, "inputs", "scripts", "runs");
 
+    private string ExternalDirectory => Path.Combine(rootDirectory, "inputs", "scripts", "indicators", "external");
+
     private void SelectScript(ChartManager charts, Func<string>? inputReader, ConsoleStop keyboard)
     {
         Func<string> read = inputReader ?? MenuManager.ReadSubmenuInput;
         bool mainMenu = false;
         while (!mainMenu && !charts.ExitRequested)
         {
-            Console.Write($"Script file or directory [Enter = {RunDirectory}] [0/Esc = Back]: ");
+            MenuManager.ShowScriptManager();
             string input = read().Trim().Trim('"');
             if (input == "0")
                 break;
 
-            string path = Path.GetFullPath(input.Length == 0 ? "." : input, RunDirectory);
+            string path;
+            if (input is "1" or "")
+                path = RunDirectory;
+            else if (input is "2" or "E" or "e")
+                path = ExternalDirectory;
+            else
+            {
+                if (input == "3")
+                {
+                    Console.Write("Script file or directory [0/Esc = Back]: ");
+                    input = read().Trim().Trim('"');
+                    if (input is "0" or "")
+                        continue;
+                }
+                // Önceki menüde doğrudan girilen dosya ve dizin yollarını da kabul et.
+                path = Path.GetFullPath(input, RunDirectory);
+            }
             if (Directory.Exists(path))
             {
                 while (!mainMenu && !charts.ExitRequested)
@@ -135,8 +153,14 @@ internal sealed partial class Program
             ConsoleOutput.WriteLine($"[Script] {settings.File} | Esc / Ctrl+C");
             var session = new Program(algoTrader, rootDirectory, token);
             var run = session.CreateWorkflow(charts);
+            System.Reflection.Assembly[] references = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory))
+                .Equals(Path.GetFullPath(ExternalDirectory), StringComparison.OrdinalIgnoreCase)
+                ? [typeof(QuanTAlib.Ema).Assembly, typeof(OoplesFinance.StockIndicators.Calculations).Assembly,
+                    typeof(FacioQuo.Stock.Indicators.TimeValue).Assembly, typeof(TechnicalAnalysis.Functions.TAMath).Assembly,
+                    typeof(TechnicalAnalysis.Common.RetCode).Assembly, typeof(System.Diagnostics.Stopwatch).Assembly]
+                : [];
             var value = WorkflowScript.ExecuteAsync(directory,
-                settings, run, ConsoleOutput.WriteLine, token, stop.Token).GetAwaiter().GetResult();
+                settings, run, ConsoleOutput.WriteLine, token, stop.Token, references).GetAwaiter().GetResult();
             if (RunStop.Check())
                 Save("Cancelled", "", null);
             else

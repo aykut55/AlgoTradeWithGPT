@@ -1,5 +1,7 @@
 # AlgoTrade mimarisi
 
+[Harici gösterge testleri](ExternalIndicators.md) [20] ve [8] üzerinden dört C# paketini aynı örnek seriyle doğrular.
+
 [Strategy Comparison Viewer](StrategyComparison.md) [9n] ve Report Viewer üzerinden kayıtlı STB hesaplarını karşılaştırır. Benchmark Comparison bölümünde tek hesap, BIST 100, BIST 30 ve al-tut da karşılaştırılabilir.
 
 [PortfolioTrader](PortfolioTrader.md) farklı sembol ve periyotlarda çalışan SingleTrader ve MultipleTrader hesaplarını ortak sermayeyle yürütür.

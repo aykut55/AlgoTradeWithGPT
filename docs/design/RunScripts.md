@@ -1,5 +1,7 @@
 # C# koşum scriptleri
 
+[8] Script Manager içinde [1] Run Scripts varsayılan runs dizinini, [2] [External Indicators](ExternalIndicators.md) harici gösterge örneklerini açar. [3] Custom File or Directory ile bir CSX dosyası veya klasör seçilir. Göreli yollar runs dizininden başlar. [0] veya Esc önceki menüye döner. Eski Enter, E ve doğrudan yol kısayolları da çalışır.
+
 [13_RunPortfolioTrader.csx](../../codes/inputs/scripts/runs/13_RunPortfolioTrader.csx) menü [18] ile aynı [portföy profilini](PortfolioTrader.md) kullanır. Sonuç olarak tamamlanan arşiv dizininin yolu döner.
 
 [Query betikleri](Query.md) için [8] altında 10 tarama, 11 tekli sorgu, 12 çoklu sorgu çalıştırır. [15]–[17c] aynı hizmetleri kullanır. 11 ve 12 için varsayılan QueryOnly korunur. ScriptConfig.Args.Mode alanında StrategyAndQuery ile işlem hesabı da çalışır. 12 için Accounts ile gözlenecek hesaplar seçilebilir.
@@ -39,7 +41,7 @@ Sanal strateji AppSettings.StrategyConfig.Id ve Version ile seçilir. Örneğin 
 
 ## Bağımsız analiz
 
-[04_ZigZagAnalysis.csx](ZigZag.md) ana menüde [9] ZigZag Analysis ile doğrudan veya [8] Run Script ile listeden çalışır. IWorkflowSession.Home, etkin oturumun girdi ve çıktı kökünü sağlar. Script analiz ayarlarını buradan okur ve etkin veriyi Run.ReadData ile yükler. Run.ZigZagChart grafik açıksa bu koşumu bellekteki veriyle gösterir. [9i] Plot ZigZag Archive scripti çalıştırmadan arşivi açar.
+[04_ZigZagAnalysis.csx](ZigZag.md) ana menüde [9] ZigZag Analysis ile doğrudan veya [8] → [1] Run Scripts ile listeden çalışır. IWorkflowSession.Home, etkin oturumun girdi ve çıktı kökünü sağlar. Script analiz ayarlarını buradan okur ve etkin veriyi Run.ReadData ile yükler. Run.ZigZagChart grafik açıksa bu koşumu bellekteki veriyle gösterir. [9i] Plot ZigZag Archive scripti çalıştırmadan arşivi açar.
 
 ## Amaç ve kapsam
 

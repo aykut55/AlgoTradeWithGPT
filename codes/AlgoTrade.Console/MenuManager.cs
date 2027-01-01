@@ -43,7 +43,7 @@ internal sealed class MenuManager
         Row("[7a] Read Data + SingleTraderOptimizer    (New)");
         Row("[7b] Read Data + SingleTraderOptimizer    (Continue)");
         Divider("Script");
-        Row("[8]  Run Script");
+        Row("[8]  Script Manager");
         Divider("Analysis");
         Row("[9]  ZigZag Analysis");
         Divider("DataPlotter");
@@ -126,6 +126,13 @@ internal sealed class MenuManager
         Row("[19b] Walk-Forward - Confirmed SingleTrader");
         Row("[19c] Walk-Forward - Confirmed MultipleTrader");
         Row();
+        Divider("External Indicators");
+        Row("[20]  Run All External Indicator Tests");
+        Row("[20a] QuanTAlib");
+        Row("[20b] OoplesFinance");
+        Row("[20c] Stock Indicators");
+        Row("[20d] TaLibStandard");
+        Row();
         // 11 ve 12 numarayla erişilebilir. Ana menüde yalnızca teyitli koşum grubunu göster.
         // PrintArchiveAnalyses();
         Divider();
@@ -145,6 +152,19 @@ internal sealed class MenuManager
         Row("[12]  Entry Confirmation Analysis");
         Row("[12a] Plot Last Entry Confirmation");
         Row("[12b] Plot Entry Confirmation Archive");
+    }
+
+    internal static void ShowScriptManager()
+    {
+        ConsoleOutput.WriteLine("╔" + "═══ Script Manager ".PadRight(68, '═') + "╗");
+        Row();
+        Row("[1] Run Scripts");
+        Row("[2] External Indicators");
+        Row("[3] Custom File or Directory");
+        Row();
+        Row("[0] Back (Esc)");
+        ConsoleOutput.WriteLine("╚" + new string('═', 68) + "╝");
+        Console.Write("Selection: ");
     }
 
     private static void Row(string text = "") => ConsoleOutput.WriteLine($"║    {text,-64}║");

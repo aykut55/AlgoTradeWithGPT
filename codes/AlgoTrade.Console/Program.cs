@@ -233,6 +233,16 @@ internal sealed partial class Program(AlgoTrader algoTrader, string rootDirector
                                 confirmedMultiple: selection.StartsWith("13"));
                         }
                         break;
+                    case "20" or "20a" or "20b" or "20c" or "20d":
+                        RunScript(chartManager, ExternalDirectory, selection switch
+                        {
+                            "20a" => "01_QuanTAlib.csx",
+                            "20b" => "02_OoplesFinance.csx",
+                            "20c" => "03_StockIndicators.csx",
+                            "20d" => "04_TaLibStandard.csx",
+                            _ => "00_All.csx"
+                        });
+                        break;
                     case "8":
                         SelectScript(chartManager, readScriptInput, keyboard);
                         break;
