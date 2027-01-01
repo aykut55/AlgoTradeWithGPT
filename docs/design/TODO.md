@@ -75,7 +75,7 @@
 
 ### Proje geçmişinin belgelenmesi
 
-- [ ] Git geçmişini değiştirmeden eski commitleri ve ilgili dosya farklarını inceleyerek proje kökünde ayrıntılı bir `CHANGELOG.md` hazırla. Her kayıtta tarihi ve kısa commit kimliğini belirt. Mimari kararları, eklenen sınıfları ve sorumluluklarını, özellikleri, yapılandırma değişikliklerini, kullanım örneklerini ve belgelenmiş test sonuçlarını özetle. Tamamlanan işleri ileriye dönük önerilerden ayır.
+- [x] [CHANGELOG.md](../../CHANGELOG.md) içinde 21–31 Aralık 2026 tarihli 67 commit belgelendi. Konu ve tarih dizinleri, kullanım örnekleri, sürüme özel dosya bağlantıları ve belgelenmiş test sonuçları eklendi. Son kayıt `c1f3969`.
 
 ### Ertelenen entegrasyonlar
 
