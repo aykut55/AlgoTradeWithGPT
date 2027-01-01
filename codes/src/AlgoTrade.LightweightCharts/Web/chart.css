@@ -909,3 +909,12 @@ dialog .chartGrip button{cursor:pointer}
 .signalDialog button:hover{filter:brightness(1.25)}
 .signalDialog .signalClose{position:absolute;top:12px;right:12px;width:34px;height:34px;padding:0;font-size:23px;line-height:1;background:transparent;border-color:transparent}
 .signalDialog .signalClose:hover{background:#263850}
+
+#pinePanel #pineApply{background:#2364da;color:white;border-radius:6px;flex-shrink:0}
+#pineRunTools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0 4px;color:#bcc9da;font-size:12px}
+#pineRunTools :is(select,input,button){background:#152032;color:#dbe5f5;border:1px solid #334057;border-radius:5px;padding:5px}
+#pineRunTools input{width:66px}
+#pineRunTools a{color:#88b6ff;margin-left:auto}
+#pineRemove:disabled{opacity:.45}
+#pineResult{display:block;color:#99d6c0;overflow:auto;max-height:66px;overflow-wrap:anywhere;padding:4px 0 8px;font:12px/17px system-ui}
+#pineResult[data-error=true]{color:#ff9898}

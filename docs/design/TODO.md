@@ -2,6 +2,19 @@
 
 ## Güncel durum — 01.01.2027
 
+### Doğrulama ve önerilen geliştirmeler
+
+- [x] CHANGELOG.md dört yeni kayıtla 744cf2d dahil 71 commit'e güncellendi.
+- [ ] Strategy Scanner Viewer canlı taramadan arşiv seçimine ve tekrar koşumuna geçişi doğrula.
+- [ ] Harici gösterge paketlerinin lisanslarını, bildirimlerini ve çevrimdışı dağıtım gereksinimlerini incele.
+- [ ] Data Quality Analyzer ile boşlukları, yinelenen zamanları, fiyat anomalilerini ve OHLC tutarlılığını denetle.
+- [ ] Strategy Validation ile gelecek veri kullanımını, geçmiş sinyallerin değişmesini ve tekrar koşum tutarlılığını sına.
+- [ ] Strategy Lab ile strateji seçimi, ayarlar ve çalıştırmayı tek ekranda birleştir.
+- [ ] Configuration Editor ile JSON profillerini doğrulayarak düzenleme olanağı sağla.
+- [ ] Run History Manager ile koşumları merkezi bir ekrandan inceleme ve yönetme olanağı sağla.
+
+### Tamamlanan işler
+
 - [x] Dört C# paketi ile ortak EMA ve SMA betikleri, çevrimdışı paket deposu, [karşılaştırma](IndicatorComparison.md) ve [parametreler](IndicatorParameters.md).
 - [x] [CSX araçları](ScriptTools.md) ile CSharpBridge adımları, tanılama, üç özel bileşke kuralı, toplu STB ve Replay listesi düzenleme.
 - [x] [CSX 14 ve 16 doğrulamaları](ScriptTools.md#kabul-kontrolleri) tamamlandı. Canlı grafik 512 barda incelendi. İki STB için 2.050.990 barda süre, bellek ve disk kullanımı ölçüldü.
@@ -80,13 +93,13 @@
 
 ### Proje geçmişinin belgelenmesi
 
-- [x] [CHANGELOG.md](../../CHANGELOG.md) içinde 21–31 Aralık 2026 tarihli 67 commit belgelendi. Konu ve tarih dizinleri, kullanım örnekleri, sürüme özel dosya bağlantıları ve belgelenmiş test sonuçları eklendi. Son kayıt `c1f3969`.
+- [x] [CHANGELOG.md](../../CHANGELOG.md) içinde 21–31 Aralık 2026 tarihli 67 commit belgelendi. Konu ve tarih dizinleri, kullanım örnekleri, sürüme özel dosya bağlantıları ve belgelenmiş test sonuçları eklendi. İlk dökümün son kaydı `c1f3969`.
 
 ### Ertelenen entegrasyonlar
 
 DearPyGui, DearPyGuiDataPlotter, DearImGuiBundleDataPlotter ve PythonPlotter entegrasyonları ertelendi. LightweightCharts kullanılmaya devam edilecek. Konu yeniden ele alındığında STB ve ilgili koşum dosyalarından veri aktarımı ile NPZ ve görünüm JSON uyumluluğu doğrulanacak.
 
-Harici gösterge betikleri ve katalog karşılaştırması hazır. IndicatorManager entegrasyonu, kapsamlı performans karşılaştırması, Pine Script ve yapay zekâ ertelendi. Diğer açık işler aşağıdaki konu başlıklarında izleniyor.
+Harici gösterge betikleri ve katalog karşılaştırması hazır. IndicatorManager entegrasyonu, kapsamlı performans karşılaştırması ve yapay zekâ ertelendi. [Pine Script göstergeleri](PineScript.md) için ilk yerel sürüm hazır. Diğer açık işler aşağıdaki konu başlıklarında izleniyor.
 
 ## Grafik renkleri — 29.12.2026
 
@@ -225,8 +238,9 @@ Aşağıdaki sağlayıcı seçimleri ertelenen IndicatorManager çalışmasına 
 
 ### OnSite — Pine Script entegrasyonu
 
-- [ ] TradingView için yazılmış Pine Script göstergelerini grafiğe eklemek üzere [LuxAlgo PineTS](https://www.luxalgo.com/pinets/) ve [Vela](https://vela.dev/pine-script/) seçeneklerini incele.
-- [ ] Yerel OHLCV ile çalışma, desteklenen Pine sürümleri, çizim türleri, lisans ve betik yalıtımını karşılaştır. Seçilen sağlayıcıyı OnSite → Göstergeler bölümüne bağla. OHLC’ye çizim kullanıcının seçimine bağlı kalsın.
+- [x] [LuxAlgo PineTS](https://www.luxalgo.com/pinets/) ve [Vela](https://vela.dev/pine-script/) incelendi. Lightweight Charts üzerinde PineTS 0.13.2 seçildi.
+- [x] [Pine Editörü](PineScript.md) yerel OHLCV ile v5/v6 gösterge çalıştırma, dosya açma, OHLC veya alt panel seçimi ve kaldırma işlemleriyle OnSite → Göstergeler bölümüne bağlandı. İşçi, süre sınırı, çizim kapsamı ve lisans belgelendi.
+- [ ] Uygulama dağıtılmadan önce PineTS AGPL-3.0-only koşullarını ve ticari lisans seçeneğini değerlendirin.
 
 ## Yapay zekâ entegrasyonu
 

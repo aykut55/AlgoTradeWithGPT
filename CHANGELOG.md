@@ -1,6 +1,6 @@
 # AlgoTradeWithGPT · Değişiklik geçmişi
 
-**21–31 Aralık 2026** · 67 commit · [`812299d`](https://github.com/aykut55/AlgoTradeWithGPT/commit/812299d2bd7078d0b26de9294b4e2bf6995d5926) → [`c1f3969`](https://github.com/aykut55/AlgoTradeWithGPT/commit/c1f39694b9efccd1bf95a2f443b9f7120c524ea2)
+**21 Aralık 2026 – 1 Ocak 2027** · 71 commit · [`812299d`](https://github.com/aykut55/AlgoTradeWithGPT/commit/812299d2bd7078d0b26de9294b4e2bf6995d5926) → [`744cf2d`](https://github.com/aykut55/AlgoTradeWithGPT/commit/744cf2d3b9fa0eef09f77a87a0360c4b46207151)
 
 Kayıtlar en yeni geliştirmeden ilk sürüme doğru sıralandı. Özetler commit mesajları, dosya farkları ve sürümle birlikte kaydedilen proje notlarından derlendi. Her kayıtta kullanım etkisi, teknik değişiklikler ve ilgili sürümdeki kaynak dosyalar birlikte verildi. Kısa kimlikler GitHub üzerindeki commitlere, dosya adları o committeki sürüme gider. Yerel inceleme için örneğin `git show 96db599` kullanılabilir.
 
@@ -10,9 +10,10 @@ Menü numaraları ve varsayılan ayarlar ilgili sürüme aittir. Güncel kullan�
 
 | Konu | İlgili kayıtlar |
 |---|---|
-| Veri ve yapılandırma | [02](#k02) · [03](#k03) · [12](#k12) · [13](#k13) |
+| Belgeleme ve çevrimdışı kurulum | [68](#k68) · [70](#k70) |
+| Veri ve yapılandırma | [69](#k69) · [02](#k02) · [03](#k03) · [12](#k12) · [13](#k13) |
 | İşlem motoru | [06](#k06) · [07](#k07) · [09](#k09) · [49](#k49) · [50](#k50) |
-| Strateji ve göstergeler | [18](#k18) · [22](#k22) · [29](#k29) · [30](#k30) · [31](#k31) |
+| Strateji ve göstergeler | [70](#k70) · [71](#k71) · [18](#k18) · [22](#k22) · [29](#k29) · [30](#k30) · [31](#k31) |
 | Grafik ve geçmiş kayıtlar | [04](#k04) · [23](#k23) · [24](#k24) · [26](#k26) · [28](#k28) |
 | Optimizasyon | [34](#k34) · [36](#k36) · [41](#k41) · [42](#k42) · [48](#k48) |
 | CSX ve diller arası iletişim | [37](#k37) · [39](#k39) · [40](#k40) · [62](#k62) |
@@ -27,6 +28,7 @@ Menü numaraları ve varsayılan ayarlar ilgili sürüme aittir. Güncel kullan�
 
 | Tarih | Commit | Kapsam |
 |---|---:|---|
+| [01.01.2027](#d20270101) | 4 | Geçmiş, CSV, harici gösterge paketleri, CSharpBridge ve Replay |
 | [31.12.2026](#d20261231) | 4 | Sorgu kataloğu, Replay, regresyon, portföy ve Walk-Forward |
 | [30.12.2026](#d20261230) | 7 | Teyitli çoklu hesap, Scanner, sinyal kaydı, köprü ve Query |
 | [29.12.2026](#d20261229) | 3 | Teyitli işlem, optimizasyon ve renk paletleri |
@@ -55,12 +57,84 @@ Bu sayılar ilgili sürümdeki kapsamı gösterir. Aynı test birden fazla sür�
 | [65](#k65) | Çevrimdışı Replay | 195 Release testi geçti. |
 | [66](#k66) | Piyasa regresyonları | 288 Release testi geçti. |
 | [67](#k67) | Portföy, risk ve Walk-Forward | 303 .NET ve 11 JavaScript testi geçti. |
+| [71](#k71) | Betikler, köprü ve Replay | 320 test ve iki ek yerel kontrol geçti. |
 
 ### Kayıtlar nasıl okunur?
 
 - Test sonuçları ilgili commit mesajından veya o tarihte eklenen proje notlarından alındı. Test dosyası bağlantısı kapsamı gösterir. Geçmiş sürümler bu belge için yeniden çalıştırılmadı.
 - Dosya sayısı ve satır değişimi ilk ebeveyne göre hesaplandı. İlk kayıt boş ağaçla karşılaştırıldı. İkili dosyalarda satır sayılmadı. Paralel dalların ortak çalışmaları nedeniyle bu sayılar toplanarak proje büyüklüğü hesaplanmamalıdır.
 - 09 ve 10 numaralı kayıtlar aynı ebeveynden ayrıldı. 11 numaralı kayıt birleşmeyi gösterir. Kayıt numaraları en eski committen başlayarak Git’in topolojik sırasına göre verildi.
+
+<a id="d20270101"></a>
+
+## 01.01.2027 · Veri uyumluluğu, harici göstergeler ve CSX araçları
+
+- [71 · Gösterge envanteri, CSharpBridge ve Replay araçları](#k71)
+- [70 · Harici gösterge örnekleri ve çevrimdışı NuGet](#k70)
+- [69 · Farklı CSV üreticilerinin tarih ve periyot başlıkları](#k69)
+- [68 · Git geçmişinin ilk ayrıntılı dökümü](#k68)
+
+<a id="k71"></a>
+
+### 71 · Gösterge envanteri, CSharpBridge ve Replay araçları
+
+[`744cf2d`](https://github.com/aykut55/AlgoTradeWithGPT/commit/744cf2d3b9fa0eef09f77a87a0360c4b46207151) · 01.01.2027 · 20 dosya · +2.164 / −16 satır
+
+Yerleşik 132 katalog kaydının giriş ve çıktıları çıkarıldı. Dört harici paketin API adları ile incelenen Git sürümleri 1.414 satırda karşılaştırıldı. Yalnız kaynakta bulunan yöntemler ayrıca gösterildi. Ad eşleşmeleri sayısal eşdeğerlik olarak değerlendirilmedi.
+
+[8] → [1] altında 14 ile veri okuma, EMA kesişimi, SMA yön filtresi, hesaplama, çizim, CSV/JSON ve STB adımları yönetildi. 15 ile ortam ve yüklü veri tanılaması eklendi. Her iki betiğe CSharpBridge üzerinden pipeline ve diagnostic kimlikleriyle erişim sağlandı.
+
+16 ile strateji başına STB ve [9m] listesi oluşturuldu. 17 ile listeler kaynaklar korunarak birleştirildi, etiket ve panel seçimi düzenlendi. CustomConsensus örneğine ilk çocuk, tam uzlaşma ve ağırlıklı oy seçenekleri eklendi.
+
+320 test geçti. İki ek denemede 512 barlık grafik Chromium üzerinde incelendi ve 2.050.990 barlık iki strateji için 211,59 MiB arşiv 9,88 saniyede oluşturulup doğrulandı. Bu süre tek yerel ölçüme aittir.
+
+**İlgili dosyalar** · [`IndicatorComparison.md`](https://github.com/aykut55/AlgoTradeWithGPT/blob/744cf2d3b9fa0eef09f77a87a0360c4b46207151/docs/design/IndicatorComparison.md) · [`ScriptTools.md`](https://github.com/aykut55/AlgoTradeWithGPT/blob/744cf2d3b9fa0eef09f77a87a0360c4b46207151/docs/design/ScriptTools.md) · [`ScriptToolsTests.cs`](https://github.com/aykut55/AlgoTradeWithGPT/blob/744cf2d3b9fa0eef09f77a87a0360c4b46207151/codes/tests/AlgoTrade.Tests/ScriptToolsTests.cs)
+
+[Günlük dizine dön](#gunler)
+
+<a id="k70"></a>
+
+### 70 · Harici gösterge örnekleri ve çevrimdışı NuGet
+
+[`bd323dc`](https://github.com/aykut55/AlgoTradeWithGPT/commit/bd323dc21e33380effcada97c454a6b484194cd5) · 01.01.2027 · 78 dosya · +380 / −9 satır
+
+[8] Script Manager ile koşumlar, harici göstergeler ve özel yollar ayrıldı. [20] ve [20a–d] ile QuanTAlib 1.0.0, OoplesFinance 1.1.0, FacioQuo 3.2.0 ve TaLibStandard 3.6.2 için bağımsız CSX örnekleri çalıştırılabilir hale getirildi. Ek derleme referansları örneklerin bulunduğu dizinle sınırlandırıldı.
+
+256 barlık serinin son 64 barında EMA(20) ve SMA(20) denetlendi. Paket ve Git revizyonları ayrı kaydedildi. IndicatorManager korundu.
+
+Çevrimdışı derleme için 54 NuGet arşivi (83,20 MiB), yerel kaynak ayarı ve PowerShell güncelleyicisi eklendi. Boş önbellekle yedi proje uyarısız derlendi. Seçili dokuz test geçti.
+
+**İlgili dosyalar** · [`NuGet.config`](https://github.com/aykut55/AlgoTradeWithGPT/blob/bd323dc21e33380effcada97c454a6b484194cd5/NuGet.config) · [`UpdateOfflineNuGet.ps1`](https://github.com/aykut55/AlgoTradeWithGPT/blob/bd323dc21e33380effcada97c454a6b484194cd5/codes/UpdateOfflineNuGet.ps1) · [`ExternalIndicators.md`](https://github.com/aykut55/AlgoTradeWithGPT/blob/bd323dc21e33380effcada97c454a6b484194cd5/docs/design/ExternalIndicators.md) · [`OfflineNuGet.md`](https://github.com/aykut55/AlgoTradeWithGPT/blob/bd323dc21e33380effcada97c454a6b484194cd5/docs/design/OfflineNuGet.md)
+
+[Günlük dizine dön](#gunler)
+
+<a id="k69"></a>
+
+### 69 · Farklı CSV üreticilerinin tarih ve periyot başlıkları
+
+[`2e39d21`](https://github.com/aykut55/AlgoTradeWithGPT/commit/2e39d2139da494fb60b5f400005fe191f028672d) · 01.01.2027 · 3 dosya · +55 / −1 satır
+
+Başlangiç Tarihi ve Başlangıç Tarihi anahtarları Baslangic_Tarihi alanına eşlendi. Haftalık 10080, aylık 43200 ve yıllık 525600 değerleri H, A ve Y olarak okundu. Ham başlıklar ve yanlış sembol veya periyodu reddeden denetim korundu.
+
+Eski ve yeni veri dizinlerinin her birinde 12 periyot doğrulandı. Altı kalıcı örnek ve iki yerel kontrol geçti. refProje karşılaştırmasında portföy betiğinin numarası güncellendi.
+
+**İlgili dosyalar** · [`StockDataReader.cs`](https://github.com/aykut55/AlgoTradeWithGPT/blob/2e39d2139da494fb60b5f400005fe191f028672d/codes/src/AlgoTrade.Core/StockDataReader/StockDataReader.cs) · [`CsvMetadataTests.cs`](https://github.com/aykut55/AlgoTradeWithGPT/blob/2e39d2139da494fb60b5f400005fe191f028672d/codes/tests/AlgoTrade.Tests/CsvMetadataTests.cs)
+
+[Günlük dizine dön](#gunler)
+
+<a id="k68"></a>
+
+### 68 · Git geçmişinin ilk ayrıntılı dökümü
+
+[`3928746`](https://github.com/aykut55/AlgoTradeWithGPT/commit/39287469f91db088ca89c912f7c84c2889569841) · 01.01.2027 · 2 dosya · +2.825 / −1 satır
+
+21–31 Aralık 2026 arasındaki ilk 67 kayıt commit mesajları ve dosya farklarıyla belgelendi. Konu ve tarih dizinleri, sürüme sabitlenmiş GitHub bağlantıları, kullanım etkileri ve tarihsel test sonuçları eklendi.
+
+TODO içinde geçmişi belgeleme işi kapatıldı. Git geçmişi ve uygulamanın çalışma biçimi değiştirilmedi.
+
+**İlgili dosyalar** · [`CHANGELOG.md`](https://github.com/aykut55/AlgoTradeWithGPT/blob/39287469f91db088ca89c912f7c84c2889569841/CHANGELOG.md) · [`TODO.md`](https://github.com/aykut55/AlgoTradeWithGPT/blob/39287469f91db088ca89c912f7c84c2889569841/docs/design/TODO.md)
+
+[Günlük dizine dön](#gunler)
 
 <a id="d20261231"></a>
 

@@ -524,11 +524,19 @@
   </div>
   <div class="pineBar tools">
    <button id="pineTitle" title="Komut dosyası seçenekleri"><svg viewBox="0 0 24 24"><path d="M1 16l7-7 7 6 8-8"/></svg><span id="pineName">SuperTrend - Örnek</span>⌄</button>
-   <button id="pineApply" disabled title="Pine Script çalıştırma henüz desteklenmiyor"><svg viewBox="0 0 24 24"><path d="M6 2v20L20 12Z"/></svg><span>Grafiğe Ekle</span></button>
+   <button id="pineApply" title="Yerel veride çalıştır · Ctrl+Enter"><svg viewBox="0 0 24 24"><path d="M6 2v20L20 12Z"/></svg><span>Grafiğe Ekle</span></button>
    <button id="pinePublish" class="push" disabled title="Yayınlama henüz desteklenmiyor"><svg viewBox="0 0 24 24"><path d="M1 20 12 2l11 18ZM8 13h8m-4-4v8"/></svg><span>Komut dosyasını yayınla</span></button>
    <button id="pineMore" title="Daha fazla" aria-label="Daha fazla">•••</button>
   </div>
-  <div id="pineOptions" hidden><button id="pineRename">Yeniden adlandır</button><button id="pineSave">Taslağı kaydet · Ctrl+S</button><button id="pineDownload">.pine dosyasını indir</button></div>
+  <input type="file" accept=".pine,.txt" id="pineFile" hidden>
+  <div id="pineOptions" hidden><button id="pineImport">.pine dosyası aç</button><button id="pineRename">Yeniden adlandır</button><button id="pineSave">Taslağı kaydet · Ctrl+S</button><button id="pineDownload">.pine dosyasını indir</button></div>
+  <div id="pineRunTools">
+   <select id="pineTarget" aria-label="Çizim konumu"><option value="auto">Kodun seçimi</option><option value="price">OHLC üzerinde</option><option value="panel">Alt panel</option></select>
+   <label>Son <input id="pineCount" type="number" min="1" max="50000" value="10000" aria-label="Hesaplanacak son bar sayısı"> bar</label>
+   <button id="pineRemove" disabled>Kaldır</button>
+   <a href="/pine-license" target="_blank" rel="noopener">PineTS 0.13.2</a>
+  </div>
+  <output id="pineResult" role="status">Yalnız güvendiğiniz v5/v6 gösterge kodunu çalıştırın.</output>
   <div class="pineWork">
    <pre id="pineLines" aria-hidden="true"></pre>
    <div id="pineCodeBox"><pre id="pineInk" aria-hidden="true"></pre><textarea id="pineCode" aria-label="Pine Script kodu" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>

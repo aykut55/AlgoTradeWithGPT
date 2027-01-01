@@ -1,5 +1,7 @@
 # İşlem motoru için tasarım kararları
 
+[Pine Editörü](PineScript.md) yalnızca grafik oturumunda seçilen OHLCV kesitinden gösterge hesaplar. Pine çıktısı işlem motoruna, strateji kararlarına, STB arşivine veya IndicatorManager kataloğuna eklenmez.
+
 [Sorgu modları](Query.md) aynı SingleTrader bar döngüsünde çalışır. StrategyOnly varsayılandır. QueryOnly emir işleme ve performans adımlarını atlar. StrategyAndQuery sorguyu işlem adımından sonra çalıştırır.
 
 [ReplaySignalStrategy](ReplaySignalStrategy.md) dosya veya bellekten karar alır. RawSignals ortak filtreleri kullanır. FinalSignals yalnız ilgili hesapta otomatik çıkış ve zaman filtrelerini atlar. SingleTrader emir zamanlamasını ve muhasebeyi korur. İsteğe bağlı SignalExport dört karar aşamasını kaydeder.

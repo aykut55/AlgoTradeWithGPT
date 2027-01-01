@@ -1,5 +1,7 @@
 # AlgoTrade mimarisi
 
+[Pine Script](PineScript.md) yerel grafik verisiyle tarayıcıda çalışan PineTS işçisini ve çizim sınırlarını açıklar.
+
 [Gösterge karşılaştırması](IndicatorComparison.md) ve [yerleşik parametreler](IndicatorParameters.md) paketler ile incelenen kaynakları ayırır. [CSX araçları](ScriptTools.md) yedi aşamalı koşumu, tanılamayı, bileşke örneklerini ve Replay işlemlerini açıklar.
 
 [Harici gösterge testleri](ExternalIndicators.md) [20] ve [8] üzerinden dört C# paketini aynı örnek seriyle doğrular.

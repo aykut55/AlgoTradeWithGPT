@@ -307,6 +307,15 @@ public sealed class LightweightChartsPlotter
         if (ArchiveScript is { Enabled: true })
             server.MapPost("/archive-script", (HttpContext context) => UseArchiveAsync(context, true));
         server.MapGet("/favicon.ico", () => Results.NoContent());
+        server.MapGet("/pine-worker.js", (HttpContext context) =>
+        {
+            // İşçi gömülü PineTS ile çalışır. Veri ve kod için dış kaynak yüklemez.
+            context.Response.Headers.ContentSecurityPolicy =
+                "default-src 'none'; script-src 'unsafe-eval'; connect-src 'none'; worker-src 'none'";
+            return Results.Content(Resource("vendor.pinets.min.js") + "\r\n" + Resource("pine-worker.js"),
+                "text/javascript; charset=utf-8");
+        });
+        server.MapGet("/pine-license", () => Results.Text(Resource("vendor.pinets-LICENSE.txt")));
         foreach (string file in new[] { "chart.js", "chart.css", "vendor/lightweight-charts.js", "vendor/drawing.js" })
         {
             string mime = file.EndsWith(".css") ? "text/css" : "text/javascript";

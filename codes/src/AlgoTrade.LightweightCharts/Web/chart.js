@@ -113,7 +113,8 @@ let sym=catalog[0].symbol,tf=catalog[0].defaultPeriod||catalog[0].periods[0],dat
 window.addEventListener('keydown',e=>{
  if(e.target!==$('pineCode'))return;
  e.stopImmediatePropagation();
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
+ if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();$('pineApply').click()}
+ else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
   e.preventDefault();savePine();
  }else if(e.key==='Tab'&&!e.shiftKey){
   e.preventDefault();document.execCommand('insertText',false,'    ');
@@ -359,10 +360,16 @@ function plotPanel(p){
  if(p.temporary){plotInterval(p);return}
  p.series.forEach((s,j)=>{
   if(p.equity&&j===1&&!p.style.showEquity){s.setData([]);return}
-  const [,,read,hist]=p.lines[j],points=[];
+  const [,,read,hist,pineStart,broken]=p.lines[j],points=[];
   for(const bar of buckets){
+   if(pineStart!=null&&bar.end<=pineStart)continue;
    const value=isZigZagPanel(p)?zz.bucketValue(j,bar):read(bar.end-1);
-   if(Number.isFinite(value))points.push(hist?{time:bar.time,value,color:(isZigZagPanel(p)?p.style['color'+j]:value>=0?p.style.color0:p.style.down)+'99'}:{time:bar.time,value});
+   if(pineStart!=null&&!Number.isFinite(value)){
+    if(broken&&points.length)points[points.length-1].color='transparent';
+    continue;
+   }
+   if(pineStart!=null&&hist)points.push({time:bar.time,value,color:p.style['color'+j]});
+   else if(Number.isFinite(value))points.push(hist?{time:bar.time,value,color:(isZigZagPanel(p)?p.style['color'+j]:value>=0?p.style.color0:p.style.down)+'99'}:{time:bar.time,value});
   }
   s.setData(points);
  });
@@ -2087,6 +2094,8 @@ function syncAnalysisPanels(){
 // Panel kapatma ve boyutlandırma zaman eksenini tetikleyebilir.
 // Eski indeksleri yalnızca kendi veri dizileri geçerliyken kullan.
 function prepareBarChange(){
+ if(pineTask)stopPine('Grafik değişti. Yeniden çalıştırın.');
+ if(pineStudy)removeIndicator(pineStudy);
  selectedCopyBar=null;
  if(intervalOpen)openDock(null);
  forgetFullView();
@@ -2195,6 +2204,7 @@ function detachPlacement(copy){
  copy.series=[];copy.row.hidden=true;
 }
 function dropPlacement(copy){
+ if(copy.item.pine&&copy.target==='price')pineMarkers?.setMarkers([]);
  detachPlacement(copy);
  copy.row.remove();
  placements.delete(placementKey(copy.item.id,copy.target));
@@ -2210,6 +2220,7 @@ function removePlacement(copy){
 }
 function setCopyVisible(copy,visible){
  copy.hidden=!visible;
+ if(copy.item.pine)refreshPineMarkers();
  for(const series of copy.series)series.applyOptions({visible});
  syncPlacementRow(copy);
  syncIndicatorMenus();
@@ -2296,6 +2307,7 @@ function refreshPlacements(){
    s.applyOptions({visible:!copy.hidden&&!(p.signals&&p.style['hidden'+j]),lastValueVisible:p.style.axis,color:p.style['color'+j],lineWidth:p.style['width'+j]??p.style.width});
   });
   plotPanel({id:p.id,series:copy.series,lines:indices.map(j=>p.lines[j]),style:p.style});
+  if(item.pine&&target==='price')refreshPineMarkers();
  }
  requestAnimationFrame(positionTags);
 }
@@ -3120,6 +3132,7 @@ let nextStudy=0,indicatorJob=null;
 const inputLabels={source:'Fiyat kaynağı',period:'Periyot',fastPeriod:'Hızlı periyot',slowPeriod:'Yavaş periyot',
  multiplier:'Çarpan',signalPeriod:'Sinyal periyodu',maMethod:'MA türü'};
 function editIndicator(item){
+ if(item.pine){openPineEditor();return}
  selectIndicator(item.def,item);
 }
 function indicatorStyleFields(item){
@@ -3310,6 +3323,11 @@ function clearLocalIndicators(items=[...localStudies.values()],removedPanel=null
   for(const item of removed)item.panel.enabled=false;
   configurePanels();
   for(const {panel:p,id} of removed){
+   if(p.indicator===pineStudy){
+    if(pineFill){h.series.detachPrimitive(pineFill);pineFill=null}
+    pineMarkers?.detach();pineMarkers=null;pineStudy=null;
+    $('pineRemove').disabled=true;pineStatus('Pine göstergesi kaldırıldı.');
+   }
    localStudies.delete(id);
    panels.splice(panels.indexOf(p),1);
    paneOrder.splice(paneOrder.indexOf(id),1);
@@ -3350,7 +3368,7 @@ try{
  for(const key of Object.keys(studySources))studySources[key]=saved?.[key]!==false;
 }catch{}
 function sourceFor(kind){
- return ['builtIn','siteStrategies'].includes(kind)?'site':'local';
+ return ['builtIn','siteStrategies','pine'].includes(kind)?'site':'local';
 }
 function sourceSection(kind){
  return ['strategy','localStrategies','builtIn','siteStrategies'].includes(kind);
@@ -3393,6 +3411,7 @@ function studyList(){
   }
  }
  entries.unshift(...localStudies.values());
+ entries.push({id:'pine-editor',kind:'pine',source:'OnSite',name:'Pine Script · Editör',color:'#52d3bc'});
  for(const def of indicatorCatalog)entries.push({id:def.Id,name:def.Name,source:groupTitles[def.Group],kind:'catalog',def,color:'#5ab3ff'});
  for(const p of panels){
   if(!p.temporary&&!p.analysis&&!p.local)entries.push({id:p.id,name:p.name,source:'OnSite',kind:'builtIn',panel:p,color:p.style.color0});
@@ -3408,8 +3427,8 @@ function studyButton(text,title,click){
 function updateLibrary(){
  const query=libraryQuery.value.trim().toLowerCase();
  const group=$('indicatorGroup');group.hidden=studyCategory!=='strategy';
- const entries=studyList().filter(item=>studySources[sourceFor(item.kind)]&&(item.name+' '+item.source+' '+(item.def?.Group??'')).toLowerCase().includes(query));
- const matches=(item,id)=>id==='all'||(id==='strategy'&&item.kind==='catalog')||item.kind===id||(id==='favorites'&&favoriteStudies.has(item.id));
+ const entries=studyList().filter(item=>studySources[item.pine?'site':sourceFor(item.kind)]&&(item.name+' '+item.source+' '+(item.def?.Group??'')).toLowerCase().includes(query));
+ const matches=(item,id)=>id==='all'||(id==='builtIn'&&(item.kind==='pine'||item.pine))||(id==='strategy'&&item.kind==='catalog')||item.kind===id||(id==='favorites'&&favoriteStudies.has(item.id));
  for(const button of libraryNav.querySelectorAll('button')){
   const id=button.dataset.category;
   button.hidden=sourceSection(id)&&!studySources[sourceFor(id)];
@@ -3430,6 +3449,10 @@ function updateLibrary(){
   const name=document.createElement('strong'),source=document.createElement('small');
   name.textContent=item.name;name.style.setProperty('--study',item.color);source.textContent=item.source;
   name.title=item.name;source.title=item.source;
+  if(item.kind==='pine'){
+   const button=studyButton('Editörü aç','Pine Script v5/v6',openPineEditor);
+   button.className='studyParameters';row.append(star,name,source,button);list.append(row);continue;
+  }
   if(item.kind==='catalog'){
    const button=studyButton('+ Ekle',item.name+' parametrelerini seç',()=>selectIndicator(item.def));
    button.className='studyParameters';
@@ -6322,6 +6345,129 @@ try{
   pineCode.value=draft.code;$('pineName').textContent=draft.name;$('pineSaved').textContent='Yerel taslak';
  }
 }catch{}
+// A single applied study is replaced only after a successful calculation.
+let pineTask=null,pineStudy=null,pineMarkers=null,pineFill=null;
+function attachPineFill(study,fills){
+ const view={zOrder:()=>'bottom',renderer:()=>({draw(target){
+  const copy=placements.get(placementKey(study.id,'price')),range=ts.getVisibleLogicalRange();
+  if(!copy||copy.hidden||!range)return;
+  const start=Math.max(0,Math.floor(range.from)),end=Math.min(buckets.length-1,Math.ceil(range.to));
+  target.useMediaCoordinateSpace(({context:ctx})=>{
+   ctx.save();
+   for(const fill of fills){
+    ctx.fillStyle=fill.color;
+    let last=null;
+    for(let i=start;i<=end;i++){
+     const k=buckets[i].end-1-study.pine.first;
+     if(!Number.isFinite(fill.a[k])||!Number.isFinite(fill.b[k])){last=null;continue}
+     const x=ts.logicalToCoordinate(i),a=h.series.priceToCoordinate(fill.a[k]),b=h.series.priceToCoordinate(fill.b[k]);
+     if(x==null||a==null||b==null){last=null;continue}
+     if(last){
+      ctx.beginPath();ctx.moveTo(last.x,last.a);ctx.lineTo(x,a);
+      ctx.lineTo(x,b);ctx.lineTo(last.x,last.b);ctx.closePath();ctx.fill();
+     }
+     last={x,a,b};
+    }
+   }
+   ctx.restore();
+  });
+ }})};
+ pineFill={paneViews:()=>[view]};
+ h.series.attachPrimitive(pineFill);
+}
+function openPineEditor(){
+ if(library.open)library.close();
+ if($('pinePanel').hidden)openDock('pinePanel');
+ else if(document.body.classList.contains('pineMini'))pineSize('');
+ pineCode.focus();
+}
+function pineStatus(message,failed=false){
+ $('pineResult').textContent=message;$('pineResult').dataset.error=String(failed);
+}
+function stopPine(message,failed=false){
+ if(pineTask){clearTimeout(pineTask.timer);pineTask.worker.terminate();pineTask=null}
+ $('pineApply').querySelector('span').textContent='Grafiğe Ekle';
+ if(message)pineStatus(message,failed);
+}
+function refreshPineMarkers(){
+ if(!pineStudy||!pineMarkers)return;
+ const copy=placements.get(placementKey(pineStudy.id,'price'));
+ const points=[];
+ if(copy&&!copy.hidden){
+  const {marks,first}=pineStudy.pine;
+  let j=0;
+  for(const bar of buckets){
+   if(j===marks.length)break;
+   while(j<marks.length&&marks[j].at+first<bar.end){
+    const m=marks[j++];
+    if(m.at+first>=bar.start)points.push({time:bar.time,position:m.below?'belowBar':'aboveBar',
+     shape:m.below?'arrowUp':'arrowDown',color:m.color,text:m.name});
+   }
+  }
+ }
+ pineMarkers.setMarkers(points);
+}
+function pineText(s){return String(s??'').replace(/[<>\u0000-\u001f]/g,'').slice(0,80)}
+function pineColor(s,j){return /^#[\da-f]{6}$/i.test(s)?s:palette[j%palette.length]}
+function applyPine(result,source,first,count,target){
+ if(result.error)throw Error(String(result.error));
+ if(source!==data||busy)throw Error('Grafik değişti. Yeniden çalıştırın.');
+ const onPrice=target==='auto'?result.overlay:target==='price';
+ if(!Array.isArray(result.lines)||result.lines.length>12||!Array.isArray(result.marks)||result.marks.length>2000)
+  throw Error('Geçersiz Pine çıktısı.');
+ const lines=result.lines.map(({name,color,points,hist,broken},j)=>{
+  if(!(points instanceof Float64Array)||points.length!==count)throw Error('Seri uzunluğu uyuşmuyor.');
+  return [pineText(name),pineColor(color,j),i=>data===source?points[i-first]:NaN,!!hist,first,!!broken];
+ });
+ const marks=result.marks.map(m=>({at:m.at,below:!!m.below,name:pineText(m.name),color:pineColor(m.color,0)}));
+ if(!lines.length){
+  if(!marks.length||!onPrice)throw Error('İşaretler için OHLC üzerinde seçin.');
+  lines.push(['İşaretler',palette[0],()=>NaN,false,first]);
+ }
+ if(pineStudy)removeIndicator(pineStudy);
+ const name='Pine · '+pineText(result.name);
+ pineStudy=registerIndicator('pine',name,lines,{Id:'pine',Group:'Pine'},null,1);
+ pineStudy.pine={marks,first};pineStudy.source='OnSite';
+ $('pineRemove').disabled=false;
+ if(result.fills?.length)attachPineFill(pineStudy,result.fills);
+ if(marks.length)pineMarkers=L.createSeriesMarkers(h.series,[]);
+ if(onPrice)setPlacement(pineStudy,'price',true);
+ else showIndicatorPanel(pineStudy,true);
+ if(library.open)updateLibrary();
+ const notes=[];
+ if(result.fills?.length&&onPrice)notes.push(result.fills.length+' dolgu');
+ if(result.ignored?.length)notes.push('Çizilmedi: '+result.ignored.join(', '));
+ if(!onPrice&&result.fills?.length)notes.push('Dolgular yalnız OHLC üzerinde görünür');
+ if(!onPrice&&marks.length)notes.push('İşaretler yalnız OHLC üzerinde görünür');
+ pineStatus([name,(onPrice?'OHLC':'Alt panel'),count+' / '+N+' bar',result.lines.length+' çizgi',
+  (onPrice?marks.length:0)+' işaret',...notes].join(' · '));
+}
+$('pineRemove').onclick=()=>{if(pineStudy)removeIndicator(pineStudy)};
+$('pineApply').onclick=()=>{
+ if(pineTask){stopPine('Durduruldu.');return}
+ try{
+  if(!loaded||busy||!N)throw Error('Verinin yüklenmesini bekleyin.');
+  if(data!==sourceData)throw Error('Önce standart OHLC görünümüne dönün.');
+  const limit=$('pineCount').valueAsNumber;
+  if(!Number.isInteger(limit)||limit<1||limit>50000)throw Error('1 ile 50000 arasında bar seçin.');
+  const count=Math.min(limit,N),first=N-count,source=data,code=pineCode.value,target=$('pineTarget').value;
+  if(!code.trim()||code.length>100000)throw Error('1–100000 karakterlik gösterge kodu gerekli.');
+  const values=new Float64Array(count*6);
+  for(let i=0;i<6;i++)values.set(data.subarray(i*N+first,(i+1)*N),i*count);
+  const worker=new Worker('/pine-worker.js');
+  pineTask={worker,timer:setTimeout(()=>stopPine('20 saniye aşıldı. Daha az bar seçin.',true),20000)};
+  $('pineApply').querySelector('span').textContent='Durdur';
+  pineStatus(count+' bar hesaplanıyor…');
+  worker.onmessage=e=>{
+   if(pineTask?.worker!==worker)return;
+   stopPine();
+   if(code!==pineCode.value){pineStatus('Kod değişti. Yeniden çalıştırın.');return}
+   try{applyPine(e.data,source,first,count,target)}catch(err){pineStatus(err.message,true)}
+  };
+  worker.onerror=e=>{if(pineTask?.worker===worker)stopPine(e.message||'PineTS başlatılamadı.',true)};
+  worker.postMessage({code,values,symbol:sym,period:tf},[values.buffer]);
+ }catch(e){stopPine(e.message,true)}
+};
 function savePine(){
  try{
   localStorage.setItem(pineKey,JSON.stringify({name:$('pineName').textContent,code:pineCode.value}));
@@ -6350,6 +6496,8 @@ function pineScroll(){
  ctx.fillStyle='#ffffff13';ctx.fillRect(0,pineCode.scrollTop/19*pineStep,92,pineCode.clientHeight/19*pineStep);
 }
 function renderPine(){
+ const version=pineCode.value.match(/^\s*\/\/@version\s*=\s*(\d+)/m);
+ $('pineVersion').textContent='Pine Script®'+(version?' v'+version[1]:'');
  const lines=pineCode.value.split('\n'),ink=document.createDocumentFragment();
  $('pineLines').textContent=lines.map((_,i)=>i+1).join('\n');
  pineTokens=lines.map(line=>{
@@ -6387,10 +6535,24 @@ $('pineRename').onclick=()=>{
  const name=prompt('Komut dosyasının adı',$('pineName').textContent)?.trim();
  if(name){$('pineName').textContent=name;$('pineSaved').textContent='Kaydedilmedi'}
 };
+$('pineImport').onclick=()=>{pineMenu.hidden=true;$('pineFile').click()};
+$('pineFile').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';
+ if(!file)return;
+ try{
+  if(file.size>400000)throw Error('Dosya çok büyük.');
+  const code=await file.text();
+  if(!code.trim()||code.length>100000)throw Error('1–100000 karakterlik gösterge kodu gerekli.');
+  if($('pineSaved').textContent==='Kaydedilmedi'&&!confirm('Kaydedilmemiş kod değiştirilsin mi?'))return;
+  if(pineTask)stopPine();
+  pineCode.value=code;$('pineName').textContent=file.name.replace(/\.(pine|txt)$/i,'');
+  pineCode.oninput();pineStatus('Dosya açıldı. Yalnız güvendiğiniz kodu çalıştırın.');
+ }catch(err){pineStatus(err.message,true)}
+};
 $('pineDownload').onclick=()=>{
  const a=document.createElement('a');
  a.download=$('pineName').textContent+'.pine';
- a.href=URL.createObjectURL(new Blob([pineCode.value],{type:'text/plain;charset=utf-8'}));
+ a.href=URL.createObjectURL(new Blob([pineCode.value.replace(/\r\n?|\n/g,'\r\n')],{type:'text/plain;charset=utf-8'}));
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);pineMenu.hidden=true;
 };
 function pineSize(mode){
