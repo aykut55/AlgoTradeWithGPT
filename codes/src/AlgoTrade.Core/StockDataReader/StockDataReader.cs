@@ -106,6 +106,7 @@ namespace AlgoTrade.Core.StockDataReader
             var legacyKeyAliases = new (string Canonical, string Legacy)[]
             {
                 ("Kayit_Zamani", "Kayit Zamani"),
+                ("Baslangic_Tarihi", "Başlangıç Tarihi"),
                 ("Baslangic_Tarihi", "Başlangiç Tarihi"),
                 ("Bitis_Tarihi", "Bitiş Tarihi"),
             };
@@ -114,6 +115,17 @@ namespace AlgoTrade.Core.StockDataReader
                 if (!_metaData.ContainsKey(canonical) && _metaData.TryGetValue(legacy, out var legacyValue))
                     _metaData[canonical] = legacyValue;
             }
+
+            // Yeni CSV dışa aktarımı takvim periyotlarını dakika olarak da yazabiliyor.
+            // Ham başlık satırları korunur, tüketiciler aynı periyot kodunu görür.
+            if (_metaData.TryGetValue("GrafikPeriyot", out var period))
+                _metaData["GrafikPeriyot"] = period switch
+                {
+                    "10080" => "H",
+                    "43200" => "A",
+                    "525600" => "Y",
+                    _ => period
+                };
 
             IsMetaDataRead = true;
             //Aykut Boorkmark 048 - Üst bilgi hazır olduğunda Program metoduna bildir.

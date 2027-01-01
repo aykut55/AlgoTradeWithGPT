@@ -50,8 +50,9 @@
 | [10](../../../codes/inputs/scripts/runs/10_RunQueryScannerWithProgressAsync.csx) | 14–19 | Query Scanner | [17]–[17b] · Viewer [17c] |
 | [11](../../../codes/inputs/scripts/runs/11_RunSingleQueryWithProgressAsync.csx) | 01 sorgu modu | Single Query | [15]–[15d] · Viewer [16g] |
 | [12](../../../codes/inputs/scripts/runs/12_RunMultipleQueryWithProgressAsync.csx) | 02 sorgu modu | Multiple Query | [16]–[16d] · Viewer [16g] |
+| [13](../../../codes/inputs/scripts/runs/13_RunPortfolioTrader.csx) | — | PortfolioTrader · Ortak sermaye ve çoklu sembol | [18] · Viewer [18a] / [18b] |
 
-**08 numarası iki projede farklı işler yapar.** Bizde 08 çoklu teyit parametrelerini tarar. refProje 08 aynı stratejiyi birden fazla sembolde çalıştırır. Bizdeki 04, 07 ve 08 için refProje’nin 19 numaralı betiği arasında doğrudan karşılık bulunmuyor.
+**08 numarası iki projede farklı işler yapar.** Bizde 08 çoklu teyit parametrelerini tarar. refProje 08 aynı stratejiyi birden fazla sembolde çalıştırır. Bizdeki 04, 07, 08 ve 13 için refProje’nin 19 numaralı betiği arasında doğrudan karşılık bulunmuyor.
 
 [07 ve 08](../RunScripts.md#teyitli-optimizasyon-betikleri) kendi menüleriyle aynı optimizasyon motorunu ve devam kayıtlarını kullanır. [Doğrulama sonuçları](../Optimization.md#menü-ve-betik-doğrulaması--30122026) ve [Viewer](../OptimizationViewer.md) ayrı belgelerde yer alıyor.
 
@@ -116,6 +117,8 @@ Kök dizinde numarayla başlamayan 20 CSX dosyası var. Alt dizin `csharpBridge`
 | — | [createBundle.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/createBundle.csx) | NPZ veri paketi, görünüm dosyası ve rapor indeksi üretir. | 🟡 Kısmen · Üç çıktı türü destekleniyor. Python tarafıyla uyumluluk doğrulanmadı. |
 
 ### Kapsam ve kaynaklar
+
+- 01.01.2027 kontrolünde refProje `d5ef151` altında dosya sayıları korundu. AlgoTradeWithGPT `3928746` sürümünde [13](../PortfolioTrader.md) ortak sermayeli portföy çalıştırır. refProje 13 ise çoklu strateji taramasıdır. Karşılığı bizde 09 olarak kaldı. [9c] hâlâ yer tutucudur. Referans betikleri çalıştırılmadı.
 
 - 31.12.2026 tarihinde refProje `d5ef151` ve AlgoTradeWithGPT `60dd465` karşılaştırması güncellendi. Kaynak kod tarandı, referans scriptleri çalıştırılmadı.
 - Kök dizin ve alt klasörler toplam **48 dosya** içeriyor. 46 CSX ve 1 Python dosyası tablolarda yer alıyor. Kalan [readme.txt](../../../../AlgoTrade/inputs/scripts/readme.txt) kullanım belgesidir.
