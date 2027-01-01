@@ -91,7 +91,9 @@
       "WorkflowTimeoutSeconds": 900,
       "Workflows": {
         "sample": "Helpers/BridgeSample.csx",
-        "01": "01_RunSingleTraderWithProgressAsync.csx"
+        "01": "01_RunSingleTraderWithProgressAsync.csx",
+        "pipeline": "14_BridgePipeline.csx",
+        "diagnostic": "15_ScriptDiagnostic.csx"
       },
       "Programs": {},
       "ChartScripts": {}

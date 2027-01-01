@@ -1,5 +1,7 @@
 # Harici gösterge testleri
 
+[Sağlayıcı karşılaştırması](IndicatorComparison.md) · [Yerleşik girişler ve çıktılar](IndicatorParameters.md)
+
 Betikler `codes/inputs/scripts/indicators/external` altındadır. [20] tümünü çalıştırır. [8] Script Manager içinde [2] External Indicators ile aynı liste açılır. E kısayolu da korunur.
 
 | Ana menü | [8] → [2] | Betik | NuGet paketi |

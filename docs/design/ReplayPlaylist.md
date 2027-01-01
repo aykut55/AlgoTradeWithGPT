@@ -1,5 +1,7 @@
 # Çevrimdışı Replay oynatma listeleri
 
+[CSX 16 ve 17](ScriptTools.md) ile örnek liste üretilir, mevcut listeler düzenlenir ve birleştirilir.
+
 [9m] Offline Replay Playlist, önceden kaydedilmiş STB koşumlarını aynı WebChart grafiğinde karşılaştırır. CSV okuma, strateji çalıştırma ve emir üretme adımları yoktur. [ReplaySignalStrategy](ReplaySignalStrategy.md) ayrı bir özelliktir.
 
 ## Kullanım

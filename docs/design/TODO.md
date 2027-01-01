@@ -1,6 +1,11 @@
 # Yapılacaklar
 
-## Güncel durum — 31.12.2026
+## Güncel durum — 01.01.2027
+
+- [x] Dört C# paketi ile ortak EMA ve SMA betikleri, çevrimdışı paket deposu, [karşılaştırma](IndicatorComparison.md) ve [parametreler](IndicatorParameters.md).
+- [x] [CSX araçları](ScriptTools.md) ile CSharpBridge adımları, tanılama, üç özel bileşke kuralı, toplu STB ve Replay listesi düzenleme.
+- [x] [CSX 14 ve 16 doğrulamaları](ScriptTools.md#kabul-kontrolleri) tamamlandı. Canlı grafik 512 barda incelendi. İki STB için 2.050.990 barda süre, bellek ve disk kullanımı ölçüldü.
+
 
 [Script karşılaştırması](refProje/ScriptKarsilastirma.md) · [Menü ve betik eşlemesi](refProje/NumaraliScriptler.md) · [Koşum betikleri](RunScripts.md)
 
@@ -81,7 +86,7 @@
 
 DearPyGui, DearPyGuiDataPlotter, DearImGuiBundleDataPlotter ve PythonPlotter entegrasyonları ertelendi. LightweightCharts kullanılmaya devam edilecek. Konu yeniden ele alındığında STB ve ilgili koşum dosyalarından veri aktarımı ile NPZ ve görünüm JSON uyumluluğu doğrulanacak.
 
-Harici gösterge kütüphaneleri, Pine Script ve yapay zekâ entegrasyonu da ertelendi. Diğer açık işler aşağıdaki konu başlıklarında izleniyor.
+Harici gösterge betikleri ve katalog karşılaştırması hazır. IndicatorManager entegrasyonu, kapsamlı performans karşılaştırması, Pine Script ve yapay zekâ ertelendi. Diğer açık işler aşağıdaki konu başlıklarında izleniyor.
 
 ## Grafik renkleri — 29.12.2026
 
@@ -204,11 +209,13 @@ FX ve kripto işleri [Piyasa desteği](#piyasa-desteği), log biçimi [Loglama](
 
 ## Gösterge yol haritası — harici sağlayıcılar
 
+Aşağıdaki sağlayıcı seçimleri ertelenen IndicatorManager çalışmasına aittir. [Bağımsız denemeler](ExternalIndicators.md) için dört C# paketi kullanılabilir.
+
 - [ ] Yerleşik C# göstergelerinin yanında harici kütüphanelerin göstergelerini aynı katalogdan seçilebilir hale getir. Sağlayıcı, gösterge adı, parametreler ve çıktı serileri ayrı tanımlansın. Aynı isimli göstergelerin kaynakları ayırt edilebilsin.
 - [ ] [QuanTAlib](https://mihakralj.github.io/QuanTAlib/#/)
 - [ ] [OoplesFinance.StockIndicators](https://github.com/Ooples-Finance-LLC/OoplesFinance.StockIndicators)
 - [ ] [Stock Indicators for .NET](https://github.com/facioquo/stock-indicators-dotnet)
-- [ ] [Stock Indicators for Python](https://python.stockindicators.dev/)
+- [Stock Indicators for Python](https://python.stockindicators.dev/) yalnızca referanstır. Ayrı Python entegrasyonu planlanmadı.
 - [ ] [TaLibStandard](https://github.com/phmatray/TaLibStandard)
 - [ ] Her sağlayıcının lisansını ve çalışma ortamını değerlendir. Ortak örnek veride bar hizası, başlangıç değerleri, çıktı doğruluğu ve performansı doğrula.
 

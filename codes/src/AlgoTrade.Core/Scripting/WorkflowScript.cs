@@ -20,6 +20,7 @@ public sealed record MultipleTraderSummary(int ProfileId, string Name, int Worke
 public interface IWorkflowSession
 {
     string Home { get; }
+    string ReplayRoot { get; }
     AlgoTrader Engine { get; }
     AppConfig LoadConfig(object settings);
     T WithEngine<T>(AlgoTrader engine, Func<IWorkflowSession, T> action);
@@ -33,6 +34,7 @@ public interface IWorkflowSession
     void MultipleTrader();
     MultipleTraderSummary RunMultipleTrader();
     void Chart();
+    void Chart(SingleTrader trader);
     void ZigZagChart(AlgoTrade.Core.Trading.Analysis.ZigZagChartData data);
     void LastChart();
     void ArchiveChart(string path);

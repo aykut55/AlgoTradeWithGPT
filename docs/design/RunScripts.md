@@ -1,5 +1,7 @@
 # C# koşum scriptleri
 
+[14–17 yardımcı betikleri](ScriptTools.md) ile CSharpBridge, tanılama, toplu STB ve Replay düzenleme çalıştırılır.
+
 [8] Script Manager içinde [1] Run Scripts varsayılan runs dizinini, [2] [External Indicators](ExternalIndicators.md) harici gösterge örneklerini açar. [3] Custom File or Directory ile bir CSX dosyası veya klasör seçilir. Göreli yollar runs dizininden başlar. [0] veya Esc önceki menüye döner. Eski Enter, E ve doğrudan yol kısayolları da çalışır.
 
 [13_RunPortfolioTrader.csx](../../codes/inputs/scripts/runs/13_RunPortfolioTrader.csx) menü [18] ile aynı [portföy profilini](PortfolioTrader.md) kullanır. Sonuç olarak tamamlanan arşiv dizininin yolu döner.

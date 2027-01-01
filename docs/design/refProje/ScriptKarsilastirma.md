@@ -51,6 +51,10 @@
 | [11](../../../codes/inputs/scripts/runs/11_RunSingleQueryWithProgressAsync.csx) | 01 sorgu modu | Single Query | [15]–[15d] · Viewer [16g] |
 | [12](../../../codes/inputs/scripts/runs/12_RunMultipleQueryWithProgressAsync.csx) | 02 sorgu modu | Multiple Query | [16]–[16d] · Viewer [16g] |
 | [13](../../../codes/inputs/scripts/runs/13_RunPortfolioTrader.csx) | — | PortfolioTrader · Ortak sermaye ve çoklu sembol | [18] · Viewer [18a] / [18b] |
+| [14](../../../codes/inputs/scripts/runs/14_BridgePipeline.csx) | csharpBridge/run | Yedi adımlı koşum | [8] → [1] → 14 |
+| [15](../../../codes/inputs/scripts/runs/15_ScriptDiagnostic.csx) | test_hello | Ortam ve veri tanılama | [8] → [1] → 15 |
+| [16](../../../codes/inputs/scripts/runs/16_GenerateReplaySamples.csx) | GenerateReplaySampleBundles | Toplu STB ve liste | [8] → [1] → 16 |
+| [17](../../../codes/inputs/scripts/runs/17_EditReplayPlaylist.csx) | Merge ve Edit | Replay listesi oluşturma ve düzenleme | [8] → [1] → 17 |
 
 **08 numarası iki projede farklı işler yapar.** Bizde 08 çoklu teyit parametrelerini tarar. refProje 08 aynı stratejiyi birden fazla sembolde çalıştırır. Bizdeki 04, 07, 08 ve 13 için refProje’nin 19 numaralı betiği arasında doğrudan karşılık bulunmuyor.
 
@@ -62,7 +66,7 @@
 
 ## refProje — Numarasız scriptlerin karşılaştırılması
 
-28 dosyanın 10’unda ana işlev mevcut, 14’ünde kısmi destek var, 3’ünün karşılığı yok. Kalan 1 dosya örnek metindir.
+28 dosyanın 14’ünde ana işlev mevcut, 12’sinde kısmi destek var, 1’inin karşılığı yok. Kalan 1 dosya örnek metindir.
 
 Kök dizinde numarayla başlamayan 20 CSX dosyası var. Alt dizin `csharpBridge` içinde 7 CSX ve 1 Python scripti daha bulunuyor. **28 numarasız dosyanın** bir bölümü yardımcı ayar, örnek veya iş akışı adımıdır. Tek başına menüden çalıştırılabilen 28 ayrı uygulama olarak değerlendirilmemelidir.
 
@@ -88,18 +92,18 @@ Kök dizinde numarayla başlamayan 20 CSX dosyası var. Alt dizin `csharpBridge`
 | — | [mainScriptMultipleTraderSimplified.csx](../../../../AlgoTrade/inputs/scripts/mainScriptMultipleTraderSimplified.csx) | Çoklu strateji grubunun kısa veri okuma ve koşum örneği. | ✅ Var · 02 ana koşum akışı. |
 | — | [runSingleTraderWithStrategy.csx](../../../../AlgoTrade/inputs/scripts/runSingleTraderWithStrategy.csx) | Script içinde seçilen stratejiyi bir kez çalıştırıp özet döndürür. | ✅ Var · 01 ve StrategyConfig. |
 | — | [runMultiTraderWithStrategies.csx](../../../../AlgoTrade/inputs/scripts/runMultiTraderWithStrategies.csx) | Sabit çocuk ayarlarıyla çoklu koşum yapıp hesap özetlerini döndürür. | ✅ Var · 02 ile [Main ve Children özetleri](../../../codes/src/AlgoTrade.Core/Scripting/WorkflowScript.cs#L16) döner. Örnekteki AddEquityCurveFilterConfig akışı yok. |
-| — | [CustomConsensusExample.csx](../../../../AlgoTrade/inputs/scripts/CustomConsensusExample.csx) | İlk çocuğun yönünü kullanan bileşke örneği. Ağırlıklı ve uzlaşmalı kurallar da tanımlı. | 🟡 Kısmen · Özel CSX bileşke desteği var. Hazır Net ve Majority kuralları farklı. |
+| — | [CustomConsensusExample.csx](../../../../AlgoTrade/inputs/scripts/CustomConsensusExample.csx) | İlk çocuğun yönünü kullanan bileşke örneği. Ağırlıklı ve uzlaşmalı kurallar da tanımlı. | ✅ Var · [CustomConsensus](../ScriptTools.md) etkin hesap pozisyonlarından First, All ve Weighted hedeflerini üretir. |
 | — | [paramSweep.csx](../../../../AlgoTrade/inputs/scripts/paramSweep.csx) | Veriyi bir kez okur. Seçilen stratejinin iki parametresini tarar ve sonuçları listeler. | ✅ Var · 03 ile iki parametre taranabilir. |
-| — | [test_hello.csx](../../../../AlgoTrade/inputs/scripts/test_hello.csx) | Script ortamını, yüklü bar sayısını, ilk ve son barı loglar. | ❌ Yok · Aynı hazır tanılama scripti yok. |
+| — | [test_hello.csx](../../../../AlgoTrade/inputs/scripts/test_hello.csx) | Script ortamını, yüklü bar sayısını, ilk ve son barı loglar. | ✅ Var · CSX 15 ortamı, bar sayısını, ilk ve son barı gösterir. |
 | — | [console_scripts.csx](../../../../AlgoTrade/inputs/scripts/console_scripts.csx) | Veri kontrolü ve tekli koşum örnekleri içerir. Bütün satırlar yorumdur. | ⚪ Örnek metin · Çalışan kod yok. |
 
 ### Çevrimdışı grafik ve tekrar oynatma
 
 | No | Script | İşlevi | Bizde |
 |---|---|---|---|
-| — | [GenerateReplaySampleBundles.csx](../../../../AlgoTrade/inputs/scripts/GenerateReplaySampleBundles.csx) | Birden fazla stratejiyi çalıştırır, strateji başına örnek grafik paketi üretir. | 🟡 Kısmen · Tekli raporda paket üretilebiliyor. Toplu örnek hazırlama yok. |
-| — | [MergeOfflineReplayPlaylist.csx](../../../../AlgoTrade/inputs/scripts/MergeOfflineReplayPlaylist.csx) | Oynatma listesindeki kaynakları tek pakette birleştirip input.json yazar. | 🟡 Kısmen · [9m] ile [STB listesi](../ReplayPlaylist.md) bellekte birleştirilir. NPZ üretilmez. |
-| — | [EditOfflineReplay.csx](../../../../AlgoTrade/inputs/scripts/EditOfflineReplay.csx) | Birleşik paketin panel, sinyal ve K/Z yerleşimini yeniden düzenleyip ayrı paket yazar. | 🟡 Kısmen · Liste sırası, etiketler ve altı panel JSON üzerinden düzenlenebilir. |
+| — | [GenerateReplaySampleBundles.csx](../../../../AlgoTrade/inputs/scripts/GenerateReplaySampleBundles.csx) | Birden fazla stratejiyi çalıştırır, strateji başına örnek grafik paketi üretir. | ✅ Var · CSX 16 her strateji için STB üretir ve [9m] listesi oluşturur. |
+| — | [MergeOfflineReplayPlaylist.csx](../../../../AlgoTrade/inputs/scripts/MergeOfflineReplayPlaylist.csx) | Oynatma listesindeki kaynakları tek pakette birleştirip input.json yazar. | 🟡 Kısmen · CSX 17 mevcut listeleri yeni bir JSON içinde birleştirir. NPZ üretmez. |
+| — | [EditOfflineReplay.csx](../../../../AlgoTrade/inputs/scripts/EditOfflineReplay.csx) | Birleşik paketin panel, sinyal ve K/Z yerleşimini yeniden düzenleyip ayrı paket yazar. | 🟡 Kısmen · CSX 17 sıra, etiket ve panel seçimini yeni listeye kaydeder. Python paket düzeni farklıdır. |
 | — | [RunOfflineReplay.csx](../../../../AlgoTrade/inputs/scripts/RunOfflineReplay.csx) | Oynatma listesini veya hazırlanmış paketi Python grafik uygulamasında açar. | 🟡 Kısmen · [9m] kendi STB listesini WebChart içinde açar. Python paketini okuyamaz. |
 | — | [TestOldPlotterFromBundle.csx](../../../../AlgoTrade/inputs/scripts/TestOldPlotterFromBundle.csx) | Eski Python çizicisini NPZ ve görünüm dosyasından başlatır. | ❌ Yok |
 
@@ -107,14 +111,14 @@ Kök dizinde numarayla başlamayan 20 CSX dosyası var. Alt dizin `csharpBridge`
 
 | No | Script | İşlevi | Bizde |
 |---|---|---|---|
-| — | [run.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/run.csx) | Yedi adımı sıralar ve her birini açıp kapatır. | ❌ Yok · [CSharpBridge](../CSharpBridge.md) mevcut. Yedi adımlı hazır yönetici yok. |
-| — | [readData.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/readData.csx) | AppConfig, SingleTraderConfig veya elle seçilen kaynaktan barları ve üst veriyi okur. | 🟡 Kısmen · Veri okuma var, köprüye özgü üçlü seçim yok. |
-| — | [signal.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/signal.csx) | Bollinger kırılımı ve HY/LY ile sinyal üretir. MACD histogramını da çıktı serisine ekler. | 🟡 Kısmen · Gösterge ve strateji altyapısı var, bu köprü adımı yok. |
-| — | [filter.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/filter.csx) | Ham sinyallere seçilebilir çıkış, ısınma, zaman, tarih ve özsermaye filtreleri uygular. | 🟡 Kısmen · Bazı filtreler işlem motorunda var. Aynı toplu sinyal dönüşümü yok. |
+| — | [run.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/run.csx) | Yedi adımı sıralar ve her birini açıp kapatır. | ✅ Var · [CSX 14](../ScriptTools.md) yedi adımı bağımlılıklarıyla yönetir. |
+| — | [readData.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/readData.csx) | AppConfig, SingleTraderConfig veya elle seçilen kaynaktan barları ve üst veriyi okur. | 🟡 Kısmen · CSX 14 AppConfig veya belleği kullanır. Özel kaynak seçimi farklıdır. |
+| — | [signal.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/signal.csx) | Bollinger kırılımı ve HY/LY ile sinyal üretir. MACD histogramını da çıktı serisine ekler. | 🟡 Kısmen · CSX 14 hızlı ve yavaş EMA kesişimini kullanır. |
+| — | [filter.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/filter.csx) | Ham sinyallere seçilebilir çıkış, ısınma, zaman, tarih ve özsermaye filtreleri uygular. | 🟡 Kısmen · CSX 14 SMA yön filtresi ve motorun mevcut işlem kurallarını uygular. |
 | — | [calculate.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/calculate.csx) | Hazır sinyal kodlarını ReplaySignalStrategy ile SingleTrader üzerinde çalıştırır. | ✅ Var · [ReplaySignalStrategy](../ReplaySignalStrategy.md) CSV, bellek ve STB kararlarını alır. Python çağrıları için ayrı köprü var. |
 | — | [plot.py](../../../../AlgoTrade/inputs/scripts/csharpBridge/plot.py) | Python panel yöneticisiyle OHLC, sinyal, K/Z, getiri ve gösterge panellerini çizer. | 🟡 Kısmen · Benzer paneller LightweightCharts ile çiziliyor. Python üzerinden CSX çalışır. Aynı Python panel yöneticisi yok. |
 | — | [writeToDisk.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/writeToDisk.csx) | Hesaplanan SingleTrader çıktılarını diske yazar. | ✅ Var · SingleTrader rapor ve log çıktıları. |
-| — | [createBundle.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/createBundle.csx) | NPZ veri paketi, görünüm dosyası ve rapor indeksi üretir. | 🟡 Kısmen · Üç çıktı türü destekleniyor. Python tarafıyla uyumluluk doğrulanmadı. |
+| — | [createBundle.csx](../../../../AlgoTrade/inputs/scripts/csharpBridge/createBundle.csx) | NPZ veri paketi, görünüm dosyası ve rapor indeksi üretir. | 🟡 Kısmen · CSX 14 STB, CSV ve JSON üretir. NPZ ve Python görünüm dosyası üretilmez. |
 
 ### Kapsam ve kaynaklar
 

@@ -2,6 +2,8 @@
 
 30.12.2026 · İlk sürüm ayrı kopyada doğrulandı. [Kabul planı](#kabul-planı)
 
+[Yedi aşamalı koşum ve tanılama](ScriptTools.md) hem kayıtlı runWorkflow istekleriyle hem de [8] → [1] üzerinden çalışır. Grafik ve dosya üretimi pipeline için başlangıçta kapalıdır.
+
 ## Mimari kararı
 
 | Çağrı | Yöntem | Gerekçe |
@@ -61,7 +63,9 @@ SingleTrader için örnek istek aşağıdadır. Profillerde seçili gerçek veri
   "WorkflowTimeoutSeconds": 900,
   "Workflows": {
     "sample": "Helpers/BridgeSample.csx",
-    "01": "01_RunSingleTraderWithProgressAsync.csx"
+    "01": "01_RunSingleTraderWithProgressAsync.csx",
+    "pipeline": "14_BridgePipeline.csx",
+    "diagnostic": "15_ScriptDiagnostic.csx"
   },
   "Programs": {},
   "ChartScripts": {}

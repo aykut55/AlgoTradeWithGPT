@@ -200,6 +200,7 @@ internal sealed partial class Program
     private sealed class ConsoleWorkflow(Program app, ChartManager charts, CancellationToken cancellation) : IWorkflowSession
     {
         public string Home => app.Home;
+        public string ReplayRoot => app.BinaryDirectory(Engine.Settings.Reports, true);
         public AlgoTrader Engine => app.Engine;
         private int _busy;
 
@@ -301,6 +302,15 @@ internal sealed partial class Program
 
         public void ZigZagChart(AlgoTrade.Core.Trading.Analysis.ZigZagChartData data) =>
             Execute(() => charts.ShowZigZag(data, false));
+
+        public void Chart(SingleTrader trader) => Execute(() =>
+        {
+            RequireData();
+            if (!charts.Enabled || !trader.AnalysisCompleted || trader.Data != Engine.GetData())
+                throw new InvalidOperationException("Enable charts and finish analysis on the active series.");
+            charts.SetAnalysis(Engine.GetData(), trader.Lists, null, "");
+            charts.Show();
+        });
 
         public void Chart() => Execute(() =>
         {

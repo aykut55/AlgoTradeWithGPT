@@ -1,5 +1,7 @@
 # AlgoTrade mimarisi
 
+[Gösterge karşılaştırması](IndicatorComparison.md) ve [yerleşik parametreler](IndicatorParameters.md) paketler ile incelenen kaynakları ayırır. [CSX araçları](ScriptTools.md) yedi aşamalı koşumu, tanılamayı, bileşke örneklerini ve Replay işlemlerini açıklar.
+
 [Harici gösterge testleri](ExternalIndicators.md) [20] ve [8] üzerinden dört C# paketini aynı örnek seriyle doğrular.
 
 [Strategy Comparison Viewer](StrategyComparison.md) [9n] ve Report Viewer üzerinden kayıtlı STB hesaplarını karşılaştırır. Benchmark Comparison bölümünde tek hesap, BIST 100, BIST 30 ve al-tut da karşılaştırılabilir.
